@@ -883,6 +883,44 @@ async function startServer() {
     return res.json({ success: true, user: publicUser(gm) });
   });
 
+  // ربط جهاز موجود بحساب: الواجهة بتنادي المسار ده من شاشة المستخدمين، وكان
+  // مش موجود في المكتب فكان بيرد بصفحة HTML بدل JSON.
+  app.post('/api/access/bind-device', (req, res) => {
+    try {
+      const { profile } = hubActorOf(req);
+      if (!profile || !['general_manager', 'branch_manager'].includes(String(profile.role || ''))) {
+        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'ربط الأجهزة بالحسابات من المدير العام أو مدير الفرع.' });
+      }
+      const uid = String(req.body?.uid || '').trim();
+      const deviceId = String(req.body?.deviceId || '').trim();
+      if (!uid || !deviceId) {
+        return res.status(400).json({ success: false, error: 'BAD_REQUEST', message: 'الحساب ومعرّف الجهاز مطلوبين.' });
+      }
+      const users = hubUsersStore();
+      const user = users.find((u: any) => u.uid === uid || u.id === uid);
+      if (!user) return res.status(404).json({ success: false, error: 'USER_NOT_FOUND', message: 'الحساب غير موجود.' });
+      const ids = Array.isArray(user.deviceIds) ? user.deviceIds.filter((d: string) => d !== deviceId) : [];
+      ids.push(deviceId);
+      user.deviceIds = ids;
+      user.updatedAt = new Date().toISOString();
+
+      const store = ensureStoreInitialized();
+      const devices: any[] = Array.isArray(store.lawyerDevices) ? store.lawyerDevices : [];
+      const device = devices.find((d: any) => d && d.deviceId === deviceId);
+      if (device) {
+        device.uid = user.uid;
+        device.role = user.role;
+        device.branchId = user.branchId || 'main';
+        device.lawyerId = user.uid;
+      }
+      persistOfficeDbStoreSync();
+      appendAuditEntry('device_binding', 'bind', deviceId, 'manual');
+      return res.json({ success: true, user: publicUser(user) });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'BIND_FAILED', message: String(err?.message || err) });
+    }
+  });
+
   app.post('/api/access/pairing-token', async (req, res) => {
     try {
       const { profile } = hubActorOf(req);

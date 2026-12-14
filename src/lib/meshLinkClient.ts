@@ -24,6 +24,31 @@ function meshFetch(input: string, init?: RequestInit): Promise<Response> {
   return fetch(input, { ...init, headers });
 }
 
+
+/**
+ * قراءة رد المكتب بأمان: لو الخادم رد بصفحة HTML بدل JSON (يحصل لما نسخة
+ * المكتب تكون قديمة أو العنوان يكون عنوان الواجهة مش الـAPI)، بنقول السبب
+ * الحقيقي بدل «Unexpected token '<'».
+ */
+async function readJsonSafe(resp: Response, path?: string): Promise<any> {
+  const type = String(resp.headers.get('content-type') || '').toLowerCase();
+  if (type.includes('json')) return readJsonSafe(resp);
+  let text = '';
+  try {
+    text = await resp.text();
+  } catch {
+    /* ignore */
+  }
+  const head = text.trim().slice(0, 80).toLowerCase();
+  const where = path ? ` (${path})` : '';
+  if (head.startsWith('<!doctype') || head.startsWith('<html')) {
+    throw new Error(
+      `المكتب رد بصفحة ويب بدل بيانات${where}. السبب الغالب: نسخة المكتب على الكمبيوتر قديمة ومفيهاش المسار ده، أو عنوان المكتب متسجل غلط. حدّث نسخة المكتب على الكمبيوتر ثم أعد المحاولة.`
+    );
+  }
+  throw new Error(`رد غير متوقع من المكتب${where} (${type || 'بدون نوع محتوى'}).`);
+}
+
 function getElectronMesh() {
   if (typeof window !== 'undefined' && window.electronAPI?.mesh) {
     return window.electronAPI.mesh;
@@ -60,7 +85,7 @@ export async function fetchMeshConfig(): Promise<MeshConfigResponse> {
   }
   const resp = await meshFetch('/api/mesh/config');
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function saveMeshConfig(config: Partial<MeshConfig>): Promise<MeshConfigResponse> {
@@ -80,7 +105,7 @@ export async function saveMeshConfig(config: Partial<MeshConfig>): Promise<MeshC
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(config),
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function testMeshConnection(target: { meshIp: string; port: number }): Promise<MeshTestResult> {
@@ -93,7 +118,7 @@ export async function testMeshConnection(target: { meshIp: string; port: number 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...target, fallbackLocalProxy: true }),
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function listLawyerDevices(): Promise<LawyerDeviceCredential[]> {
@@ -103,7 +128,7 @@ export async function listLawyerDevices(): Promise<LawyerDeviceCredential[]> {
     return res.devices || [];
   }
   const resp = await meshFetch('/api/mesh/devices');
-  const json = await resp.json();
+  const json = await readJsonSafe(resp);
   return json.devices || [];
 }
 
@@ -123,7 +148,7 @@ export async function issueLawyerDevice(options: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function revokeLawyerDevice(
@@ -134,7 +159,7 @@ export async function revokeLawyerDevice(
     return electronMesh.revokeDevice(deviceId);
   }
   const resp = await meshFetch(`/api/mesh/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function activateLawyerDevice(
@@ -148,7 +173,7 @@ export async function activateLawyerDevice(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function blockLawyerDevice(
@@ -165,7 +190,7 @@ export async function blockLawyerDevice(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ durationMinutes, reason }),
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function unblockLawyerDevice(
@@ -179,7 +204,7 @@ export async function unblockLawyerDevice(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function deleteLawyerDevice(
@@ -192,7 +217,7 @@ export async function deleteLawyerDevice(
   const resp = await meshFetch(`/api/mesh/devices/${encodeURIComponent(deviceId)}/permanent`, {
     method: 'DELETE',
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function listPendingApprovals(statusFilter = 'pending_review'): Promise<PendingApprovalItem[]> {
@@ -202,7 +227,7 @@ export async function listPendingApprovals(statusFilter = 'pending_review'): Pro
     return res.items || [];
   }
   const resp = await meshFetch(`/api/mesh/approvals?status=${encodeURIComponent(statusFilter)}`);
-  const json = await resp.json();
+  const json = await readJsonSafe(resp);
   return json.items || [];
 }
 
@@ -224,7 +249,7 @@ export async function approvePendingSubmission(
   const resp = await meshFetch(`/api/mesh/approvals/${encodeURIComponent(approvalId)}/approve`, {
     method: 'POST',
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function rejectPendingSubmission(
@@ -240,7 +265,7 @@ export async function rejectPendingSubmission(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ reason }),
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function listLocalBackups(): Promise<LocalBackupInfo[]> {
@@ -250,7 +275,7 @@ export async function listLocalBackups(): Promise<LocalBackupInfo[]> {
     return res.backups || [];
   }
   const resp = await meshFetch('/api/mesh/backups');
-  const json = await resp.json();
+  const json = await readJsonSafe(resp);
   return json.backups || [];
 }
 
@@ -264,7 +289,7 @@ export async function createLocalBackup(label = 'manual'): Promise<{ success: bo
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ label }),
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function restoreLocalBackup(fileNameOrId: string): Promise<{ success: boolean; restoredFrom?: string; error?: string; details?: string; rollbackPersisted?: boolean; recoveredFromLocked?: boolean; lockedFilePreservedAs?: string }> {
@@ -275,7 +300,7 @@ export async function restoreLocalBackup(fileNameOrId: string): Promise<{ succes
   const resp = await meshFetch(`/api/mesh/backups/${encodeURIComponent(fileNameOrId)}/restore`, {
     method: 'POST',
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function chooseBackupDirectory(): Promise<string | null> {
@@ -308,7 +333,7 @@ export async function deleteLocalBackup(fileNameOrId: string): Promise<{ success
   const resp = await meshFetch(`/api/mesh/backups/${encodeURIComponent(fileNameOrId)}`, {
     method: 'DELETE',
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function deleteAllLocalBackups(): Promise<{ success: boolean; deletedCount?: number; error?: string }> {
@@ -319,7 +344,7 @@ export async function deleteAllLocalBackups(): Promise<{ success: boolean; delet
   const resp = await meshFetch('/api/mesh/backups', {
     method: 'DELETE',
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function getP2pStatus(): Promise<P2pNodeStatus> {
@@ -329,7 +354,7 @@ export async function getP2pStatus(): Promise<P2pNodeStatus> {
   }
   const resp = await meshFetch('/api/p2p/status');
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function startMeshListener(): Promise<{ success: boolean; status?: P2pNodeStatus; serverStatus?: MeshServerStatus; error?: string }> {
@@ -338,7 +363,7 @@ export async function startMeshListener(): Promise<{ success: boolean; status?: 
     return p2p.startServer();
   }
   const resp = await meshFetch('/api/mesh/listener/start', { method: 'POST' });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function restartMeshListener(): Promise<{ success: boolean; status?: P2pNodeStatus; serverStatus?: MeshServerStatus; error?: string }> {
@@ -347,7 +372,7 @@ export async function restartMeshListener(): Promise<{ success: boolean; status?
     return p2p.restartServer();
   }
   const resp = await meshFetch('/api/mesh/listener/restart', { method: 'POST' });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function detectMeshInterfaces(): Promise<{ success: boolean; interfaces: MeshInterfaceInfo }> {
@@ -356,7 +381,7 @@ export async function detectMeshInterfaces(): Promise<{ success: boolean; interf
     return electronMesh.detectInterfaces();
   }
   const resp = await meshFetch('/api/p2p/network-info');
-  const data = await resp.json();
+  const data = await readJsonSafe(resp, '/api/p2p/network-info');
   return {
     success: Boolean(data.success),
     interfaces: {
@@ -382,7 +407,7 @@ export async function setAllowNewPairing(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ allowNewPairing: allowed }),
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function generateDeviceProvisionQr(options: {
@@ -402,7 +427,7 @@ export async function generateDeviceProvisionQr(options: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function regenerateP2pKeys(): Promise<{ success: boolean; deviceId?: string; publicKeyBase64?: string; regeneratedAt?: string; error?: string }> {
@@ -411,7 +436,7 @@ export async function regenerateP2pKeys(): Promise<{ success: boolean; deviceId?
     return p2p.regenerateKeys();
   }
   const resp = await meshFetch('/api/mesh/keys/regenerate', { method: 'POST' });
-  return resp.json();
+  return readJsonSafe(resp);
 }
 
 export async function fetchMeshAuditLog(limit = 60): Promise<AuditLogEntry[]> {
@@ -421,6 +446,6 @@ export async function fetchMeshAuditLog(limit = 60): Promise<AuditLogEntry[]> {
     return res.entries || [];
   }
   const resp = await meshFetch(`/api/mesh/audit-log?limit=${encodeURIComponent(String(limit))}`);
-  const json = await resp.json();
+  const json = await readJsonSafe(resp);
   return json.entries || [];
 }

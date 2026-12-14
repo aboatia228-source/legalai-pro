@@ -94,6 +94,19 @@ async function request(path: string, init?: RequestInit, timeoutMs = 2500): Prom
       headers: { ...hubHeaders(readHubIdentity()), ...(init?.headers as Record<string, string> | undefined) },
     });
     if (!res.ok) return { __status: res.status };
+    // لو الخادم رد بصفحة HTML بدل JSON، الجهاز بيكلم حاجة مش الـAPI (نسخة مكتب
+    // قديمة أو عنوان غلط) — منرجّع علامة واضحة بدل ما نكسر JSON.
+    const type = String(res.headers.get('content-type') || '').toLowerCase();
+    if (!type.includes('json')) {
+      try {
+        const text = await res.text();
+        const head = text.trim().slice(0, 80).toLowerCase();
+        if (head.startsWith('<!doctype') || head.startsWith('<html')) return { __html: true, __path: path };
+      } catch {
+        /* ignore */
+      }
+      return null;
+    }
     return await res.json();
   } catch {
     return null;
@@ -114,6 +127,10 @@ export interface HubHealth {
 /** Fast, uncached probe: is the hub up, and which routes does this build have? */
 export async function hubHealth(): Promise<HubHealth> {
   const { status, body } = await rawRequest('/api/health', { method: 'GET' }, 8000);
+  if (body && body.__html) {
+    // العنوان بيرد بصفحة الواجهة: المكتب شغّال لكن نسخته قديمة (مفيهاش /api/health).
+    return { available: true, apiVersion: 0, capabilities: [], claimed: false, mode: 'off', status };
+  }
   if (status !== 200 || !body || body.success === false) {
     return { available: false, apiVersion: 0, capabilities: [], claimed: false, mode: 'off', status };
   }
@@ -463,7 +480,15 @@ async function rawRequest(
     });
     let body: any = null;
     try {
-      body = await res.json();
+      const type = String(res.headers.get('content-type') || '').toLowerCase();
+      if (type.includes('json')) {
+        body = await res.json();
+      } else {
+        const text = await res.text();
+        const head = text.trim().slice(0, 80).toLowerCase();
+        // صفحة HTML معناها إن اللي رد هو الواجهة مش الـAPI: نسخة مكتب قديمة أو عنوان غلط.
+        body = head.startsWith('<!doctype') || head.startsWith('<html') ? { __html: true } : null;
+      }
     } catch {
       body = null;
     }
