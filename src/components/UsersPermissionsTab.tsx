@@ -280,6 +280,25 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
     }
   };
 
+  /** عنوان المكتب مقسوم: IP والمنفذ الحقيقي اللي سيرفر المكتب شغال عليه. */
+  const splitHubUrl = (hubUrl: string): { ip: string; port: string } => {
+    const raw = String(hubUrl || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+    const idx = raw.lastIndexOf(':');
+    if (idx > 0 && /^\d+$/.test(raw.slice(idx + 1))) {
+      return { ip: raw.slice(0, idx), port: raw.slice(idx + 1) };
+    }
+    return { ip: raw, port: '' };
+  };
+
+  const copyValue = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      onNotify(`✅ تم نسخ ${label}.`);
+    } catch {
+      onNotify('⚠️ المتصفح منع النسخ. اكتب القيمة يدوياً من الشاشة.');
+    }
+  };
+
   /** تصدير ملف ربط للكمبيوتر: العنوان + الكود + الصلاحية، ينقله بفلاشة أو شبكة. */
   const exportPairFile = (offer: PairingOffer) => {
     try {
@@ -288,6 +307,8 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         kind: 'desktop-pairing',
         version: 1,
         hubUrl: offer.hubUrl,
+        ip: splitHubUrl(offer.hubUrl).ip,
+        port: splitHubUrl(offer.hubUrl).port,
         token: '',
         code: offer.code,
         role: offer.role,
@@ -378,9 +399,28 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             <p className="text-2xl font-black tracking-[0.3em] font-mono text-amber-300" dir="ltr">
               {offer.pairing.code}
             </p>
-            <p className="text-[10px] text-slate-400" dir="ltr">
-              {offer.pairing.hubUrl}
-            </p>
+            <p className="text-[10px] text-slate-400">عنوان IP والمنفذ (المنفذ الحقيقي للسيرفر):</p>
+            <div className="flex items-center gap-1.5" dir="ltr">
+              <span className="text-[11px] font-mono text-sky-300">{splitHubUrl(offer.pairing.hubUrl).ip}</span>
+              <button
+                type="button"
+                onClick={() => void copyValue(splitHubUrl(offer.pairing.hubUrl).ip, 'عنوان IP')}
+                className="p-1 rounded border border-white/15 text-slate-300 hover:text-white hover:bg-white/10"
+                title="نسخ عنوان IP"
+              >
+                <Copy className="w-3 h-3" />
+              </button>
+              <span className="text-slate-500">:</span>
+              <span className="text-[11px] font-mono text-emerald-300">{splitHubUrl(offer.pairing.hubUrl).port || '—'}</span>
+              <button
+                type="button"
+                onClick={() => void copyValue(splitHubUrl(offer.pairing.hubUrl).port, 'المنفذ')}
+                className="p-1 rounded border border-white/15 text-slate-300 hover:text-white hover:bg-white/10"
+                title="نسخ المنفذ"
+              >
+                <Copy className="w-3 h-3" />
+              </button>
+            </div>
             <p className="text-[10px] text-slate-500">
               الدور: {ROLE_LABELS[offer.pairing.role] || offer.pairing.role}
             </p>

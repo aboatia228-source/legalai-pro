@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   createFolder: (path) => ipcRenderer.invoke('create-folder', path),
   ensureCaseFolders: (payload) => ipcRenderer.invoke('ensure-case-folders', payload),
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+  // المنافذ الحقيقية اللي النسخة شغالة عليها (بتتغيّر لو المنفذ الافتراضي مشغول)
+  getPorts: () => ipcRenderer.invoke('app:get-ports'),
   notify: (payload) => ipcRenderer.invoke('app:notify', payload),
   setAutoStart: (enabled) => ipcRenderer.invoke('app:set-auto-start', enabled),
   getAutoStart: () => ipcRenderer.invoke('app:get-auto-start'),

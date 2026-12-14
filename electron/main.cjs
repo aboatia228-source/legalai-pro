@@ -67,6 +67,25 @@ const EDITION_PORTS = resolveEditionPorts();
 const HUB_PORT = EDITION_PORTS.hub;
 const UI_PORT = EDITION_PORTS.ui;
 
+// لو المنفذ المفضّل مشغول: النسخة بتاخد منفذ فاضي وتعلن الرقم الحقيقي،
+// ومبتفشلش ومبتسكتش. الرقم الحقيقي هو اللي بيتحفظ في بيانات الربط.
+function findFreePort(preferred) {
+  const net = require('net');
+  const tryPort = (port) =>
+    new Promise((resolve, reject) => {
+      const probe = net.createServer();
+      probe.unref();
+      probe.once('error', reject);
+      probe.listen(port, '127.0.0.1', () => {
+        const actual = probe.address().port;
+        probe.close(() => resolve(actual));
+      });
+    });
+  return tryPort(preferred).catch(() =>
+    tryPort(0).catch(() => preferred)
+  );
+}
+
 const singleInstanceLock = app.requestSingleInstanceLock();
 if (!singleInstanceLock) {
   // نسخة تانية شغالة بالفعل: اقفل دي فوراً قبل أي تهيئة (سيرفر/نافذة/شريط مهام).
@@ -162,6 +181,10 @@ async function startEmbeddedHub() {
   }
   try {
     const { spawn } = require('child_process');
+    const hubPortToUse = await findFreePort(HUB_PORT);
+    if (hubPortToUse !== HUB_PORT) {
+      console.warn(`[hub] port ${HUB_PORT} busy, using ${hubPortToUse}`);
+    }
     // The packaged app can live in a read-only folder (Program Files / portable temp),
     // so the office store is written to a user-writable folder instead.
     const dataDir = app.getPath('userData');
@@ -177,7 +200,7 @@ async function startEmbeddedHub() {
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
-        PORT: String(HUB_PORT),
+        PORT: String(hubPortToUse),
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
@@ -201,7 +224,7 @@ async function startEmbeddedHub() {
       hubProcess = null;
     });
 
-    let ready = await waitForHub(3000, 40000);
+    let ready = await waitForHub(hubPortToUse, 40000);
     if (!ready) {
       // one more attempt: a slow antivirus scan on first run can miss the window
       appendLog('[hub] first wait timed out, retrying once');
@@ -211,7 +234,7 @@ async function startEmbeddedHub() {
         env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
-        PORT: String(HUB_PORT),
+        PORT: String(hubPortToUse),
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
@@ -221,14 +244,14 @@ async function startEmbeddedHub() {
       });
       hubProcess.stdout.on('data', (chunk) => appendLog(String(chunk).trim()));
       hubProcess.stderr.on('data', (chunk) => appendLog('[err] ' + String(chunk).trim()));
-      ready = await waitForHub(3000, 20000);
+      ready = await waitForHub(hubPortToUse, 20000);
     }
     if (!ready) {
-      hubStartupError = 'سيرفر المكتب لم يستجب على المنفذ 3000.';
-      console.warn('[hub] did not answer on port 3000');
+      hubStartupError = `سيرفر المكتب لم يستجب على المنفذ ${hubPortToUse}.`;
+      console.warn(`[hub] did not answer on port ${hubPortToUse}`);
       return 0;
     }
-    hubPort = 3000;
+    hubPort = hubPortToUse;
     hubStartupError = '';
     return hubPort;
   } catch (err) {
@@ -500,26 +523,26 @@ function startLocalStaticServer(distDir) {
       });
     });
 
-    // Try port 3000 first, or let OS choose any available free port
     staticServer.once('error', (err) => {
-      if (err.code === 'EADDRINUSE') {
-        // Port 3000 in use, pick any free port
-        staticServer.listen(0, '127.0.0.1', () => {
-          staticServerPort = staticServer.address().port;
-          console.log(`Embedded static server running on dynamic port: http://localhost:${staticServerPort}`);
-          resolve(staticServerPort);
-        });
-      } else {
-        console.error('Static server error:', err);
-        resolve(null);
-      }
+      console.error('Static server error:', err);
+      resolve(null);
     });
 
-    staticServer.listen(3000, '127.0.0.1', () => {
-      staticServerPort = 3000;
-      console.log(`Embedded static server running on http://localhost:${staticServerPort}`);
-      resolve(staticServerPort);
-    });
+    findFreePort(UI_PORT)
+      .then((port) => {
+        staticServer.listen(port, '127.0.0.1', () => {
+          staticServerPort = staticServer.address().port;
+          if (staticServerPort !== UI_PORT) {
+            console.warn(`[ui] port ${UI_PORT} busy, using ${staticServerPort}`);
+          }
+          console.log(`Embedded static server running on http://localhost:${staticServerPort}`);
+          resolve(staticServerPort);
+        });
+      })
+      .catch((err) => {
+        console.error('Static server port selection failed:', err);
+        resolve(null);
+      });
   });
 }
 
@@ -593,19 +616,22 @@ function startStaticOnlyServer(distDir) {
           res.writeHead(500); res.end('error');
         }
       });
-      server.on('error', (err) => {
-        if (err && err.code === 'EADDRINUSE') {
-          reject(new Error(`المنفذ ${UI_PORT} مشغول — عدّل المنفذ في ports.json داخل مجلد بيانات النسخة.`));
-          return;
-        }
-        reject(err);
-      });
-      server.listen(UI_PORT, '127.0.0.1', () => {
-        const port = server.address().port;
-        console.log(`[assistant] UI served on http://localhost:${port} (no office database)`);
-        resolve(port);
-      });
       server.on('error', reject);
+      findFreePort(UI_PORT)
+        .then((wanted) => {
+          server.listen(wanted, '127.0.0.1', () => {
+            const port = server.address().port;
+            if (port !== UI_PORT) {
+              console.warn(`[assistant] UI port ${UI_PORT} busy, using ${port}`);
+            }
+            console.log(`[assistant] UI served on http://localhost:${port} (no office database)`);
+            resolve(port);
+          });
+        })
+        .catch((err) => {
+          console.error('[assistant] UI port selection failed:', err);
+          reject(err);
+        });
     } catch (error) {
       reject(error);
     }
@@ -1385,6 +1411,11 @@ ipcMain.handle('app:show-window', () => {
   showMainWindow();
   return { success: true };
 });
+ipcMain.handle('app:get-ports', () => ({
+  edition: IS_ASSISTANT ? 'assistant' : 'main',
+  hub: hubPort || HUB_PORT,
+  ui: staticServerPort || UI_PORT,
+}));
 ipcMain.handle('get-app-version', () => {
   return app.getVersion();
 });

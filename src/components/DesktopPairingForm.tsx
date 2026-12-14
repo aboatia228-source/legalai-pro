@@ -39,9 +39,14 @@ export function parsePairingFile(text: string): DesktopPairingValues | null {
   try {
     const data = JSON.parse(text);
     if (!data || typeof data !== 'object') return null;
-    const hubUrl = String(data.hubUrl || data.ip || data.address || '');
+    let hubUrl = String(data.hubUrl || data.ip || data.address || '').trim();
     const token = String(data.token || '');
     const code = String(data.code || data.confirmationCode || '');
+    // المنفذ بييجي من جهاز المكتب نفسه، فالمساعد بيستخدمه زي ما هو ومش بيفترض 3000.
+    const port = String(data.port || '').trim();
+    if (hubUrl && port && !/^https?:\/\/[^/]+:\d+$/i.test(hubUrl) && !/^[^/:]+:\d+$/.test(hubUrl.replace(/^https?:\/\//i, ''))) {
+      hubUrl = `${hubUrl.replace(/\/+$/, '')}:${port}`;
+    }
     if (!hubUrl && !token && !code) return null;
     return { hubUrl, token, code };
   } catch {
@@ -78,7 +83,7 @@ export const DesktopPairingForm: React.FC<{
     setError(null);
     const hub = normalizeHubUrl(hubUrl.trim());
     if (!hub) {
-      setError('اكتب عنوان جهاز المكتب، مثال: http://192.168.1.10:3000');
+      setError('اكتب عنوان جهاز المكتب مع المنفذ الظاهر عليه، مثال: http://192.168.1.10:3000');
       return;
     }
     if (!token.trim() && !code.trim()) {
@@ -171,7 +176,7 @@ export const DesktopPairingForm: React.FC<{
         />
       </label>
 
-      {field('عنوان جهاز المكتب (IP والمنفذ)', <Server className="w-3.5 h-3.5 text-sky-400" />, hubUrl, setHubUrl, 'http://192.168.1.10:3000')}
+      {field('عنوان جهاز المكتب (IP والمنفذ)', <Server className="w-3.5 h-3.5 text-sky-400" />, hubUrl, setHubUrl, 'http://192.168.1.10:المنفذ-من-جهاز-المكتب'.replace('-من-جهاز-المكتب',''))}
       {field('التوكن', <KeyRound className="w-3.5 h-3.5 text-amber-400" />, token, setToken, 'التوكن من جهاز المكتب', true)}
       {field('كود التأكيد', <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />, code, setCode, 'مثال: A1B2-C3D4', true)}
 
