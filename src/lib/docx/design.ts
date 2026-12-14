@@ -64,14 +64,15 @@ export const PAPER_POINTS: Record<PaperSize, { w: number; h: number }> = {
 };
 
 export const DEFAULT_DESIGN: PleadingDesign = {
-  pageSize: 'letter',
+  // The original studio page: A4 inside a single thin frame, box on the left.
+  pageSize: 'a4',
   marginTopPt: 36,
-  marginRightPt: 112,
+  marginRightPt: 36,
   marginBottomPt: 36,
   marginLeftPt: 36,
   pageBorder: true,
-  borderStyle: 'thinThickMediumGap',
-  borderSpacePt: 24,
+  borderStyle: 'single',
+  borderSpacePt: 18,
   marginBox: {
     show: true,
     side: 'left',
@@ -85,7 +86,7 @@ export const DEFAULT_DESIGN: PleadingDesign = {
     show: true,
     // نفس تعتيم نموذجه: gain 30% و blacklevel 35% (Word washout)
     opacity: 0.3,
-    sizePt: 491.5,
+    sizePt: 476,
   },
   body: {
     fontFamily: 'Traditional Arabic',
@@ -95,7 +96,7 @@ export const DEFAULT_DESIGN: PleadingDesign = {
   letterhead: {
     showRule: true,
     showText: true,
-    ruleColor: '4472C4',
+    ruleColor: '000000',
     showEnglish: true,
     logoWidthPt: 62,
   },

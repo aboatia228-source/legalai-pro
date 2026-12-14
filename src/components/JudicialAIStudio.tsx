@@ -47,6 +47,7 @@ import {
 } from '../lib/judicialAiClient';
 import { printHtmlDocument } from '../lib/printPdfUtils';
 import { APP_LOGO_DATA_URI, APP_LOGO_PRINT_DATA_URI } from '../lib/appLogo';
+import { FORM_LOGO_DATA_URI, FORM_WATERMARK_DATA_URI } from '../lib/docx/formAssets';
 import { PleadingWordEditor } from './PleadingWordEditor';
 import { PleadingDesignPanel } from './PleadingDesignPanel';
 import { PAPER_POINTS, loadDesign, ptToPx, saveDesign } from '../lib/docx/design';
@@ -1299,11 +1300,11 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     if (!generatedDoc) return;
     try {
       const bodyHtml = richBodyHtml.trim() ? richBodyHtml : buildRichBodySeed(generatedDoc);
-      const activeLogo = logoDataUri || APP_LOGO_DATA_URI;
+      const activeLogo = logoDataUri || FORM_LOGO_DATA_URI;
       const logoBytes = dataUriToBytes(activeLogo);
       const watermarkBytes = design.watermark.imageDataUri
         ? dataUriToBytes(design.watermark.imageDataUri)
-        : await makeWatermarkPng(activeLogo, design.watermark.opacity);
+        : await makeWatermarkPng(FORM_WATERMARK_DATA_URI, design.watermark.opacity);
       const bytes = buildPleadingDocx({
         bodyHtml,
         letterhead: letterheadFromCourtDoc(generatedDoc),
@@ -2390,7 +2391,11 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                     className="bg-white flex flex-col"
                     style={{
                       minHeight: `${Math.max(0, sheetHeightPx - 2 * ptToPx(design.borderSpacePt || 24))}px`,
-                      border: design.pageBorder ? '3px double #000' : 'none',
+                      border: !design.pageBorder
+                        ? 'none'
+                        : /thick/i.test(design.borderStyle || '')
+                        ? '3px double #000'
+                        : '1.5px solid #000',
                     }}
                   >
                     {/* Header: the logo alone in its box closed by the rule (his blank form), or the bilingual text */}
@@ -2418,7 +2423,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                       {/* Center: Scales of Justice Emblem */}
                       <div className="flex items-center justify-center">
                         <img
-                          src={logoDataUri || APP_LOGO_PRINT_DATA_URI}
+                          src={logoDataUri || FORM_LOGO_DATA_URI}
                           alt="شعار المكتب"
                           referrerPolicy="no-referrer"
                           className="h-[64px] w-auto object-contain"
@@ -2465,7 +2470,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                         }}
                       >
                         <img
-                          src={logoDataUri || APP_LOGO_PRINT_DATA_URI}
+                          src={logoDataUri || FORM_LOGO_DATA_URI}
                           alt="شعار المكتب"
                           referrerPolicy="no-referrer"
                           style={{
@@ -2501,9 +2506,9 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                             style={{ opacity: design.watermark.opacity }}
                           >
                             <img
-                              src={design.watermark.imageDataUri || logoDataUri || APP_LOGO_PRINT_DATA_URI}
+                              src={design.watermark.imageDataUri || FORM_WATERMARK_DATA_URI}
                               alt=""
-                              className="max-w-[85%] h-auto grayscale"
+                              className="max-w-[85%] h-auto"
                               style={{
                                 width: `${ptToPx(design.watermark.sizePt)}px`,
                                 opacity: Math.min(1, design.watermark.opacity * 0.55),

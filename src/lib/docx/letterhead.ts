@@ -188,7 +188,7 @@ function marginFrame(design: PleadingDesign): string {
   const width = design.marginBox.widthPt || 68;
   const page = PAPER_POINTS[design.pageSize] || PAPER_POINTS.a4;
   const left = design.marginBox.side === 'left' ? 33 : page.w - 33 - width;
-  const stroke = design.marginBox.border ? 'strokecolor="#4472c4" strokeweight="1pt"' : 'stroked="f"';
+  const stroke = design.marginBox.border ? 'strokecolor="#000000" strokeweight="1pt"' : 'stroked="f"';
   return (
     `<w:p><w:r><w:pict>` +
     `<v:roundrect id="MarginColumn" o:spid="_x0000_s2050" ` +
