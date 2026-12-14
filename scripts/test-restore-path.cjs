@@ -80,10 +80,10 @@ const storage3 = path.join(dir3, 'LegalAIPro_MasterStorage');
 const db3 = new RealDatabaseEngine(dir3);
 db3.locked = true;
 db3.lockedReason = 'legal_office_database.json: unsupported state';
-const bad = db3.restoreLocalBackupFromPath(path.join(storage2, 'Backups', backup.fileName));
-check('locked database: restore says DATABASE_LOCKED with details',
-  bad && bad.error === 'DATABASE_LOCKED' && typeof bad.details === 'string',
-  JSON.stringify(bad));
+const recovered = db3.restoreLocalBackupFromPath(path.join(storage2, 'Backups', backup.fileName));
+check('locked database: restore recovers and keeps the old file aside',
+  Boolean(recovered && recovered.success && recovered.recoveredFromLocked && recovered.lockedFilePreservedAs),
+  JSON.stringify({ error: recovered && recovered.error, preserved: recovered && recovered.lockedFilePreservedAs }));
 
 // ---------- scenario 4: the hub process gets the key from the environment ----------
 const dir4 = fs.mkdtempSync(path.join(os.tmpdir(), 'legalai-restore-d-'));
