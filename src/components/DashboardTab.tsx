@@ -118,14 +118,14 @@ export const DashboardTab: React.FC<Props> = ({
     <div className="gap-3 sm:gap-4 flex flex-col">
       {/* Live Alert Bar if tomorrow has sessions */}
       {totalTomorrow > 0 && !rollAlertSnoozed && (
-        <div className="shrink-0 flex items-center justify-between px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-slate-950 font-bold rounded-xl shadow-md text-xs">
-          <div className="flex items-center gap-2">
-            <BellRing className="w-4 h-4 animate-bounce" />
+        <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-slate-950 font-bold rounded-xl shadow-md text-xs">
+          <div className="flex items-start gap-2 min-w-0">
+            <BellRing className="w-4 h-4 animate-bounce shrink-0" />
             <span>
               تنبيه رول الغد ({tomorrowStr}): لديك مسجل ({tomorrowSessions.length}) جلسة محكمة و({tomorrowExecutions.length}) إجراء تنفيذي/خبير لغدٍ!
             </span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() =>
                 printSessionsRollPdf({
