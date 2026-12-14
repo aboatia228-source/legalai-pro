@@ -124,8 +124,14 @@ export function installHubFetchRewrite(): void {
   if (installed || typeof window === 'undefined' || typeof window.fetch !== 'function') return;
   installed = true;
   const originalFetch = window.fetch.bind(window);
+  const WRAPPED = '__legalaiHubRewrite';
+  if ((originalFetch as any)[WRAPPED]) return; // متلفّش أكتر من مرة: اللف المزدوج بيعمل استدعاء لا نهائي
+  let depth = 0;
 
-  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  const wrapped = ((input: RequestInfo | URL, init?: RequestInit) => {
+    // حارس عمق: لو النداء رجع للدالة دي تاني أثناء نفس النداء، بنكمّل للأصل مباشرة.
+    if (depth > 0) return originalFetch(input as any, init);
+    depth += 1;
     try {
       const base = getHubBaseUrl();
       if (base) {
@@ -138,7 +144,11 @@ export function installHubFetchRewrite(): void {
       }
     } catch {
       /* fall through to the original fetch */
+    } finally {
+      depth -= 1;
     }
     return originalFetch(input as any, init);
   }) as typeof window.fetch;
+  (wrapped as any)[WRAPPED] = true;
+  window.fetch = wrapped;
 }

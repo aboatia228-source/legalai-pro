@@ -155,6 +155,17 @@ export function useOfficeSyncEngine({
   showToast,
 }: UseOfficeSyncEngineOptions) {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('synced');
+  // حارس ضد تكرار الفشل: بعد ٣ محاولات فاشلة متتالية بنوقف المحاولة التلقائية
+  // ٥ دقايق بدل ما نلف في حلقة، والرسالة بتقول السبب الحقيقي.
+  const syncFailureStreakRef = React.useRef(0);
+  const syncPausedUntilRef = React.useRef(0);
+  const describeSyncFailure = React.useCallback((raw: unknown): string => {
+    const message = String((raw as any)?.message || raw || '').trim();
+    if (/call stack|stack size/i.test(message)) {
+      return 'خطأ داخلي في المزامنة (تعمّق زائد). البيانات المحلية سليمة — اقفل التطبيق وافتحه تاني، ولو تكرر ابعت لنا الرسالة دي.';
+    }
+    return message || 'تعذر الاتصال بالخدمة';
+  }, []);
   // سبب آخر فشل مزامنة — بيظهر للمستخدم بدل ما يشوف «مشكلة في المزامنة» وبس.
   const [syncErrorDetail, setSyncErrorDetail] = useState<string>(() => {
     try {
@@ -1035,6 +1046,7 @@ export function useOfficeSyncEngine({
   const runSyncCycle = useCallback(
     async (options?: { isManual?: boolean }) => {
       if (isSyncInFlightRef.current) return;
+      if (Date.now() < syncPausedUntilRef.current) return;
       isSyncInFlightRef.current = true;
       const isManual = Boolean(options?.isManual);
 
@@ -1118,7 +1130,7 @@ export function useOfficeSyncEngine({
         await refreshPendingApprovals({ throwOnError: true });
 
         if (syncErrors.length) {
-          const message = syncErrors.join('؛ ');
+          const message = syncErrors.map((e) => describeSyncFailure(e)).join('؛ ');
           setSyncStatus('error');
           rememberSyncError(message);
           if (isManual) showToast(`تعذرت بعض خطوات المزامنة: ${message}`);
@@ -1127,6 +1139,7 @@ export function useOfficeSyncEngine({
         }
 
         setSyncStatus('synced');
+        syncFailureStreakRef.current = 0;
         rememberSyncError('');
         setLastSyncTime(nowStr);
         localStorage.setItem('legalai_last_sync_time', nowStr);
@@ -1141,7 +1154,13 @@ export function useOfficeSyncEngine({
       } catch (err: any) {
         console.warn('Sync notice:', err);
         setSyncStatus('error');
-        rememberSyncError(String(err?.message || err || 'تعذر الاتصال بالخدمة'));
+        const friendly = describeSyncFailure(err);
+        syncFailureStreakRef.current += 1;
+        if (syncFailureStreakRef.current >= 3) {
+          syncPausedUntilRef.current = Date.now() + 5 * 60 * 1000;
+          syncFailureStreakRef.current = 0;
+        }
+        rememberSyncError(friendly);
         if (isManual) {
           showToast(
             totalReceived > 0

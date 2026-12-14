@@ -5,8 +5,20 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const pkgVersion = (() => {
+    try {
+      return String(require('./package.json').version || '1.2.1');
+    } catch {
+      return '1.2.1';
+    }
+  })();
+  const buildNumber = String(process.env.APP_BUILD_NUMBER || process.env.GITHUB_RUN_NUMBER || '0');
   return {
     base: './',
+    define: {
+      __APP_VERSION__: JSON.stringify(pkgVersion),
+      __APP_BUILD__: JSON.stringify(buildNumber),
+    },
     plugins: [
       {
         name: 'suppress-vite-hmr-noise',
