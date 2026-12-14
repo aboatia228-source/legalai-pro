@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
   platform: process.platform,
+  edition: process.env.LEGALAI_EDITION || 'main',
   openFolder: (path) => ipcRenderer.invoke('open-folder', path),
   createFolder: (path) => ipcRenderer.invoke('create-folder', path),
   ensureCaseFolders: (payload) => ipcRenderer.invoke('ensure-case-folders', payload),

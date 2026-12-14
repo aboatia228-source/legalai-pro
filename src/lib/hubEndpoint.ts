@@ -21,12 +21,52 @@ export function normalizeHubUrl(value: string): string {
   return withScheme.replace(/\/+$/, '');
 }
 
+/**
+ * جهاز المكتب الرئيسي هو اللي بيخدم الواجهة بنفسه: أي عنوان متخزّن عليه
+ * (من محاولة ربط قديمة أو إدخال يدوي) بيتجاهَل، وكل النداءات تروح للـloopback.
+ * نسخة المساعد بتحترم العنوان المتخزّن لأنها عميل.
+ */
+export function isOfficeHostEdition(): boolean {
+  if (typeof window === 'undefined') return false;
+  const api = (window as any).electronAPI;
+  if (!api?.isElectron) return false;
+  return String(api.edition || 'main') !== 'assistant';
+}
+
 export function getHubBaseUrl(): string {
   try {
+    if (isOfficeHostEdition() && typeof window !== 'undefined' && /^https?:$/.test(window.location.protocol)) {
+      return '';
+    }
     return normalizeHubUrl(localStorage.getItem(HUB_URL_KEY) || '');
   } catch {
     return '';
   }
+}
+
+/**
+ * العنوان المتخزّن بيتأكد قبل الاستخدام: لو /api/health مش بيرد، بيتشال
+ * والجهاز يرجع للـsame-origin بدل ما يفضل يقول «غير متصل» على الفاضي.
+ */
+export async function validateStoredHubAddress(timeoutMs = 4000): Promise<{ ok: boolean; cleared: boolean; base: string }> {
+  const base = normalizeHubUrl((() => { try { return localStorage.getItem(HUB_URL_KEY) || ''; } catch { return ''; } })());
+  if (!base) return { ok: false, cleared: false, base: '' };
+  if (isOfficeHostEdition()) {
+    try { localStorage.removeItem(HUB_URL_KEY); } catch { /* ignore */ }
+    return { ok: true, cleared: true, base: '' };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(`${base}/api/health`, { method: 'GET', signal: controller.signal });
+    clearTimeout(timer);
+    const body = await res.json().catch(() => null);
+    if (res.ok && body && body.success !== false) return { ok: true, cleared: false, base };
+  } catch {
+    /* العنوان مش بيرد */
+  }
+  try { localStorage.removeItem(HUB_URL_KEY); } catch { /* ignore */ }
+  return { ok: false, cleared: true, base: '' };
 }
 
 export function setHubBaseUrl(value: string): void {

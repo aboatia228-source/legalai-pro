@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.legalai.lawyerpro.main",
+  "productName": "المحامي الرقمي - المكتب الرئيسي",
+  "copyright": "Copyright © 2026 Counselor Mohamed Attia",
+  "directories": {
+    "output": "release/main",
+    "app": "."
+  },
+  "buildDependenciesFromSource": false,
+  "nodeGypRebuild": false,
+  "npmRebuild": false,
+  "asar": true,
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/installer-icon-main.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "المحامي الرقمي (المكتب الرئيسي)",
+    "uninstallDisplayName": "المحامي الرقمي - المكتب الرئيسي",
+    "runAfterFinish": true,
+    "installerIcon": "build/installer-icon-main.ico",
+    "uninstallerIcon": "build/installer-icon-main.ico",
+    "installerHeader": "build/installer-header-main.bmp",
+    "installerSidebar": "build/installer-sidebar-main.bmp",
+    "installerHeaderIcon": "build/installer-icon-main.ico",
+    "installerLanguages": [
+      "ar_SA"
+    ],
+    "language": "1025",
+    "artifactName": "LegalAI-Pro-Main-Setup-${version}.exe",
+    "deleteAppDataOnUninstall": false,
+    "differentialPackage": false,
+    "include": "build/installer-main.nsh"
+  },
+  "portable": {
+    "artifactName": "LegalAI-Pro-Portable-${version}.exe"
+  },
+  "compression": "normal",
+  "extraMetadata": {
+    "edition": "main"
+  }
+}

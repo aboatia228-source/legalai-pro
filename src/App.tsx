@@ -26,6 +26,7 @@ import { NoteModal } from './components/Modals/NoteModal';
 import { ClientDossierModal } from './components/Modals/ClientDossierModal';
 import { readLiveProfile } from './auth/session';
 import { syncSessionReminders } from './lib/sessionReminders';
+import { validateStoredHubAddress } from './lib/hubEndpoint';
 import { CaseDetailsModal } from './components/Modals/CaseDetailsModal';
 import { TransactionModal } from './components/Modals/TransactionModal';
 import { ClientStatementModal } from './components/Modals/ClientStatementModal';
@@ -315,6 +316,25 @@ export default function App() {
     void syncOnOpen(`tab:${activeTab}`, activeTab);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, permissionSignature, syncOnOpen]);
+
+  // عنوان المكتب المتخزّن بيتأكد عند التشغيل: لو مش بيرد بيتشال فوراً
+  // والجهاز يرجع للـsame-origin بدل ما يفضل «غير متصل» بعنوان ميت.
+  React.useEffect(() => {
+    let cancelled = false;
+    void validateStoredHubAddress().then((result) => {
+      if (cancelled) return;
+      if (result.cleared) {
+        try {
+          (window as any).__legalaiHubAddressCheck = { at: new Date().toISOString(), cleared: result.base || 'stale' };
+        } catch {}
+        void session.refresh();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // تنبيهات الجلسات: تتجدول على الجهاز (تليفون) أو كتنبيه نظام (كمبيوتر)،
   // وبتتحدث مع أي تغيير في الجلسات أو في إعدادات التوقيت.

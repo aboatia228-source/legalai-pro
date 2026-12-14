@@ -11,6 +11,32 @@ const QRCode = require('qrcode');
 // (the old ../public path does not exist in a built app). Windows needs the .ico.
 const APP_ICON_PATH = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
+// ============================================================================
+// نسختان مستقلتان من نفس الكود:
+//   main      = جهاز المكتب: بيشغّل سيرفر المكتب ويملك قاعدة البيانات
+//   assistant = عميل فقط: مفيش قاعدة مكتب ومفيش سيرفر — بيتصل بجهاز المكتب
+// كل نسخة ليها مجلد بيانات خاص بيها، فمفيش تعارض ولا نسخة بتفتح جوه التانية.
+// ============================================================================
+function readEdition() {
+  try {
+    const pkg = require(path.join(app.getAppPath(), 'package.json'));
+    const ed = String(pkg?.edition || process.env.LEGALAI_EDITION || 'main').toLowerCase();
+    return ed === 'assistant' ? 'assistant' : 'main';
+  } catch {
+    return process.env.LEGALAI_EDITION === 'assistant' ? 'assistant' : 'main';
+  }
+}
+const APP_EDITION = readEdition();
+const IS_ASSISTANT = APP_EDITION === 'assistant';
+process.env.LEGALAI_EDITION = APP_EDITION;
+try {
+  const dataRoot = path.join(app.getPath('appData'), IS_ASSISTANT ? 'LegalAIPro-Assistant' : 'LegalAIPro-Main');
+  fs.mkdirSync(dataRoot, { recursive: true });
+  app.setPath('userData', dataRoot);
+} catch (error) {
+  console.warn('[edition] userData isolation failed:', error?.message || error);
+}
+
 let mainWindow = null;
 let govBrowserWindow = null;
 let staticServer = null;
@@ -484,6 +510,62 @@ function getSavedUiZoom() {
   return DEFAULT_UI_ZOOM;
 }
 
+/** سيرفر ستاتيك بسيط لنسخة المساعد: يخدم الواجهة بس، ومفيش فيه أي /api. */
+function startStaticOnlyServer(distDir) {
+  return new Promise((resolve, reject) => {
+    try {
+      const http = require('http');
+      const mime = {
+        '.html': 'text/html; charset=utf-8',
+        '.js': 'text/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.svg': 'image/svg+xml',
+        '.ico': 'image/x-icon',
+        '.woff': 'font/woff',
+        '.woff2': 'font/woff2',
+        '.ttf': 'font/ttf',
+        '.webp': 'image/webp',
+        '.map': 'application/json; charset=utf-8',
+      };
+      const server = http.createServer((req, res) => {
+        try {
+          const urlPath = decodeURIComponent(String(req.url || '/').split('?')[0]);
+          if (urlPath.startsWith('/api/')) {
+            res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ success: false, error: 'ASSISTANT_EDITION_NO_LOCAL_API' }));
+            return;
+          }
+          const safe = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
+          let filePath = path.join(distDir, safe);
+          if (!filePath.startsWith(distDir)) {
+            res.writeHead(403); res.end('forbidden'); return;
+          }
+          if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+            filePath = path.join(distDir, 'index.html');
+          }
+          const ext = path.extname(filePath).toLowerCase();
+          res.writeHead(200, { 'content-type': mime[ext] || 'application/octet-stream' });
+          fs.createReadStream(filePath).pipe(res);
+        } catch {
+          res.writeHead(500); res.end('error');
+        }
+      });
+      server.listen(0, '127.0.0.1', () => {
+        const port = server.address().port;
+        console.log(`[assistant] UI served on http://localhost:${port} (no office database)`);
+        resolve(port);
+      });
+      server.on('error', reject);
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
 // ============================================================================
 // تشغيل مع الويندوز + أيقونة في شريط المهام (Tray) + تنبيهات النظام
 // الهدف: تنبيهات الجلسات توصل والتطبيق «مقفول» من وجهة نظر المستخدم.
@@ -766,6 +848,19 @@ async function createWindow() {
         encodeURIComponent(buildHubFailurePage('تعذر تشغيل واجهة التطبيق على هذا الجهاز.', hubLogPath))
     );
     return;
+  }
+
+  if (IS_ASSISTANT) {
+    // نسخة المساعد: واجهة فقط على منفذ محلي، بدون أي قاعدة بيانات مكتب.
+    try {
+      const port = await startStaticOnlyServer(distDir);
+      mainWindow.loadURL(`http://localhost:${port}`);
+      return;
+    } catch (error) {
+      console.warn('[assistant] static server failed:', error?.message || error);
+      mainWindow.loadFile(indexPath);
+      return;
+    }
   }
 
   if (fs.existsSync(indexPath)) {
