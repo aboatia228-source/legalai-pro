@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   "appId": "com.legalai.lawyerpro.main",
-  "productName": "المحامي الرقمي - المكتب الرئيسي",
+  "productName": "Legal AI Pro",
   "copyright": "Copyright © 2026 Counselor Mohamed Attia",
   "directories": {
     "output": "release/main",
@@ -34,8 +34,8 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "المحامي الرقمي (المكتب الرئيسي)",
-    "uninstallDisplayName": "المحامي الرقمي - المكتب الرئيسي",
+    "shortcutName": "Legal AI Pro",
+    "uninstallDisplayName": "Legal AI Pro",
     "runAfterFinish": true,
     "installerIcon": "build/installer-icon-main.ico",
     "uninstallerIcon": "build/installer-icon-main.ico",
@@ -46,7 +46,7 @@
       "ar_SA"
     ],
     "language": "1025",
-    "artifactName": "LegalAI-Pro-Main-Setup-${version}.exe",
+    "artifactName": "LegalAI-Pro-Setup-${version}.exe",
     "deleteAppDataOnUninstall": false,
     "differentialPackage": false,
     "include": "build/installer-main.nsh"

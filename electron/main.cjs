@@ -665,7 +665,7 @@ function buildTray() {
     let image = nativeImage.createFromPath(APP_ICON_PATH);
     if (image.isEmpty()) image = nativeImage.createEmpty();
     tray = new Tray(image);
-    tray.setToolTip('المحامي الرقمي — LegalAI Pro');
+    tray.setToolTip(IS_ASSISTANT ? 'Legal AI Pro Assistant' : 'Legal AI Pro');
     const menu = Menu.buildFromTemplate([
       { label: 'فتح البرنامج', click: () => showMainWindow() },
       { label: 'تنبيهات الجلسات شغالة في الخلفية', enabled: false },
@@ -709,7 +709,7 @@ function showNativeNotification(payload = {}) {
   try {
     if (!Notification.isSupported()) return false;
     const notification = new Notification({
-      title: String(payload.title || 'المحامي الرقمي'),
+      title: String(payload.title || (IS_ASSISTANT ? 'Legal AI Pro Assistant' : 'Legal AI Pro')),
       body: String(payload.body || ''),
       icon: APP_ICON_PATH,
       silent: false,
@@ -740,7 +740,7 @@ async function createWindow() {
     height: 860,
     minWidth: 1024,
     minHeight: 700,
-    title: 'المحامي الرقمي • LegalAI Pro - نظام إدارة مكاتب المحاماة',
+    title: IS_ASSISTANT ? 'Legal AI Pro Assistant' : 'Legal AI Pro',
     backgroundColor: '#f8fafc',
     webPreferences: {
       // قسم جلسة مستقل لكل منتج: كوكيز و localStorage منفصلين فعلياً.
@@ -1328,7 +1328,7 @@ ipcMain.handle('open-gov-window', async (event, url) => {
       height: 850,
       minWidth: 1000,
       minHeight: 650,
-      title: 'متصفح المنصات الحكومية والقضائية • المحامي الرقمي',
+      title: `متصفح المنصات الحكومية والقضائية • ${IS_ASSISTANT ? 'Legal AI Pro Assistant' : 'Legal AI Pro'}`,
       backgroundColor: '#f8fafc',
       autoHideMenuBar: false,
       webPreferences: {

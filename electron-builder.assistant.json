@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   "appId": "com.legalai.lawyerpro.assistant",
-  "productName": "المحامي الرقمي - نسخة المساعد",
+  "productName": "Legal AI Pro Assistant",
   "copyright": "Copyright © 2026 Counselor Mohamed Attia",
   "directories": {
     "output": "release/assistant",
@@ -34,8 +34,8 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "المحامي الرقمي (مساعد)",
-    "uninstallDisplayName": "المحامي الرقمي - نسخة المساعد",
+    "shortcutName": "Legal AI Pro Assistant",
+    "uninstallDisplayName": "Legal AI Pro Assistant",
     "runAfterFinish": true,
     "installerIcon": "build/installer-icon-assistant.ico",
     "uninstallerIcon": "build/installer-icon-assistant.ico",
