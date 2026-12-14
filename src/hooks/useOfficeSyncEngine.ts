@@ -21,7 +21,7 @@ import {
   approvePendingSubmission,
   rejectPendingSubmission,
 } from '../lib/meshLinkClient';
-import { hubHeaders, readHubIdentity } from '../auth/hubClient';
+import { clearHubIdentityToken, hubHeaders, readHubIdentity } from '../auth/hubClient';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
   recordRemoteTombstones,
@@ -1154,6 +1154,17 @@ export function useOfficeSyncEngine({
       } catch (err: any) {
         console.warn('Sync notice:', err);
         setSyncStatus('error');
+        const rawMessage = String((err as any)?.message || err || '');
+        // المكتب رفض الجهاز: التوكن قديم/ملغي. بنمسحه فورًا عشان الواجهة ترجّع
+        // المستخدم لشاشة الربط بدل ما تفضل تحاول في حلقة.
+        if (/DEVICE_NOT_PAIRED|DEVICE_REVOKED|\b401\b/.test(rawMessage)) {
+          clearHubIdentityToken();
+          setSyncStatus('offline');
+          rememberSyncError('الجهاز مش مربوط بالمكتب. امسح رمز الربط من شاشة المكتب (الإعدادات ← الربط والمزامنة) ثم أعد المحاولة.');
+          isSyncInFlightRef.current = false;
+          setIsPullingNow(false);
+          return;
+        }
         const friendly = describeSyncFailure(err);
         syncFailureStreakRef.current += 1;
         if (syncFailureStreakRef.current >= 3) {

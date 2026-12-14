@@ -53,6 +53,19 @@ export function ensureDeviceId(): string {
   return id;
 }
 
+/** يمسح توكن الربط من الجهاز: بيستخدم لما المكتب يرفض الجهاز (DEVICE_NOT_PAIRED). */
+export function clearHubIdentityToken(): void {
+  const storage = safeStorage();
+  if (!storage) return;
+  for (const key of DEVICE_TOKEN_KEYS) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export function readHubIdentity(): HubIdentity | null {
   const storage = safeStorage();
   if (!storage) return null;
