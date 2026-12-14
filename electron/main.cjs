@@ -29,6 +29,36 @@ function readEdition() {
 const APP_EDITION = readEdition();
 const IS_ASSISTANT = APP_EDITION === 'assistant';
 process.env.LEGALAI_EDITION = APP_EDITION;
+
+// مجلد بيانات مستقل لكل نسخة — لازم يتظبط قبل طلب قفل النسخة الواحدة،
+// لأن القفل مربوط بمجلد البيانات: بكده المكتب والمساعد ليهم قفلين منفصلين.
+try {
+  const dataRoot = path.join(app.getPath('appData'), IS_ASSISTANT ? 'LegalAIPro-Assistant' : 'LegalAIPro-Main');
+  fs.mkdirSync(dataRoot, { recursive: true });
+  app.setPath('userData', dataRoot);
+} catch (error) {
+  console.warn('[edition] userData isolation failed:', error?.message || error);
+}
+
+// ============================================================================
+// نسخة واحدة لكل منتج: الضغط على الأيقونة تاني بيفوّس النافذة الموجودة
+// بدل ما يفتح نسخة جديدة (وبدل ما يشغّل سيرفر مكتب تاني على نفس المنفذ).
+// القفل مربوط بمجلد بيانات النسخة، والنسختين ليهم مجلدين مختلفين،
+// فقفل المكتب الرئيسي ما بيمنعش المساعد والعكس.
+// ============================================================================
+const singleInstanceLock = app.requestSingleInstanceLock();
+if (!singleInstanceLock) {
+  // نسخة تانية شغالة بالفعل: اقفل دي فوراً قبل أي تهيئة (سيرفر/نافذة/شريط مهام).
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    showMainWindow();
+    try {
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isMinimized()) mainWindow.restore();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.focus();
+    } catch {}
+  });
+}
 try {
   const dataRoot = path.join(app.getPath('appData'), IS_ASSISTANT ? 'LegalAIPro-Assistant' : 'LegalAIPro-Main');
   fs.mkdirSync(dataRoot, { recursive: true });
