@@ -1,0 +1,833 @@
+import type { Express, Request, Response } from 'express';
+import { generateText as generateLocalAiText, resolveAiConfig } from '../src/server/aiService';
+
+/**
+ * Local-model adapter.
+ *
+ * The drafting routes were written against the Gemini SDK shape
+ * (`ai.models.generateContent({ model, contents, config })`). This adapter keeps
+ * that shape but sends the prompt to the office hub's local model (Ollama by
+ * default). Structured-output hints are ignored: the prompt already asks for
+ * JSON, and the routes parse the text.
+ */
+const Type: any = { OBJECT: 'object', STRING: 'string', ARRAY: 'array', NUMBER: 'number', INTEGER: 'integer', BOOLEAN: 'boolean' };
+const ThinkingLevel: any = { HIGH: 'high', LOW: 'low', MEDIUM: 'medium' };
+
+type LocalModelClient = {
+  models: { generateContent: (args: any) => Promise<{ text: string }> };
+};
+
+type RateBucket = { startedAt: number; count: number };
+
+const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+
+const VALID_TABS = new Set([
+  'dashboard',
+  'clients',
+  'calendar-sessions',
+  'cases',
+  'case-document-scanner',
+  'review-cases',
+  'finance',
+  'notes',
+  'execution-notices',
+  'borrowing',
+  'ai-assistant',
+  'gov-browser',
+  'encyclopedia',
+  'mesh-sync',
+  'settings',
+]);
+
+function createGeminiClient(): LocalModelClient | null {
+  // Always available: the model lives on the office hub, not behind an API key.
+  return {
+    models: {
+      async generateContent(args: any) {
+        const contents = Array.isArray(args?.contents) ? args.contents : [args?.contents];
+        const prompt = contents
+          .map((part: any) => (typeof part === 'string' ? part : String(part?.text || '')))
+          .filter(Boolean)
+          .join('\n\n');
+        const system =
+          typeof args?.config?.systemInstruction === 'string' ? args.config.systemInstruction : undefined;
+        const result = await generateLocalAiText({ system, prompt }, resolveAiConfig());
+        return { text: result.text };
+      },
+    },
+  };
+}
+
+function resolveModel(): string {
+  const configured = (process.env.GEMINI_MODEL || '').trim();
+  return configured || 'gemini-4-hydrogen';
+}
+
+function clampText(value: unknown, maxLength = 12000): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, maxLength);
+}
+
+function parseJsonOutput<T>(rawText: string | undefined, fallback: T): T {
+  const raw = (rawText || '').trim();
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    const cleaned = raw
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+    try {
+      return JSON.parse(cleaned) as T;
+    } catch {
+      return fallback;
+    }
+  }
+}
+
+async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
+  let lastError: any;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      lastError = error;
+      const msg = String(error?.message || '');
+      const status = Number(error?.status || error?.code || 0);
+      const isTransient =
+        status === 429 ||
+        status === 503 ||
+        /429|503|RESOURCE_EXHAUSTED|UNAVAILABLE|ECONNRESET|ETIMEDOUT/i.test(msg);
+      if (!isTransient || attempt === maxRetries) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 750 * Math.pow(2, attempt)));
+    }
+  }
+  throw lastError;
+}
+
+function mapGeminiError(error: any): { status: number; message: string } {
+  const rawMessage = String(error?.message || '');
+  const status = Number(error?.status || error?.code || 0);
+
+  if (
+    status === 403 ||
+    /PERMISSION_DENIED|API_KEY_INVALID|API key not valid/i.test(rawMessage)
+  ) {
+    return {
+      status: 403,
+      message:
+        'تعذر الوصول إلى النموذج المحلي على جهاز المكتب.',
+    };
+  }
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(rawMessage)) {
+    return {
+      status: 429,
+      message:
+        'تم بلوغ حد الاستخدام المؤقت لخدمة الذكاء القضائي. يمكنك الانتظار لحظات أو ترقية المفتاح من Settings > Secrets.',
+    };
+  }
+  if (status === 404 || /NOT_FOUND|is not found for API version/i.test(rawMessage)) {
+    return {
+      status: 404,
+      message:
+        'النموذج المطلوب غير متاح حالياً. تأكد من استخدام نموذج مدعوم مثل gemini-4-hydrogen في إعدادات الخادم.',
+    };
+  }
+  return {
+    status: 500,
+    message: `تعذرت معالجة الطلب القضائي الذكي: ${rawMessage || 'خطأ غير متوقع'}`,
+  };
+}
+
+function serializeCaseContext(ctx: any): string {
+  if (!ctx || typeof ctx !== 'object') return 'لا توجد قضية محددة مرتبطة حالياً.';
+  const lines: string[] = [];
+  if (ctx.caseNo) lines.push(`رقم القضية: ${clampText(ctx.caseNo, 160)}`);
+  if (ctx.appealNo) lines.push(`رقم الاستئناف: ${clampText(ctx.appealNo, 160)}`);
+  if (ctx.court) lines.push(`المحكمة المختصة: ${clampText(ctx.court, 200)}`);
+  if (ctx.chamber) lines.push(`الدائرة: ${clampText(ctx.chamber, 120)}`);
+  if (ctx.subject) lines.push(`موضوع الدعوى: ${clampText(ctx.subject, 500)}`);
+  if (ctx.status) lines.push(`الحالة الحالية: ${clampText(ctx.status, 160)}`);
+  if (ctx.client) {
+    lines.push(
+      `الموكل: ${clampText(ctx.client, 200)}${ctx.clientRole ? ` (${clampText(ctx.clientRole, 80)})` : ''}`
+    );
+  }
+  if (ctx.clientAddress) lines.push(`عنوان الموكل: ${clampText(ctx.clientAddress, 250)}`);
+  if (ctx.opponent) {
+    lines.push(
+      `الخصم: ${clampText(ctx.opponent, 200)}${ctx.opponentRole ? ` (${clampText(ctx.opponentRole, 80)})` : ''}`
+    );
+  }
+  if (ctx.finalRuling) lines.push(`الحكم / المنطوق: ${clampText(ctx.finalRuling, 1000)}`);
+  if (ctx.caseNotes) lines.push(`ملاحظات ملف القضية: ${clampText(ctx.caseNotes, 1500)}`);
+
+  if (Array.isArray(ctx.sessions) && ctx.sessions.length > 0) {
+    lines.push('\nسجل الجلسات والقرارات المرتبطة:');
+    ctx.sessions.slice(0, 12).forEach((s: any, i: number) => {
+      lines.push(
+        `${i + 1}. تاريخ ${clampText(s?.date, 30)} — المحكمة: ${clampText(s?.court, 120)} — المطلوب: ${clampText(s?.action, 250)} — القرار: ${clampText(s?.decision, 250) || 'غير مسجل'}`
+      );
+    });
+  }
+
+  if (Array.isArray(ctx.executions) && ctx.executions.length > 0) {
+    lines.push('\nجدول الإعلانات والتنفيذ المرتبط:');
+    ctx.executions.slice(0, 10).forEach((ex: any, i: number) => {
+      lines.push(
+        `${i + 1}. [${clampText(ex?.type, 80)}] بتاريخ ${clampText(ex?.date, 30)} — ${clampText(ex?.caseType, 180)} — الإجراء: ${clampText(ex?.action, 250)}`
+      );
+    });
+  }
+
+  if (Array.isArray(ctx.notes) && ctx.notes.length > 0) {
+    lines.push('\nالمذكرات والملاحظات القانونية المسجلة:');
+    ctx.notes.slice(0, 8).forEach((n: any, i: number) => {
+      lines.push(
+        `${i + 1}. (${clampText(n?.category, 60) || 'ملاحظة'}) ${clampText(n?.title, 180)}: ${clampText(n?.content, 800)}`
+      );
+    });
+  }
+
+  if (Array.isArray(ctx.documents) && ctx.documents.length > 0) {
+    lines.push('\nالمستندات والملفات الممسوحة المحفوظة للقضية:');
+    ctx.documents.slice(0, 10).forEach((d: any, i: number) => {
+      const extracted = clampText(d?.extractedText, 3500);
+      lines.push(
+        `${i + 1}. [${clampText(d?.category, 60) || 'مستند'}] ${clampText(d?.title, 180)}${
+          extracted ? `\n   النص المستخرج:\n   ${extracted}` : ' (ملف ممسوح بدون نص مستخرج مسبقاً)'
+        }`
+      );
+    });
+  }
+
+  return lines.join('\n');
+}
+
+export function registerJudicialAiRoutes(app: Express): void {
+  const rateBuckets = new Map<string, RateBucket>();
+
+  const checkRateLimit = (req: Request, res: Response): boolean => {
+    const key = req.ip || req.socket.remoteAddress || 'office';
+    const now = Date.now();
+    const bucket = rateBuckets.get(key);
+    if (bucket && now - bucket.startedAt < 60_000) {
+      if (bucket.count >= 20) {
+        res.status(429).json({
+          error: 'تم بلوغ الحد المؤقت للطلبات القضائية الذكية في الدقيقة. يرجى المحاولة بعد لحظات.',
+        });
+        return false;
+      }
+      rateBuckets.set(key, { ...bucket, count: bucket.count + 1 });
+    } else {
+      rateBuckets.set(key, { startedAt: now, count: 1 });
+    }
+    return true;
+  };
+
+  // 1) صياغة العرائض والمذكرات والدفوع وتنقيحها لاستوديو A4
+  app.post('/api/ai/judicial-draft', async (req: Request, res: Response) => {
+    if (!checkRateLimit(req, res)) return;
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'خدمة الذكاء القضائي غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
+      });
+    }
+
+    try {
+      const mode = clampText(req.body?.mode, 40) || 'full_draft';
+      const category = clampText(req.body?.category, 40) || 'civil';
+      const lawsuitType = clampText(req.body?.lawsuitType, 300);
+      const court = clampText(req.body?.court, 240);
+      const caseTypeLabel = clampText(req.body?.caseTypeLabel, 120);
+      const plaintiff = clampText(req.body?.plaintiff, 240);
+      const plaintiffRole = clampText(req.body?.plaintiffRole, 100);
+      const plaintiffGender = req.body?.plaintiffGender === 'female' ? 'female' : 'male';
+      const defendant = clampText(req.body?.defendant, 240);
+      const defendantRole = clampText(req.body?.defendantRole, 100);
+      const facts = clampText(req.body?.facts, 9000);
+      const legalArticles = clampText(req.body?.legalArticles, 3000);
+      const customRequests = clampText(req.body?.customRequests, 3000);
+      const opponentArguments = clampText(req.body?.opponentArguments, 5000);
+      const promptInstruction = clampText(req.body?.promptInstruction, 3000);
+      const includeDocuments = Boolean(req.body?.includeDocuments ?? true);
+
+      const ctxObj = req.body?.caseContext
+        ? {
+            ...req.body.caseContext,
+            documents: includeDocuments ? req.body.caseContext?.documents : [],
+          }
+        : null;
+      const contextText = serializeCaseContext(ctxObj);
+
+      const modeInstructions: Record<string, string> = {
+        full_draft:
+          'قم بصياغة موضوع الصحيفة أو المذكرة صياغة قانونية مصرية متكاملة ومحكمة البناء، تبدأ بعرض الوقائع بتسلسل زمني منطقي، ثم الأسانيد القانونية والمواد المنطبقة، ثم الدفوع الحاكمة، ثم الطلبات الختامية الدقيقة.',
+        defenses_enrich:
+          'حافظ على جوهر الوقائع الحالية وطوّرها بإضافة أسانيد قانونية مصرية رصينة ودفوع شكلية وموضوعية قوية ومواد قانونية دقيقة تعزز مركز الموكل.',
+        refine_text:
+          'أعد تنقيح وصياغة النصوص الحالية لغةً وقانوناً بأسلوب المحاكم المصرية الرصين الخالي من الركاكة أو التكرار، مع تدقيق الصياغة الإجرائية ومطابقتها لصفة الخصوم.',
+        rebuttal:
+          'ركّز في الصياغة على الرد المفحِم والقانوني على دفوع وطلبات الخصم المذكورة مع تفنيدها مادةً بمادة واستخلاص النتائج القانونية اللازمة.',
+      };
+
+      const systemInstruction = [
+        'أنت مستشار قانوني ومحامٍ مصري بالنقض متخصص في صياغة صحف الدعاوى، إعلانات المحضرين، مذكرات الدفاع، والطعون أمام المحاكم المصرية بكافة درجاتها.',
+        'التزم باللغة العربية الفصحى القضائية المصرية الرصينة، واحترم جنس وصفة الطالب (مذكر/مؤنث)، ولا تخترع أرقام قضايا أو تواريخ غير موجودة في المدخلات (اترك فراغات نقطية أو عبارات عامة لما لم يرد).',
+        'أعد النتيجة بصيغة JSON مطابقة تماماً للمخطط المطلوب. لا تضع ترويسة المكتب أو ديباجة المحضر في subjectBody لأن قالب A4 يبنيها تلقائياً؛ اجعل subjectBody يحتوي فقط على متن (((الموضوع))) والأسانيد والدفوع، وrequestsBody يحتوي على الطلبات الختامية كل طلب في سطر مستقل.',
+      ].join('\n');
+
+      const prompt = [
+        `المهمة المطلوبة (${mode}): ${modeInstructions[mode] || modeInstructions.full_draft}`,
+        `القسم القضائي: ${category} | النوع: ${caseTypeLabel || 'غير محدد'} | المسمى: ${lawsuitType || 'غير محدد'}`,
+        `المحكمة: ${court || 'غير محددة'}`,
+        `الطالب/المدعي: ${plaintiff || 'الطالب'} (${plaintiffRole || 'مدعٍ'}) — الصيغة النحوية: ${plaintiffGender === 'female' ? 'مؤنث (الطالبة / المدعية)' : 'مذكر (الطالب / المدعي)'}`,
+        `المعلن إليه/الخصم: ${defendant || 'الخصم'} (${defendantRole || 'مدعى عليه'})`,
+        facts ? `\nالوقائع الحالية المدخلة:\n${facts}` : '',
+        legalArticles ? `\nالمواد القانونية الحالية:\n${legalArticles}` : '',
+        customRequests ? `\nالطلبات الحالية:\n${customRequests}` : '',
+        opponentArguments ? `\nادعاءات ودفوع الخصم المطلوب الرد عليها:\n${opponentArguments}` : '',
+        promptInstruction ? `\nتوجيهات إضافية من المحامي:\n${promptInstruction}` : '',
+        `\nسياق القضية المسحوب تلقائياً من سجلات المكتب:\n${contextText}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const response = await withRetry(() =>
+        ai.models.generateContent({
+          model: resolveModel(),
+          contents: prompt,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                suggestedTitle: {
+                  type: Type.STRING,
+                  description: 'المسمى الرسمي الدقيق للصحيفة أو المذكرة أو الإعلان',
+                },
+                marginTitle: {
+                  type: Type.STRING,
+                  description: 'عنوان مختصر مناسب للهامش الجانبي للورقة',
+                },
+                subjectBody: {
+                  type: Type.STRING,
+                  description: 'المتن القانوني الكامل لقسم الموضوع والوقائع والأسانيد والدفوع',
+                },
+                requestsBody: {
+                  type: Type.STRING,
+                  description: 'الطلبات الختامية مرتبة بحيث يكون كل طلب في سطر منفصل',
+                },
+                legalArticles: {
+                  type: Type.STRING,
+                  description: 'ملخص المواد القانونية والتشريعات المصرية المستند إليها',
+                },
+                defenses: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      type: { type: Type.STRING },
+                      legalBasis: { type: Type.STRING },
+                      explanation: { type: Type.STRING },
+                    },
+                  },
+                },
+                refinementNotes: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: 'ملاحظات إجرائية ومواضع ينصح المحامي بمراجعتها أو استيفائها',
+                },
+              },
+            },
+          },
+        })
+      );
+
+      const parsed = parseJsonOutput(response.text, {
+        suggestedTitle: lawsuitType || 'صحيفة دعوى قضائية',
+        marginTitle: lawsuitType || 'صحيفة دعوى',
+        subjectBody: facts,
+        requestsBody: customRequests,
+        legalArticles,
+        defenses: [],
+        refinementNotes: [],
+      });
+
+      res.json({
+        success: true,
+        result: {
+          suggestedTitle: String(parsed.suggestedTitle || lawsuitType || 'صحيفة دعوى قضائية'),
+          marginTitle: String(parsed.marginTitle || parsed.suggestedTitle || lawsuitType || 'صحيفة دعوى'),
+          subjectBody: String(parsed.subjectBody || facts || ''),
+          requestsBody: String(parsed.requestsBody || customRequests || ''),
+          legalArticles: String(parsed.legalArticles || legalArticles || ''),
+          defenses: Array.isArray(parsed.defenses) ? parsed.defenses : [],
+          refinementNotes: Array.isArray(parsed.refinementNotes) ? parsed.refinementNotes : [],
+        },
+      });
+    } catch (error: any) {
+      console.error('Judicial AI draft error:', error);
+      const mapped = mapGeminiError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // 2) تحليل ملف القضية والمستندات المحلية الممسوحة واستخراج الدفوع والثغرات
+  app.post('/api/ai/analyze-case-dossier', async (req: Request, res: Response) => {
+    if (!checkRateLimit(req, res)) return;
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'خدمة التحليل الذكي غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
+      });
+    }
+
+    try {
+      const focusQuestion = clampText(req.body?.focusQuestion, 2000);
+      const contextText = serializeCaseContext(req.body?.caseContext);
+      const rawAttachments = Array.isArray(req.body?.attachments) ? req.body.attachments.slice(0, 4) : [];
+
+      const parts: Array<any> = [];
+      let totalBase64Bytes = 0;
+
+      for (const att of rawAttachments) {
+        const mimeType = typeof att?.mimeType === 'string' ? att.mimeType.trim().toLowerCase() : '';
+        if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(mimeType)) continue;
+        const rawBase64 = typeof att?.base64Data === 'string' ? att.base64Data : '';
+        const cleanBase64 = rawBase64.replace(/^data:[^;]+;base64,/, '').trim();
+        if (!cleanBase64) continue;
+        if (cleanBase64.length > 14_000_000) {
+          return res.status(413).json({
+            error: `الملف "${clampText(att?.title, 100) || 'المرفق'}" يتجاوز الحد المسموح للفحص المباشر.`,
+          });
+        }
+        totalBase64Bytes += cleanBase64.length;
+        if (totalBase64Bytes > 24_000_000) {
+          return res.status(413).json({
+            error: 'إجمالي حجم المستندات المرفقة في جلسة الفحص الواحدة كبير جداً. يرجى اختيار ملفات أقل.',
+          });
+        }
+        parts.push({
+          text: `مستند مرفق للفحص بعنوان: ${clampText(att?.title, 200) || 'مستند قضائي'}`,
+        });
+        parts.push({
+          inlineData: {
+            mimeType: mimeType === 'image/jpg' ? 'image/jpeg' : mimeType,
+            data: cleanBase64,
+          },
+        });
+      }
+
+      const systemInstruction = [
+        'أنت خبير فحص ملفات القضايا والمنازعات في مكتب محاماة مصري.',
+        'مهمتك قراءة ملف القضية وسجل الجلسات والإعلانات والمستندات المرفقة (PDF أو صور أو نصوص مستخرجة) بدقة متناهية، لاستخلاص التكييف القانوني السليم، كشف الثغرات الشكلية والموضوعية، اقتراح الدفوع القانونية المدعومة بمواد القانون المصري، تحديد المستندات الناقصة، واقتراح الإجراءات العاجلة ومواعيدها.',
+        'أعد الإجابة بصيغة JSON مطابقة للمخطط المحدد فقط.',
+      ].join('\n');
+
+      parts.push({
+        text: [
+          `تاريخ اليوم المرجعي: ${new Date().toISOString().split('T')[0]}`,
+          focusQuestion ? `سؤال أو محور تركيز المحامي:\n${focusQuestion}` : '',
+          `\nبيانات ملف القضية وسجلاتها المحلية:\n${contextText}`,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      });
+
+      const response = await withRetry(() =>
+        ai.models.generateContent({
+          model: resolveModel(),
+          contents: parts,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                executiveSummary: { type: Type.STRING },
+                legalQualification: { type: Type.STRING },
+                strengthPoints: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                gapsAndRisks: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      severity: { type: Type.STRING },
+                      title: { type: Type.STRING },
+                      detail: { type: Type.STRING },
+                      remedy: { type: Type.STRING },
+                    },
+                  },
+                },
+                recommendedDefenses: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      type: { type: Type.STRING },
+                      legalBasis: { type: Type.STRING },
+                      argumentText: { type: Type.STRING },
+                    },
+                  },
+                },
+                missingDocuments: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                urgentActions: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      suggestedType: { type: Type.STRING },
+                      suggestedDate: { type: Type.STRING },
+                      detail: { type: Type.STRING },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        })
+      );
+
+      const parsed = parseJsonOutput(response.text, {
+        executiveSummary: '',
+        legalQualification: '',
+        strengthPoints: [],
+        gapsAndRisks: [],
+        recommendedDefenses: [],
+        missingDocuments: [],
+        urgentActions: [],
+      });
+
+      res.json({
+        success: true,
+        report: {
+          executiveSummary: String(parsed.executiveSummary || ''),
+          legalQualification: String(parsed.legalQualification || ''),
+          strengthPoints: Array.isArray(parsed.strengthPoints) ? parsed.strengthPoints : [],
+          gapsAndRisks: Array.isArray(parsed.gapsAndRisks) ? parsed.gapsAndRisks : [],
+          recommendedDefenses: Array.isArray(parsed.recommendedDefenses) ? parsed.recommendedDefenses : [],
+          missingDocuments: Array.isArray(parsed.missingDocuments) ? parsed.missingDocuments : [],
+          urgentActions: Array.isArray(parsed.urgentActions) ? parsed.urgentActions : [],
+        },
+      });
+    } catch (error: any) {
+      console.error('Case dossier analysis error:', error);
+      const mapped = mapGeminiError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // 3) مستشار مواعيد الطعن والسوابق القضائية والإجراءات المصرية
+  app.post('/api/ai/deadlines-research', async (req: Request, res: Response) => {
+    if (!checkRateLimit(req, res)) return;
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'خدمة الاستعلام القانوني غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
+      });
+    }
+
+    try {
+      const queryType = clampText(req.body?.queryType, 40) || 'mixed';
+      const actionOrJudgmentType = clampText(req.body?.actionOrJudgmentType, 250);
+      const eventDate = clampText(req.body?.eventDate, 40);
+      const courtDegree = clampText(req.body?.courtDegree, 150);
+      const queryText = clampText(req.body?.queryText, 4000);
+      const contextText = req.body?.caseContext ? serializeCaseContext(req.body.caseContext) : '';
+      const todayIso = new Date().toISOString().split('T')[0];
+
+      if (!actionOrJudgmentType && !queryText) {
+        return res.status(400).json({ error: 'يرجى تحديد نوع الإجراء أو كتابة السؤال القانوني أولاً.' });
+      }
+
+      const systemInstruction = [
+        'أنت باحث قانوني مصري متخصص في قانون المرافعات المدنية والتجارية، قانون الإجراءات الجنائية، قانون مجلس الدولة، وأحكام محكمة النقض والمحكمة الإدارية العليا المصرية.',
+        `تاريخ اليوم المرجعي هو: ${todayIso}. عند وجود تاريخ واقعة أو حكم أو إعلان (${eventDate || 'غير محدد'})، احسب الميعاد الإجرائي بدقة طبقاً للقانون المصري مع توضيح قاعدة احتساب اليوم الأول وامتداد الميعاد إذا صادف عطلة رسمية أو أضيفت إليه مواعيد مسافة، وحدد حالة الميعاد مقارنة بتاريخ اليوم.`,
+        'لا تختلق أرقام طعون نقض غير مؤكدة؛ اذكر المبدأ المستقر وصيغة الاستشهاد الدقيقة بأمانة علمية.',
+      ].join('\n');
+
+      const prompt = [
+        `نوع الاستعلام: ${queryType}`,
+        actionOrJudgmentType ? `الحكم / الإجراء المختار: ${actionOrJudgmentType}` : '',
+        eventDate ? `تاريخ الصدور / الإعلان / الشطب: ${eventDate}` : '',
+        courtDegree ? `جهة التقاضي / الدرجة: ${courtDegree}` : '',
+        queryText ? `تفاصيل الاستفسار:\n${queryText}` : '',
+        contextText ? `\nسياق القضية المرتبطة:\n${contextText}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const response = await withRetry(() =>
+        ai.models.generateContent({
+          model: resolveModel(),
+          contents: prompt,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                deadlineCalculation: {
+                  type: Type.OBJECT,
+                  properties: {
+                    hasDeadline: { type: Type.BOOLEAN },
+                    legalDays: { type: Type.INTEGER },
+                    calculatedLastDate: { type: Type.STRING },
+                    statusLabel: { type: Type.STRING },
+                    governingRule: { type: Type.STRING },
+                    distanceAndHolidayNote: { type: Type.STRING },
+                  },
+                },
+                principles: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      courtName: { type: Type.STRING },
+                      principleTitle: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                      citationNote: { type: Type.STRING },
+                    },
+                  },
+                },
+                practicalSteps: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                recommendedReminder: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    suggestedDate: { type: Type.STRING },
+                    actionText: { type: Type.STRING },
+                  },
+                },
+              },
+            },
+          },
+        })
+      );
+
+      const parsed = parseJsonOutput(response.text, {
+        title: actionOrJudgmentType || 'نتيجة الاستعلام القضائي',
+        deadlineCalculation: {
+          hasDeadline: false,
+          legalDays: 0,
+          calculatedLastDate: '',
+          statusLabel: 'استرشادي',
+          governingRule: '',
+          distanceAndHolidayNote: '',
+        },
+        principles: [],
+        practicalSteps: [],
+        recommendedReminder: {
+          title: '',
+          suggestedDate: eventDate || todayIso,
+          actionText: '',
+        },
+      });
+
+      res.json({ success: true, result: parsed });
+    } catch (error: any) {
+      console.error('Deadlines & research AI error:', error);
+      const mapped = mapGeminiError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  // 4) المساعد القانوني والإداري العائم الذكي
+  app.post('/api/ai/assistant-chat', async (req: Request, res: Response) => {
+    if (!checkRateLimit(req, res)) return;
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'المساعد الذكي يحتاج تشغيل النموذج المحلي على جهاز المكتب.',
+      });
+    }
+
+    try {
+      const history = Array.isArray(req.body?.messages) ? req.body.messages.slice(-12) : [];
+      const userMessage = clampText(req.body?.message, 4000);
+      if (!userMessage) {
+        return res.status(400).json({ error: 'يرجى كتابة رسالتك أولاً.' });
+      }
+
+      const officeSummary = req.body?.officeSummary || {};
+      const activeCaseContext = req.body?.activeCaseContext
+        ? serializeCaseContext(req.body.activeCaseContext)
+        : '';
+
+      const todayIso = new Date().toISOString().split('T')[0];
+      const summaryLines = [
+        `تاريخ اليوم: ${todayIso}`,
+        `اسم المكتب: ${clampText(officeSummary.officeName, 140) || 'المكتب القانوني'}`,
+        `القسم المفتوح حالياً: ${clampText(officeSummary.activeTab, 60) || 'dashboard'}`,
+        `إجمالي الموكلين: ${Number(officeSummary.clientsCount || 0)} | إجمالي القضايا: ${Number(officeSummary.casesCount || 0)} | المستندات المحلية: ${Number(officeSummary.documentsCount || 0)}`,
+        `الرصيد المالي الصافي: ${Number(officeSummary.netBalance || 0)} ج.م`,
+      ];
+
+      if (Array.isArray(officeSummary.todaySessions) && officeSummary.todaySessions.length > 0) {
+        summaryLines.push(
+          `جلسات اليوم (${officeSummary.todaySessions.length}):\n` +
+            officeSummary.todaySessions
+              .slice(0, 8)
+              .map((s: any) => `- ${clampText(s.no, 80)} | ${clampText(s.client, 100)} | ${clampText(s.court, 100)} (${clampText(s.action, 140)})`)
+              .join('\n')
+        );
+      }
+
+      if (Array.isArray(officeSummary.upcomingSessions) && officeSummary.upcomingSessions.length > 0) {
+        summaryLines.push(
+          `أقرب الجلسات القادمة:\n` +
+            officeSummary.upcomingSessions
+              .slice(0, 8)
+              .map((s: any) => `- ${clampText(s.date, 25)}: ${clampText(s.no, 80)} — ${clampText(s.client, 100)} (${clampText(s.action, 140)})`)
+              .join('\n')
+        );
+      }
+
+      if (Array.isArray(officeSummary.recentCases) && officeSummary.recentCases.length > 0) {
+        summaryLines.push(
+          `نماذج من القضايا النشطة:\n` +
+            officeSummary.recentCases
+              .slice(0, 12)
+              .map((c: any) => `- ${clampText(c.no, 80)} | ${clampText(c.client, 100)} ضد ${clampText(c.opp, 100)} | ${clampText(c.sub, 140)} (${clampText(c.court, 100)})`)
+              .join('\n')
+        );
+      }
+
+      const conversationHistoryText = history
+        .map((m: any) => `${m?.from === 'user' ? 'المحامي' : 'المساعد'}: ${clampText(m?.text, 1500)}`)
+        .join('\n');
+
+      const systemInstruction = [
+        'أنت «المستشار القضائي الذكي» داخل نظام إدارة مكتب محاماة مصري.',
+        'أجب بإيجاز عملي دقيق، واجمع بين معرفة بيانات المكتب المقدمة لك وبين الخبرة بالقانون المصري وإجراءات المحاكم والمواعيد والصياغة.',
+        'إذا طلب المحامي صياغة عريضة أو مذكرة أو رد، قدّم الخلاصة في reply واملأ draftIntent لتسهيل فتحها مباشرة في استوديو الصياغة A4.',
+        'إذا قدّمت ملخصاً أو نقطة مهمة يمكن حفظها، املأ noteDraft بعنوان ومحتوى مناسبين. وإذا كان السؤال متعلقاً بقسم محدد في التطبيق ضع معرفه الصحيح في suggestedTab.',
+      ].join('\n');
+
+      const prompt = [
+        `ملخص بيانات المكتب اللحظية:\n${summaryLines.join('\n')}`,
+        activeCaseContext ? `\nالقضية المختارة حالياً:\n${activeCaseContext}` : '',
+        conversationHistoryText ? `\nسجل المحادثة السابق:\n${conversationHistoryText}` : '',
+        `\nطلب المحامي الحالي:\n${userMessage}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const response = await withRetry(() =>
+        ai.models.generateContent({
+          model: resolveModel(),
+          contents: prompt,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                reply: { type: Type.STRING },
+                suggestedTab: {
+                  type: Type.STRING,
+                  description: 'معرف التبويب المقترح في التطبيق أو نص فارغ',
+                },
+                draftIntent: {
+                  type: Type.OBJECT,
+                  properties: {
+                    hasDraft: { type: Type.BOOLEAN },
+                    category: { type: Type.STRING },
+                    title: { type: Type.STRING },
+                    facts: { type: Type.STRING },
+                    requests: { type: Type.STRING },
+                  },
+                },
+                noteDraft: {
+                  type: Type.OBJECT,
+                  properties: {
+                    hasNote: { type: Type.BOOLEAN },
+                    title: { type: Type.STRING },
+                    content: { type: Type.STRING },
+                  },
+                },
+                followUpPrompts: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+              },
+            },
+          },
+        })
+      );
+
+      const parsed = parseJsonOutput(response.text, {
+        reply: 'لم أتمكن من صياغة الرد بشكل واضح، يرجى إعادة المحاولة.',
+        suggestedTab: '',
+        draftIntent: { hasDraft: false, category: 'civil', title: '', facts: '', requests: '' },
+        noteDraft: { hasNote: false, title: '', content: '' },
+        followUpPrompts: [],
+      });
+
+      const suggestedTab = VALID_TABS.has(String(parsed.suggestedTab || ''))
+        ? String(parsed.suggestedTab)
+        : '';
+
+      res.json({
+        success: true,
+        result: {
+          reply: String(parsed.reply || ''),
+          suggestedTab,
+          draftIntent: parsed.draftIntent?.hasDraft
+            ? {
+                hasDraft: true,
+                category: clampText(parsed.draftIntent.category, 30) || 'civil',
+                title: clampText(parsed.draftIntent.title, 200),
+                facts: clampText(parsed.draftIntent.facts, 6000),
+                requests: clampText(parsed.draftIntent.requests, 3000),
+              }
+            : { hasDraft: false, category: 'civil', title: '', facts: '', requests: '' },
+          noteDraft: parsed.noteDraft?.hasNote
+            ? {
+                hasNote: true,
+                title: clampText(parsed.noteDraft.title, 180),
+                content: clampText(parsed.noteDraft.content, 5000),
+              }
+            : { hasNote: false, title: '', content: '' },
+          followUpPrompts: Array.isArray(parsed.followUpPrompts)
+            ? parsed.followUpPrompts.slice(0, 3).map((s: any) => clampText(s, 80)).filter(Boolean)
+            : [],
+        },
+      });
+    } catch (error: any) {
+      console.error('Assistant AI chat error:', error);
+      const mapped = mapGeminiError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+}

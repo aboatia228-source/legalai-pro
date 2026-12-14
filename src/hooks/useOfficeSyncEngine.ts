@@ -1,0 +1,1324 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { filterSyncPayloadForProfile, recordScopeAudit } from '../auth/syncScope';
+import { readLiveProfile } from '../auth/session';
+import {
+  Client,
+  Session,
+  CaseItem,
+  ReviewCaseItem,
+  ExecutionItem,
+  BorrowItem,
+  NoteItem,
+  AudioNoteItem,
+  DocumentItem,
+  FinanceTransaction,
+  PendingApprovalItem,
+  TabId,
+} from '../types';
+import {
+  listPendingApprovals,
+  approvePendingSubmission,
+  rejectPendingSubmission,
+} from '../lib/meshLinkClient';
+import { hubHeaders, readHubIdentity } from '../auth/hubClient';
+import { isNativeShell } from '../lib/hubEndpoint';
+import {
+  recordRemoteTombstones,
+  replaceLocalTombstones,
+  getLocalTombstones,
+  mergeWithOptimisticLocking,
+} from '../renderer/core/syncCore';
+import {
+  toEpochMs,
+  normalizeClientRecord,
+  normalizeCaseRecord,
+  normalizeSessionRecord,
+  normalizeDocumentRecord,
+  normalizeArchiveRecord,
+  normalizeExecutionRecord,
+  normalizeBorrowRecord,
+  normalizeNoteRecord,
+  normalizeAudioNoteRecord,
+  normalizeFieldExpenseRecord,
+  normalizeReviewCaseRecord,
+  sortByUpdatedDesc,
+  sortSessionsByDateDesc,
+  mergeSortedLists,
+} from '../utils/syncNormalizer';
+import type { SnapshotOverride } from './useOfficeDataStore';
+
+interface UseOfficeSyncEngineOptions {
+  clientsBasePath?: string;
+  applyRendererSettings: (value: any, options?: { forceReplace?: boolean }) => boolean;
+  desktopStorageHydratedRef: React.MutableRefObject<boolean>;
+  rendererSettingsRef: React.MutableRefObject<any>;
+  casesRef: React.MutableRefObject<CaseItem[]>;
+  clientsRef: React.MutableRefObject<Client[]>;
+  sessionsRef: React.MutableRefObject<Session[]>;
+  executionsRef: React.MutableRefObject<ExecutionItem[]>;
+  borrowingsRef: React.MutableRefObject<BorrowItem[]>;
+  notesRef: React.MutableRefObject<NoteItem[]>;
+  audioNotesRef?: React.MutableRefObject<AudioNoteItem[]>;
+  reviewCasesRef: React.MutableRefObject<ReviewCaseItem[]>;
+  financeRef: React.MutableRefObject<FinanceTransaction[]>;
+  phoneDocumentsRef?: React.MutableRefObject<DocumentItem[]>;
+  scannedCaseDocumentsRef?: React.MutableRefObject<DocumentItem[]>;
+  setCases: React.Dispatch<React.SetStateAction<CaseItem[]>>;
+  setClients: React.Dispatch<React.SetStateAction<Client[]>>;
+  setSessions: React.Dispatch<React.SetStateAction<Session[]>>;
+  setExecutions: React.Dispatch<React.SetStateAction<ExecutionItem[]>>;
+  setBorrowings: React.Dispatch<React.SetStateAction<BorrowItem[]>>;
+  setNotes: React.Dispatch<React.SetStateAction<NoteItem[]>>;
+  setAudioNotes?: React.Dispatch<React.SetStateAction<AudioNoteItem[]>>;
+  setReviewCases: React.Dispatch<React.SetStateAction<ReviewCaseItem[]>>;
+  setFinanceTransactions: React.Dispatch<React.SetStateAction<FinanceTransaction[]>>;
+  setPhoneDocuments?: React.Dispatch<React.SetStateAction<DocumentItem[]>>;
+  setScannedCaseDocuments?: React.Dispatch<React.SetStateAction<DocumentItem[]>>;
+  setActiveTab: React.Dispatch<React.SetStateAction<TabId>>;
+  onSnapshotPushRef: React.MutableRefObject<((override?: SnapshotOverride, options?: { strict?: boolean }) => Promise<void>) | null>;
+  showToast: (msg: string) => void;
+}
+
+/** كل نداء مزامنة يحمل هوية هذا الجهاز، فيعرف المكتب من هو ومن أي فرع. */
+function syncAuthHeaders(): Record<string, string> {
+  return hubHeaders(readHubIdentity());
+}
+
+/**
+ * جهاز موبايل غير مربوط: يعمل محلياً فقط. لا نداءات للمكتب ولا رسائل خطأ —
+ * أول ما يتربط يصبح عنده توكن ويبدأ التزامن بهويته.
+ */
+function isUnpairedNativeDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const isElectronDesktop = Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+  if (isElectronDesktop) return false;
+  if (!isNativeShell()) return false;
+  return !readHubIdentity()?.token;
+}
+
+export function useOfficeSyncEngine({
+  applyRendererSettings,
+  desktopStorageHydratedRef,
+  rendererSettingsRef,
+  casesRef,
+  clientsRef,
+  sessionsRef,
+  executionsRef,
+  borrowingsRef,
+  notesRef,
+  audioNotesRef,
+  reviewCasesRef,
+  financeRef,
+  phoneDocumentsRef,
+  scannedCaseDocumentsRef,
+  setCases,
+  setClients,
+  setSessions,
+  setExecutions,
+  setBorrowings,
+  setNotes,
+  setAudioNotes,
+  setReviewCases,
+  setFinanceTransactions,
+  setPhoneDocuments,
+  setScannedCaseDocuments,
+  setActiveTab,
+  onSnapshotPushRef,
+  showToast,
+}: UseOfficeSyncEngineOptions) {
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('synced');
+  const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => {
+    return localStorage.getItem('legalai_last_sync_time') || null;
+  });
+  const [autoPullSecondsLeft, setAutoPullSecondsLeft] = useState<number>(20);
+  const [isPullingNow, setIsPullingNow] = useState(false);
+  const [pendingApprovals, setPendingApprovals] = useState<PendingApprovalItem[]>([]);
+  const pendingMeshApprovalsCount = pendingApprovals.length;
+
+  const isSyncInFlightRef = useRef(false);
+
+  const ingestIncomingOfficeData = useCallback(
+    (rawPayload: any, options?: { notifyOnNew?: boolean; sourceHint?: 'mobile' | 'desktop' }) => {
+      if (!rawPayload || typeof rawPayload !== 'object') return 0;
+      let d = rawPayload.payload || rawPayload.data || rawPayload.serverData || rawPayload;
+      if (!d || typeof d !== 'object') return 0;
+
+      // السحب محكوم بالصلاحيات الحيّة: نوع سجل شاشته مقفولة ما بينزلش الجهاز.
+      try {
+        const scope = filterSyncPayloadForProfile(d, readLiveProfile());
+        d = scope.payload;
+        recordScopeAudit('pull', scope);
+      } catch {
+        /* لو تعذّر قراءة الصلاحيات: نكمّل بالـpayload زي ما هو */
+      }
+
+      const rawIncomingDeletes: Record<string, any> = {
+        ...(typeof (d.deletedIds || rawPayload.deletedIds || d.tombstones || rawPayload.tombstones) === 'object'
+          ? (d.deletedIds || rawPayload.deletedIds || d.tombstones || rawPayload.tombstones)
+          : {}),
+      };
+
+      const collectFlagDeletes = (items: any, entityType: string) => {
+        if (!Array.isArray(items)) return;
+        for (const item of items) {
+          if (item && item.id && (item.isDeleted === true || item.is_deleted === true)) {
+            const ms = toEpochMs(item.deletedAt ?? item.deleted_at ?? item.updatedAt ?? item.updated_at, Date.now());
+            rawIncomingDeletes[String(item.id)] = {
+              id: String(item.id),
+              type: entityType,
+              deletedAt: new Date(ms).toISOString(),
+            };
+          }
+        }
+      };
+
+      const collectDeletedArrays = (arr: any, entityType: string) => {
+        if (!Array.isArray(arr)) return;
+        for (const entry of arr) {
+          const id = typeof entry === 'string' ? entry : String(entry?.id || entry?.uuid || '');
+          if (!id) continue;
+          const ms =
+            typeof entry === 'object' && entry !== null
+              ? toEpochMs(entry.deletedAt ?? entry.deleted_at ?? entry.updatedAt ?? entry.updated_at, Date.now())
+              : Date.now();
+          rawIncomingDeletes[id] = {
+            id,
+            type: entityType,
+            deletedAt: new Date(ms).toISOString(),
+          };
+        }
+      };
+
+      collectFlagDeletes(d.cases, 'case');
+      collectFlagDeletes(d.clients, 'client');
+      collectFlagDeletes(d.sessions || d.hearings, 'session');
+      collectFlagDeletes(d.documents, 'document');
+      collectFlagDeletes(d.archive || d.archive_list, 'archive');
+      collectFlagDeletes(d.executions || d.legal_actions || d.legalActions, 'execution');
+      collectFlagDeletes(d.borrowings || d.document_loans || d.documentLoans, 'borrow');
+      collectFlagDeletes(d.notes || d.notebook_notes || d.notebookNotes, 'note');
+      collectFlagDeletes(d.audio_notes || d.audioNotes, 'audio_note');
+      collectFlagDeletes(d.reviewCases || d.review_cases, 'review_case');
+      collectFlagDeletes(d.expenses || d.financeTransactions || d.field_expenses || d.fieldExpenses, 'finance');
+
+      collectDeletedArrays(d.deleted_cases || d.deletedCases, 'case');
+      collectDeletedArrays(d.deleted_clients || d.deletedClients, 'client');
+      collectDeletedArrays(d.deleted_hearings || d.deletedHearings || d.deleted_sessions || d.deletedSessions, 'session');
+      collectDeletedArrays(d.deleted_documents || d.deletedDocuments, 'document');
+      collectDeletedArrays(d.deleted_archive || d.deletedArchive, 'archive');
+      collectDeletedArrays(d.deleted_legal_actions || d.deletedLegalActions || d.deleted_executions || d.deletedExecutions, 'execution');
+      collectDeletedArrays(d.deleted_document_loans || d.deletedDocumentLoans || d.deleted_borrowings || d.deletedBorrowings, 'borrow');
+      collectDeletedArrays(d.deleted_notebook_notes || d.deletedNotebookNotes || d.deleted_notes || d.deletedNotes, 'note');
+      collectDeletedArrays(d.deleted_audio_notes || d.deletedAudioNotes, 'audio_note');
+      collectDeletedArrays(d.deleted_field_expenses || d.deletedFieldExpenses, 'field_expense');
+
+      const isRestoredSnapshot = Boolean(rawPayload.restored);
+      const incomingDeletedIds = rawIncomingDeletes;
+      const tombRes = isRestoredSnapshot
+        ? { tombstones: replaceLocalTombstones(incomingDeletedIds), addedOrUpdatedCount: Object.keys(incomingDeletedIds).length }
+        : recordRemoteTombstones(incomingDeletedIds);
+      const tombstones = tombRes.tombstones;
+      const sourceHint = options?.sourceHint;
+
+      const isShadowedByTombstone = (item: any, expectedType?: string) => {
+        if (!item || !item.id) return false;
+        if (item.isDeleted === true || item.is_deleted === true) return true;
+        const tomb = tombstones[item.id];
+        if (!tomb) return false;
+        const tombType = String(tomb.type || '').toLowerCase();
+        if (expectedType && tombType && tombType !== 'record') {
+          const aliases: Record<string, string[]> = {
+            session: ['session', 'hearing'], hearing: ['session', 'hearing'],
+            execution: ['execution', 'legal_action'], legal_action: ['execution', 'legal_action'],
+            borrow: ['borrow', 'document_loan'], document_loan: ['borrow', 'document_loan'],
+            note: ['note', 'notebook_note'], notebook_note: ['note', 'notebook_note'],
+            expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
+            finance: ['expense', 'finance', 'field_expense', 'field_expenses'],
+            field_expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
+          };
+          if (!(aliases[expectedType] || [expectedType]).includes(tombType)) return false;
+        }
+        return toEpochMs(tomb.deletedAt, 0) >= toEpochMs(item.updatedAt ?? item.updated_at, 0);
+      };
+
+      const filterAllowed = (items: any[], expectedType?: string) =>
+        items.filter((item) => {
+          if (!item || !item.id) return false;
+          if (item.isDeleted === true || item.is_deleted === true) return false;
+          if (item.approval_status === 'pending_review' || item.approval_status === 'rejected') return false;
+          return !isShadowedByTombstone(item, expectedType);
+        });
+
+      const rawExecutionsArr = Array.isArray(d.executions)
+        ? d.executions
+        : Array.isArray(d.legal_actions)
+        ? d.legal_actions
+        : Array.isArray(d.legalActions)
+        ? d.legalActions
+        : undefined;
+
+      const rawBorrowsArr = Array.isArray(d.borrowings)
+        ? d.borrowings
+        : Array.isArray(d.document_loans)
+        ? d.document_loans
+        : Array.isArray(d.documentLoans)
+        ? d.documentLoans
+        : undefined;
+
+      const rawNotesArr = Array.isArray(d.notes)
+        ? d.notes
+        : Array.isArray(d.notebook_notes)
+        ? d.notebook_notes
+        : Array.isArray(d.notebookNotes)
+        ? d.notebookNotes
+        : undefined;
+
+      const rawAudioNotesArr = Array.isArray(d.audio_notes)
+        ? d.audio_notes
+        : Array.isArray(d.audioNotes)
+        ? d.audioNotes
+        : undefined;
+
+      const rawDocumentsArr = Array.isArray(d.documents) ? d.documents : undefined;
+      const rawArchiveArr = Array.isArray(d.archive)
+        ? d.archive
+        : Array.isArray(d.archive_list)
+        ? d.archive_list
+        : undefined;
+
+      const rawFieldExpensesArr = Array.isArray(d.field_expenses)
+        ? d.field_expenses
+        : Array.isArray(d.fieldExpenses)
+        ? d.fieldExpenses
+        : undefined;
+
+      let changedCount = 0;
+      const rawIncomingRendererSettings = d.settings?.renderer_state || d.applicationSettings || {
+        profile: d.profile,
+        clientAgreedFees: d.clientAgreedFees,
+        clientSettlements: d.clientSettlements,
+      };
+      const incomingRendererSettings = isRestoredSnapshot
+        ? rawIncomingRendererSettings
+        : (() => {
+            if (!rawIncomingRendererSettings || typeof rawIncomingRendererSettings !== 'object') return rawIncomingRendererSettings;
+            const syncableSettings = { ...rawIncomingRendererSettings };
+            delete syncableSettings.clientAgreedFees;
+            delete syncableSettings.clientSettlements;
+            return syncableSettings;
+          })();
+      if (applyRendererSettings(incomingRendererSettings, { forceReplace: isRestoredSnapshot })) changedCount += 1;
+
+      if (isRestoredSnapshot) {
+        const nextCases = sortByUpdatedDesc(
+          filterAllowed(Array.isArray(d.cases) ? d.cases : [], 'case').map((raw) => normalizeCaseRecord(raw))
+        );
+        casesRef.current = nextCases;
+        setCases(nextCases);
+        localStorage.setItem('pro_cases', JSON.stringify(nextCases));
+
+        const nextClients = sortByUpdatedDesc(
+          filterAllowed(Array.isArray(d.clients) ? d.clients : [], 'client').map((raw) => normalizeClientRecord(raw))
+        );
+        clientsRef.current = nextClients;
+        setClients(nextClients);
+        localStorage.setItem('pro_clients', JSON.stringify(nextClients));
+
+        const incomingSessionsArr = Array.isArray(d.sessions)
+          ? d.sessions
+          : Array.isArray(d.hearings)
+          ? d.hearings
+          : [];
+        const nextSessions = sortSessionsByDateDesc(
+          filterAllowed(incomingSessionsArr, 'session').map((raw) => normalizeSessionRecord(raw, nextCases))
+        );
+        sessionsRef.current = nextSessions;
+        setSessions(nextSessions);
+        localStorage.setItem('pro_sessions', JSON.stringify(nextSessions));
+
+        const restoredDocs = sortByUpdatedDesc([
+          ...filterAllowed(rawDocumentsArr || [], 'document')
+            .map((raw) => normalizeDocumentRecord(raw, sourceHint))
+            .filter((x): x is DocumentItem => Boolean(x)),
+          ...filterAllowed(rawArchiveArr || [], 'archive')
+            .map((raw) => normalizeArchiveRecord(raw, sourceHint))
+            .filter((x): x is DocumentItem => Boolean(x)),
+        ]);
+        if (phoneDocumentsRef && setPhoneDocuments) {
+          phoneDocumentsRef.current = restoredDocs;
+          setPhoneDocuments(restoredDocs);
+          localStorage.setItem('pro_phone_documents', JSON.stringify(restoredDocs));
+        }
+
+        const nextExecs = sortByUpdatedDesc(
+          filterAllowed(rawExecutionsArr || [], 'execution')
+            .map((raw) => normalizeExecutionRecord(raw, sourceHint))
+            .filter((x): x is ExecutionItem => Boolean(x))
+        );
+        executionsRef.current = nextExecs;
+        setExecutions(nextExecs);
+        localStorage.setItem('pro_execution', JSON.stringify(nextExecs));
+
+        const nextBorrows = sortByUpdatedDesc(
+          filterAllowed(rawBorrowsArr || [], 'borrow')
+            .map((raw) => normalizeBorrowRecord(raw, sourceHint))
+            .filter((x): x is BorrowItem => Boolean(x))
+        );
+        borrowingsRef.current = nextBorrows;
+        setBorrowings(nextBorrows);
+        localStorage.setItem('pro_borrowing', JSON.stringify(nextBorrows));
+
+        const nextNotes = sortByUpdatedDesc(
+          filterAllowed(rawNotesArr || [], 'note')
+            .filter((raw) => raw?.attach_to_desktop_notebook !== false && raw?.attachToDesktopNotebook !== false)
+            .map((raw) => normalizeNoteRecord(raw, sourceHint))
+            .filter((x): x is NoteItem => Boolean(x))
+        );
+        notesRef.current = nextNotes;
+        setNotes(nextNotes);
+        localStorage.setItem('pro_notes', JSON.stringify(nextNotes));
+
+        const nextAudioNotes = sortByUpdatedDesc(
+          filterAllowed(rawAudioNotesArr || [], 'audio_note')
+            .map((raw) => normalizeAudioNoteRecord(raw, sourceHint))
+            .filter((x): x is AudioNoteItem => Boolean(x))
+        );
+        if (audioNotesRef && setAudioNotes) {
+          audioNotesRef.current = nextAudioNotes;
+          setAudioNotes(nextAudioNotes);
+          localStorage.setItem('pro_audio_notes', JSON.stringify(nextAudioNotes));
+        }
+
+        const rawRestoredReview = Array.isArray(d.reviewCases)
+          ? d.reviewCases
+          : Array.isArray(d.review_cases)
+          ? d.review_cases
+          : [];
+        const nextReviewCases = sortByUpdatedDesc(
+          filterAllowed(rawRestoredReview, 'review_case')
+            .map((raw) => normalizeReviewCaseRecord(raw, sourceHint))
+            .filter((x): x is ReviewCaseItem => Boolean(x))
+        );
+        reviewCasesRef.current = nextReviewCases;
+        setReviewCases(nextReviewCases);
+        localStorage.setItem('pro_review_cases', JSON.stringify(nextReviewCases));
+
+        const rawRestoredFinance = Array.isArray(d.financeTransactions)
+          ? d.financeTransactions
+          : Array.isArray(d.finance_transactions)
+          ? d.finance_transactions
+          : Array.isArray(d.expenses)
+          ? d.expenses
+          : [];
+        const restoredFieldExpenses = filterAllowed(rawFieldExpensesArr || [], 'expense')
+          .map((raw) => normalizeFieldExpenseRecord(raw, 'mobile'))
+          .filter((x): x is FinanceTransaction => Boolean(x));
+        const nextFinance = sortByUpdatedDesc([...filterAllowed(rawRestoredFinance, 'expense'), ...restoredFieldExpenses]);
+        financeRef.current = nextFinance;
+        setFinanceTransactions(nextFinance);
+        localStorage.setItem('pro_finance_transactions', JSON.stringify(nextFinance));
+
+        const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        setLastSyncTime(nowStr);
+        localStorage.setItem('legalai_last_sync_time', nowStr);
+        return nextCases.length + nextClients.length + nextSessions.length + nextFinance.length + nextAudioNotes.length + 1;
+      }
+
+      // 1. Cases
+      const incomingCasesRaw = Array.isArray(d.cases) ? d.cases : [];
+      let latestCasesSnapshot = casesRef.current;
+      if (incomingCasesRaw.length > 0) {
+        const res = mergeSortedLists(
+          casesRef.current.map((c) => normalizeCaseRecord(c)),
+          filterAllowed(incomingCasesRaw, 'case'),
+          (raw) => normalizeCaseRecord(raw, sourceHint),
+          sortByUpdatedDesc
+        );
+        const pruned = res.merged.filter((item) => !isShadowedByTombstone(item, 'case'));
+        const prunedAny = pruned.length !== res.merged.length;
+        if (res.hasChanges || prunedAny) {
+          latestCasesSnapshot = pruned;
+          casesRef.current = pruned;
+          setCases(pruned);
+          localStorage.setItem('pro_cases', JSON.stringify(pruned));
+          changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
+        }
+      } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
+        const pruned = casesRef.current.filter((item) => !isShadowedByTombstone(item, 'case'));
+        if (pruned.length !== casesRef.current.length) {
+          changedCount += casesRef.current.length - pruned.length;
+          latestCasesSnapshot = pruned;
+          casesRef.current = pruned;
+          setCases(pruned);
+          localStorage.setItem('pro_cases', JSON.stringify(pruned));
+        }
+      }
+
+      // 2. Clients
+      const incomingClientsRaw = Array.isArray(d.clients) ? d.clients : [];
+      if (incomingClientsRaw.length > 0) {
+        const res = mergeSortedLists(
+          clientsRef.current.map((c) => normalizeClientRecord(c)),
+          filterAllowed(incomingClientsRaw, 'client'),
+          (raw) => normalizeClientRecord(raw, sourceHint),
+          sortByUpdatedDesc
+        );
+        const pruned = res.merged.filter((item) => !isShadowedByTombstone(item, 'client'));
+        const prunedAny = pruned.length !== res.merged.length;
+        if (res.hasChanges || prunedAny) {
+          clientsRef.current = pruned;
+          setClients(pruned);
+          localStorage.setItem('pro_clients', JSON.stringify(pruned));
+          changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
+        }
+      } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
+        const pruned = clientsRef.current.filter((item) => !isShadowedByTombstone(item, 'client'));
+        if (pruned.length !== clientsRef.current.length) {
+          changedCount += clientsRef.current.length - pruned.length;
+          clientsRef.current = pruned;
+          setClients(pruned);
+          localStorage.setItem('pro_clients', JSON.stringify(pruned));
+        }
+      }
+
+      // 3. Sessions
+      const incomingSessionsRaw = Array.isArray(d.sessions)
+        ? d.sessions
+        : Array.isArray(d.hearings)
+        ? d.hearings
+        : [];
+      if (incomingSessionsRaw.length > 0) {
+        const res = mergeSortedLists(
+          sessionsRef.current.map((s) => normalizeSessionRecord(s, latestCasesSnapshot)),
+          filterAllowed(incomingSessionsRaw, 'session'),
+          (raw) => normalizeSessionRecord(raw, latestCasesSnapshot, sourceHint),
+          sortSessionsByDateDesc
+        );
+        const pruned = res.merged.filter((item) => !isShadowedByTombstone(item, 'session'));
+        const prunedAny = pruned.length !== res.merged.length;
+        if (res.hasChanges || prunedAny) {
+          sessionsRef.current = pruned;
+          setSessions(pruned);
+          localStorage.setItem('pro_sessions', JSON.stringify(pruned));
+          changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
+        }
+      } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
+        const pruned = sessionsRef.current.filter((item) => !isShadowedByTombstone(item, 'session'));
+        if (pruned.length !== sessionsRef.current.length) {
+          changedCount += sessionsRef.current.length - pruned.length;
+          sessionsRef.current = pruned;
+          setSessions(pruned);
+          localStorage.setItem('pro_sessions', JSON.stringify(pruned));
+        }
+      }
+
+      // 4. Synced Documents & Archive
+      if (phoneDocumentsRef && setPhoneDocuments) {
+        const normalizedIncomingDocs = [
+          ...filterAllowed(rawDocumentsArr || [], 'document')
+            .map((raw) => normalizeDocumentRecord(raw, sourceHint))
+            .filter((x): x is DocumentItem => Boolean(x)),
+          ...filterAllowed(rawArchiveArr || [], 'archive')
+            .map((raw) => normalizeArchiveRecord(raw, sourceHint))
+            .filter((x): x is DocumentItem => Boolean(x)),
+        ];
+        if (normalizedIncomingDocs.length > 0 || tombRes.addedOrUpdatedCount > 0) {
+          const prevLen = phoneDocumentsRef.current.length;
+          const resDocs = mergeWithOptimisticLocking(
+            phoneDocumentsRef.current,
+            normalizedIncomingDocs.length > 0 ? normalizedIncomingDocs : undefined,
+            'document'
+          );
+          if (resDocs.hasChanges) {
+            const sortedDocs = sortByUpdatedDesc(resDocs.merged);
+            phoneDocumentsRef.current = sortedDocs;
+            setPhoneDocuments(sortedDocs);
+            localStorage.setItem('pro_phone_documents', JSON.stringify(sortedDocs));
+            changedCount += Math.max(1, Math.abs(sortedDocs.length - prevLen));
+          }
+        }
+      }
+      if (scannedCaseDocumentsRef && setScannedCaseDocuments && tombRes.addedOrUpdatedCount > 0) {
+        const prunedScanned = scannedCaseDocumentsRef.current.filter((item) => !isShadowedByTombstone(item, 'document'));
+        if (prunedScanned.length !== scannedCaseDocumentsRef.current.length) {
+          scannedCaseDocumentsRef.current = prunedScanned;
+          setScannedCaseDocuments(prunedScanned);
+          localStorage.setItem('legalai_scanned_case_documents', JSON.stringify(prunedScanned));
+          changedCount += 1;
+        }
+      }
+
+      // 5. Executions, Borrowings, Notes, Audio Notes, Review Cases, Finance / Field Expenses
+      const incomingExecsRaw = rawExecutionsArr
+        ? filterAllowed(rawExecutionsArr, 'execution')
+            .map((raw) => normalizeExecutionRecord(raw, sourceHint))
+            .filter((x): x is ExecutionItem => Boolean(x))
+        : undefined;
+      if ((incomingExecsRaw && incomingExecsRaw.length > 0) || tombRes.addedOrUpdatedCount > 0) {
+        const prevLen = executionsRef.current.length;
+        const resExec = mergeWithOptimisticLocking(executionsRef.current, incomingExecsRaw, 'execution');
+        if (resExec.hasChanges) {
+          executionsRef.current = resExec.merged;
+          setExecutions(resExec.merged);
+          localStorage.setItem('pro_execution', JSON.stringify(resExec.merged));
+          changedCount += Math.max(1, Math.abs(resExec.merged.length - prevLen));
+        }
+      }
+
+      const incomingBorrowsRaw = rawBorrowsArr
+        ? filterAllowed(rawBorrowsArr, 'borrow')
+            .map((raw) => normalizeBorrowRecord(raw, sourceHint))
+            .filter((x): x is BorrowItem => Boolean(x))
+        : undefined;
+      if ((incomingBorrowsRaw && incomingBorrowsRaw.length > 0) || tombRes.addedOrUpdatedCount > 0) {
+        const prevLen = borrowingsRef.current.length;
+        const resBorrow = mergeWithOptimisticLocking(borrowingsRef.current, incomingBorrowsRaw, 'borrow');
+        if (resBorrow.hasChanges) {
+          borrowingsRef.current = resBorrow.merged;
+          setBorrowings(resBorrow.merged);
+          localStorage.setItem('pro_borrowing', JSON.stringify(resBorrow.merged));
+          changedCount += Math.max(1, Math.abs(resBorrow.merged.length - prevLen));
+        }
+      }
+
+      const incomingNotesRaw = rawNotesArr
+        ? filterAllowed(rawNotesArr, 'note')
+            .filter((raw) => raw?.attach_to_desktop_notebook !== false && raw?.attachToDesktopNotebook !== false)
+            .map((raw) => normalizeNoteRecord(raw, sourceHint))
+            .filter((x): x is NoteItem => Boolean(x))
+        : undefined;
+      if ((incomingNotesRaw && incomingNotesRaw.length > 0) || tombRes.addedOrUpdatedCount > 0) {
+        const prevLen = notesRef.current.length;
+        const resNotes = mergeWithOptimisticLocking(notesRef.current, incomingNotesRaw, 'note');
+        if (resNotes.hasChanges) {
+          notesRef.current = resNotes.merged;
+          setNotes(resNotes.merged);
+          localStorage.setItem('pro_notes', JSON.stringify(resNotes.merged));
+          changedCount += Math.max(1, Math.abs(resNotes.merged.length - prevLen));
+        }
+      }
+
+      if (audioNotesRef && setAudioNotes) {
+        const incomingAudioRaw = rawAudioNotesArr
+          ? filterAllowed(rawAudioNotesArr, 'audio_note')
+              .map((raw) => normalizeAudioNoteRecord(raw, sourceHint))
+              .filter((x): x is AudioNoteItem => Boolean(x))
+          : undefined;
+        if ((incomingAudioRaw && incomingAudioRaw.length > 0) || tombRes.addedOrUpdatedCount > 0) {
+          const prevLen = audioNotesRef.current.length;
+          const resAudio = mergeWithOptimisticLocking(audioNotesRef.current, incomingAudioRaw, 'audio_note');
+          if (resAudio.hasChanges) {
+            const sortedAudio = sortByUpdatedDesc(resAudio.merged);
+            audioNotesRef.current = sortedAudio;
+            setAudioNotes(sortedAudio);
+            localStorage.setItem('pro_audio_notes', JSON.stringify(sortedAudio));
+            changedCount += Math.max(1, Math.abs(sortedAudio.length - prevLen));
+          }
+        }
+      }
+
+      const rawReviewInput = Array.isArray(d.reviewCases)
+        ? d.reviewCases
+        : Array.isArray(d.review_cases)
+        ? d.review_cases
+        : undefined;
+      const incomingReviewCasesRaw = rawReviewInput
+        ? filterAllowed(rawReviewInput, 'review_case')
+            .map((raw) => normalizeReviewCaseRecord(raw, sourceHint))
+            .filter((x): x is ReviewCaseItem => Boolean(x))
+        : undefined;
+      if ((incomingReviewCasesRaw && incomingReviewCasesRaw.length > 0) || tombRes.addedOrUpdatedCount > 0) {
+        const prevLen = reviewCasesRef.current.length;
+        const resReview = mergeWithOptimisticLocking(
+          reviewCasesRef.current,
+          incomingReviewCasesRaw,
+          'review_case'
+        );
+        if (resReview.hasChanges) {
+          reviewCasesRef.current = resReview.merged;
+          setReviewCases(resReview.merged);
+          localStorage.setItem('pro_review_cases', JSON.stringify(resReview.merged));
+          changedCount += Math.max(1, Math.abs(resReview.merged.length - prevLen));
+        }
+      }
+
+      // Field expenses flow only from an authenticated Android push into the
+      // office ledger. Never ingest finance snapshots or pull expenses back.
+      const incomingFieldExpenses = sourceHint === 'mobile' && rawFieldExpensesArr
+        ? filterAllowed(rawFieldExpensesArr, 'expense')
+            .map((raw) => normalizeFieldExpenseRecord(raw, 'mobile'))
+            .filter((x): x is FinanceTransaction => Boolean(x))
+        : [];
+      const mergedIncomingFinance = incomingFieldExpenses;
+      if (mergedIncomingFinance.length > 0 || tombRes.addedOrUpdatedCount > 0) {
+        const resFin = mergeWithOptimisticLocking(
+          financeRef.current,
+          mergedIncomingFinance.length > 0 ? mergedIncomingFinance : undefined,
+          'finance'
+        );
+        if (resFin.hasChanges) {
+          financeRef.current = resFin.merged;
+          setFinanceTransactions(resFin.merged);
+          localStorage.setItem('pro_finance_transactions', JSON.stringify(resFin.merged));
+          changedCount += 1;
+        }
+      }
+
+      if (changedCount > 0) {
+        const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        setLastSyncTime(nowStr);
+        localStorage.setItem('legalai_last_sync_time', nowStr);
+        if (options?.notifyOnNew) {
+          showToast(`📲 تم تحديث وفرز ${changedCount} سجل ومزامنة القوائم`);
+        }
+      }
+
+      return changedCount;
+    },
+    [
+      applyRendererSettings,
+      audioNotesRef,
+      borrowingsRef,
+      casesRef,
+      clientsRef,
+      executionsRef,
+      financeRef,
+      notesRef,
+      phoneDocumentsRef,
+      reviewCasesRef,
+      scannedCaseDocumentsRef,
+      sessionsRef,
+      setAudioNotes,
+      setBorrowings,
+      setCases,
+      setClients,
+      setExecutions,
+      setFinanceTransactions,
+      setNotes,
+      setPhoneDocuments,
+      setReviewCases,
+      setScannedCaseDocuments,
+      setSessions,
+      showToast,
+    ]
+  );
+
+  const collectSyncedDocsForSnapshot = useCallback((overrideDocs?: DocumentItem[]) => {
+    if (Array.isArray(overrideDocs)) {
+      return overrideDocs.filter((d) => d && d.id && !d.isDeleted && d.syncWithMobile !== false);
+    }
+    const map = new Map<string, DocumentItem>();
+    [...(phoneDocumentsRef?.current || []), ...(scannedCaseDocumentsRef?.current || [])].forEach((doc) => {
+      if (!doc || !doc.id || doc.isDeleted || doc.syncWithMobile === false) return;
+      map.set(doc.id, doc);
+    });
+    return Array.from(map.values());
+  }, [phoneDocumentsRef, scannedCaseDocumentsRef]);
+
+  const handleIngestMeshRecords = useCallback(
+    (payload: {
+      cases?: any[];
+      clients?: any[];
+      sessions?: any[];
+      documents?: any[];
+      archive?: any[];
+      executions?: any[];
+      borrowings?: any[];
+      notes?: any[];
+      audioNotes?: any[];
+      audio_notes?: any[];
+      fieldExpenses?: any[];
+      field_expenses?: any[];
+      reviewCases?: any[];
+      financeTransactions?: FinanceTransaction[];
+      settings?: any;
+      deletedIds?: Record<string, any>;
+      restored?: boolean;
+    }) => {
+      if (!payload) return;
+      const changed = ingestIncomingOfficeData(payload, { notifyOnNew: !payload.restored, sourceHint: 'mobile' });
+      const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+      if (api?.saveAllData && desktopStorageHydratedRef.current && changed > 0 && !payload.restored) {
+        api.saveAllData({
+          cases: casesRef.current,
+          sessions: sessionsRef.current,
+          clients: clientsRef.current,
+          documents: collectSyncedDocsForSnapshot(),
+          executions: executionsRef.current,
+          borrowings: borrowingsRef.current,
+          notes: notesRef.current,
+          audioNotes: audioNotesRef?.current || [],
+          reviewCases: reviewCasesRef.current,
+          financeTransactions: financeRef.current,
+          applicationSettings: rendererSettingsRef.current,
+          deletedIds: getLocalTombstones(),
+        }).catch(() => {});
+      }
+    },
+    [
+      audioNotesRef,
+      borrowingsRef,
+      casesRef,
+      clientsRef,
+      collectSyncedDocsForSnapshot,
+      desktopStorageHydratedRef,
+      executionsRef,
+      financeRef,
+      ingestIncomingOfficeData,
+      notesRef,
+      rendererSettingsRef,
+      reviewCasesRef,
+      sessionsRef,
+    ]
+  );
+
+  const pushSnapshotToLocalApi = useCallback(
+    async (override?: SnapshotOverride, options?: { strict?: boolean }) => {
+      const nextCases = override?.cases ?? casesRef.current;
+      const nextSessions = override?.sessions ?? sessionsRef.current;
+      const nextClients = override?.clients ?? clientsRef.current;
+      const nextExecutions = override?.executions ?? executionsRef.current;
+      const nextBorrowings = override?.borrowings ?? borrowingsRef.current;
+      const nextNotes = override?.notes ?? notesRef.current;
+      const nextAudioNotes = override?.audioNotes ?? audioNotesRef?.current ?? [];
+      const nextDocuments = collectSyncedDocsForSnapshot(override?.documents);
+      const nextReviewCases = override?.reviewCases ?? reviewCasesRef.current;
+      const nextFinance = override?.financeTransactions ?? financeRef.current;
+      const tombstones = getLocalTombstones();
+      const syncableTombstones = Object.fromEntries(
+        Object.entries(tombstones).filter(([, tomb]) =>
+          ['case', 'session', 'client', 'execution', 'borrow', 'note', 'audio_note', 'document', 'archive'].includes(String(tomb?.type || ''))
+        )
+      );
+      const nowIso = new Date().toISOString();
+
+      const electronApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+      if (electronApi?.saveAllData && desktopStorageHydratedRef.current) {
+        try {
+          const result = await electronApi.saveAllData({
+            cases: nextCases,
+            sessions: nextSessions,
+            clients: nextClients,
+            documents: nextDocuments,
+            financeTransactions: nextFinance,
+            executions: nextExecutions,
+            borrowings: nextBorrowings,
+            notes: nextNotes,
+            audioNotes: nextAudioNotes,
+            reviewCases: nextReviewCases,
+            applicationSettings: rendererSettingsRef.current,
+            deletedIds: tombstones,
+          });
+          if (options?.strict && result?.success === false) throw new Error(result.error || 'تعذر حفظ البيانات على الجهاز');
+        } catch (error) {
+          if (options?.strict) throw error;
+          console.warn('Local database snapshot failed:', error);
+        }
+      }
+
+      const isElectronDesktop =
+        typeof window !== 'undefined' &&
+        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+      if (typeof window === 'undefined' || !window.location.protocol.startsWith('http')) {
+        return;
+      }
+      // الأتعاب والدخل للمدير العام فقط (حسب مصفوفة الصلاحيات). المساعد يدفع
+      // مصروفاته الميدانية فقط، ولا شيء من الأتعاب أو حسابات الموكلين يطلع من جهازه.
+      // الدفع محكوم بالصلاحيات الحيّة كذلك: ما يطلعش من الجهاز نوع شاشته مقفولة.
+      const scopeProfile = readLiveProfile();
+      const scopedBody = (body: Record<string, any>) => {
+        const scope = filterSyncPayloadForProfile(body, scopeProfile);
+        recordScopeAudit('push', scope);
+        return scope.payload;
+      };
+
+      const financeForPush = (() => {
+        let role: string | null = null;
+        let uid = '';
+        try {
+          const cached = JSON.parse(localStorage.getItem('app_role_profile_cache') || 'null');
+          role = cached?.profile?.role || null;
+          uid = String(cached?.profile?.uid || '');
+        } catch {}
+        if (role === 'general_manager') return nextFinance;
+        return (nextFinance || []).filter((row: any) => {
+          const scope = String(row?.scope || row?.type || '').toLowerCase();
+          const isFieldExpense = scope.includes('field') || scope === 'field_expense' || scope === 'expense';
+          const owner = String(row?.created_by_uid || row?.createdByUid || '');
+          return isFieldExpense && (!owner || owner === uid);
+        });
+      })();
+      // المكتب هو مصدر الحقيقة: جهاز المكتب نفسه يدفع نسخته للمكتب كذلك.
+      if (isUnpairedNativeDevice()) return;
+      try {
+        const response = await fetch('/api/sync', {
+          method: 'POST',
+          headers: syncAuthHeaders(),
+          body: JSON.stringify(
+            scopedBody({
+              cases: nextCases,
+              sessions: nextSessions,
+              hearings: nextSessions,
+              clients: nextClients,
+              documents: nextDocuments,
+              executions: nextExecutions,
+              borrowings: nextBorrowings,
+              notes: nextNotes,
+              audioNotes: nextAudioNotes,
+              audio_notes: nextAudioNotes,
+              reviewCases: nextReviewCases,
+              ...(financeForPush.length ? { financeTransactions: financeForPush } : {}),
+              deletedIds: syncableTombstones,
+              updated_at: nowIso,
+            })
+          ),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      } catch (error) {
+        console.warn('Local sync push failed:', error);
+        if (options?.strict) throw error;
+      }
+    },
+    [
+      audioNotesRef,
+      borrowingsRef,
+      casesRef,
+      clientsRef,
+      collectSyncedDocsForSnapshot,
+      desktopStorageHydratedRef,
+      executionsRef,
+      financeRef,
+      notesRef,
+      rendererSettingsRef,
+      reviewCasesRef,
+      sessionsRef,
+    ]
+  );
+
+  onSnapshotPushRef.current = pushSnapshotToLocalApi;
+
+  const syncFullSnapshotToDesktopDb = useCallback(async () => {
+    const electronApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    if (!electronApi?.saveAllData) return;
+    let latestPushSound = rendererSettingsRef.current.pushSoundEnabled;
+    try {
+      latestPushSound = localStorage.getItem('pro_push_sound') !== 'disabled';
+    } catch {}
+    const fullSettings = {
+      ...rendererSettingsRef.current,
+      pushSoundEnabled: latestPushSound,
+      updatedAt: Date.now(),
+    };
+    rendererSettingsRef.current = fullSettings;
+    await electronApi.saveAllData({
+      cases: casesRef.current,
+      sessions: sessionsRef.current,
+      clients: clientsRef.current,
+      documents: collectSyncedDocsForSnapshot(),
+      financeTransactions: financeRef.current,
+      executions: executionsRef.current,
+      borrowings: borrowingsRef.current,
+      notes: notesRef.current,
+      audioNotes: audioNotesRef?.current || [],
+      reviewCases: reviewCasesRef.current,
+      applicationSettings: fullSettings,
+      deletedIds: getLocalTombstones(),
+    });
+  }, [
+    audioNotesRef,
+    borrowingsRef,
+    casesRef,
+    clientsRef,
+    collectSyncedDocsForSnapshot,
+    executionsRef,
+    financeRef,
+    notesRef,
+    rendererSettingsRef,
+    reviewCasesRef,
+    sessionsRef,
+  ]);
+
+  const syncPendingApprovalsState = useCallback((items: PendingApprovalItem[]) => {
+    const validItems = Array.isArray(items)
+      ? items.filter((i) => i && i.status === 'pending_review')
+      : [];
+    setPendingApprovals((prev) => {
+      const prevSig = prev.map((x) => `${x.id}:${x.submittedAt || ''}`).join('|');
+      const nextSig = validItems.map((x) => `${x.id}:${x.submittedAt || ''}`).join('|');
+      return prevSig === nextSig ? prev : validItems;
+    });
+  }, []);
+
+  const refreshPendingApprovals = useCallback(async (options?: { throwOnError?: boolean }) => {
+    try {
+      const items = await listPendingApprovals('pending_review');
+      syncPendingApprovalsState(items);
+      return Array.isArray(items) ? items : [];
+    } catch (error) {
+      if (options?.throwOnError) throw error;
+      return [];
+    }
+  }, [syncPendingApprovalsState]);
+
+  const runSyncCycle = useCallback(
+    async (options?: { isManual?: boolean }) => {
+      if (isSyncInFlightRef.current) return;
+      isSyncInFlightRef.current = true;
+      const isManual = Boolean(options?.isManual);
+
+      if (isUnpairedNativeDevice()) {
+        // جهاز محلي بلا ربط: لا مزامنة ولا رسائل خطأ.
+        setSyncStatus('idle');
+        isSyncInFlightRef.current = false;
+        return;
+      }
+
+      if (isManual) setSyncStatus('syncing');
+      setIsPullingNow(true);
+
+      const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      let totalReceived = 0;
+      const syncErrors: string[] = [];
+
+      const isElectronDesktop =
+        typeof window !== 'undefined' &&
+        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+
+      try {
+        if (isElectronDesktop) {
+          if ((window as any).electronAPI?.getAllData) {
+            const localRes = await (window as any).electronAPI.getAllData();
+            if (localRes?.success && localRes.data) {
+              totalReceived += ingestIncomingOfficeData(localRes.data, { notifyOnNew: !isManual });
+            } else {
+              syncErrors.push(localRes?.error || 'تعذر قراءة قاعدة البيانات المحلية');
+            }
+          }
+          if (desktopStorageHydratedRef.current) {
+            try {
+              await syncFullSnapshotToDesktopDb();
+            } catch (error: any) {
+              syncErrors.push(`حفظ نسخة المكتب المحلية: ${error?.message || error}`);
+            }
+          }
+          // نسحب من المكتب وندفع له. لو المكتب مش متاح: نكمل محلياً بهدوء
+          // والنسخة المحلية تفضل زي ما هي، وأول ما يرجع ندفع كل الموجود.
+          if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+            try {
+              const hubPull = await fetch('/api/sync', { headers: syncAuthHeaders() });
+              if (hubPull.ok) {
+                const hubJson = await hubPull.json();
+                totalReceived += ingestIncomingOfficeData(hubJson, {
+                  notifyOnNew: !isManual,
+                  sourceHint: 'desktop',
+                });
+              }
+            } catch {
+              /* المكتب غير متاح الآن: لا رسالة خطأ، العمل مستمر محلياً */
+            }
+            try {
+              await pushSnapshotToLocalApi(undefined, {});
+            } catch {
+              /* نفس المنطق: الدفع يتأجل للمحاولة القادمة */
+            }
+          }
+        } else if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+          try {
+            const pullRes = await fetch('/api/sync', { headers: syncAuthHeaders() });
+            if (!pullRes.ok) throw new Error(`HTTP ${pullRes.status}`);
+            const contentType = pullRes.headers.get('content-type') || '';
+            if (!contentType.toLowerCase().includes('application/json')) {
+              throw new Error('استجابة غير صالحة من خادم المزامنة');
+            }
+            const pullJson = await pullRes.json();
+            totalReceived += ingestIncomingOfficeData(pullJson, {
+              notifyOnNew: !isManual,
+              sourceHint: 'mobile',
+            });
+            await pushSnapshotToLocalApi(undefined, { strict: true });
+          } catch (error: any) {
+            syncErrors.push(`المزامنة المحلية: ${error?.message || error}`);
+          }
+        }
+
+        await refreshPendingApprovals({ throwOnError: true });
+
+        if (syncErrors.length) {
+          const message = syncErrors.join('؛ ');
+          setSyncStatus('error');
+          if (isManual) showToast(`تعذرت بعض خطوات المزامنة: ${message}`);
+          console.warn('Partial sync failure:', syncErrors);
+          return;
+        }
+
+        setSyncStatus('synced');
+        setLastSyncTime(nowStr);
+        localStorage.setItem('legalai_last_sync_time', nowStr);
+
+        if (isManual) {
+          showToast(
+            totalReceived > 0
+              ? `📲 تم استقبال وفرز ${totalReceived} سجل وتحديث القوائم`
+              : '🔗 تمت مزامنة المكتب بنجاح'
+          );
+        }
+      } catch (err: any) {
+        console.warn('Sync notice:', err);
+        setSyncStatus('error');
+        if (isManual) {
+          showToast(
+            totalReceived > 0
+              ? `📲 تم استقبال وفرز ${totalReceived} سجل محلياً`
+              : `فشلت المزامنة: ${err?.message || 'تعذر الاتصال بالخدمة'}`
+          );
+        }
+      } finally {
+        setIsPullingNow(false);
+        isSyncInFlightRef.current = false;
+      }
+    },
+    [
+      desktopStorageHydratedRef,
+      ingestIncomingOfficeData,
+      pushSnapshotToLocalApi,
+      refreshPendingApprovals,
+      showToast,
+      syncFullSnapshotToDesktopDb,
+    ]
+  );
+
+  const handleManualSync = useCallback(async () => {
+    await runSyncCycle({ isManual: true });
+  }, [runSyncCycle]);
+
+  const handleNavigateToApprovals = useCallback(() => {
+    setActiveTab('mesh-sync');
+    setTimeout(() => {
+      const el = document.getElementById('pending-approvals-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 120);
+  }, [setActiveTab]);
+
+  const handleQuickApproveApproval = useCallback(
+    async (item: PendingApprovalItem) => {
+      const res = await approvePendingSubmission(item.id);
+      if (res.success) {
+        setPendingApprovals((prev) => prev.filter((p) => p.id !== item.id));
+        if (res.deletedId || item.operation === 'delete') {
+          const delId = res.deletedId || item.recordId;
+          const delAt = res.deletedAt || new Date().toISOString();
+          if (delId) {
+            handleIngestMeshRecords({ deletedIds: { [delId]: delAt } });
+          }
+        } else {
+          const rec = res.savedRecord || item.record;
+          if (rec) {
+            handleIngestMeshRecords({
+              cases: item.entityType === 'case' ? [rec] : [],
+              clients: item.entityType === 'client' ? [rec] : [],
+              sessions: item.entityType === 'session' ? [rec] : [],
+              documents: item.entityType === 'document' ? [rec] : [],
+              archive: item.entityType === 'archive' ? [rec] : [],
+              executions: item.entityType === 'execution' ? [rec] : [],
+              borrowings: item.entityType === 'borrow' ? [rec] : [],
+              notes: item.entityType === 'note' ? [rec] : [],
+              audioNotes: item.entityType === 'audio_note' ? [rec] : [],
+              fieldExpenses: item.entityType === 'field_expense' ? [rec] : [],
+            });
+          }
+        }
+        showToast(
+          item.operation === 'delete'
+            ? `✅ تم اعتماد الحذف: ${item.summary}`
+            : `✅ تم اعتماد وإدراج السجل: ${item.summary}`
+        );
+      } else {
+        showToast(res.error || '❌ تعذر اعتماد السجل');
+      }
+    },
+    [handleIngestMeshRecords, showToast]
+  );
+
+  const handleQuickRejectApproval = useCallback(
+    async (item: PendingApprovalItem) => {
+      const res = await rejectPendingSubmission(item.id, 'رفض من مدير المكتب');
+      if (res.success) {
+        setPendingApprovals((prev) => prev.filter((p) => p.id !== item.id));
+        showToast(`🗑️ تم رفض التعديل الوارد: ${item.summary}`);
+      } else {
+        showToast(res.error || '❌ تعذر رفض التعديل');
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setAutoPullSecondsLeft((prev) => {
+        if (prev <= 1) {
+          void runSyncCycle({ isManual: false });
+          return 20;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [runSyncCycle]);
+
+  useEffect(() => {
+    const unsubs: Array<() => void> = [];
+    const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    if (api?.getAllData) {
+      api.getAllData()
+        .then((res: any) => {
+          if (res?.success && res.data) {
+            ingestIncomingOfficeData(res.data, { notifyOnNew: false });
+          }
+          if (api.saveAllData) {
+            api.saveAllData({
+              cases: casesRef.current,
+              sessions: sessionsRef.current,
+              clients: clientsRef.current,
+              documents: collectSyncedDocsForSnapshot(),
+              financeTransactions: financeRef.current,
+              executions: executionsRef.current,
+              borrowings: borrowingsRef.current,
+              notes: notesRef.current,
+              audioNotes: audioNotesRef?.current || [],
+              reviewCases: reviewCasesRef.current,
+              applicationSettings: rendererSettingsRef.current,
+            }).then(() => { desktopStorageHydratedRef.current = true; }).catch(() => { desktopStorageHydratedRef.current = true; });
+          } else {
+            desktopStorageHydratedRef.current = true;
+          }
+        })
+        .catch((err: any) => {
+          desktopStorageHydratedRef.current = true;
+          console.warn('Desktop SQLite hydration notice:', err);
+        });
+    } else desktopStorageHydratedRef.current = true;
+
+    if (api?.p2p?.onDataSynced) {
+      unsubs.push(
+        api.p2p.onDataSynced((payload: any) => {
+          ingestIncomingOfficeData(payload, { notifyOnNew: true, sourceHint: 'mobile' });
+          if (api.getAllData) {
+            api.getAllData().then((res: any) => {
+              if (res?.success && res.data) {
+                ingestIncomingOfficeData(res.data, { notifyOnNew: false });
+              }
+            }).catch(() => {});
+          }
+        })
+      );
+    }
+
+    if (api?.p2p?.onDataPushed) {
+      unsubs.push(
+        api.p2p.onDataPushed((payload: any) => {
+          ingestIncomingOfficeData(payload, { notifyOnNew: true, sourceHint: 'mobile' });
+        })
+      );
+    }
+
+    void refreshPendingApprovals();
+
+    if (api?.mesh?.onDataSynced) {
+      unsubs.push(
+        api.mesh.onDataSynced((payload: any) => {
+          ingestIncomingOfficeData(payload, { notifyOnNew: true, sourceHint: 'mobile' });
+          void refreshPendingApprovals();
+        })
+      );
+    }
+
+    if (api?.mesh?.onPendingReceived) {
+      unsubs.push(
+        api.mesh.onPendingReceived(() => {
+          void refreshPendingApprovals();
+        })
+      );
+    }
+
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    const pullFastPeriodic = async (notifyOnNew: boolean) => {
+      const isElectronDesktop =
+        typeof window !== 'undefined' &&
+        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+      if (!isElectronDesktop && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+        if (isUnpairedNativeDevice()) return;
+        try {
+          const resp = await fetch('/api/sync', { headers: syncAuthHeaders() });
+          const contentType = resp.headers.get('content-type') || '';
+          if (resp.ok && contentType.toLowerCase().includes('application/json')) {
+            const json = await resp.json();
+            ingestIncomingOfficeData(json, { notifyOnNew, sourceHint: 'mobile' });
+          }
+        } catch {}
+      }
+      await refreshPendingApprovals();
+    };
+
+    pullFastPeriodic(false).then(() => {
+      void pushSnapshotToLocalApi();
+    });
+
+    pollTimer = setInterval(() => {
+      void pullFastPeriodic(true);
+    }, 10000);
+
+    const handleVisibilityOrOnline = () => {
+      if (document.visibilityState === 'visible') {
+        void runSyncCycle({ isManual: false });
+      }
+    };
+    window.addEventListener('online', handleVisibilityOrOnline);
+    document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+
+    return () => {
+      unsubs.forEach((fn) => {
+        try { fn(); } catch {}
+      });
+      if (pollTimer) clearInterval(pollTimer);
+      window.removeEventListener('online', handleVisibilityOrOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
+    };
+  }, [
+    borrowingsRef,
+    casesRef,
+    clientsRef,
+    desktopStorageHydratedRef,
+    executionsRef,
+    financeRef,
+    ingestIncomingOfficeData,
+    notesRef,
+    pushSnapshotToLocalApi,
+    refreshPendingApprovals,
+    rendererSettingsRef,
+    reviewCasesRef,
+    runSyncCycle,
+    sessionsRef,
+  ]);
+
+  return {
+    syncStatus,
+    lastSyncTime,
+    autoPullSecondsLeft,
+    isPullingNow,
+    pendingApprovals,
+    pendingMeshApprovalsCount,
+    ingestIncomingOfficeData,
+    handleIngestMeshRecords,
+    pushSnapshotToLocalApi,
+    syncFullSnapshotToDesktopDb,
+    syncPendingApprovalsState,
+    refreshPendingApprovals,
+    runSyncCycle,
+    handleManualSync,
+    handleNavigateToApprovals,
+    handleQuickApproveApproval,
+    handleQuickRejectApproval,
+  };
+}

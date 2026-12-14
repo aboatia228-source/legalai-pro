@@ -1,0 +1,36 @@
+# تبعيات وحزم البناء
+node_modules/
+dist/
+dist-electron/
+release/
+
+# أسرار وبيانات محلية
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+
+# بيانات مكتب/عملاء محلية (مش جزء من السورس)
+workspace_storage/
+.office_sync_backups/
+.office_sync_db.json
+.local_offices_store.json
+*.sqlite
+*.db
+
+# مشروع الأندرويد (بيتبني من مصدر تاني)
+android/
+
+# ملفات مؤقتة ونظام
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.apk
+*.aab
+*.exe
+*.msi
