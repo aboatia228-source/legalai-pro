@@ -26,6 +26,7 @@ import {
   Wand2,
   ShieldCheck,
   PlusCircle,
+  Ruler,
 } from 'lucide-react';
 import { CaseItem, Client, DocumentItem, ExecutionItem, LawyerProfile, NoteItem, Session } from '../types';
 import {
@@ -45,7 +46,20 @@ import {
   requestAiJudicialDraft,
 } from '../lib/judicialAiClient';
 import { printHtmlDocument } from '../lib/printPdfUtils';
-import { APP_LOGO_PRINT_DATA_URI } from '../lib/appLogo';
+import { APP_LOGO_DATA_URI, APP_LOGO_PRINT_DATA_URI } from '../lib/appLogo';
+import { FORM_LOGO_DATA_URI, FORM_WATERMARK_DATA_URI } from '../lib/docx/formAssets';
+import { PleadingWordEditor } from './PleadingWordEditor';
+import { PleadingDesignPanel } from './PleadingDesignPanel';
+import { PAPER_POINTS, loadDesign, ptToPx, saveDesign } from '../lib/docx/design';
+import type { PleadingDesign } from '../lib/docx/design';
+import { buildPleadingDocx, dataUriToBytes, saveDocx } from '../lib/docx/exportPleading';
+import {
+  buildRichBodySeed,
+  letterheadFromCourtDoc,
+  makeWatermarkPng,
+  marginLinesFromCourtDoc,
+  marginTitleFromCourtDoc,
+} from '../lib/docx/fromCourtDoc';
 
 export type JudicialCategory =
   | 'notices'
@@ -106,6 +120,8 @@ interface LetterheadPrefs {
   officeSubtitleEn: string;
   showEnglishHeader: boolean;
   showWatermark: boolean;
+  /** شعار المكتب (صورة base64) — يتغير مع المكتب، فلا يُثبت في الكود */
+  logoDataUri?: string;
 }
 
 const COURT_FONT_STYLE: React.CSSProperties = {
@@ -240,6 +256,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   const [showWatermark, setShowWatermark] = useState<boolean>(
     savedPrefs.showWatermark !== undefined ? savedPrefs.showWatermark : true
   );
+  const [logoDataUri, setLogoDataUri] = useState<string>(savedPrefs.logoDataUri || '');
   const [showLetterheadDrawer, setShowLetterheadDrawer] = useState<boolean>(false);
 
   // متن العريضة
@@ -256,6 +273,19 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   const [paperHeight, setPaperHeight] = useState<number>(1123);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+
+  // تنسيق حر مثل الوورد: المتن مستند واحد ينسّقه كما يشاء، والملف ينزل .docx بنفس التنسيق
+  const [isWordMode, setIsWordMode] = useState<boolean>(false);
+  const [richBodyHtml, setRichBodyHtml] = useState<string>('');
+  const richSeedRef = useRef<string>('');
+
+  // تصميم العريضة: يُحفظ مرة واحدة وتخرج به كل العرايض (مقاس الورق، الهوامش، الهامش، العلامة المائية، المتن)
+  const [design, setDesign] = useState<PleadingDesign>(() => loadDesign());
+  const [showDesignPanel, setShowDesignPanel] = useState<boolean>(false);
+  const paperPt = PAPER_POINTS[design.pageSize] || PAPER_POINTS.a4;
+  const sheetWidthPx = ptToPx(paperPt.w);
+  const sheetHeightPx = ptToPx(paperPt.h);
+  const marginColumnPx = Math.max(70, ptToPx((design.marginBox.widthPt || 68) + 16));
 
   // الصياغة الذكية عبر Gemini على الخادم
   const [aiMode, setAiMode] = useState<AiDraftMode>('full_draft');
@@ -1070,6 +1100,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
       officeSubtitleEn,
       showEnglishHeader,
       showWatermark,
+      logoDataUri,
     };
     try {
       localStorage.setItem(LETTERHEAD_STORAGE_KEY, JSON.stringify(prefs));
@@ -1244,6 +1275,62 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     onNotify?.('تم تنزيل الصحيفة بصيغة Word (.doc) بمقاس A4 مطابقة للنموذج');
   };
 
+  /** يفتح المتن كمستند واحد قابل للتنسيق، ويبدأ من نفس نص العريضة المعروضة. */
+  const handleToggleWordMode = () => {
+    if (!generatedDoc) return;
+    if (!isWordMode) {
+      // نفس العريضة: نحتفظ بتنسيقه. عريضة جديدة: نبدأ من نصها هي.
+      const signature = [
+        generatedDoc.docTitle,
+        generatedDoc.caseNumber,
+        generatedDoc.caseYear,
+        generatedDoc.plaintiff,
+        (generatedDoc.subjectBody || '').slice(0, 120),
+      ].join('|');
+      if (richSeedRef.current !== signature) {
+        setRichBodyHtml(buildRichBodySeed(generatedDoc));
+        richSeedRef.current = signature;
+      }
+    }
+    setIsWordMode((v) => !v);
+  };
+
+  /** ينزّل الملف بصيغة .docx حقيقية: تنسيقه فوق الترويسة والهامش، بدون أي مكتبة خارجية. */
+  const handleExportDocx = async () => {
+    if (!generatedDoc) return;
+    try {
+      const bodyHtml = richBodyHtml.trim() ? richBodyHtml : buildRichBodySeed(generatedDoc);
+      const activeLogo = logoDataUri || FORM_LOGO_DATA_URI;
+      const logoBytes = dataUriToBytes(activeLogo);
+      const watermarkBytes = design.watermark.imageDataUri
+        ? dataUriToBytes(design.watermark.imageDataUri)
+        : await makeWatermarkPng(FORM_WATERMARK_DATA_URI, design.watermark.opacity);
+      const bytes = buildPleadingDocx({
+        bodyHtml,
+        letterhead: letterheadFromCourtDoc(generatedDoc),
+        marginTitle: marginTitleFromCourtDoc(generatedDoc) || generatedDoc.docTitle || '',
+        marginLines: marginLinesFromCourtDoc(generatedDoc),
+        clientGender: generatedDoc.plaintiffGender,
+        design,
+        logoPng: logoBytes,
+        watermarkPng: watermarkBytes,
+        title: generatedDoc.docTitle || 'صحيفة قضائية',
+        author: [generatedDoc.officeTitle, generatedDoc.lawyerName].filter(Boolean).join(' '),
+      });
+      const safeName = (generatedDoc.docTitle || 'عريضة_قضائية').replace(/[\\/:*?"<>|]/g, '_');
+      saveDocx(bytes, `${safeName}_${new Date().toISOString().split('T')[0]}.docx`);
+      onNotify?.('تم تنزيل الملف بصيغة Word (.docx) بتنسيقك كما هو');
+    } catch (err) {
+      onNotify?.('تعذر إنشاء ملف Word. جرّب مرة أخرى أو أبلغ الدعم.');
+    }
+  };
+
+  const handleSaveDesign = () => {
+    saveDesign(design);
+    setShowDesignPanel(false);
+    onNotify?.('تم حفظ تصميم العريضة — كل العرايض هتطلع بيه من الآن');
+  };
+
   const handleSaveToOfficeCases = () => {
     if (!onAddCase) return;
     const cleanNo =
@@ -1328,6 +1415,16 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
           >
             <Brain className="w-3.5 h-3.5" />
             <span>مساعد الصياغة الذكية</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowDesignPanel(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+            title="مقاس الورق والهوامش وصندوق الهامش والعلامة المائية وخط المتن — يُحفظ مرة واحدة"
+          >
+            <Ruler className="w-3.5 h-3.5" />
+            <span>تصميم العريضة</span>
           </button>
 
           <button
@@ -1453,6 +1550,30 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 />
                 <span>إظهار العلامة المائية في الخلفية</span>
               </label>
+              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                <span className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800">
+                  شعار المكتب
+                </span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 600 * 1024) {
+                      onNotify?.('حجم الشعار كبير. اختر صورة أقل من 600 كيلوبايت.');
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => setLogoDataUri(String(reader.result || ''));
+                    reader.readAsDataURL(file);
+                  }}
+                />
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                  {logoDataUri ? 'مضبوط — اضغط للتغيير' : 'PNG أو JPG'}
+                </span>
+              </label>
             </div>
             <div className="flex items-end">
               <button
@@ -1522,6 +1643,16 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
           );
         })}
       </div>
+
+      {showDesignPanel && (
+        <PleadingDesignPanel
+          design={design}
+          onChange={setDesign}
+          onSave={handleSaveDesign}
+          onClose={() => setShowDesignPanel(false)}
+          onNotify={onNotify}
+        />
+      )}
 
       {/* Main Split: Controls Column (4 Cols) + Authentic A4 Paper Editor & Preview (8 Cols) */}
       <div
@@ -2139,6 +2270,20 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
                 <button
                   type="button"
+                  onClick={handleToggleWordMode}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    isWordMode
+                      ? 'bg-amber-500 text-slate-950 border-amber-500'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700'
+                  }`}
+                  title="تنسيق المتن كأنك في الوورد: خط وحجم ولون ومحاذاة وقوائم وجداول وتباعد"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>{isWordMode ? 'إغلاق محرر التنسيق' : 'تنسيق حر مثل الوورد'}</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleCopy}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
                 >
@@ -2162,6 +2307,16 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Word (.doc)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportDocx}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+                  title="ملف Word حقيقي (.docx) يحمل تنسيقك فوق الترويسة والهامش"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Word (.docx)</span>
                 </button>
 
                 {onAddCase && (
@@ -2208,26 +2363,43 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
             {generatedDoc && (
               <div
                 style={{
-                  width: `${Math.round(794 * effectiveZoom)}px`,
-                  height: `${Math.round(paperHeight * effectiveZoom)}px`,
+                  width: `${Math.round(sheetWidthPx * effectiveZoom)}px`,
+                  height: `${Math.round(Math.max(paperHeight, sheetHeightPx) * effectiveZoom)}px`,
                 }}
                 className="shrink-0 relative"
               >
                 <div
                   ref={paperSheetRef}
-                  className="print-paper-sheet absolute top-0 right-0 bg-white text-black shadow-[0_12px_40px_rgba(15,23,42,0.22)] p-[24px] select-text origin-top-right"
+                  className="print-paper-sheet absolute top-0 right-0 bg-white text-black shadow-[0_12px_40px_rgba(15,23,42,0.22)] select-text origin-top-right"
                   style={{
-                    width: '794px',
-                    minHeight: '1123px',
+                    width: `${sheetWidthPx}px`,
+                    minHeight: `${sheetHeightPx}px`,
                     transform: `scale(${effectiveZoom})`,
                     transformOrigin: 'top right',
+                    padding: `${ptToPx(design.borderSpacePt || 24)}px`,
                     ...COURT_FONT_STYLE,
+                    fontFamily: design.body.fontFamily
+                      ? `${design.body.fontFamily}, 'Traditional Arabic', serif`
+                      : undefined,
+                    fontSize: `${design.body.fontSizePt}pt`,
+                    lineHeight: design.body.lineSpacing,
                   }}
                   dir="rtl"
                 >
                   {/* Outer A4 Border Matching PDF Exactly */}
-                  <div className="border-[1.5px] border-black bg-white min-h-[1075px] flex flex-col">
-                    {/* Top 3-Column Bilingual Letterhead */}
+                  <div
+                    className="bg-white flex flex-col"
+                    style={{
+                      minHeight: `${Math.max(0, sheetHeightPx - 2 * ptToPx(design.borderSpacePt || 24))}px`,
+                      border: !design.pageBorder
+                        ? 'none'
+                        : /thick/i.test(design.borderStyle || '')
+                        ? '3px double #000'
+                        : '1.5px solid #000',
+                    }}
+                  >
+                    {/* Header: the logo alone in its box closed by the rule (his blank form), or the bilingual text */}
+                    {design.letterhead.showText ? (
                     <div className="grid grid-cols-[1fr_110px_1fr] items-center border-b-[1.5px] border-black px-4 py-2.5 gap-2">
                       {/* Right: Arabic Office Info */}
                       <div className="text-center font-bold leading-snug text-black" style={COURT_FONT_STYLE}>
@@ -2251,7 +2423,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                       {/* Center: Scales of Justice Emblem */}
                       <div className="flex items-center justify-center">
                         <img
-                          src={APP_LOGO_PRINT_DATA_URI}
+                          src={logoDataUri || FORM_LOGO_DATA_URI}
                           alt="شعار المكتب"
                           referrerPolicy="no-referrer"
                           className="h-[64px] w-auto object-contain"
@@ -2280,26 +2452,80 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                       </div>
                     </div>
 
+                    ) : (
+                      <div
+                        className="flex items-center justify-center"
+                        style={{
+                          borderTop: '0.5pt solid #000',
+                          borderLeft: '0.5pt solid #000',
+                          borderRight: '0.5pt solid #000',
+                          borderBottom: design.letterhead.showRule
+                            ? `1pt solid ${design.letterhead.ruleColor || '#4472C4'}`
+                            : '0.5pt solid #000',
+                          paddingTop: ptToPx(6),
+                          paddingBottom: ptToPx(5),
+                          marginLeft: '1px',
+                          marginRight: '1px',
+                          minHeight: ptToPx(72),
+                        }}
+                      >
+                        <img
+                          src={logoDataUri || FORM_LOGO_DATA_URI}
+                          alt="شعار المكتب"
+                          referrerPolicy="no-referrer"
+                          style={{
+                            width: `${ptToPx(design.letterhead.logoWidthPt || 62)}px`,
+                            height: 'auto',
+                            maxHeight: `${ptToPx(56)}px`,
+                            objectFit: 'contain',
+                          }}
+                        />
+                      </div>
+                    )}
+
                     {/* Two-Column Body Below Letterhead: Right ~82% Text | Left ~18% Rounded Margin Capsule */}
-                    <div className="flex-1 grid grid-cols-[1fr_140px]">
+                    <div
+                      className="flex-1 grid"
+                      style={{
+                        gridTemplateColumns: !design.marginBox.show
+                          ? '1fr'
+                          : design.marginBox.side === 'right'
+                          ? `${marginColumnPx}px 1fr`
+                          : `1fr ${marginColumnPx}px`,
+                      }}
+                    >
                       {/* Main Body Column (Right side in RTL) */}
                       <div
                         className="relative p-5 text-[15.5px] leading-[1.78] text-black flex flex-col justify-between"
                         style={COURT_FONT_STYLE}
                       >
                         {/* Centered Faint Watermark */}
-                        {generatedDoc.showWatermark && (
-                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0 opacity-[0.085]">
+                        {generatedDoc.showWatermark && design.watermark.show && (
+                          <div
+                            className="absolute inset-0 flex items-center justify-center pointer-events-none z-0"
+                            style={{ opacity: design.watermark.opacity }}
+                          >
                             <img
-                              src={APP_LOGO_PRINT_DATA_URI}
+                              src={design.watermark.imageDataUri || FORM_WATERMARK_DATA_URI}
                               alt=""
-                              className="w-[300px] max-w-[70%] h-auto grayscale"
+                              className="max-w-[85%] h-auto"
+                              style={{
+                                width: `${ptToPx(design.watermark.sizePt)}px`,
+                                opacity: Math.min(1, design.watermark.opacity * 0.55),
+                              }}
                             />
                           </div>
                         )}
 
                         <div className="relative z-10 space-y-2.5" style={COURT_FONT_STYLE}>
-                          {isDirectSheetEdit ? (
+                          {isWordMode ? (
+                            <PleadingWordEditor
+                              html={richBodyHtml}
+                              onChange={setRichBodyHtml}
+                              fontStyle={COURT_FONT_STYLE}
+                              placeholder="اكتب أو نسّق العريضة كما تشاء، ثم نزّلها Word بنفس التنسيق."
+                            />
+                          ) : isDirectSheetEdit ? (
                             <>
                               <SheetTextarea
                                 value={generatedDoc.openingLine}
@@ -2483,11 +2709,21 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                         </div>
                       </div>
 
-                      {/* Left Rounded Capsule Column (exact PDF match) */}
-                      <div className="p-3.5 flex flex-col">
+                      {/* Rounded margin column: on the side the design says */}
+                      <div
+                        className="p-3.5 flex flex-col"
+                        style={{ order: design.marginBox.side === 'right' ? -1 : 1 }}
+                      >
                         <div
-                          className="flex-1 min-h-[780px] border-[1.5px] border-black rounded-[16px] px-2 py-8 flex flex-col items-center justify-between text-center font-bold text-[15px] leading-[1.65] text-black"
-                          style={COURT_FONT_STYLE}
+                          className={`flex-1 ${
+                            design.marginBox.border ? 'border-[1.5px] border-black' : 'border-0'
+                          } rounded-[16px] px-2 py-8 flex flex-col items-center justify-between text-center font-bold leading-[1.65] text-black`}
+                          style={{
+                            ...COURT_FONT_STYLE,
+                            minHeight: `${ptToPx(design.marginBox.heightPt || 475)}px`,
+                            fontSize: `${Math.max(9, design.body.fontSizePt - 1)}pt`,
+                            display: design.marginBox.show ? undefined : 'none',
+                          }}
                         >
                           {isDirectSheetEdit ? (
                             <>
