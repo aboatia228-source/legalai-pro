@@ -36,7 +36,15 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   // "this browser is the office" claim screen.
   const branchMode =
     typeof localStorage !== 'undefined' && localStorage.getItem('legalai_branch_mode') === '1';
-  const isOfficePc = !isNativeShell() && !branchMode && !getHubBaseUrl();
+  const edition = (() => {
+    if (typeof window === 'undefined') return 'main';
+    const api = (window as any).electronAPI;
+    if (!api?.isElectron) return isNativeShell() ? 'phone' : 'main';
+    return String(api.edition || 'main') === 'assistant' ? 'assistant' : 'main';
+  })();
+  const isAssistantEdition = edition === 'assistant';
+  // نسخة المساعد عميل دايماً: مبتطالبش بأي دور مكتب، ومبتشوفش شاشة «أول مرة».
+  const isOfficePc = edition === 'main' && !isNativeShell() && !branchMode && !getHubBaseUrl();
 
   /** Clears a stale service worker + caches, then reloads: the usual fix for a
    *  browser that is still showing an older shell than the hub it talks to. */
@@ -55,6 +63,18 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     }
     window.location.reload();
   };
+
+  // نسخة المكتب الرئيسي: مفيش سؤال «هل هذا مكتب أم فرع؟» — بتبني نفسها مديراً عاماً
+  // تلقائياً أول مرة، والمساعد ما بيشوفش الشاشة دي أصلاً.
+  const autoBootstrappedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (edition !== 'main') return;
+    if (!state.bootstrapAvailable) return;
+    if (autoBootstrappedRef.current) return;
+    autoBootstrappedRef.current = true;
+    void run(session.claimGeneralManager);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edition, state.bootstrapAvailable]);
 
   const copyDeviceId = async () => {
     try {
@@ -179,13 +199,13 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
       <div className="space-y-4">
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-100 leading-relaxed">
           {state.bootstrapAvailable
-            ? 'هذه أول مرة يعمل فيها البرنامج على جهاز المكتب. اضغط الزر ليصبح هذا الجهاز هو المدير العام، ومنه تصدر رموز ربط بقية الأجهزة.'
+            ? 'جاري تجهيز هذا الجهاز كجهاز المكتب الرئيسي… مش محتاج تختار أي حاجة.'
             : 'هذا المتصفح غير مربوط بحساب على جهاز المكتب. اضغط الزر لربطه بالمدير العام (متاح من جهاز المكتب نفسه فقط).'}
         </div>
         <button
           onClick={() => run(state.bootstrapAvailable ? session.claimGeneralManager : session.bindLocalOwner)}
           disabled={busy}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 disabled:opacity-60"
+          className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 disabled:opacity-60 ${state.bootstrapAvailable ? 'hidden' : ''}`}
         >
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
           <span>{state.bootstrapAvailable ? 'تعيين جهاز المكتب مديراً عاماً' : 'ربط هذا المتصفح بالمدير العام'}</span>
