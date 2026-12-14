@@ -48,7 +48,7 @@ import {
 import { printHtmlDocument } from '../lib/printPdfUtils';
 import { APP_LOGO_DATA_URI, APP_LOGO_PRINT_DATA_URI } from '../lib/appLogo';
 import { FORM_LOGO_DATA_URI, FORM_WATERMARK_DATA_URI } from '../lib/docx/formAssets';
-import { PleadingWordEditor } from './PleadingWordEditor';
+import { PleadingWordEditor, WORD_TOOLBAR_SLOT_ID } from './PleadingWordEditor';
 import { PleadingDesignPanel } from './PleadingDesignPanel';
 import { PAPER_POINTS, loadDesign, ptToPx, saveDesign } from '../lib/docx/design';
 import type { PleadingDesign } from '../lib/docx/design';
@@ -2349,6 +2349,14 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>{noticeMsg}</span>
             </div>
+          )}
+
+          {/* شريط تنسيق الوورد: ثابت فوق الورقة، لا يطفو عليها */}
+          {isWordMode && (
+            <div
+              id={WORD_TOOLBAR_SLOT_ID}
+              className="shrink-0 border-y border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5"
+            />
           )}
 
           {/* Scrollable A4 Paper Desk */}

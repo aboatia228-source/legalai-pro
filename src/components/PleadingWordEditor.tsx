@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlignCenter,
   AlignJustify,
@@ -27,7 +28,13 @@ import {
  * formats in Word: font, size, colour, highlight, bold, italic, underline, strike, alignment,
  * bullets and numbering, indentation, line spacing, tables. The HTML it holds is exactly what the
  * .docx exporter reads, so the exported file carries the same formatting.
+ *
+ * The bar itself belongs above the page, not over the text: when the screen offers a toolbar slot
+ * (`#pleading-word-toolbar-slot`), the bar is portalled up into it and only the writing surface stays
+ * on the sheet. Without a slot it falls back to the old inline bar, so nothing else breaks.
  */
+
+export const WORD_TOOLBAR_SLOT_ID = 'pleading-word-toolbar-slot';
 
 export interface PleadingWordEditorProps {
   html: string;
@@ -90,8 +97,14 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
   placeholder,
 }) => {
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const [toolbarHost, setToolbarHost] = useState<HTMLElement | null>(null);
   const [activeFont, setActiveFont] = useState('Traditional Arabic');
   const [activeSize, setActiveSize] = useState(15.5);
+
+  // The bar goes to the fixed toolbar above the page when the screen provides that slot.
+  useEffect(() => {
+    setToolbarHost(document.getElementById(WORD_TOOLBAR_SLOT_ID));
+  }, []);
 
   // Keep the editing surface in step with the draft the engine produced, without stealing the caret.
   useEffect(() => {
@@ -221,9 +234,14 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
     emit();
   };
 
-  return (
-    <div className={className} dir="rtl">
-      <div className="sticky top-0 z-20 mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur px-2 py-1.5 shadow-sm">
+  const toolbar = (
+      <div
+        className={
+          toolbarHost
+            ? 'w-full px-1 py-0.5 [&_button]:p-1 [&_select]:h-7 [&_select]:text-[11px] [&_input]:h-7 [&_.lucide]:w-3.5 [&_.lucide]:h-3.5'
+            : 'sticky top-0 z-20 mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur px-2 py-1.5 shadow-sm'
+        }
+      >
         <div className="flex flex-wrap items-center gap-1.5">
           <select
             value={activeFont}
@@ -361,6 +379,11 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
           </ToolButton>
         </div>
       </div>
+  );
+
+  return (
+    <div className={className} dir="rtl">
+      {toolbarHost ? createPortal(toolbar, toolbarHost) : toolbar}
 
       <div
         ref={editorRef}
