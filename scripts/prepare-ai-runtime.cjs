@@ -41,21 +41,48 @@ function download(url, dest, redirectsLeft) {
 }
 
 function extract(zipFile, destDir) {
+  const attempts = [];
   if (process.platform === 'win32') {
-    const script = `Expand-Archive -LiteralPath '${zipFile}' -DestinationPath '${destDir}' -Force`;
-    const result = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], {
-      stdio: 'inherit',
-    });
-    if (result.status !== 0) throw new Error('Expand-Archive failed');
-    return;
+    // tar.exe موجود في ويندوز 10/11 وسيرفرات البناء، وبيفك الـzip مباشرة
+    attempts.push(() => spawnSync('tar', ['-xf', zipFile, '-C', destDir], { stdio: 'inherit' }));
+    attempts.push(() =>
+      spawnSync(
+        'powershell',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${zipFile}', '${destDir}')`,
+        ],
+        { stdio: 'inherit' }
+      )
+    );
+    attempts.push(() =>
+      spawnSync(
+        'powershell',
+        ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath '${zipFile}' -DestinationPath '${destDir}' -Force`],
+        { stdio: 'inherit' }
+      )
+    );
+  } else {
+    attempts.push(() => spawnSync('unzip', ['-o', zipFile, '-d', destDir], { stdio: 'inherit' }));
   }
-  const result = spawnSync('unzip', ['-o', zipFile, '-d', destDir], { stdio: 'inherit' });
-  if (result.status !== 0) throw new Error('unzip failed');
+  for (const attempt of attempts) {
+    try {
+      const result = attempt();
+      if (result.status === 0 && fs.existsSync(SERVER_EXE)) return;
+    } catch {}
+  }
+  throw new Error('extraction failed: llama-server.exe is not there');
 }
 
 module.exports = async function prepareAiRuntime() {
   if (process.platform !== 'win32' && process.env.LEGALAI_FORCE_AI_RUNTIME !== '1') {
     console.log('[ai-runtime] skipped: the bundled engine is a Windows build');
+    return;
+  }
+  if (process.env.VITE_APP_EDITION === 'assistant') {
+    console.log('[ai-runtime] skipped: the assistant edition does not run the model');
     return;
   }
   if (fs.existsSync(SERVER_EXE)) {
@@ -66,7 +93,11 @@ module.exports = async function prepareAiRuntime() {
   const zipFile = path.join(os.tmpdir(), 'llama-cpp-cpu-x64.zip');
   console.log('[ai-runtime] downloading', RUNTIME_URL);
   await download(RUNTIME_URL, zipFile, 6);
-  console.log('[ai-runtime] extracting into', OUT_DIR);
+  const zipSize = fs.statSync(zipFile).size;
+  console.log(`[ai-runtime] downloaded ${Math.round(zipSize / 1048576)} MB, extracting into ${OUT_DIR}`);
+  if (zipSize < 20000000) {
+    throw new Error(`download looks truncated (${zipSize} bytes)`);
+  }
   extract(zipFile, OUT_DIR);
   if (!fs.existsSync(SERVER_EXE)) {
     throw new Error('llama-server.exe is missing after extraction');
