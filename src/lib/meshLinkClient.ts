@@ -228,7 +228,17 @@ export async function listPendingApprovals(statusFilter = 'pending_review'): Pro
   }
   const resp = await meshFetch(`/api/mesh/approvals?status=${encodeURIComponent(statusFilter)}`);
   const json = await readJsonSafe(resp);
-  return json.items || [];
+  const items = Array.isArray(json?.items) ? json.items : [];
+  // المكتب بيبعت مرجع مسطّح + معاينة. لو نسخة مكتب قديمة بعتت السجل الكامل،
+  // بنشيله هنا برضه عشان ما نمرّش على شجرة علاقات على الجهاز.
+  return items.map((item: any) => {
+    const { record, ...rest } = item || {};
+    return {
+      ...rest,
+      record: undefined,
+      recordPreview: item?.recordPreview || (record && typeof record === 'object' ? record : null),
+    } as any;
+  });
 }
 
 export async function approvePendingSubmission(

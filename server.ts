@@ -5599,7 +5599,39 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const items = statusFilter === 'all'
       ? allApprovals
       : allApprovals.filter((i: any) => i.status === statusFilter);
-    return res.json({ success: true, items });
+
+    // السجل الكامل اللي جوه الطلب ممكن يكون شجرة علاقات (قضية → موكل → قضايا…)،
+    // ولو اتبعت زي ما هو بيتحوّل لـJSON بعمق كبير جدًا (أو دائري) فيكسر الجهاز
+    // المستقبِل. فبنبعت مرجع مسطّح + معاينة خفيفة من الحقول البسيطة بس.
+    const previewOf = (record: any) => {
+      if (!record || typeof record !== 'object') return null;
+      const preview: Record<string, any> = {};
+      let count = 0;
+      for (const [key, value] of Object.entries(record)) {
+        if (count >= 12) break;
+        if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) {
+          preview[key] = typeof value === 'string' ? value.slice(0, 200) : value;
+          count += 1;
+        }
+      }
+      return preview;
+    };
+    const wireItem = (i: any) => ({
+      id: String(i?.id || ''),
+      entityType: i?.entityType || 'record',
+      operation: i?.operation || 'upsert',
+      recordId: String(i?.recordId || ''),
+      summary: String(i?.summary || ''),
+      lawyerId: String(i?.lawyerId || ''),
+      lawyerName: String(i?.lawyerName || ''),
+      deviceId: String(i?.deviceId || ''),
+      status: i?.status || 'pending_review',
+      submittedAt: i?.submittedAt || null,
+      reviewedAt: i?.reviewedAt || null,
+      rejectionReason: i?.rejectionReason || null,
+      recordPreview: previewOf(i?.record),
+    });
+    return res.json({ success: true, items: items.map(wireItem), flattened: true });
   });
 
   app.post('/api/mesh/approvals/:id/approve', (req, res) => {
