@@ -53,7 +53,11 @@ function extract(zipFile, destDir) {
   if (result.status !== 0) throw new Error('unzip failed');
 }
 
-module.exports = async function beforeBuild() {
+module.exports = async function prepareAiRuntime() {
+  if (process.platform !== 'win32' && process.env.LEGALAI_FORCE_AI_RUNTIME !== '1') {
+    console.log('[ai-runtime] skipped: the bundled engine is a Windows build');
+    return;
+  }
   if (fs.existsSync(SERVER_EXE)) {
     console.log('[ai-runtime] already present, skipping download');
     return;
@@ -77,3 +81,11 @@ module.exports = async function beforeBuild() {
   }, 0);
   console.log(`[ai-runtime] ready: ${files.length} files, ${Math.round(total / 1048576)} MB`);
 };
+
+// تشغيل مباشر: node scripts/prepare-ai-runtime.cjs (بيستدعاه npm run build قبل البناء)
+if (require.main === module) {
+  module.exports().catch((err) => {
+    console.error('[ai-runtime] failed:', (err && err.message) || err);
+    process.exit(1);
+  });
+}
