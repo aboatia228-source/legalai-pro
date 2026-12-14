@@ -23,7 +23,6 @@ workspace_storage/
 *.db
 
 # مشروع الأندرويد (بيتبني من مصدر تاني)
-android/
 
 # ملفات مؤقتة ونظام
 .DS_Store
@@ -37,3 +36,13 @@ Thumbs.db
 
 # محرك الذكاء المدمج: بينزل في الـCI وقت البناء، مش في السورس
 build/ai-runtime/
+
+# مشروع أندرويد محفوظ في الريبو (الأيقونات والصلاحيات والتوقيع) — نستثني مخرجات البناء فقط
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml

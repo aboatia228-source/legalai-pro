@@ -54,21 +54,31 @@ jobs:
       - name: بناء واجهة التطبيق
         run: npx vite build
 
-      - name: إنشاء مشروع أندرويد ومزامنته
+      - name: استعادة مفتاح التوقيع
         run: |
-          npx cap add android
-          npx cap sync android
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/legalai-release.jks"
+            echo "keystore restored ($(wc -c < "$RUNNER_TEMP/legalai-release.jks") bytes)"
+          else
+            echo "no keystore secret; falling back to the default debug signature"
+          fi
 
-      - name: ضبط رقم الإصدار
-        run: |
-          sed -i "s/versionCode 1$/versionCode ${{ inputs.version_code }}/" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"$/versionName \"${{ inputs.version_name }}\"/" android/app/build.gradle
-          grep -n "versionCode\|versionName" android/app/build.gradle | head -4
+      - name: مزامنة مشروع أندرويد (المشروع محفوظ في الريبو)
+        run: npx cap sync android
+
+      - name: عرض رقم الإصدار
+        run: grep -n "versionCode\|versionName" android/app/build.gradle | head -4
 
       - name: بناء APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/legalai-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
+          if [ -f "$ANDROID_KEYSTORE_PATH" ]; then export ANDROID_KEYSTORE_PATH; fi
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: رفع الأرتيفاكت
