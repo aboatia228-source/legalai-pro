@@ -659,24 +659,24 @@ export function useOfficeSyncEngine({
         : Array.isArray(d.expenses)
         ? d.expenses
         : undefined;
-      const canPullOfficeFinance =
-        sourceHint !== 'mobile' && canAccessModule(readLiveProfile(), 'finance');
-      const incomingOfficeFinance =
-        canPullOfficeFinance && rawFinanceSnapshot
+      const canUseFinance = canAccessModule(readLiveProfile(), 'finance');
+      const normalizeIncomingFinance = (raw: any) => {
+        const normalized = normalizeFieldExpenseRecord(raw, sourceHint);
+        if (!normalized) return null;
+        // النوع الأصلي (إيراد/مصروف) لازم يفضل زي ما هو.
+        const originalType = String(raw?.type || raw?.transaction_type || '').toLowerCase();
+        if (originalType === 'income' || originalType === 'expense') {
+          return { ...normalized, type: originalType as FinanceTransaction['type'] };
+        }
+        return normalized;
+      };
+      const incomingSnapshotFinance =
+        canUseFinance && rawFinanceSnapshot
           ? filterAllowed(rawFinanceSnapshot, 'finance')
-              .map((raw) => {
-                const normalized = normalizeFieldExpenseRecord(raw, sourceHint);
-                if (!normalized) return null;
-                // النوع الأصلي (إيراد/مصروف) لازم يفضل زي ما هو.
-                const originalType = String(raw?.type || raw?.transaction_type || '').toLowerCase();
-                if (originalType === 'income' || originalType === 'expense') {
-                  return { ...normalized, type: originalType as FinanceTransaction['type'] };
-                }
-                return normalized;
-              })
+              .map(normalizeIncomingFinance)
               .filter((x): x is FinanceTransaction => Boolean(x))
           : [];
-      const mergedIncomingFinance = [...incomingOfficeFinance, ...incomingFieldExpenses];
+      const mergedIncomingFinance = [...incomingSnapshotFinance, ...incomingFieldExpenses];
       if (mergedIncomingFinance.length > 0 || tombRes.addedOrUpdatedCount > 0) {
         const resFin = mergeWithOptimisticLocking(
           financeRef.current,
