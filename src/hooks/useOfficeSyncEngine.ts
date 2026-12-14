@@ -75,6 +75,52 @@ function advanceSyncCursor(): void {
   }
 }
 
+
+/**
+ * تحويل آمن لـJSON: بيمنع اللف على مراجع داخلية (circular) اللي بيخلّي
+ * JSON.stringify يرمي «Maximum call stack size exceeded» في نص المزامنة.
+ */
+function safeJsonStringify(value: any): string {
+  const seen = new WeakSet<object>();
+  return JSON.stringify(value, (_key, val) => {
+    if (val && typeof val === 'object') {
+      if (seen.has(val as object)) return undefined;
+      seen.add(val as object);
+    }
+    return val;
+  });
+}
+
+/** ملخص لكل نوع سجل في رد المكتب: عشان المزامنة تقول إيه اللي وصل وإيه اللي لأ. */
+const ENTITY_LABELS: Record<string, string> = {
+  clients: 'موكلين',
+  cases: 'قضايا',
+  sessions: 'جلسات',
+  hearings: 'جلسات',
+  notes: 'ملاحظات',
+  documents: 'مستندات',
+  executions: 'إعلانات',
+  borrowings: 'إعارة',
+  reviewCases: 'قيد الاطلاع',
+  financeTransactions: 'مالية',
+  archive: 'أرشيف',
+  audio_notes: 'ملاحظات صوتية',
+};
+
+function summarizePayload(payload: any): { text: string; total: number } {
+  if (!payload || typeof payload !== 'object') return { text: '', total: 0 };
+  const parts: string[] = [];
+  let total = 0;
+  for (const [key, label] of Object.entries(ENTITY_LABELS)) {
+    const list = (payload as any)[key];
+    if (Array.isArray(list) && list.length > 0) {
+      parts.push(`${label} ${list.length}`);
+      total += list.length;
+    }
+  }
+  return { text: parts.join('، '), total };
+}
+
 interface UseOfficeSyncEngineOptions {
   clientsBasePath?: string;
   applyRendererSettings: (value: any, options?: { forceReplace?: boolean }) => boolean;
@@ -372,14 +418,14 @@ export function useOfficeSyncEngine({
         );
         casesRef.current = nextCases;
         setCases(nextCases);
-        localStorage.setItem('pro_cases', JSON.stringify(nextCases));
+        localStorage.setItem('pro_cases', safeJsonStringify(nextCases));
 
         const nextClients = sortByUpdatedDesc(
           filterAllowed(Array.isArray(d.clients) ? d.clients : [], 'client').map((raw) => normalizeClientRecord(raw))
         );
         clientsRef.current = nextClients;
         setClients(nextClients);
-        localStorage.setItem('pro_clients', JSON.stringify(nextClients));
+        localStorage.setItem('pro_clients', safeJsonStringify(nextClients));
 
         const incomingSessionsArr = Array.isArray(d.sessions)
           ? d.sessions
@@ -391,7 +437,7 @@ export function useOfficeSyncEngine({
         );
         sessionsRef.current = nextSessions;
         setSessions(nextSessions);
-        localStorage.setItem('pro_sessions', JSON.stringify(nextSessions));
+        localStorage.setItem('pro_sessions', safeJsonStringify(nextSessions));
 
         const restoredDocs = sortByUpdatedDesc([
           ...filterAllowed(rawDocumentsArr || [], 'document')
@@ -433,7 +479,7 @@ export function useOfficeSyncEngine({
         );
         notesRef.current = nextNotes;
         setNotes(nextNotes);
-        localStorage.setItem('pro_notes', JSON.stringify(nextNotes));
+        localStorage.setItem('pro_notes', safeJsonStringify(nextNotes));
 
         const nextAudioNotes = sortByUpdatedDesc(
           filterAllowed(rawAudioNotesArr || [], 'audio_note')
@@ -473,7 +519,7 @@ export function useOfficeSyncEngine({
         const nextFinance = sortByUpdatedDesc([...filterAllowed(rawRestoredFinance, 'expense'), ...restoredFieldExpenses]);
         financeRef.current = nextFinance;
         setFinanceTransactions(nextFinance);
-        localStorage.setItem('pro_finance_transactions', JSON.stringify(nextFinance));
+        localStorage.setItem('pro_finance_transactions', safeJsonStringify(nextFinance));
 
         const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
         setLastSyncTime(nowStr);
@@ -937,7 +983,7 @@ export function useOfficeSyncEngine({
         const response = await fetch('/api/sync', {
           method: 'POST',
           headers: syncAuthHeaders(),
-          body: JSON.stringify(
+          body: safeJsonStringify(
             scopedBody({
               cases: nextCases,
               sessions: nextSessions,
@@ -1062,6 +1108,9 @@ export function useOfficeSyncEngine({
 
       const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
       let totalReceived = 0;
+      // إيه اللي وصل فعلاً من المكتب في السحبة دي — بيظهر في الرسالة النهائية
+      // عشان المزامنة الجزئية تقول الحقيقة بدل رسالة عامة.
+      let pulledSummaryText = '';
       const syncErrors: string[] = [];
 
       const isElectronDesktop =
@@ -1116,6 +1165,7 @@ export function useOfficeSyncEngine({
               throw new Error('استجابة غير صالحة من خادم المزامنة');
             }
             const pullJson = await pullRes.json();
+            pulledSummaryText = summarizePayload(pullJson).text;
             totalReceived += ingestIncomingOfficeData(pullJson, {
               notifyOnNew: !isManual,
               sourceHint: 'mobile',
@@ -1147,8 +1197,8 @@ export function useOfficeSyncEngine({
         if (isManual) {
           showToast(
             totalReceived > 0
-              ? `📲 تم استقبال وفرز ${totalReceived} سجل وتحديث القوائم`
-              : '🔗 تمت مزامنة المكتب بنجاح'
+              ? `📲 تم استقبال ${totalReceived} سجل${pulledSummaryText ? ` (${pulledSummaryText})` : ''}`
+              : '🔗 تمت مزامنة المكتب بنجاح — مفيش جديد'
           );
         }
       } catch (err: any) {
@@ -1171,7 +1221,9 @@ export function useOfficeSyncEngine({
           syncPausedUntilRef.current = Date.now() + 5 * 60 * 1000;
           syncFailureStreakRef.current = 0;
         }
-        rememberSyncError(friendly);
+        rememberSyncError(
+          pulledSummaryText ? `${friendly} — اللي وصل قبل الفشل: ${pulledSummaryText}` : friendly
+        );
         if (isManual) {
           showToast(
             totalReceived > 0
