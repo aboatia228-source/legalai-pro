@@ -187,6 +187,11 @@ export const SyncStatusMenu: React.FC<Props> = ({
                     <span className="flex items-center gap-1.5 text-slate-300 truncate">
                       <Smartphone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                       <span className="truncate">{device.deviceName || device.lawyerName || device.deviceId}</span>
+                      {(device as any).platform && (
+                        <span className="shrink-0 rounded bg-white/10 px-1 text-[9px] text-slate-400">
+                          {(device as any).platform}
+                        </span>
+                      )}
                     </span>
                     <span className="flex items-center gap-1 text-[10px] text-slate-400 font-mono shrink-0">
                       <Clock className="w-3 h-3" />

@@ -5000,6 +5000,33 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.get('/api/mesh/devices', (_req, res) => {
     const devices = listNormalizedWebDevices();
+    // سجل الأجهزة اللي بتبعت نبضة للمكتب (اسم الجهاز، النظام، آخر ظهور) كان
+    // بيتكتب في المخزن المحلي وما كانش بيتقرأ هنا خالص، فالعداد كان بيفضل صفر
+    // حتى والتليفون مربوط وشغال. بنضمه لقائمة الأجهزة المربوطة.
+    try {
+      const localStore: any = getLocalOfficeStore();
+      const heartbeatDevices = localStore && localStore.devices && typeof localStore.devices === 'object'
+        ? Object.values(localStore.devices)
+        : [];
+      for (const raw of heartbeatDevices as any[]) {
+        const deviceId = String(raw?.deviceId || '').trim();
+        if (!deviceId) continue;
+        if (devices.some((d: any) => String(d.deviceId || '') === deviceId)) continue;
+        devices.push({
+          deviceId,
+          deviceName: String(raw?.deviceName || 'هاتف محامٍ'),
+          lawyerName: '',
+          platform: String(raw?.platform || 'android'),
+          appVersion: String(raw?.appVersion || ''),
+          isActive: !raw?.revoked,
+          status: raw?.revoked ? 'revoked' : 'active',
+          lastSyncAt: raw?.lastSeen || null,
+          source: 'device-heartbeat',
+        } as any);
+      }
+    } catch {
+      /* لو قراءة سجل النبضات فشلت: نرجّع الأجهزة المربوطة زي ما هي */
+    }
     return res.json({ success: true, devices });
   });
 
