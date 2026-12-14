@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Users, CalendarDays, FolderTree, BookOpen, Coins, Wallet, SlidersHorizontal } from 'lucide-react';
+import { Home, Users, CalendarDays, FolderTree, ClipboardList, Coins, Wallet, SlidersHorizontal } from 'lucide-react';
 import { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 
@@ -30,7 +30,9 @@ export const MobileBottomNav: React.FC<Props> = ({
     { id: 'cases', label: 'القضايا', icon: FolderTree },
     { id: 'finance', label: 'المالية', icon: Coins },
     { id: 'field-expenses', label: 'مصروفاتي', icon: Wallet },
-    { id: 'encyclopedia', label: 'الموسوعة', icon: BookOpen },
+    // «قضايا قيد الاطلاع» في شريط التليفون: عمل المحامي المساعد الأساسي.
+    // الموسوعة اتشالت من الشريط ولسه موجودة في قائمة الجانب.
+    { id: 'review-cases', label: 'قيد الاطلاع', icon: ClipboardList },
     { id: 'settings', label: 'الإعدادات', icon: SlidersHorizontal },
   ];
 
@@ -57,7 +59,7 @@ export const MobileBottomNav: React.FC<Props> = ({
             }`}
           >
             <Icon className="w-4 h-4" />
-            <span className="text-[10px] mt-0.5">{item.label}</span>
+            <span className="mt-0.5 max-w-full truncate px-0.5 text-[10px] leading-tight">{item.label}</span>
             {item.id === 'calendar-sessions' && tomorrowSessionCount > 0 && (
               <span className="absolute top-0.5 right-3 w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-bold text-[9px] flex items-center justify-center shadow-[0_0_8px_rgba(245,158,11,0.5)]">
                 {tomorrowSessionCount}
