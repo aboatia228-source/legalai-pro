@@ -354,11 +354,7 @@ async function postAiEndpoint<T>(url: string, payload: unknown, signal?: AbortSi
 
   // رد مش JSON معناه إن الطلب وقع على صفحة الواجهة نفسها، أي إن خادم المكتب مش موجود.
   if (!data || typeof data !== 'object') {
-    throw new Error(
-      response.ok
-        ? hubUnreachableMessage()
-        : `تعذر إتمام الطلب (${response.status}). ${hubUnreachableMessage()}`
-    );
+    throw new Error(hubUnreachableMessage());
   }
 
   if (!response.ok) {
