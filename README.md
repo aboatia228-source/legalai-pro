@@ -1,20 +1,60 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# المحامي الرقمي — LegalAI Pro
 
-# Run and deploy your AI Studio app
+نظام إدارة مكتب محاماة: نسخة كمبيوتر (Electron) ونسخة تليفون (Capacitor/Android)، بقاعدة بيانات محلية أولاً ومزامنة بين المكتب والأجهزة عبر شبكة خاصة (Hub-and-Spoke).
 
-This contains everything you need to run your app locally.
+## المكوّنات
 
-View your app in AI Studio: https://ai.studio/apps/14adc297-6851-454c-9678-4b96e972d105
+- **الواجهة:** React + TypeScript + Vite + Tailwind، واجهة عربية RTL.
+- **تطبيق الكمبيوتر:** Electron (`electron/`)، بيضم سيرفر المكتب المدمج (`server.ts` → `dist/server.cjs`).
+- **المزامنة:** سحب/دفع مع سيرفر المكتب، دمج لكل سجل بالـid مع نسخة وتوقيت، وصلاحيات لكل شاشة على السحب والدفع.
+- **الصلاحيات:** مدير عام / مدير فرع / محامي مساعد، مع استثناءات لكل حساب من المكتب.
+- **تنبيهات الجلسات:** مجدولة على الجهاز (تليفون: Local Notifications، كمبيوتر: تنبيه نظام)، وبتشتغل والتطبيق مقفول.
+- **الذكاء القضائي:** محلي عبر Ollama (بدون مفاتيح سحابية).
 
-## Run Locally
+## التشغيل للتطوير
 
-**Prerequisites:**  Node.js
+```bash
+npm ci
+npm run dev          # سيرفر التطوير
+npm run electron:start   # تشغيل نسخة الكمبيوتر بعد البناء
+```
 
+## بناء نسخة الكمبيوتر ومثبّت الويندوز
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```bash
+npm ci
+npm run build
+npx electron-builder --win nsis --x64 --publish never
+```
+
+الناتج في `release/LegalAI-Pro-Setup-<version>.exe`.
+
+المثبّت: معالج NSIS مرئي، اختصار على سطح المكتب وفي قائمة ابدأ، وإلغاء تثبيت مسجّل في لوحة التحكم.
+بعد التثبيت البرنامج بيسجّل نفسه للتشغيل مع ويندوز ويفتح في شريط المهام (Tray)، وتنبيهات الجلسات بتشتغل وهو مخفي.
+
+نسخة محمولة بدون تثبيت:
+
+```bash
+npm run dist:portable
+```
+
+## التكامل المستمر (GitHub Actions)
+
+Workflow باسم **Windows Installer** في `.github/workflows/windows-installer.yml`:
+
+- بيشتغل عند `workflow_dispatch` (يدوي) أو عند دفع tag يبدأ بـ`v`.
+- بيبني على `windows-latest` ويطلّع مثبّت NSIS.
+- بيرفع المثبّت كـartifact باسم `LegalAI-Pro-Setup-windows-x64` (محفوظ ٣٠ يوم).
+- عند دفع tag: بيرفق المثبّت على GitHub Release.
+
+## المتطلبات
+
+- Node.js 20 أو أحدث.
+- ويندوز 10/11 (64-bit) لبناء مثبّت الكمبيوتر.
+- للذكاء القضائي المحلي: Ollama شغال على جهاز المكتب.
+
+## ملاحظات
+
+- الملفات المبنية (`dist/`، `release/`) و`node_modules/` مش جزء من الريبو.
+- بيانات المكتب والعملاء (`workspace_storage/`) محلية ومستثناة.
+- الأسرار في `.env` (مستثنى)؛ المرجع في `.env.example`.
