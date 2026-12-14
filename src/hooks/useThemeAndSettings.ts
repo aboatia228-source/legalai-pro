@@ -283,17 +283,25 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     root.style.setProperty('--app-on-primary', (isDarkMode && cfg.onPrimaryDark) || cfg.appOnPrimary);
 
     // Surfaces and type for the five-theme glass set.
-    root.style.setProperty('--app-bg', cfg.appBg);
-    root.style.setProperty('--app-surface', cfg.appSurface);
+    // الوضع فاتح = أسطح فاتحة في كل اللوحات، وغامق = أسطح غامقة في كل اللوحات.
+    // لون اللوحة يفضل في الأكسنت والهيدر والأزرار والشرائح بس، مش في خلفية الكروت.
+    const surfaces =
+      isDarkMode === (cfg.mode === 'dark')
+        ? { bg: cfg.appBg, surface: cfg.appSurface, text: cfg.appText, muted: cfg.appMuted, border: cfg.appBorder, glass: cfg.glassFill, glassSoft: cfg.glassFillSoft, edge: cfg.glassEdge }
+        : isDarkMode
+        ? { bg: '#080D16', surface: '#111A27', text: '#F5F7FA', muted: '#94A3B8', border: '#22303F', glass: 'rgba(255,255,255,0.08)', glassSoft: 'rgba(255,255,255,0.05)', edge: 'rgba(255,255,255,0.12)' }
+        : { bg: '#F7F7F4', surface: '#FFFFFF', text: '#101828', muted: '#5C6472', border: '#E6E6E0', glass: 'rgba(255,255,255,0.72)', glassSoft: 'rgba(255,255,255,0.58)', edge: 'rgba(255,255,255,0.66)' };
+    root.style.setProperty('--app-bg', surfaces.bg);
+    root.style.setProperty('--app-surface', surfaces.surface);
     root.style.setProperty('--app-sidebar', cfg.appSidebar);
-    root.style.setProperty('--app-text', cfg.appText);
-    root.style.setProperty('--app-muted', cfg.appMuted);
-    root.style.setProperty('--app-border', cfg.appBorder);
+    root.style.setProperty('--app-text', surfaces.text);
+    root.style.setProperty('--app-muted', surfaces.muted);
+    root.style.setProperty('--app-border', surfaces.border);
     root.style.setProperty('--app-on-primary', cfg.appOnPrimary);
     root.style.setProperty('--accent-button', cfg.buttonBg || cfg.primary);
-    root.style.setProperty('--glass-fill', cfg.glassFill);
-    root.style.setProperty('--glass-fill-soft', cfg.glassFillSoft);
-    root.style.setProperty('--glass-edge', cfg.glassEdge);
+    root.style.setProperty('--glass-fill', surfaces.glass);
+    root.style.setProperty('--glass-fill-soft', surfaces.glassSoft);
+    root.style.setProperty('--glass-edge', surfaces.edge);
     root.style.setProperty('--glass-shadow', cfg.glassShadow);
     root.style.setProperty('--glass-inset', cfg.glassInset);
     root.style.setProperty('--sidebar-text', cfg.sidebarText);
