@@ -80,15 +80,43 @@ function advanceSyncCursor(): void {
  * تحويل آمن لـJSON: بيمنع اللف على مراجع داخلية (circular) اللي بيخلّي
  * JSON.stringify يرمي «Maximum call stack size exceeded» في نص المزامنة.
  */
+/**
+ * مؤشر مرحلة المزامنة: بيتحدّث قبل كل خطوة، ولو حصل خطأ (حتى تعمّق مكدس)
+ * الرسالة بتقول المرحلة ونوع السجل اللي وقعنا فيه — مش «فشلت المزامنة» وبس.
+ */
+let currentSyncStage = 'بدء المزامنة';
+function markSyncStage(stage: string): void {
+  currentSyncStage = stage;
+}
+function readSyncStage(): string {
+  return currentSyncStage;
+}
+
+const SYNC_JSON_MAX_DEPTH = 6;
+
 function safeJsonStringify(value: any): string {
   const seen = new WeakSet<object>();
-  return JSON.stringify(value, (_key, val) => {
-    if (val && typeof val === 'object') {
-      if (seen.has(val as object)) return undefined;
-      seen.add(val as object);
-    }
-    return val;
-  });
+  const stack: any[] = [];
+  try {
+    return JSON.stringify(value, function (this: any, _key, val) {
+      if (val && typeof val === 'object') {
+        // مرجع مكرر (دائري) → يتشال
+        if (seen.has(val as object)) return undefined;
+        seen.add(val as object);
+        // عمق الشجرة: بنحتفظ بسلسلة الحاويات الحالية، وأي فرع أعمق من الحد بيتشال.
+        while (stack.length > 0 && stack[stack.length - 1] !== this) stack.pop();
+        stack.push(val);
+        if (stack.length > SYNC_JSON_MAX_DEPTH) {
+          stack.pop();
+          return undefined;
+        }
+      }
+      return val;
+    });
+  } catch {
+    // آخر خط دفاع: لو التحويل فشل بأي شكل، منبعتش حاجة بتكسر المزامنة.
+    return '{}';
+  }
 }
 
 /** ملخص لكل نوع سجل في رد المكتب: عشان المزامنة تقول إيه اللي وصل وإيه اللي لأ. */
@@ -243,6 +271,7 @@ export function useOfficeSyncEngine({
   const ingestIncomingOfficeData = useCallback(
     (rawPayload: any, options?: { notifyOnNew?: boolean; sourceHint?: 'mobile' | 'desktop' }) => {
       if (!rawPayload || typeof rawPayload !== 'object') return 0;
+      markSyncStage('قراءة البيانات الواردة');
       let d = rawPayload.payload || rawPayload.data || rawPayload.serverData || rawPayload;
       if (!d || typeof d !== 'object') return 0;
 
@@ -317,6 +346,7 @@ export function useOfficeSyncEngine({
 
       const isRestoredSnapshot = Boolean(rawPayload.restored);
       const incomingDeletedIds = rawIncomingDeletes;
+      markSyncStage('تطبيق الحذف');
       const tombRes = isRestoredSnapshot
         ? { tombstones: replaceLocalTombstones(incomingDeletedIds), addedOrUpdatedCount: Object.keys(incomingDeletedIds).length }
         : recordRemoteTombstones(incomingDeletedIds);
@@ -450,7 +480,7 @@ export function useOfficeSyncEngine({
         if (phoneDocumentsRef && setPhoneDocuments) {
           phoneDocumentsRef.current = restoredDocs;
           setPhoneDocuments(restoredDocs);
-          localStorage.setItem('pro_phone_documents', JSON.stringify(restoredDocs));
+          localStorage.setItem('pro_phone_documents', safeJsonStringify(restoredDocs));
         }
 
         const nextExecs = sortByUpdatedDesc(
@@ -460,7 +490,7 @@ export function useOfficeSyncEngine({
         );
         executionsRef.current = nextExecs;
         setExecutions(nextExecs);
-        localStorage.setItem('pro_execution', JSON.stringify(nextExecs));
+        localStorage.setItem('pro_execution', safeJsonStringify(nextExecs));
 
         const nextBorrows = sortByUpdatedDesc(
           filterAllowed(rawBorrowsArr || [], 'borrow')
@@ -469,7 +499,7 @@ export function useOfficeSyncEngine({
         );
         borrowingsRef.current = nextBorrows;
         setBorrowings(nextBorrows);
-        localStorage.setItem('pro_borrowing', JSON.stringify(nextBorrows));
+        localStorage.setItem('pro_borrowing', safeJsonStringify(nextBorrows));
 
         const nextNotes = sortByUpdatedDesc(
           filterAllowed(rawNotesArr || [], 'note')
@@ -489,7 +519,7 @@ export function useOfficeSyncEngine({
         if (audioNotesRef && setAudioNotes) {
           audioNotesRef.current = nextAudioNotes;
           setAudioNotes(nextAudioNotes);
-          localStorage.setItem('pro_audio_notes', JSON.stringify(nextAudioNotes));
+          localStorage.setItem('pro_audio_notes', safeJsonStringify(nextAudioNotes));
         }
 
         const rawRestoredReview = Array.isArray(d.reviewCases)
@@ -504,7 +534,7 @@ export function useOfficeSyncEngine({
         );
         reviewCasesRef.current = nextReviewCases;
         setReviewCases(nextReviewCases);
-        localStorage.setItem('pro_review_cases', JSON.stringify(nextReviewCases));
+        localStorage.setItem('pro_review_cases', safeJsonStringify(nextReviewCases));
 
         const rawRestoredFinance = Array.isArray(d.financeTransactions)
           ? d.financeTransactions
@@ -528,6 +558,7 @@ export function useOfficeSyncEngine({
       }
 
       // 1. Cases
+      markSyncStage('دمج القضايا');
       const incomingCasesRaw = Array.isArray(d.cases) ? d.cases : [];
       let latestCasesSnapshot = casesRef.current;
       if (incomingCasesRaw.length > 0) {
@@ -543,7 +574,7 @@ export function useOfficeSyncEngine({
           latestCasesSnapshot = pruned;
           casesRef.current = pruned;
           setCases(pruned);
-          localStorage.setItem('pro_cases', JSON.stringify(pruned));
+          localStorage.setItem('pro_cases', safeJsonStringify(pruned));
           changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
         }
       } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
@@ -553,11 +584,12 @@ export function useOfficeSyncEngine({
           latestCasesSnapshot = pruned;
           casesRef.current = pruned;
           setCases(pruned);
-          localStorage.setItem('pro_cases', JSON.stringify(pruned));
+          localStorage.setItem('pro_cases', safeJsonStringify(pruned));
         }
       }
 
       // 2. Clients
+      markSyncStage('دمج الموكلين');
       const incomingClientsRaw = Array.isArray(d.clients) ? d.clients : [];
       if (incomingClientsRaw.length > 0) {
         const res = mergeSortedLists(
@@ -571,7 +603,7 @@ export function useOfficeSyncEngine({
         if (res.hasChanges || prunedAny) {
           clientsRef.current = pruned;
           setClients(pruned);
-          localStorage.setItem('pro_clients', JSON.stringify(pruned));
+          localStorage.setItem('pro_clients', safeJsonStringify(pruned));
           changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
         }
       } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
@@ -580,11 +612,12 @@ export function useOfficeSyncEngine({
           changedCount += clientsRef.current.length - pruned.length;
           clientsRef.current = pruned;
           setClients(pruned);
-          localStorage.setItem('pro_clients', JSON.stringify(pruned));
+          localStorage.setItem('pro_clients', safeJsonStringify(pruned));
         }
       }
 
       // 3. Sessions
+      markSyncStage('دمج الجلسات');
       const incomingSessionsRaw = Array.isArray(d.sessions)
         ? d.sessions
         : Array.isArray(d.hearings)
@@ -602,7 +635,7 @@ export function useOfficeSyncEngine({
         if (res.hasChanges || prunedAny) {
           sessionsRef.current = pruned;
           setSessions(pruned);
-          localStorage.setItem('pro_sessions', JSON.stringify(pruned));
+          localStorage.setItem('pro_sessions', safeJsonStringify(pruned));
           changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
         }
       } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
@@ -611,13 +644,14 @@ export function useOfficeSyncEngine({
           changedCount += sessionsRef.current.length - pruned.length;
           sessionsRef.current = pruned;
           setSessions(pruned);
-          localStorage.setItem('pro_sessions', JSON.stringify(pruned));
+          localStorage.setItem('pro_sessions', safeJsonStringify(pruned));
         }
       }
 
       // 4. Synced Documents & Archive
       if (phoneDocumentsRef && setPhoneDocuments) {
-        const normalizedIncomingDocs = [
+        markSyncStage('دمج المستندات');
+      const normalizedIncomingDocs = [
           ...filterAllowed(rawDocumentsArr || [], 'document')
             .map((raw) => normalizeDocumentRecord(raw, sourceHint))
             .filter((x): x is DocumentItem => Boolean(x)),
@@ -636,7 +670,7 @@ export function useOfficeSyncEngine({
             const sortedDocs = sortByUpdatedDesc(resDocs.merged);
             phoneDocumentsRef.current = sortedDocs;
             setPhoneDocuments(sortedDocs);
-            localStorage.setItem('pro_phone_documents', JSON.stringify(sortedDocs));
+            localStorage.setItem('pro_phone_documents', safeJsonStringify(sortedDocs));
             changedCount += Math.max(1, Math.abs(sortedDocs.length - prevLen));
           }
         }
@@ -646,12 +680,13 @@ export function useOfficeSyncEngine({
         if (prunedScanned.length !== scannedCaseDocumentsRef.current.length) {
           scannedCaseDocumentsRef.current = prunedScanned;
           setScannedCaseDocuments(prunedScanned);
-          localStorage.setItem('legalai_scanned_case_documents', JSON.stringify(prunedScanned));
+          localStorage.setItem('legalai_scanned_case_documents', safeJsonStringify(prunedScanned));
           changedCount += 1;
         }
       }
 
       // 5. Executions, Borrowings, Notes, Audio Notes, Review Cases, Finance / Field Expenses
+      markSyncStage('دمج الإعلانات والتنفيذ');
       const incomingExecsRaw = rawExecutionsArr
         ? filterAllowed(rawExecutionsArr, 'execution')
             .map((raw) => normalizeExecutionRecord(raw, sourceHint))
@@ -663,7 +698,7 @@ export function useOfficeSyncEngine({
         if (resExec.hasChanges) {
           executionsRef.current = resExec.merged;
           setExecutions(resExec.merged);
-          localStorage.setItem('pro_execution', JSON.stringify(resExec.merged));
+          localStorage.setItem('pro_execution', safeJsonStringify(resExec.merged));
           changedCount += Math.max(1, Math.abs(resExec.merged.length - prevLen));
         }
       }
@@ -679,11 +714,12 @@ export function useOfficeSyncEngine({
         if (resBorrow.hasChanges) {
           borrowingsRef.current = resBorrow.merged;
           setBorrowings(resBorrow.merged);
-          localStorage.setItem('pro_borrowing', JSON.stringify(resBorrow.merged));
+          localStorage.setItem('pro_borrowing', safeJsonStringify(resBorrow.merged));
           changedCount += Math.max(1, Math.abs(resBorrow.merged.length - prevLen));
         }
       }
 
+      markSyncStage('دمج الملاحظات');
       const incomingNotesRaw = rawNotesArr
         ? filterAllowed(rawNotesArr, 'note')
             .filter((raw) => raw?.attach_to_desktop_notebook !== false && raw?.attachToDesktopNotebook !== false)
@@ -696,7 +732,7 @@ export function useOfficeSyncEngine({
         if (resNotes.hasChanges) {
           notesRef.current = resNotes.merged;
           setNotes(resNotes.merged);
-          localStorage.setItem('pro_notes', JSON.stringify(resNotes.merged));
+          localStorage.setItem('pro_notes', safeJsonStringify(resNotes.merged));
           changedCount += Math.max(1, Math.abs(resNotes.merged.length - prevLen));
         }
       }
@@ -714,7 +750,7 @@ export function useOfficeSyncEngine({
             const sortedAudio = sortByUpdatedDesc(resAudio.merged);
             audioNotesRef.current = sortedAudio;
             setAudioNotes(sortedAudio);
-            localStorage.setItem('pro_audio_notes', JSON.stringify(sortedAudio));
+            localStorage.setItem('pro_audio_notes', safeJsonStringify(sortedAudio));
             changedCount += Math.max(1, Math.abs(sortedAudio.length - prevLen));
           }
         }
@@ -725,6 +761,7 @@ export function useOfficeSyncEngine({
         : Array.isArray(d.review_cases)
         ? d.review_cases
         : undefined;
+      markSyncStage('دمج قيد الاطلاع');
       const incomingReviewCasesRaw = rawReviewInput
         ? filterAllowed(rawReviewInput, 'review_case')
             .map((raw) => normalizeReviewCaseRecord(raw, sourceHint))
@@ -740,7 +777,7 @@ export function useOfficeSyncEngine({
         if (resReview.hasChanges) {
           reviewCasesRef.current = resReview.merged;
           setReviewCases(resReview.merged);
-          localStorage.setItem('pro_review_cases', JSON.stringify(resReview.merged));
+          localStorage.setItem('pro_review_cases', safeJsonStringify(resReview.merged));
           changedCount += Math.max(1, Math.abs(resReview.merged.length - prevLen));
         }
       }
@@ -778,6 +815,7 @@ export function useOfficeSyncEngine({
               .map(normalizeIncomingFinance)
               .filter((x): x is FinanceTransaction => Boolean(x))
           : [];
+      markSyncStage('دمج المالية');
       const mergedIncomingFinance = [...incomingSnapshotFinance, ...incomingFieldExpenses];
       if (mergedIncomingFinance.length > 0 || tombRes.addedOrUpdatedCount > 0) {
         const resFin = mergeWithOptimisticLocking(
@@ -788,7 +826,7 @@ export function useOfficeSyncEngine({
         if (resFin.hasChanges) {
           financeRef.current = resFin.merged;
           setFinanceTransactions(resFin.merged);
-          localStorage.setItem('pro_finance_transactions', JSON.stringify(resFin.merged));
+          localStorage.setItem('pro_finance_transactions', safeJsonStringify(resFin.merged));
           changedCount += 1;
         }
       }
@@ -945,6 +983,7 @@ export function useOfficeSyncEngine({
         }
       }
 
+      markSyncStage('فحص بيئة التشغيل');
       const isElectronDesktop =
         typeof window !== 'undefined' &&
         Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
@@ -1158,25 +1197,30 @@ export function useOfficeSyncEngine({
           }
         } else if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
           try {
+            markSyncStage('سحب بيانات المكتب');
             const pullRes = await fetch(syncPullUrl(), { headers: syncAuthHeaders() });
             if (!pullRes.ok) throw new Error(`HTTP ${pullRes.status}`);
             const contentType = pullRes.headers.get('content-type') || '';
             if (!contentType.toLowerCase().includes('application/json')) {
               throw new Error('استجابة غير صالحة من خادم المزامنة');
             }
+            markSyncStage('قراءة رد المكتب');
             const pullJson = await pullRes.json();
             pulledSummaryText = summarizePayload(pullJson).text;
+            markSyncStage('دمج بيانات المكتب');
             totalReceived += ingestIncomingOfficeData(pullJson, {
               notifyOnNew: !isManual,
               sourceHint: 'mobile',
             });
             advanceSyncCursor();
+            markSyncStage('دفع التغييرات للمكتب');
             await pushSnapshotToLocalApi(undefined, { strict: true });
           } catch (error: any) {
             syncErrors.push(`المزامنة المحلية: ${error?.message || error}`);
           }
         }
 
+        markSyncStage('طلبات الاعتماد');
         await refreshPendingApprovals({ throwOnError: true });
 
         if (syncErrors.length) {
@@ -1221,8 +1265,9 @@ export function useOfficeSyncEngine({
           syncPausedUntilRef.current = Date.now() + 5 * 60 * 1000;
           syncFailureStreakRef.current = 0;
         }
+        const stage = readSyncStage();
         rememberSyncError(
-          pulledSummaryText ? `${friendly} — اللي وصل قبل الفشل: ${pulledSummaryText}` : friendly
+          `فشل عند «${stage}»: ${friendly}${pulledSummaryText ? ` — اللي وصل قبل الفشل: ${pulledSummaryText}` : ''}`
         );
         if (isManual) {
           showToast(
