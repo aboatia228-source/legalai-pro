@@ -48,6 +48,33 @@ import {
 } from '../utils/syncNormalizer';
 import type { SnapshotOverride } from './useOfficeDataStore';
 
+/**
+ * مزامنة تفاضلية: المكتب بيدعم ?since= من زمان، بس الواجهة كانت بتسحب النسخة
+ * الكاملة كل مرة — وكل 10 ثواني كمان. على بيانات الموبايل ده كان بطيء جدًا
+ * لأن كل سحبة بتنزّل نفس الحجم. المؤشر بيتقدّم بعد كل سحبة ناجحة، مع تأخير
+ * 5 دقايق (المكتب نفسه بيوسّع النافذة) عشان ما نضيّعش تعديل بسبب فرق ساعة.
+ */
+const SYNC_CURSOR_KEY = 'legalai_sync_cursor';
+const SYNC_CURSOR_LAG_MS = 5 * 60 * 1000;
+
+function syncPullUrl(): string {
+  try {
+    const cursor = localStorage.getItem(SYNC_CURSOR_KEY) || '';
+    if (!cursor) return '/api/sync';
+    return `/api/sync?since=${encodeURIComponent(cursor)}`;
+  } catch {
+    return '/api/sync';
+  }
+}
+
+function advanceSyncCursor(): void {
+  try {
+    localStorage.setItem(SYNC_CURSOR_KEY, new Date(Date.now() - SYNC_CURSOR_LAG_MS).toISOString());
+  } catch {
+    /* التخزين مش متاح: نفضل على السحب الكامل */
+  }
+}
+
 interface UseOfficeSyncEngineOptions {
   clientsBasePath?: string;
   applyRendererSettings: (value: any, options?: { forceReplace?: boolean }) => boolean;
@@ -1032,13 +1059,14 @@ export function useOfficeSyncEngine({
           // والنسخة المحلية تفضل زي ما هي، وأول ما يرجع ندفع كل الموجود.
           if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
             try {
-              const hubPull = await fetch('/api/sync', { headers: syncAuthHeaders() });
+              const hubPull = await fetch(syncPullUrl(), { headers: syncAuthHeaders() });
               if (hubPull.ok) {
                 const hubJson = await hubPull.json();
                 totalReceived += ingestIncomingOfficeData(hubJson, {
                   notifyOnNew: !isManual,
                   sourceHint: 'desktop',
                 });
+                advanceSyncCursor();
               }
             } catch {
               /* المكتب غير متاح الآن: لا رسالة خطأ، العمل مستمر محلياً */
@@ -1051,7 +1079,7 @@ export function useOfficeSyncEngine({
           }
         } else if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
           try {
-            const pullRes = await fetch('/api/sync', { headers: syncAuthHeaders() });
+            const pullRes = await fetch(syncPullUrl(), { headers: syncAuthHeaders() });
             if (!pullRes.ok) throw new Error(`HTTP ${pullRes.status}`);
             const contentType = pullRes.headers.get('content-type') || '';
             if (!contentType.toLowerCase().includes('application/json')) {
@@ -1062,6 +1090,7 @@ export function useOfficeSyncEngine({
               notifyOnNew: !isManual,
               sourceHint: 'mobile',
             });
+            advanceSyncCursor();
             await pushSnapshotToLocalApi(undefined, { strict: true });
           } catch (error: any) {
             syncErrors.push(`المزامنة المحلية: ${error?.message || error}`);
@@ -1277,11 +1306,12 @@ export function useOfficeSyncEngine({
       if (!isElectronDesktop && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
         if (isUnpairedNativeDevice()) return;
         try {
-          const resp = await fetch('/api/sync', { headers: syncAuthHeaders() });
+          const resp = await fetch(syncPullUrl(), { headers: syncAuthHeaders() });
           const contentType = resp.headers.get('content-type') || '';
           if (resp.ok && contentType.toLowerCase().includes('application/json')) {
             const json = await resp.json();
             ingestIncomingOfficeData(json, { notifyOnNew, sourceHint: 'mobile' });
+            advanceSyncCursor();
           }
         } catch {}
       }

@@ -1156,8 +1156,8 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-2 py-1.5 font-semibold text-slate-900 dark:text-slate-200 max-w-[130px]">
-                        <div className="flex flex-col items-start gap-0.5">
+                      <td className="px-2 py-1.5 font-semibold text-slate-900 dark:text-slate-200 max-w-[104px] sm:max-w-[170px] min-w-0">
+                        <div className="flex flex-col items-start gap-0.5 min-w-0 w-full">
                           {onOpenCaseDetails ? (
                             <button
                               onClick={() => {
@@ -1174,14 +1174,14 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                                 };
                                 onOpenCaseDetails(foundCase);
                               }}
-                              className="text-amber-600 dark:text-amber-400 hover:underline font-bold text-right cursor-pointer flex items-center gap-1 group tabular-nums"
+                              className="text-amber-600 dark:text-amber-400 hover:underline font-bold text-right cursor-pointer flex items-center gap-1 group tabular-nums min-w-0 max-w-full"
                               title="عرض لوحة معلومات القضية وتتبع خط سير الجلسات"
                             >
                               <Briefcase className="w-3 h-3 opacity-70 group-hover:opacity-100 transition-opacity shrink-0" />
-                              <span className="truncate">{s.no}</span>
+                              <span className="truncate min-w-0">{s.no}</span>
                             </button>
                           ) : (
-                            <span className="tabular-nums truncate">{s.no}</span>
+                            <span className="tabular-nums truncate min-w-0">{s.no}</span>
                           )}
                           {sessionDegree === 'appeal' && (
                             <span className="inline-flex items-center px-1 py-0.2 rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 text-[9.5px] font-bold">
@@ -1190,11 +1190,11 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-2 py-1.5 text-slate-700 dark:text-slate-300 font-medium max-w-[125px]">
+                      <td className="px-2 py-1.5 text-slate-700 dark:text-slate-300 font-medium max-w-[96px] sm:max-w-[125px] min-w-0">
                         {sessionCaseType ? (
                           <span
                             title={sessionCaseType}
-                            className="inline-block max-w-full truncate px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-[10.5px] font-semibold"
+                            className="inline-block max-w-full truncate align-middle px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 text-[10.5px] font-semibold"
                           >
                             {sessionCaseType}
                           </span>

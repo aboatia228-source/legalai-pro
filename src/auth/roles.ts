@@ -195,10 +195,11 @@ export function scopeToBranch<T extends { branchId?: string | null }>(
 ): T[] {
   if (!isActiveProfile(profile)) return [];
   if (canSeeAllBranches(profile)) return rows;
-  // Strict: a record is visible only inside its own branch. Records created
-  // before the branch field existed are stamped by the hub's one-time migration
-  // and stamped on creation by the save handlers, so untagged rows do not leak.
-  return rows.filter((row) => row.branchId === profile.branchId);
+  // Strict per branch, with one exception: a record with no branch field at all
+  // belongs to the default branch (that is what branchStamp writes for new rows).
+  // Before this, every older untagged case/session was invisible to a branch
+  // manager or an assistant, which looked like "the assistant has no cases".
+  return rows.filter((row) => (row.branchId || DEFAULT_BRANCH_ID) === profile.branchId);
 }
 
 /** Stamp the actor's branch on a record being created. */

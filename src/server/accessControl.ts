@@ -26,6 +26,7 @@ import {
   type OfficePayload,
 } from '../auth/access';
 import {
+  ALL_MODULES,
   canAccessModule,
   isActiveProfile,
   isManager,
@@ -278,29 +279,12 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
   const describeActor = (req: Request) => {
     const actor: ResolvedActor | undefined = (req as any).legalaiActor;
     const profile = actor?.profile || null;
-    const modules: ModuleKey[] = [];
-    if (isActiveProfile(profile)) {
-      const all: ModuleKey[] = [
-        'dashboard',
-        'clients',
-        'calendar-sessions',
-        'cases',
-        'finance',
-        'field-expenses',
-        'notes',
-        'execution-notices',
-        'borrowing',
-        'ai-assistant',
-        'gov-browser',
-        'encyclopedia',
-        'mesh-sync',
-        'settings',
-        'users-permissions',
-      ];
-      all.forEach((module) => {
-        if (canAccessModule(profile, module)) modules.push(module);
-      });
-    }
+    // القائمة بتُبنى من نفس مصفوفة الصلاحيات بدل قائمة مكتوبة بليد: القائمة القديمة
+    // كانت ناقصة «قيد الاطلاع» وماسح المستندات، فكانت الشاشتين بتختفيا على أي جهاز
+    // بياخد صلاحياته من المكتب (التليفون) مهما كان الدور.
+    const modules: ModuleKey[] = isActiveProfile(profile)
+      ? ALL_MODULES.filter((module) => canAccessModule(profile, module))
+      : [];
     return {
       authenticated: Boolean(profile),
       source: actor?.source || 'none',
