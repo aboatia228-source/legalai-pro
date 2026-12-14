@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import { generateText as generateLocalAiText, resolveAiConfig } from '../src/server/aiService';
 import { runJudicialPipeline } from '../src/lib/judicial/pipeline';
+import { buildAssistantAppGuide } from '../src/lib/appKnowledge';
 
 /**
  * Local-model adapter.
@@ -658,8 +659,20 @@ export function registerJudicialAiRoutes(app: Express): void {
         .map((m: any) => `${m?.from === 'user' ? 'المحامي' : 'المساعد'}: ${clampText(m?.text, 1500)}`)
         .join('\n');
 
+      // خريطة البرنامج نفسه: الشاشات المسموحة للدور الحالي وخطوات كل شاشة.
+      // من غيرها المساعد كان يرد كلاماً عاماً عن المحاماة ولا يعرف شاشات التطبيق.
+      let appGuide = '';
+      try {
+        const profile = (req as any).legalaiActor?.profile || null;
+        appGuide = buildAssistantAppGuide(profile);
+      } catch {
+        appGuide = '';
+      }
+
       const systemInstruction = [
         'أنت «المستشار القضائي الذكي» داخل نظام إدارة مكتب محاماة مصري.',
+        appGuide,
+        'لو السؤال «كيف أعمل كذا داخل البرنامج» اشرح الخطوات من دليل التطبيق أعلاه وضع معرّف الشاشة في suggestedTab. لو السؤال قانوني جاوب قانونياً واستخدم بيانات المكتب المقدمة.',
         'أجب بإيجاز عملي دقيق، واجمع بين معرفة بيانات المكتب المقدمة لك وبين الخبرة بالقانون المصري وإجراءات المحاكم والمواعيد والصياغة.',
         'إذا طلب المحامي صياغة عريضة أو مذكرة أو رد، قدّم الخلاصة في reply واملأ draftIntent لتسهيل فتحها مباشرة في استوديو الصياغة A4.',
         'إذا قدّمت ملخصاً أو نقطة مهمة يمكن حفظها، املأ noteDraft بعنوان ومحتوى مناسبين. وإذا كان السؤال متعلقاً بقسم محدد في التطبيق ضع معرفه الصحيح في suggestedTab.',
