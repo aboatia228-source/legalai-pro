@@ -92,6 +92,15 @@ function readSyncStage(): string {
   return currentSyncStage;
 }
 
+/** آخر سجل بنشتغل عليه — بيظهر في رسالة الفشل لو وقعنا جوّه سجل معيّن. */
+let currentSyncRecordId = '';
+function markSyncRecord(id: unknown): void {
+  currentSyncRecordId = id ? String(id) : '';
+}
+function readSyncRecord(): string {
+  return currentSyncRecordId;
+}
+
 const SYNC_JSON_MAX_DEPTH = 6;
 
 function safeJsonStringify(value: any): string {
@@ -800,6 +809,7 @@ export function useOfficeSyncEngine({
         : undefined;
       const canUseFinance = canAccessModule(readLiveProfile(), 'finance');
       const normalizeIncomingFinance = (raw: any) => {
+        markSyncRecord(raw?.id || raw?.uuid);
         const normalized = normalizeFieldExpenseRecord(raw, sourceHint);
         if (!normalized) return null;
         // النوع الأصلي (إيراد/مصروف) لازم يفضل زي ما هو.
@@ -1266,8 +1276,11 @@ export function useOfficeSyncEngine({
           syncFailureStreakRef.current = 0;
         }
         const stage = readSyncStage();
+        const recordId = readSyncRecord();
         rememberSyncError(
-          `فشل عند «${stage}»: ${friendly}${pulledSummaryText ? ` — اللي وصل قبل الفشل: ${pulledSummaryText}` : ''}`
+          `فشل عند «${stage}»${recordId ? ` — السجل ${recordId}` : ''}: ${friendly}${
+            pulledSummaryText ? ` — اللي وصل قبل الفشل: ${pulledSummaryText}` : ''
+          }`
         );
         if (isManual) {
           showToast(
