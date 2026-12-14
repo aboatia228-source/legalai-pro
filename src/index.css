@@ -1066,9 +1066,18 @@ html[data-glass="solid"] .app-zoom-root .liquid-glass-strip {
 }
 
 /* Long tables scroll inside the content, never with the chrome. */
-.app-zoom-root main .overflow-x-auto,
 .app-zoom-root main .overflow-y-auto {
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+}
+
+/* الجداول العريضة بتتحرك أفقيًا بس. قبل كده كانت overscroll-behavior: contain
+   على الحاوية الأفقية بتمنع سلسلة السحب الرأسي، فالسحب بالإصبع فوق الجدول على
+   التليفون ما كانش بيحرّك الصفحة خالص — والتمرير كان بيشتغل بس في العرض الكامل
+   اللي فيه حاوية رأسية خاصة بيه. */
+.app-zoom-root main .overflow-x-auto {
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: pan-x pan-y;
 }
 
 .app-zoom-root aside {

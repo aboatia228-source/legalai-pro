@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { filterSyncPayloadForProfile, recordScopeAudit } from '../auth/syncScope';
 import { readLiveProfile } from '../auth/session';
+import { canAccessModule } from '../auth/roles';
 import {
   Client,
   Session,
@@ -642,14 +643,40 @@ export function useOfficeSyncEngine({
         }
       }
 
-      // Field expenses flow only from an authenticated Android push into the
-      // office ledger. Never ingest finance snapshots or pull expenses back.
+      // مصروفات الميدان تفضل اتجاه واحد: من الجهاز للمكتب.
       const incomingFieldExpenses = sourceHint === 'mobile' && rawFieldExpensesArr
         ? filterAllowed(rawFieldExpensesArr, 'expense')
             .map((raw) => normalizeFieldExpenseRecord(raw, 'mobile'))
             .filter((x): x is FinanceTransaction => Boolean(x))
         : [];
-      const mergedIncomingFinance = incomingFieldExpenses;
+      // أما مالية المكتب وحسابات الموكلين فبتنزل للجهاز المربوط اللي حسابه بيفتح
+      // شاشة المالية. قبل كده كان السحب مقفول تمامًا، فالتليفون (حتى لو مدير عام)
+      // ما كانش بيشوف أي حركة مالية من المكتب.
+      const rawFinanceSnapshot = Array.isArray(d.financeTransactions)
+        ? d.financeTransactions
+        : Array.isArray(d.finance_transactions)
+        ? d.finance_transactions
+        : Array.isArray(d.expenses)
+        ? d.expenses
+        : undefined;
+      const canPullOfficeFinance =
+        sourceHint !== 'mobile' && canAccessModule(readLiveProfile(), 'finance');
+      const incomingOfficeFinance =
+        canPullOfficeFinance && rawFinanceSnapshot
+          ? filterAllowed(rawFinanceSnapshot, 'finance')
+              .map((raw) => {
+                const normalized = normalizeFieldExpenseRecord(raw, sourceHint);
+                if (!normalized) return null;
+                // النوع الأصلي (إيراد/مصروف) لازم يفضل زي ما هو.
+                const originalType = String(raw?.type || raw?.transaction_type || '').toLowerCase();
+                if (originalType === 'income' || originalType === 'expense') {
+                  return { ...normalized, type: originalType as FinanceTransaction['type'] };
+                }
+                return normalized;
+              })
+              .filter((x): x is FinanceTransaction => Boolean(x))
+          : [];
+      const mergedIncomingFinance = [...incomingOfficeFinance, ...incomingFieldExpenses];
       if (mergedIncomingFinance.length > 0 || tombRes.addedOrUpdatedCount > 0) {
         const resFin = mergeWithOptimisticLocking(
           financeRef.current,
