@@ -1658,7 +1658,15 @@ function initMeshSubsystem() {
     try {
       const mod = require('./ipcHandlers.cjs');
       registerP2p = mod.registerIpcHandlers || mod.registerP2pIpcHandlers;
-    } catch {}
+    } catch (err) {
+      // لو تحميل الـ IPC فشل، لازم يبان السبب بدل ما يختفي: الرسالة بتتكتب في
+      // مجلد بيانات النسخة، ومن غيرها الواجهة بتقول "No handler registered".
+      const message = String((err && err.message) || err);
+      console.error('[Mesh] ipcHandlers failed to load:', message);
+      try {
+        fs.appendFileSync(path.join(app.getPath('userData'), 'mesh-init-error.log'), `${new Date().toISOString()} ${message}\n`);
+      } catch {}
+    }
     if (!registerP2p) {
       const mod = require('./p2p/p2pIpcHandlers.cjs');
       registerP2p = mod.registerP2pIpcHandlers || mod.registerIpcHandlers;

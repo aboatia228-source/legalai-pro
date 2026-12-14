@@ -22,7 +22,8 @@
   },
   "dependencies": {
     "dotenv": "^17.2.3",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "express": "^4.21.2"
   },
   "devDependencies": {
     "@capacitor/android": "^6.2.1",
@@ -44,7 +45,6 @@
     "@supabase/supabase-js": "^2.116.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
-    "express": "^4.21.2",
     "jspdf": "^4.2.1",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.546.0",
