@@ -91,6 +91,9 @@ class RealDatabaseEngine {
     this.dataKeyPath = path.join(this.storageDir, 'db_data_key.json');
     this._dataKey = null;
     this.locked = false; // true => encrypted data exists but cannot be decrypted right now; saving is refused
+    this.lockedReason = null; // سبب القفل، بيظهر في رسالة عربية للمستخدم
+    this.keyError = null; // سبب تعذر استخدام مفتاح التشفير (لو حصل)
+    this.lastWriteError = null; // آخر خطأ كتابة على القرص، بيرجع مع فشل الاستعادة
     this._needsEncryptionMigration = false;
 
     this.state = {
@@ -133,13 +136,32 @@ class RealDatabaseEngine {
   /** Returns the 32-byte data key, creating+sealing it with the OS keystore on first use. Null if unavailable. */
   _getDataKey() {
     if (this._dataKey) return this._dataKey;
+    // السيرفر المدمج (hub) بيشتغل كعملية Node منفصلة عن Electron، فمفيش عنده
+    // safeStorage. العملية الأم بتفك المفتاح وتبعته في البيئة، فالعمليتين بيتعاملوا
+    // مع نفس قاعدة البيانات المشفّرة بدل ما واحدة تقفلها والتانية تكتب نص عادي.
+    const envKey = String(process.env.LEGALAI_DB_KEY || '').trim();
+    if (/^[0-9a-f]{64}$/i.test(envKey)) {
+      this._dataKey = Buffer.from(envKey, 'hex');
+      return this._dataKey;
+    }
     const ss = getSafeStorage();
     if (!ss) return null;
     if (fs.existsSync(this.dataKeyPath)) {
       // Never silently replace an existing key: that would orphan the encrypted data.
-      const rec = JSON.parse(fs.readFileSync(this.dataKeyPath, 'utf8'));
-      this._dataKey = Buffer.from(ss.decryptString(Buffer.from(rec.enc, 'base64')), 'hex');
-      return this._dataKey;
+      try {
+        const rec = JSON.parse(fs.readFileSync(this.dataKeyPath, 'utf8'));
+        this._dataKey = Buffer.from(ss.decryptString(Buffer.from(rec.enc, 'base64')), 'hex');
+        this.keyError = null;
+        return this._dataKey;
+      } catch (err) {
+        // مفتاح موجود لكن ويندوز مش قادر يفكّه (حساب ويندوز مختلف، أو الملف اتلف).
+        // منرجّعش null بصمت من غير تسجيل: بنسجّل السبب، والقراءة المشفّرة بتحمي
+        // البيانات القديمة عن طريق this.locked. الملفات النصية القديمة بتفضل تتكتب عادي.
+        this.keyError = `KEY_DECRYPT_FAILED: ${err.message}`;
+        this._dataKey = null;
+        console.error(`[DB] ${this.keyError}. Encrypted files stay untouched; plaintext files keep being written as plaintext.`);
+        return null;
+      }
     }
     const key = crypto.randomBytes(32);
     const sealed = { v: 1, enc: ss.encryptString(key.toString('hex')).toString('base64'), createdAt: new Date().toISOString() };
@@ -163,6 +185,7 @@ class RealDatabaseEngine {
       return decryptWithKey(buf, key);
     } catch (err) {
       this.locked = true;
+      this.lockedReason = `${path.basename(filePath)}: ${err.message}`;
       console.error(`[DB] Encrypted file ${path.basename(filePath)} could not be decrypted (${err.message}). Saving is disabled to protect existing data.`);
       return null;
     }
@@ -179,7 +202,32 @@ class RealDatabaseEngine {
     } else {
       fs.writeFileSync(tempPath, jsonText, { encoding: 'utf8', mode: 0o600 });
     }
-    fs.renameSync(tempPath, finalPath);
+    this._renameWithRetry(tempPath, finalPath);
+  }
+
+  /**
+   * على ويندوز، استبدال ملف موجود بيفشل (EPERM/EBUSY/EACCES) لو أي برنامج تاني
+   * فاتحه لحظة الكتابة: مضاد الفيروسات، فهرسة البحث، أو نسخ احتياطي شغّال.
+   * بنعيد المحاولة كام مرة قبل ما نعتبر الكتابة فاشلة.
+   */
+  _renameWithRetry(from, to, attempts = 4) {
+    let lastErr = null;
+    for (let i = 0; i < attempts; i += 1) {
+      try {
+        fs.renameSync(from, to);
+        return true;
+      } catch (err) {
+        lastErr = err;
+        const code = String(err && err.code || '');
+        if (!['EPERM', 'EBUSY', 'EACCES', 'EEXIST'].includes(code)) break;
+        try {
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    throw lastErr || new Error('RENAME_FAILED');
   }
 
   init() {
@@ -259,6 +307,7 @@ class RealDatabaseEngine {
 
   _atomicSaveToDisk() {
     if (this.locked) {
+      this.lastWriteError = `DATABASE_LOCKED${this.lockedReason ? ` (${this.lockedReason})` : ''}`;
       console.error('[DB] Save refused: encrypted data is locked (could not be decrypted). Existing files were left untouched.');
       return false;
     }
@@ -292,9 +341,11 @@ class RealDatabaseEngine {
       const tempDevPath = `${this.trustedDevicesPath}.tmp-${Date.now()}`;
       this._writeSecureFile(tempDevPath, this.trustedDevicesPath, JSON.stringify(this.state.trusted_devices, null, 2));
 
+      this.lastWriteError = null;
       return true;
     } catch (err) {
-      console.error('[DB Atomic Save Error]:', err.message);
+      this.lastWriteError = String(err && err.message ? err.message : err);
+      console.error('[DB Atomic Save Error]:', this.lastWriteError);
       return false;
     }
   }
@@ -2711,11 +2762,13 @@ class RealDatabaseEngine {
     };
 
     if (!this._atomicSaveToDisk()) {
+      const failureReason = this.lastWriteError || 'UNKNOWN_WRITE_ERROR';
       this.state = previousStateSnapshot;
       const rollbackPersisted = this._atomicSaveToDisk();
       return {
         success: false,
-        error: 'DATABASE_WRITE_FAILED',
+        error: this.locked ? 'DATABASE_LOCKED' : 'DATABASE_WRITE_FAILED',
+        details: failureReason,
         rollbackPersisted,
       };
     }

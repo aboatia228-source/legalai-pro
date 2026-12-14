@@ -174,6 +174,27 @@ function waitForHub(port, timeoutMs) {
   });
 }
 
+/**
+ * المفتاح المشفّر لقاعدة البيانات: بيتفك هنا (Electron + safeStorage) ويتبعت
+ * للـhub في البيئة، لأن الـhub عملية Node عادية مش قادرة تستخدم safeStorage،
+ * وكانت بتقفل قاعدة البيانات المشفّرة وتفشل في أي كتابة (زي استعادة نسخة).
+ */
+function exportDatabaseKeyForHub() {
+  try {
+    const { safeStorage } = require('electron');
+    if (!safeStorage || typeof safeStorage.decryptString !== 'function') return '';
+    const keyPath = path.join(masterStorageDir, 'db_data_key.json');
+    if (!fs.existsSync(keyPath)) return '';
+    const record = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+    if (!record || !record.enc) return '';
+    const hex = safeStorage.decryptString(Buffer.from(String(record.enc), 'base64'));
+    return /^[0-9a-f]{64}$/i.test(hex) ? hex : '';
+  } catch (err) {
+    console.warn('[hub] could not hand the database key to the hub:', err.message);
+    return '';
+  }
+}
+
 async function startEmbeddedHub() {
   const entry = getServerEntry();
   if (!entry) {
@@ -182,6 +203,7 @@ async function startEmbeddedHub() {
   }
   try {
     const { spawn } = require('child_process');
+    const databaseKeyForHub = exportDatabaseKeyForHub();
     const hubPortToUse = await findFreePort(HUB_PORT);
     if (hubPortToUse !== HUB_PORT) {
       console.warn(`[hub] port ${HUB_PORT} busy, using ${hubPortToUse}`);
@@ -205,6 +227,7 @@ async function startEmbeddedHub() {
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
+        ...(databaseKeyForHub ? { LEGALAI_DB_KEY: databaseKeyForHub } : {}),
         // محرك الذكاء المدمج: إعداداته ثابتة ومكتوبة في الكود، مش في شاشة إعدادات.
         ...aiRuntime.hubEnv(),
       },
@@ -241,6 +264,7 @@ async function startEmbeddedHub() {
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
+        ...(databaseKeyForHub ? { LEGALAI_DB_KEY: databaseKeyForHub } : {}),
         ...aiRuntime.hubEnv(),
       },
         stdio: ['ignore', 'pipe', 'pipe'],

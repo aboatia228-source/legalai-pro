@@ -469,6 +469,35 @@ const PhonePairingView: React.FC<{
   );
 };
 
+/**
+ * رسالة عربية واضحة لفشل الاستعادة: بتقول السبب الحقيقي بدل كود إنجليزي جاف
+ * زي DATABASE_WRITE_FAILED، وبتطمّن المستخدم إن بياناته الحالية ما اتغيرتش.
+ */
+function describeRestoreFailure(res: { error?: string; details?: string; rollbackPersisted?: boolean }): string {
+  const details = res?.details ? ` (${res.details})` : '';
+  const safeNote = res?.rollbackPersisted === false
+    ? ' تنبيه: تعذر إرجاع قاعدة البيانات لحالتها السابقة؛ راجع مجلد البيانات.'
+    : ' بياناتك الحالية لم تتغير.';
+  switch (res?.error) {
+    case 'INVALID_BACKUP_INTEGRITY':
+      return 'فشل التحقق من سلامة النسخة؛ لم يتم تغيير البيانات.';
+    case 'INVALID_BACKUP_FORMAT':
+      return 'صيغة الملف لا تطابق نسخة LegalAI Pro الاحتياطية.';
+    case 'INVALID_BACKUP_JSON':
+      return 'تعذر قراءة ملف النسخة الاحتياطية.';
+    case 'BACKUP_FILE_NOT_FOUND':
+      return 'تعذر العثور على ملف النسخة المحدد.';
+    case 'SAFETY_BACKUP_FAILED':
+      return `تعذر إنشاء نسخة الأمان قبل الاستعادة، فتم إلغاء العملية.${details}`;
+    case 'DATABASE_LOCKED':
+      return `قاعدة البيانات الحالية مشفّرة بمفتاح ويندوز وتعذر فتحها على هذا الجهاز، فلم تُستبدل.${details}${safeNote}`;
+    case 'DATABASE_WRITE_FAILED':
+      return `تعذر حفظ قاعدة البيانات على القرص بعد الاستعادة.${details}${safeNote}`;
+    default:
+      return res?.error ? `فشلت الاستعادة: ${res.error}${details}` : 'فشلت استعادة النسخة الاحتياطية.';
+  }
+}
+
 export const P2pSettingsPanel: React.FC<Props> = ({
   onNotify,
   officeName = 'المكتب القانوني الرئيسي - LegalAI Pro',
@@ -1201,13 +1230,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     try {
       const res = await restoreLocalBackupFromPath(backupPath);
       if (!res.success) {
-        const errors: Record<string, string> = {
-          INVALID_BACKUP_INTEGRITY: 'فشل التحقق من سلامة النسخة؛ لم يتم تغيير البيانات.',
-          INVALID_BACKUP_FORMAT: 'صيغة الملف لا تطابق نسخة LegalAI Pro الاحتياطية.',
-          INVALID_BACKUP_JSON: 'تعذر قراءة ملف النسخة الاحتياطية.',
-          BACKUP_FILE_NOT_FOUND: 'تعذر العثور على ملف النسخة المحدد.',
-        };
-        throw new Error(errors[res.error || ''] || res.error || 'فشلت الاستعادة');
+        throw new Error(describeRestoreFailure(res));
       }
       await loadAll();
       const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
@@ -1239,9 +1262,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         }
         onNotify?.(`تمت استعادة البيانات من النسخة (${fileName})`);
       } else {
-        onNotify?.(res.error === 'INVALID_BACKUP_INTEGRITY'
-          ? 'فشل التحقق من سلامة النسخة؛ لم يتم تغيير البيانات.'
-          : res.error || 'فشلت استعادة النسخة الاحتياطية');
+        onNotify?.(describeRestoreFailure(res));
       }
     } finally {
       setRestoringId(null);
