@@ -5,6 +5,7 @@ import { ensureDeviceId } from '../auth/hubClient';
 import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';
 import { APP_VERSION } from '../lib/appVersion';
 import { PairingScanner } from './PairingScanner';
+import { DesktopPairingForm } from './DesktopPairingForm';
 
 interface Props {
   session: SessionController;
@@ -86,6 +87,24 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     }
   };
 
+  // على الكمبيوتر (نسخة المساعد): ربط بالتلات قيم أو ملف — مفيش كاميرا ولا QR.
+  const pairingBlock = (onDone?: () => void) =>
+    isAssistantEdition ? (
+      <DesktopPairingForm
+        onPaired={() => {
+          void session.refresh();
+          onDone?.();
+        }}
+      />
+    ) : (
+      <PairingScanner
+        onPaired={() => {
+          void session.refresh();
+          onDone?.();
+        }}
+      />
+    );
+
   const card = (children: React.ReactNode) => (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#030712] text-slate-100" dir="rtl">
       <div className="w-full max-w-lg liquid-glass rounded-2xl border border-white/10 shadow-2xl p-6 space-y-5">
@@ -161,11 +180,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>أُلغي ربط هذا الجهاز من شاشة المستخدمين على جهاز المكتب. للدخول مرة أخرى امسح رمز ربط جديد.</span>
         </div>
-        <PairingScanner
-          onPaired={() => {
-            void session.refresh();
-          }}
-        />
+        {pairingBlock()}
       </div>
     );
   }
@@ -237,16 +252,25 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     );
   }
 
-  // Phone / branch PC: the scan is the login.
+  // التليفون: مسح الكود. الكمبيوتر (مساعد): التلات قيم أو ملف — مفيش كاميرا.
   return card(
     <div className="space-y-4">
       {state.error && <p className="text-[11px] text-amber-200 leading-relaxed">{state.error}</p>}
-      <PairingScanner
-        initialHubUrl={getHubBaseUrl()}
-        onPaired={() => {
-          void session.refresh();
-        }}
-      />
+      {isAssistantEdition ? (
+        <DesktopPairingForm
+          initial={{ hubUrl: getHubBaseUrl() }}
+          onPaired={() => {
+            void session.refresh();
+          }}
+        />
+      ) : (
+        <PairingScanner
+          initialHubUrl={getHubBaseUrl()}
+          onPaired={() => {
+            void session.refresh();
+          }}
+        />
+      )}
       {isOfficePc && (
         <button
           onClick={() => setShowPairing(false)}

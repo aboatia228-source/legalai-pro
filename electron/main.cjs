@@ -223,24 +223,12 @@ function writeAppMode(mode) {
   }
 }
 
+/**
+ * النسخة (main / assistant) هي اللي تحدد الدور. مفيش أي نافذة تسأل المستخدم
+ * «جهاز مكتب ولا فرع؟» — القرار ثابت في الكود، والشاشة الأولى بقت للربط فقط.
+ */
 async function askDesktopMode() {
-  const existing = readAppMode();
-  if (existing) return existing;
-  const answer = await dialog.showMessageBox({
-    type: 'question',
-    buttons: ['جهاز المكتب (المركز)', 'جهاز فرع'],
-    defaultId: 0,
-    cancelId: 0,
-    title: 'طريقة تشغيل هذا الجهاز',
-    message: 'هذا الجهاز هيكون إيه؟',
-    detail:
-      'جهاز المكتب (المركز): هو السلطة، بيخزّن بيانات المكتب وبيوزّع الصلاحيات وبيزامن الأجهزة التانية.\n\n' +
-      'جهاز فرع: بيشتغل على بياناته المحلية وبيزامن مع جهاز المكتب من غير ما يشغّل خادم محلي. هتختار عنوان المكتب وتربط الجهاز في الخطوة اللي بعدها.',
-    noLink: true,
-  });
-  const mode = answer.response === 1 ? 'branch' : 'hub';
-  writeAppMode(mode);
-  return { mode };
+  return { mode: IS_ASSISTANT ? 'branch' : 'hub' };
 }
 
 function buildHubFailurePage(reason, logPath) {
@@ -827,7 +815,23 @@ async function createWindow() {
   const distDir = getDistDirectory();
   const indexPath = path.join(distDir, 'index.html');
 
-  const desktopMode = await askDesktopMode();
+  // قاعدة ثابتة: النسخة هي اللي تحدد الدور، مفيش سؤال للمستخدم.
+  //   main      → جهاز المكتب (سيرفر + قاعدة بيانات)
+  //   assistant → عميل فقط (واجهة + ربط بجهاز المكتب)
+  const desktopMode = { mode: IS_ASSISTANT ? 'branch' : 'hub' };
+
+  if (fs.existsSync(indexPath) && IS_ASSISTANT) {
+    // نسخة المساعد: واجهة فقط على منفذ محلي، بدون أي قاعدة بيانات مكتب وبدون أي سؤال.
+    try {
+      const port = await startStaticOnlyServer(distDir);
+      mainWindow.loadURL(`http://localhost:${port}`);
+      return;
+    } catch (error) {
+      console.warn('[assistant] static server failed:', error?.message || error);
+      mainWindow.loadFile(indexPath);
+      return;
+    }
+  }
 
   if (fs.existsSync(indexPath) && desktopMode.mode === 'branch') {
     // Branch: no local hub. The UI is served locally, the pairing screen collects

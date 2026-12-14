@@ -280,6 +280,37 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
     }
   };
 
+  /** تصدير ملف ربط للكمبيوتر: العنوان + الكود + الصلاحية، ينقله بفلاشة أو شبكة. */
+  const exportPairFile = (offer: PairingOffer) => {
+    try {
+      const payload = {
+        app: 'LegalAI Pro',
+        kind: 'desktop-pairing',
+        version: 1,
+        hubUrl: offer.hubUrl,
+        token: '',
+        code: offer.code,
+        role: offer.role,
+        branchId: offer.branchId,
+        displayName: offer.displayName || '',
+        expiresAt: offer.expiresAt,
+        exportedAt: new Date().toISOString(),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `legalai-pairing-${offer.code}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      onNotify('✅ تم تصدير ملف الربط. انقله لجهاز المساعد واستورده من شاشة الربط.');
+    } catch {
+      onNotify('⚠️ تعذر تصدير الملف.');
+    }
+  };
+
   const sharePairWhatsApp = (offer: PairingOffer) => {
     const url = `https://wa.me/?text=${encodeURIComponent(pairShareText(offer))}`;
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -375,6 +406,16 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             <Download className="w-3.5 h-3.5" />
             <span>تنزيل الصورة</span>
           </a>
+          <button
+            type="button"
+            disabled={expired}
+            onClick={() => exportPairFile(offer.pairing)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-[11px] font-bold hover:bg-emerald-500/25 disabled:opacity-50"
+            title="ملف ربط لجهاز كمبيوتر (عنوان المكتب + الكود + الصلاحية)"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>تصدير ملف ربط</span>
+          </button>
           <button
             type="button"
             disabled={expired}
