@@ -681,7 +681,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => handleGoToSession(activeAlert)}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black rounded-xl text-xs transition shadow-[0_0_15px_rgba(245,158,11,0.3)] cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black rounded-xl text-xs transition shadow-[0_0_15px_var(--accent-glow)] cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>الانتقال للجلسة في الرول</span>

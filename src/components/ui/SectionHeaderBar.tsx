@@ -107,7 +107,7 @@ export const SectionHeaderBar: React.FC<SectionHeaderBarProps> = ({
           <button
             type="button"
             onClick={onPrimaryAction}
-            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_15px_rgba(245,158,11,0.25)] cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_15px_var(--accent-glow)] cursor-pointer whitespace-nowrap shrink-0"
           >
             {primaryActionIcon}
             <span>{primaryActionLabel}</span>

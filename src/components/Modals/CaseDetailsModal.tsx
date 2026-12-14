@@ -1171,7 +1171,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                       key={session.id}
                       className={`relative group rounded-xl p-4 transition-all border ${
                         timing.isToday
-                          ? 'bg-amber-500/10 border-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.15)] ring-1 ring-amber-500/30'
+                          ? 'bg-amber-500/10 border-amber-500 shadow-[0_0_15px_var(--accent-glow)] ring-1 ring-amber-500/30'
                           : isEnded
                           ? 'bg-slate-100/90 dark:bg-slate-900/60 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
                           : 'bg-white dark:bg-white/[0.04] border-sky-500/30 hover:border-sky-500/50 shadow-xs'

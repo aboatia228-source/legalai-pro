@@ -166,7 +166,7 @@ export const NotesTab: React.FC<Props> = ({
         return {
           border: 'border-amber-500/30 hover:border-amber-400/60',
           accent: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-          glow: 'hover:shadow-[0_0_20px_rgba(245,158,11,0.15)]',
+          glow: 'hover:shadow-[0_0_20px_var(--accent-glow)]',
         };
     }
   };
@@ -260,7 +260,7 @@ export const NotesTab: React.FC<Props> = ({
               onClick={() => setShowPinnedOnly(!showPinnedOnly)}
               className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                 showPinnedOnly
-                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.3)]'
+                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_10px_var(--accent-glow)]'
                   : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
               }`}
             >
@@ -327,7 +327,7 @@ export const NotesTab: React.FC<Props> = ({
                       : undefined
                   )
                 }
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition-all shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer mt-2"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition-all shadow-[0_0_12px_var(--accent-glow)] cursor-pointer mt-2"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>إضافة ملاحظة جديدة الآن</span>

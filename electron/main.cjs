@@ -351,8 +351,8 @@ function buildHubFailurePage(reason, logPath) {
 .card{max-width:760px;width:100%;background:#0b1220;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 h1{font-size:18px;margin:0 0 12px}p{font-size:13px;line-height:1.8;color:#cbd5e1}
 pre{background:#020617;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:11px;direction:ltr;text-align:left;max-height:260px;overflow:auto;white-space:pre-wrap;color:#94a3b8}
-button{margin-top:14px;background:#f59e0b;color:#0b1220;border:0;border-radius:10px;padding:10px 18px;font-weight:700;font-size:13px;cursor:pointer}
-code{color:#fcd34d;direction:ltr;display:inline-block}</style></head><body>
+button{margin-top:14px;background:#e2e8f0;color:#0b1220;border:0;border-radius:10px;padding:10px 18px;font-weight:700;font-size:13px;cursor:pointer}
+code{color:#cbd5e1;direction:ltr;display:inline-block}</style></head><body>
 <div class="card">
 <h1>سيرفر المكتب لم يبدأ</h1>
 <p>البرنامج فتح، لكن سيرفر المكتب (الصلاحيات والمزامنة والربط) لم يستجب. لذلك لن يعمل ربط الجهاز.</p>

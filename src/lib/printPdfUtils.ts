@@ -67,7 +67,22 @@ function getLetterheadHtml(profile?: LawyerProfile, docTitle?: string, metaRight
   `;
 }
 
+
+/** لون اللوحة الحالية — مستندات الطباعة بتاخد نفس أكسنت الثيم بدل لون ثابت. */
+function paletteAccent(): { primary: string; hover: string; dark: string } {
+  try {
+    const styles = getComputedStyle(document.documentElement);
+    const primary = (styles.getPropertyValue('--accent-primary') || '#D4A017').trim();
+    const hover = (styles.getPropertyValue('--accent-primary-hover') || primary).trim();
+    const dark = (styles.getPropertyValue('--accent-text') || primary).trim();
+    return { primary, hover, dark };
+  } catch {
+    return { primary: '#D4A017', hover: '#B8860B', dark: '#8A6408' };
+  }
+}
+
 export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''): string {
+  const a = paletteAccent();
   return `<!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
@@ -97,7 +112,7 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
       justify-content: space-between;
       align-items: flex-start;
       gap: 16px;
-      border-bottom: 2.5px solid #b45309;
+      border-bottom: 2.5px solid ${a.primary};
       padding-bottom: 12px;
       margin-bottom: 18px;
     }
@@ -109,7 +124,7 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
     .lh-sub {
       font-size: 12px;
       font-weight: 700;
-      color: #b45309;
+      color: ${a.primary};
       margin-top: 2px;
     }
     .lh-contact {
@@ -132,7 +147,7 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
       width: 60px;
       height: 60px;
       border-radius: 12px;
-      border: 1.5px solid #d97706;
+      border: 1.5px solid ${a.hover};
       background: #ffffff;
       padding: 3px;
       display: flex;
@@ -150,8 +165,8 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
     .lh-doc-title {
       display: inline-block;
       background: #fef3c7;
-      color: #92400e;
-      border: 1px solid #f59e0b;
+      color: ${a.dark};
+      border: 1px solid ${a.primary};
       padding: 4px 10px;
       border-radius: 6px;
       font-size: 12px;
@@ -167,7 +182,7 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
       font-weight: 800;
       color: #0f172a;
       background: #f8fafc;
-      border-right: 4px solid #d97706;
+      border-right: 4px solid ${a.hover};
       padding: 6px 10px;
       margin: 16px 0 10px 0;
       border-radius: 4px;
@@ -215,7 +230,7 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
     .kpi-num {
       font-size: 16px;
       font-weight: 800;
-      color: #b45309;
+      color: ${a.primary};
     }
     table {
       width: 100%;
@@ -250,7 +265,7 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
       background: #e2e8f0;
       color: #1e293b;
     }
-    .badge-amber { background: #fef3c7; color: #92400e; }
+    .badge-amber { background: #fef3c7; color: ${a.dark}; }
     .badge-green { background: #d1fae5; color: #065f46; }
     .badge-blue { background: #e0f2fe; color: #075985; }
     .note-box {
@@ -611,7 +626,7 @@ export async function printClientInfoPdf({
           <strong>${escapeHtml(cs.no)}</strong>
           ${cs.appealNo ? `<br/><small style="color:#6d28d9;font-weight:bold;">استئناف: ${escapeHtml(cs.appealNo)}</small>` : ''}
         </td>
-        <td>${escapeHtml(opps)}${cs.appealOpponentRole ? `<br/><small style="color:#6d28d9;">في الاستئناف: ${escapeHtml(cs.appealOpponentRole)}</small>` : ''}${cs.appealClientRole ? `<br/><small style="color:#b45309;">الموكل في الاستئناف: ${escapeHtml(cs.appealClientRole)}</small>` : ''}</td>
+        <td>${escapeHtml(opps)}${cs.appealOpponentRole ? `<br/><small style="color:#6d28d9;">في الاستئناف: ${escapeHtml(cs.appealOpponentRole)}</small>` : ''}${cs.appealClientRole ? `<br/><small style="color:${paletteAccent().primary};">الموكل في الاستئناف: ${escapeHtml(cs.appealClientRole)}</small>` : ''}</td>
         <td>${escapeHtml(cs.sub || '-')}</td>
         <td>
           ${escapeHtml(cs.court || '-')}
@@ -850,7 +865,7 @@ export async function printCaseSummaryPdf({
         <div class="info-row"><span class="info-label">محكمة الاستئناف:</span><span class="info-value">${escapeHtml(caseItem.appealCourt || 'غير محددة')}</span></div>
         <div class="info-row"><span class="info-label">الدائرة الاستئنافية:</span><span class="info-value">${escapeHtml(caseItem.appealChamber || 'غير محددة')}</span></div>
         <div class="info-row"><span class="info-label">تاريخ الطعن بالاستئناف:</span><span class="info-value">${escapeHtml(caseItem.appealDate || 'غير مسجل')}</span></div>
-        ${caseItem.appealClientRole ? `<div class="info-row"><span class="info-label">صفة الموكل في الاستئناف:</span><span class="info-value" style="color:#b45309;font-weight:bold;">${escapeHtml(caseItem.appealClientRole)}</span></div>` : ''}
+        ${caseItem.appealClientRole ? `<div class="info-row"><span class="info-label">صفة الموكل في الاستئناف:</span><span class="info-value" style="color:${paletteAccent().primary};font-weight:bold;">${escapeHtml(caseItem.appealClientRole)}</span></div>` : ''}
         ${caseItem.appealOpponentRole ? `<div class="info-row"><span class="info-label">صفة الخصم في الاستئناف:</span><span class="info-value" style="color:#be123c;font-weight:bold;">${escapeHtml(caseItem.appealOpponentRole)}</span></div>` : ''}
       ` : ''}
       <div class="info-row"><span class="info-label">نوع / موضوع الدعوى:</span><span class="info-value">${escapeHtml(caseItem.sub || 'غير محدد')}</span></div>
@@ -1350,7 +1365,7 @@ export async function printLawyerProfilePdf({
     <div style="margin-top: 34px; display: flex; justify-content: flex-end;">
       <div style="text-align: center; min-width: 220px; padding-top: 10px; border-top: 1px dashed #94a3b8;">
         <div style="font-weight: 800; color: #0f172a; font-size: 12px;">توقيع وخاتم الأستاذ المحامي</div>
-        <div style="color: #b45309; font-weight: 700; font-size: 11px; margin-top: 3px;">${escapeHtml(profile.name || 'مكتب المحاماة')}</div>
+        <div style="color: ${paletteAccent().primary}; font-weight: 700; font-size: 11px; margin-top: 3px;">${escapeHtml(profile.name || 'مكتب المحاماة')}</div>
       </div>
     </div>
 

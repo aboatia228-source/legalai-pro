@@ -33,7 +33,7 @@ interface Props {
 }
 
 const defaultFolders: Folder[] = [
-  { id: 'petition', name: 'ملف العريضة', color: '#B45309', createdAt: 1 },
+  { id: 'petition', name: 'ملف العريضة', color: '#475569', createdAt: 1 },
   { id: 'notices', name: 'ملف الإعلانات', color: '#0369A1', createdAt: 2 },
   { id: 'rulings', name: 'ملف الأحكام', color: '#991B1B', createdAt: 3 },
   { id: 'portfolio', name: 'حافظة مستندات', color: '#0F766E', createdAt: 4 },

@@ -116,23 +116,23 @@ html.theme-light body {
   --glass-alpha-strip: 0.27;
   --glass-alpha-input: 0.34;
   --glass-blur: 16px;
-  --accent-primary: #f59e0b;
-  --accent-primary-hover: #d97706;
-  --accent-glow: rgba(245, 158, 11, 0.25);
-  --accent-border: rgba(245, 158, 11, 0.45);
-  --accent-bg-subtle: rgba(245, 158, 11, 0.12);
-  --accent-text: #d97706;
-  --accent-rgb: 245, 158, 11;
+  --accent-primary: #D4A017;
+  --accent-primary-hover: #B8860B;
+  --accent-glow: rgba(212, 160, 23, 0.30);
+  --accent-border: rgba(212, 160, 23, 0.48);
+  --accent-bg-subtle: rgba(212, 160, 23, 0.14);
+  --accent-text: #E7BE49;
+  --accent-rgb: 212, 160, 23;
 }
 
 /* Palette Specific Overrides */
 .palette-gold {
-  --accent-primary: #f59e0b;
-  --accent-primary-hover: #d97706;
-  --accent-glow: rgba(245, 158, 11, 0.25);
-  --accent-border: rgba(245, 158, 11, 0.45);
-  --accent-bg-subtle: rgba(245, 158, 11, 0.12);
-  --accent-text: #d97706;
+  --accent-primary: #D4A017;
+  --accent-primary-hover: #B8860B;
+  --accent-glow: rgba(212, 160, 23, 0.30);
+  --accent-border: rgba(212, 160, 23, 0.48);
+  --accent-bg-subtle: rgba(212, 160, 23, 0.14);
+  --accent-text: #E7BE49;
 }
 
 .palette-blue {
@@ -462,10 +462,10 @@ html.theme-light body {
   color: #ffffff;
 }
 
-.theme-dark h1:not(.print-paper-sheet *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
-.theme-dark h2:not(.print-paper-sheet *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
-.theme-dark h3:not(.print-paper-sheet *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
-.theme-dark h4:not(.print-paper-sheet *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]) {
+.theme-dark h1:not(.print-paper-sheet *):not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
+.theme-dark h2:not(.print-paper-sheet *):not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
+.theme-dark h3:not(.print-paper-sheet *):not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
+.theme-dark h4:not(.print-paper-sheet *):not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]) {
   color: #ffffff !important;
 }
 
@@ -574,10 +574,10 @@ html.theme-light body {
    LIGHT MODE CONTRAST & TYPOGRAPHY REFINEMENTS
    ========================================================================== */
 
-.theme-light h1,
-.theme-light h2,
-.theme-light h3,
-.theme-light h4 {
+.theme-light h1:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
+.theme-light h2:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
+.theme-light h3:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
+.theme-light h4:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *) {
   color: #0f172a !important;
 }
 
@@ -620,19 +620,19 @@ html.theme-light body {
 /* Light Mode Accent Color High-Contrast Overrides (Fixes light/low-contrast colors on light glass) */
 .theme-light .text-amber-200,
 .theme-light [class*="text-amber-200/"]:not(.print-paper-sheet *) {
-  color: #78350f !important;
+  color: var(--accent-text) !important;
 }
 
 .theme-light .text-amber-300,
 .theme-light [class*="text-amber-300/"]:not(.print-paper-sheet *) {
-  color: #92400e !important;
+  color: var(--accent-text) !important;
 }
 
 .theme-light .text-amber-400,
 .theme-light [class*="text-amber-400/"]:not(.print-paper-sheet *),
 .theme-light .text-amber-500,
 .theme-light [class*="text-amber-500/"]:not(.print-paper-sheet *) {
-  color: #b45309 !important;
+  color: var(--accent-text) !important;
 }
 
 .theme-light .text-sky-200,
@@ -801,7 +801,7 @@ html.theme-light body {
 
 .theme-light .liquid-glass-input:focus {
   background: rgba(255, 255, 255, calc(var(--glass-alpha-input, 0.34) + 0.22)) !important;
-  border-color: #d97706 !important;
+  border-color: var(--accent-primary-hover) !important;
   color: #0f172a !important;
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2) !important;
 }
@@ -873,14 +873,14 @@ html.theme-light body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--accent-primary, #f59e0b);
+  background: var(--accent-primary);
   opacity: 0.6;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--accent-primary-hover, #d97706);
+  background: var(--accent-primary-hover);
 }
 
 .theme-dark ::-webkit-scrollbar-track {
@@ -1192,3 +1192,69 @@ html.native-shell .mobile-bottomnav .nav-item.is-active {
 html.native-shell .mobile-bottomnav .nav-item svg {
   stroke: currentColor !important;
 }
+
+/* ============================================================================
+   إزالة البرتقالي من المنتج: كل أدوات amber/orange بقت تاخد لون اللوحة المختارة.
+   بدل ما نلف على 1500 استخدام في 50 ملف، بنعيد تعريف متغيرات الألوان نفسها،
+   فالنصوص والحدود والخلفيات والتدرجات كلها تتبع الأكسنت وتتغير مع اللوحة فورًا.
+   ============================================================================ */
+:root {
+  --color-amber-50: color-mix(in srgb, var(--accent-primary) 10%, #ffffff);
+  --color-amber-100: color-mix(in srgb, var(--accent-primary) 20%, #ffffff);
+  --color-amber-200: color-mix(in srgb, var(--accent-primary) 38%, #ffffff);
+  --color-amber-300: color-mix(in srgb, var(--accent-primary) 62%, #ffffff);
+  --color-amber-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-amber-500: var(--accent-primary);
+  --color-amber-600: var(--accent-primary-hover);
+  --color-amber-700: color-mix(in srgb, var(--accent-primary) 82%, #000000);
+  --color-amber-800: color-mix(in srgb, var(--accent-primary) 66%, #000000);
+  --color-amber-900: color-mix(in srgb, var(--accent-primary) 50%, #000000);
+  --color-amber-950: color-mix(in srgb, var(--accent-primary) 36%, #000000);
+
+  --color-orange-50: var(--color-amber-50);
+  --color-orange-100: var(--color-amber-100);
+  --color-orange-200: var(--color-amber-200);
+  --color-orange-300: var(--color-amber-300);
+  --color-orange-400: var(--color-amber-400);
+  --color-orange-500: var(--accent-primary);
+  --color-orange-600: var(--accent-primary-hover);
+  --color-orange-700: var(--color-amber-700);
+  --color-orange-800: var(--color-amber-800);
+  --color-orange-900: var(--color-amber-900);
+  --color-orange-950: var(--color-amber-950);
+}
+
+/* على الأسطح الفاتحة، الأكسنت نفسه بيبقى فاتح جدًا للنص — نستخدم نسخته المقروءة */
+.theme-light {
+  --color-amber-200: var(--accent-text);
+  --color-amber-300: var(--accent-text);
+  --color-amber-400: var(--accent-text);
+  --color-amber-500: var(--accent-primary-hover);
+  --color-orange-200: var(--accent-text);
+  --color-orange-300: var(--accent-text);
+  --color-orange-400: var(--accent-text);
+  --color-orange-500: var(--accent-primary-hover);
+}
+
+/* أي سطح معمول بلون الأكسنت: النص عليه من لون اللوحة المخصص للنص على الأكسنت.
+   بنطابق اسم الكلاس بالظبط (class~=) عشان الشرائح الشفافة زي bg-amber-500/15 ما تتأثرش. */
+[class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"],
+[class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"],
+[class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"],
+[class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"],
+[class~="via-amber-500"], [class~="via-amber-600"], [class~="via-orange-500"] {
+  color: var(--app-on-primary, #ffffff);
+}
+
+
+/* لمسة معدنية: الأسطح الملوّنة بلون الأكسنت بتاخد تدرّج اللوحة (لو اللوحة عرّفته)
+   بدل التعبئة المسطحة — الذهبي يبان ذهب حقيقي مش لون مصمت. */
+:root {
+  --accent-gradient: none;
+}
+[class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"],
+[class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"] {
+  background-image: var(--accent-gradient);
+}
+
+/* النصوص جوّه الأسطح الملوّنة بتاخد لون النص المخصص للوحة (شوف قاعدة العناوين فوق). */

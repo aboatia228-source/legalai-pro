@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- لون الشريط العلوي والسفلي في التطبيق: نفس أكسنت الثيم (كهرماني) -->
-    <color name="appBarColor">#F59E0B</color>
+    <!-- لون مبدئي محايد قبل ما الواجهة تحدد لون اللوحة المختارة -->
+    <color name="appBarColor">#0F172A</color>
 </resources>

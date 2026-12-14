@@ -31,27 +31,43 @@ export interface PaletteCssConfig {
   /** Sidebar sits on a dark plate in every theme, so it needs its own type colours. */
   sidebarText: string;
   sidebarMuted: string;
+  /** نسخة الوضع الغامق من الأكسنت (لو اللوحة محتاجة درجة أغمق). */
+  primaryDark?: string;
+  primaryHoverDark?: string;
+  textDark?: string;
+  onPrimaryDark?: string;
+  /** تدرّج معدني اختياري للأسطح الملوّنة (هيدر/زر) بدل التعبئة المسطحة. */
+  gradient?: string;
+  gradientDark?: string;
 }
 
 export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   rgold: {
     label: 'الذهبي الملكي',
     mode: 'dark',
-    primary: '#D4A017',
-    primaryHover: '#E7BE49',
-    glow: 'rgba(212, 160, 23, 0.30)',
-    border: 'rgba(212, 160, 23, 0.48)',
-    bgSubtle: 'rgba(212, 160, 23, 0.14)',
-    text: '#E7BE49',
-    rgb: '212, 160, 23',
+    // ذهب حقيقي: مشبع ولامع، مش بيج باهت.
+    primary: '#E6B325',
+    primaryHover: '#F5CF58',
+    glow: 'rgba(230, 179, 37, 0.38)',
+    border: 'rgba(230, 179, 37, 0.55)',
+    bgSubtle: 'rgba(230, 179, 37, 0.16)',
+    text: '#8A6408',
+    rgb: '230, 179, 37',
+    // الوضع الغامق: ذهب أعمق عشان ما يلمعش ويحرق العين، والنص عليه فاتح.
+    primaryDark: '#B8860B',
+    primaryHoverDark: '#D4A017',
+    textDark: '#F0D264',
+    onPrimaryDark: '#FFF8E1',
+    gradient: 'linear-gradient(135deg, #F8DC7A 0%, #E6B325 42%, #C08A00 100%)',
+    gradientDark: 'linear-gradient(135deg, #D4A017 0%, #B8860B 55%, #8A6408 100%)',
     appBg: '#0F1622',
     appSurface: '#18222F',
     appSidebar: '#0B111A',
     appText: '#F3EDE1',
     appMuted: '#8A94A6',
     appBorder: '#26313F',
-    appOnPrimary: '#1A1206',
-    buttonBg: '#D4A017',
+    appOnPrimary: '#2A1D00',
+    buttonBg: '#E6B325',
     glassFill: 'rgba(255, 255, 255, 0.09)',
     glassFillSoft: 'rgba(255, 255, 255, 0.06)',
     glassEdge: 'rgba(255, 255, 255, 0.14)',

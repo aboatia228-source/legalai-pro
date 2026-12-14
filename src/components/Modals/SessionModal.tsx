@@ -979,7 +979,7 @@ export const SessionModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer"
+              className="px-5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
             >
               {isEditing
                 ? followUpSessions.length > 0

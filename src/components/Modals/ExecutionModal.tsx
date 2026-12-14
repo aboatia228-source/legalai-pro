@@ -260,7 +260,7 @@ export const ExecutionModal: React.FC<Props> = ({
                   onClick={() => setType(t)}
                   className={`py-2 px-2 rounded-xl text-center font-bold text-[11px] transition-all cursor-pointer border ${
                     type === t
-                      ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                      ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
                       : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border-white/10'
                   }`}
                 >
@@ -489,7 +489,7 @@ export const ExecutionModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer"
+              className="px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
             >
               {isEditing ? 'حفظ التعديلات' : 'تسجيل الإجراء'}
             </button>

@@ -150,7 +150,7 @@ export const Sidebar: React.FC<Props> = ({
               <div className="flex items-center gap-3 overflow-hidden">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border overflow-hidden p-0.5 transition-all ${
                   isDark
-                    ? 'liquid-glass-btn border-amber-400/40 bg-slate-900/90 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                    ? 'liquid-glass-btn border-amber-400/40 bg-slate-900/90 shadow-[0_0_15px_var(--accent-glow)]'
                     : 'border-amber-400/50 bg-white shadow-sm'
                 }`}>
                   <img
@@ -197,7 +197,7 @@ export const Sidebar: React.FC<Props> = ({
                 onClick={onToggleCollapse}
                 className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all border cursor-pointer group ${
                   isDark
-                    ? 'liquid-glass-btn text-amber-400 border-amber-400/30 bg-amber-500/15 hover:bg-amber-500/25 shadow-[0_0_15px_rgba(245,158,11,0.2)]'
+                    ? 'liquid-glass-btn text-amber-400 border-amber-400/30 bg-amber-500/15 hover:bg-amber-500/25 shadow-[0_0_15px_var(--accent-glow)]'
                     : 'text-amber-700 border-amber-400/40 bg-gradient-to-br from-amber-50 to-amber-100 hover:bg-amber-200/80 shadow-sm'
                 }`}
                 title="توسيع القائمة الجانبية"
@@ -241,7 +241,7 @@ export const Sidebar: React.FC<Props> = ({
                     className={`relative w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-150 ${
                       isActive
                         ? isDark
-                          ? 'bg-amber-500/30 text-amber-300 border border-amber-400/50 shadow-[0_0_14px_rgba(245,158,11,0.35)]'
+                          ? 'bg-amber-500/30 text-amber-300 border border-amber-400/50 shadow-[0_0_14px_var(--accent-glow)]'
                           : 'bg-amber-500 text-white shadow-md'
                         : isDark
                           ? 'text-slate-400 hover:text-amber-300 hover:bg-white/[0.08]'
@@ -304,7 +304,7 @@ export const Sidebar: React.FC<Props> = ({
                 {item.badge !== undefined && (
                   <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full shrink-0 shadow-sm ${
                     isDark
-                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_rgba(245,158,11,0.4)]'
+                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_var(--accent-glow)]'
                       : 'bg-amber-500 text-white shadow-sm'
                   }`}>
                     {item.badge}

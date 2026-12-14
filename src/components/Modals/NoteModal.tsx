@@ -203,7 +203,7 @@ export const NoteModal: React.FC<Props> = ({
                 onClick={() => setIsPinned(!isPinned)}
                 className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
                   isPinned
-                    ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
+                    ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_12px_var(--accent-glow)]'
                     : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
                 }`}
                 title={isPinned ? 'مثبتة في القمة' : 'تثبيت الملاحظة بالقمة'}
@@ -403,7 +403,7 @@ export const NoteModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer"
+              className="px-5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
             >
               {isEditing ? 'حفظ التعديلات' : 'حفظ الملاحظة بالمفكرة'}
             </button>

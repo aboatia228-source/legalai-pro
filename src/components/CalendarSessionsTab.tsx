@@ -422,7 +422,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                   onClick={() => setSelectedDate(dateStr)}
                   className={`h-10 xl:h-12 p-1.5 rounded-xl border flex flex-col justify-between text-right transition-all cursor-pointer relative ${
                     isSelected
-                      ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
+                      ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
                       : isToday
                       ? 'bg-white/[0.08] border-sky-400/40'
                       : 'bg-white/[0.03] hover:bg-white/[0.08] border-white/5'
@@ -444,7 +444,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                   <div className="flex flex-wrap gap-1 mt-auto">
                     {hasSessions && (
                       <span
-                        className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(245,158,11,0.8)]"
+                        className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_var(--accent-glow)]"
                         title="توجد جلسات رول"
                       />
                     )}
@@ -499,7 +499,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
 
             <button
               onClick={() => onOpenAddModal(selectedDate)}
-              className="flex items-center gap-1 px-3 py-1.5 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl text-xs font-bold transition-all border-amber-400/40 shadow-[0_0_12px_rgba(245,158,11,0.25)] shrink-0 cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-1 px-3 py-1.5 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl text-xs font-bold transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] shrink-0 cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>إضافة جلسة</span>
@@ -734,7 +734,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               onClick={() => setIsFullscreenTable((prev) => !prev)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
                 isFullscreenTable
-                  ? 'bg-amber-500 text-slate-950 font-bold border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.3)]'
+                  ? 'bg-amber-500 text-slate-950 font-bold border-amber-400 shadow-[0_0_15px_var(--accent-glow)]'
                   : 'liquid-glass-btn bg-white dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 border-slate-300 dark:border-white/10'
               }`}
               title={isFullscreenTable ? 'تصغير وخروج من العرض الكامل (Esc)' : 'عرض السجل الكامل بملء الشاشة'}
@@ -809,7 +809,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               onClick={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
                 isFilterPanelOpen || activeFiltersCount > 0
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)]'
                   : 'bg-white/[0.05] text-slate-300 hover:bg-white/10 border-white/10'
               }`}
             >

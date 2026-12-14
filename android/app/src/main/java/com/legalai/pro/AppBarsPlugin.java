@@ -24,7 +24,7 @@ public class AppBarsPlugin extends Plugin {
 
     @PluginMethod
     public void setBars(PluginCall call) {
-        String statusColor = call.getString("statusColor", "#F59E0B");
+        String statusColor = call.getString("statusColor", "#0F172A");
         String navColor = call.getString("navColor", statusColor);
         boolean lightIcons = Boolean.TRUE.equals(call.getBoolean("lightIcons", Boolean.TRUE));
 

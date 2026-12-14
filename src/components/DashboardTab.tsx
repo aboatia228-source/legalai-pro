@@ -84,10 +84,40 @@ export const DashboardTab: React.FC<Props> = ({
       return dA.localeCompare(dB);
     });
 
+  // تنبيه رول الغد: الضغط على «عرض رول الجلسات» بيخفيه فورًا، وبيرجع تاني بعد ٥ ساعات
+  // لو لسه فيه جلسات بكرة. وقت آخر إخفاء مخزّن محليًا فالدورة بتكمل بعد إعادة التشغيل،
+  // واليوم الجديد بيبدأ من الأول.
+  const ROLL_ALERT_KEY = 'legalai_roll_alert_snoozed_at';
+  const ROLL_ALERT_SNOOZE_MS = 5 * 60 * 60 * 1000;
+  const [snoozedAt, setSnoozedAt] = React.useState<number>(() => {
+    try {
+      const raw = Number(localStorage.getItem(ROLL_ALERT_KEY) || 0);
+      return Number.isFinite(raw) ? raw : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [nowTick, setNowTick] = React.useState<number>(() => Date.now());
+  React.useEffect(() => {
+    const timer = setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const rollAlertSnoozed = snoozedAt > 0 && nowTick - snoozedAt < ROLL_ALERT_SNOOZE_MS;
+  const dismissRollAlert = React.useCallback(() => {
+    const at = Date.now();
+    setSnoozedAt(at);
+    setNowTick(at);
+    try {
+      localStorage.setItem(ROLL_ALERT_KEY, String(at));
+    } catch {
+      /* التخزين مش متاح: يختفي في الجلسة دي بس */
+    }
+  }, []);
+
   return (
     <div className="gap-3 sm:gap-4 flex flex-col">
       {/* Live Alert Bar if tomorrow has sessions */}
-      {totalTomorrow > 0 && (
+      {totalTomorrow > 0 && !rollAlertSnoozed && (
         <div className="shrink-0 flex items-center justify-between px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-slate-950 font-bold rounded-xl shadow-md text-xs">
           <div className="flex items-center gap-2">
             <BellRing className="w-4 h-4 animate-bounce" />
@@ -116,7 +146,10 @@ export const DashboardTab: React.FC<Props> = ({
               <span>معاينة وطباعة رول الغد</span>
             </button>
             <button
-              onClick={() => onNavigateTab('calendar-sessions')}
+              onClick={() => {
+                dismissRollAlert();
+                onNavigateTab('calendar-sessions');
+              }}
               className="px-2.5 py-1 bg-slate-950 text-amber-400 hover:bg-slate-900 rounded-lg text-xs font-bold transition-colors cursor-pointer"
             >
               عرض رول الجلسات
@@ -141,7 +174,7 @@ export const DashboardTab: React.FC<Props> = ({
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={onOpenSessionModal}
-            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl text-xs font-bold transition-all border-amber-400/40 shadow-[0_0_15px_rgba(245,158,11,0.25)] cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl text-xs font-bold transition-all border-amber-400/40 shadow-[0_0_15px_var(--accent-glow)] cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>+ قيد جلسة بالرول</span>
           </button>
@@ -169,7 +202,7 @@ export const DashboardTab: React.FC<Props> = ({
             <CalendarClock className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">جلسات الغد</span>
           </div>
-          <span className="text-lg md:text-2xl font-black text-amber-400 block drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]">{tomorrowSessions.length}</span>
+          <span className="text-lg md:text-2xl font-black text-amber-400 block drop-shadow-[0_0_8px_var(--accent-glow)]">{tomorrowSessions.length}</span>
         </div>
 
         <div 
@@ -191,7 +224,7 @@ export const DashboardTab: React.FC<Props> = ({
             <Stamp className="w-4 h-4 text-orange-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">إعلانات وتنفيذ</span>
           </div>
-          <span className="text-lg md:text-2xl font-black text-orange-400 block drop-shadow-[0_0_8px_rgba(249,115,22,0.3)]">{executions.length}</span>
+          <span className="text-lg md:text-2xl font-black text-orange-400 block drop-shadow-[0_0_8px_var(--accent-glow)]">{executions.length}</span>
         </div>
 
         <div 
@@ -214,7 +247,7 @@ export const DashboardTab: React.FC<Props> = ({
             <Coins className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">خزينة الأتعاب</span>
           </div>
-          <span className="text-base md:text-xl font-black text-amber-400 block drop-shadow-[0_0_8px_rgba(245,158,11,0.3)] font-mono">
+          <span className="text-base md:text-xl font-black text-amber-400 block drop-shadow-[0_0_8px_var(--accent-glow)] font-mono">
             {`${Number(financeIncome || 0).toLocaleString()} ج.م`}
           </span>
         </div>
@@ -251,7 +284,7 @@ export const DashboardTab: React.FC<Props> = ({
               }}
               title="طباعة بطاقة بيانات المحامي PDF"
               aria-label="طباعة بطاقة بيانات المحامي"
-              className="p-2.5 liquid-glass-btn rounded-xl text-amber-500 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 shadow-[0_0_15px_rgba(245,158,11,0.2)] transition-all cursor-pointer flex items-center gap-1.5"
+              className="p-2.5 liquid-glass-btn rounded-xl text-amber-500 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 shadow-[0_0_15px_var(--accent-glow)] transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Scale className="w-5 h-5" />
               <Printer className="w-4 h-4" />

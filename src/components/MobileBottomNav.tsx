@@ -61,7 +61,7 @@ export const MobileBottomNav: React.FC<Props> = ({
             <Icon className="w-4 h-4" />
             <span className="mt-0.5 max-w-full truncate px-0.5 text-[10px] leading-tight">{item.label}</span>
             {item.id === 'calendar-sessions' && tomorrowSessionCount > 0 && (
-              <span className="absolute top-0.5 right-3 w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-bold text-[9px] flex items-center justify-center shadow-[0_0_8px_rgba(245,158,11,0.5)]">
+              <span className="absolute top-0.5 right-3 w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-bold text-[9px] flex items-center justify-center shadow-[0_0_8px_var(--accent-glow)]">
                 {tomorrowSessionCount}
               </span>
             )}

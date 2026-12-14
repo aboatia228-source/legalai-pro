@@ -3508,7 +3508,7 @@ async function startServer() {
       padding: 6px 14px;
       background: rgba(245, 158, 11, 0.15);
       border: 1px solid rgba(245, 158, 11, 0.3);
-      color: #fbbf24;
+      color: #cbd5e1;
       font-size: 12px;
       font-weight: 700;
       border-radius: 9999px;
@@ -3522,7 +3522,7 @@ async function startServer() {
       align-items: center;
       justify-content: center;
       gap: 8px;
-      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
       color: #020617;
       font-weight: 800;
       font-size: 13px;

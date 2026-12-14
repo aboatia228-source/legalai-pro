@@ -70,7 +70,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           onClick={() => setActiveFilter('ALL')}
           className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'ALL'
-              ? 'bg-amber-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(245,158,11,0.4)]'
+              ? 'bg-amber-400 text-slate-950 font-bold shadow-[0_0_12px_var(--accent-glow)]'
               : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >
@@ -113,7 +113,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           onClick={() => setActiveFilter('جلسة بيوع عقارية')}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'جلسة بيوع عقارية'
-              ? 'bg-orange-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(249,115,22,0.4)]'
+              ? 'bg-orange-400 text-slate-950 font-bold shadow-[0_0_12px_var(--accent-glow)]'
               : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >

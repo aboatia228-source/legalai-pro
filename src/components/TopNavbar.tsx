@@ -375,7 +375,7 @@ export const TopNavbar: React.FC<Props> = ({
                 onClick={() => setIsNotificationOpen(!isNotificationOpen)}
                 className={`relative p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer ${
                   totalNotifications > 0
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.3)] animate-pulse'
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)] animate-pulse'
                     : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 hover:text-amber-400 border-white/10'
                 }`}
                 title="الإشعارات التلقائية (بيانات بانتظار الاعتماد وجلسات الـ 24 ساعة القادمة)"

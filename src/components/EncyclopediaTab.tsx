@@ -255,7 +255,7 @@ export const EncyclopediaTab: React.FC<Props> = ({
                     ? 'border-amber-400/30 bg-gradient-to-br from-amber-500/[0.04] to-slate-900/50 hover:border-amber-400/70 shadow-md'
                     : cat.isSpecial
                     ? 'border-amber-400/30 bg-amber-500/[0.03] hover:border-amber-400/60 shadow-md'
-                    : 'border-white/10 hover:border-amber-400/50 hover:shadow-[0_0_15px_rgba(245,158,11,0.12)]'
+                    : 'border-white/10 hover:border-amber-400/50 hover:shadow-[0_0_15px_var(--accent-glow)]'
                 }`}
               >
                 <div>

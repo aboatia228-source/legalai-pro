@@ -319,7 +319,7 @@ export const SettingsTab: React.FC<Props> = ({
                   onClick={() => onUpdateUiZoom?.(preset.value)}
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                     isActive
-                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.5)] scale-105'
+                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_var(--accent-glow)] scale-105'
                       : 'liquid-glass-btn bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] border border-white/10'
                   }`}
                 >
@@ -428,7 +428,7 @@ export const SettingsTab: React.FC<Props> = ({
 
         <button
           onClick={() => onSaveWelcome(wUser.trim() || 'المستشار المحامي', wRole.trim())}
-          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
           <span className="dark:text-white">حفظ لوحة الترحيب</span>
@@ -581,7 +581,7 @@ export const SettingsTab: React.FC<Props> = ({
         {!phoneNoPaths && (
         <button
           onClick={handleSaveAllPaths}
-          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
           <span className="dark:text-white">حفظ مسارات النظام والملفات</span>
@@ -695,7 +695,7 @@ export const SettingsTab: React.FC<Props> = ({
         <div className="flex items-center gap-2 pt-2">
           <button
             onClick={() => onSaveProfile(prof)}
-            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_rgba(245,158,11,0.25)] cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span className="dark:text-white">حفظ بيانات بطاقة المحامي</span>

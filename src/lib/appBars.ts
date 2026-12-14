@@ -46,21 +46,36 @@ function luminance({ r, g, b }: Rgb): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
-/** يظبط شريطي النظام على لون الثيم الحالي. آمن للنداء على الويب (ما بيعملش حاجة). */
+/**
+ * يظبط ألوان الشرائط على اللوحة الحالية: الشريط العلوي والسفلي في الواجهة
+ * (مقاس الويب والديسكتوب والتليفون)، وشريط الحالة وشريط التنقل في أندرويد.
+ *
+ * لون النص على الشريط بيتحدد من سطوع اللون نفسه مش من الوضع فاتح/غامق — عشان
+ * اللوحة الزرقا أو البرجندي (ألوان غامقة) تاخد نص فاتح، واللوحة الذهبية تاخد نص غامق.
+ */
 export function applyNativeAppBars(themeMode: string): void {
-  if (!isNativeShell()) return;
+  let bar = { r: 245, g: 158, b: 11 };
   try {
-    const plugin = (window as any).Capacitor?.Plugins?.AppBars;
-    if (!plugin?.setBars) return;
     const styles = getComputedStyle(document.documentElement);
-    const accent = parseColor(styles.getPropertyValue('--accent-primary')) || { r: 245, g: 158, b: 11 };
+    const accent = parseColor(styles.getPropertyValue('--accent-primary')) || bar;
     // نفس قاعدة شريط التطبيق: في الوضع الغامق درجة أغمق من الأكسنت.
-    const bar = themeMode === 'dark' ? mix(accent, { r: 11, g: 18, b: 32 }, 0.62) : accent;
-    plugin.setBars({
-      statusColor: toHex(bar),
-      navColor: toHex(bar),
-      lightIcons: luminance(bar) < 0.5,
-    });
+    bar = themeMode === 'dark' ? mix(accent, { r: 11, g: 18, b: 32 }, 0.62) : accent;
+
+    const lightIcons = luminance(bar) < 0.5;
+    const root = document.documentElement;
+    root.style.setProperty('--appbar-bg', toHex(bar));
+    root.style.setProperty('--appbar-fg', lightIcons ? '#f8fafc' : '#0f172a');
+    root.style.setProperty('--appbar-fg-dim', lightIcons ? 'rgba(248, 250, 252, 0.72)' : 'rgba(15, 23, 42, 0.62)');
+    root.style.setProperty('--appbar-line', lightIcons ? 'rgba(248, 250, 252, 0.18)' : 'rgba(15, 23, 42, 0.18)');
+
+    if (isNativeShell()) {
+      const plugin = (window as any).Capacitor?.Plugins?.AppBars;
+      plugin?.setBars?.({
+        statusColor: toHex(bar),
+        navColor: toHex(bar),
+        lightIcons,
+      });
+    }
   } catch {
     /* الأندرويد غير متاح: الشريط بيفضل على لونه الافتراضي */
   }

@@ -86,7 +86,8 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   const [palette, setPalette] = useState<Palette>(() => {
     const saved = localStorage.getItem('app_system_palette') || '';
     if (THEME_ORDER.includes(saved as Palette)) return saved as Palette;
-    return LEGACY_PALETTE_MAP[saved] || 'rgold';
+    // الافتراضي بقى الأزرق المؤسسي بدل الذهبي (المستخدم ما بيطيقش الكهرماني).
+    return LEGACY_PALETTE_MAP[saved] || 'cblue';
   });
 
   const [opacity, setOpacity] = useState<number>(() => {
@@ -266,13 +267,20 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     root.style.setProperty('--glass-blur', glassBlur);
 
     const cfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.rgold;
-    root.style.setProperty('--accent-primary', cfg.primary);
-    root.style.setProperty('--accent-primary-hover', cfg.primaryHover);
+    // اللوحة ممكن يكون لها نسخة أغمق للوضع الغامق (الذهب مثلًا) عشان ما تلمعش.
+    const isDarkMode = themeMode === 'dark';
+    root.style.setProperty('--accent-primary', (isDarkMode && cfg.primaryDark) || cfg.primary);
+    root.style.setProperty('--accent-primary-hover', (isDarkMode && cfg.primaryHoverDark) || cfg.primaryHover);
     root.style.setProperty('--accent-glow', cfg.glow);
     root.style.setProperty('--accent-border', cfg.border);
     root.style.setProperty('--accent-bg-subtle', cfg.bgSubtle);
-    root.style.setProperty('--accent-text', cfg.text);
+    root.style.setProperty('--accent-text', (isDarkMode && cfg.textDark) || cfg.text);
     root.style.setProperty('--accent-rgb', cfg.rgb);
+    root.style.setProperty(
+      '--accent-gradient',
+      (isDarkMode ? cfg.gradientDark || cfg.gradient : cfg.gradient) || 'none'
+    );
+    root.style.setProperty('--app-on-primary', (isDarkMode && cfg.onPrimaryDark) || cfg.appOnPrimary);
 
     // Surfaces and type for the five-theme glass set.
     root.style.setProperty('--app-bg', cfg.appBg);
