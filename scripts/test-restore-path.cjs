@@ -85,6 +85,26 @@ check('locked database: restore says DATABASE_LOCKED with details',
   bad && bad.error === 'DATABASE_LOCKED' && typeof bad.details === 'string',
   JSON.stringify(bad));
 
+// ---------- scenario 4: the hub process gets the key from the environment ----------
+const dir4 = fs.mkdtempSync(path.join(os.tmpdir(), 'legalai-restore-d-'));
+const db4 = new RealDatabaseEngine(dir4);
+db4.saveClient({ id: 'c4', name: 'موكل مشفّر' });
+const keyHex = db4._getDataKey().toString('hex');
+const encryptedFile = path.join(dir4, 'LegalAIPro_MasterStorage', 'legal_office_database.json');
+const raw = fs.readFileSync(encryptedFile);
+check('main process wrote an encrypted database', raw.subarray(0, 8).toString('utf8') === 'LAIPENC1', raw.subarray(0, 8).toString('utf8'));
+
+process.env.LEGALAI_DB_KEY = keyHex;
+const db5 = new RealDatabaseEngine(dir4);
+const readBack = db5.getAllData();
+const hubClients = Array.isArray(readBack.clients) ? readBack.clients : Object.values(readBack.clients || {});
+check('hub process with LEGALAI_DB_KEY reads the encrypted database',
+  hubClients.some((client) => client && client.id === 'c4'),
+  hubClients.map((client) => client && client.id).join(','));
+const hubWrite = db5._atomicSaveToDisk();
+check('hub process with LEGALAI_DB_KEY can write', hubWrite === true, String(db5.lastWriteError || ''));
+delete process.env.LEGALAI_DB_KEY;
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);
