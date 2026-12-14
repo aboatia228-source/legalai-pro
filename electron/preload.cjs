@@ -63,6 +63,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getAllData: () => ipcRenderer.invoke('get-all-data'),
   saveAllData: (data) => ipcRenderer.invoke('save-all-data', data),
 
+  // Desktop scanner (NAPS2 console or the built-in Windows WIA engine)
+  scanner: {
+    status: () => ipcRenderer.invoke('scanner:status'),
+    listDevices: () => ipcRenderer.invoke('scanner:list-devices'),
+    scan: (options) => ipcRenderer.invoke('scanner:scan', options),
+  },
+
   // P2P Local & Mesh Connectivity APIs
   p2p: {
     getStatus: () => ipcRenderer.invoke('p2p:get-status'),

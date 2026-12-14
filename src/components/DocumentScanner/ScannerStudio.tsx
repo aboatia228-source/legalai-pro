@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Camera,
   Check,
   Crop,
   Eye,
@@ -15,8 +14,10 @@ import {
   Layers,
   Loader2,
   Plus,
+  RefreshCw,
   RotateCw,
   Save,
+  ScanLine,
   Sparkles,
   Trash2,
   Upload,
@@ -114,13 +115,16 @@ export function ScannerStudio({
   const [saving, setSaving] = useState(false);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
 
-  // Camera state (supports continuous multi-shot capture)
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const [cameraActive, setCameraActive] = useState(false);
-  const [continuousCapture, setContinuousCapture] = useState(true);
-  const [captureFlash, setCaptureFlash] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  // Office scanner state (desktop builds talk to the scanner through Electron IPC)
+  type ScannerDevice = { id: string; name: string };
+  const scannerApi = (typeof window !== 'undefined' ? (window as any).electronAPI?.scanner : null) as
+    | { status: () => Promise<any>; listDevices: () => Promise<any>; scan: (options?: any) => Promise<any> }
+    | null;
+  const [scannerDevices, setScannerDevices] = useState<ScannerDevice[]>([]);
+  const [scannerDeviceId, setScannerDeviceId] = useState('');
+  const [scannerBusy, setScannerBusy] = useState<'listing' | 'scanning' | null>(null);
+  const [scannerError, setScannerError] = useState<string | null>(null);
+  const [scannerEngine, setScannerEngine] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pagesLengthRef = useRef(pages.length);
   pagesLengthRef.current = pages.length;
@@ -137,54 +141,6 @@ export function ScannerStudio({
     },
     [folders]
   );
-
-  const stopCamera = useCallback(() => {
-    if (streamRef.current) {
-      for (const track of streamRef.current.getTracks()) {
-        track.stop();
-      }
-      streamRef.current = null;
-    }
-    setCameraActive(false);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      stopCamera();
-    };
-  }, [stopCamera]);
-
-  const startCamera = async () => {
-    setCameraError(null);
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('المتصفح الحالي لا يدعم الوصول المباشر للكاميرا. يمكنك رفع الصور من جهازك.');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
-        audio: false,
-      });
-      streamRef.current = stream;
-      setCameraActive(true);
-      requestAnimationFrame(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : '';
-      setCameraError(
-        msg
-          ? `تعذر تشغيل الكاميرا (${msg}). تأكد من منح الإذن أو ارفع صورة من جهازك.`
-          : 'تعذر تشغيل الكاميرا. يمكنك رفع الصور من جهازك مباشرة.'
-      );
-    }
-  };
 
   const analyzeImageWithAi = async (dataUrl: string): Promise<AiAnalysisResult | null> => {
     setAiBusy(true);
@@ -237,11 +193,8 @@ export function ScannerStudio({
     async (
       rawDataUrl: string,
       fallbackTitle?: string,
-      options?: { keepCamera?: boolean; targetMode?: StudioMode; skipAi?: boolean }
+      options?: { targetMode?: StudioMode; skipAi?: boolean }
     ) => {
-      if (!options?.keepCamera) {
-        stopCamera();
-      }
       setProcessingPage(true);
 
       const newId = `page_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -286,7 +239,7 @@ export function ScannerStudio({
       setActiveIndex(nextIdx);
       if (options?.targetMode) {
         setMode(options.targetMode);
-      } else if (!options?.keepCamera) {
+      } else {
         setMode('crop');
       }
       setProcessingPage(false);
@@ -347,7 +300,7 @@ export function ScannerStudio({
         setTitle((curr) => (curr === 'مستند ممسوح جديد' ? fallbackTitle : curr));
       }
     },
-    [autoAnalyzeWithAi, folderId, folders, pages.length, stopCamera]
+    [autoAnalyzeWithAi, folderId, folders]
   );
 
   // Trigger sample ingestion if navigated with pendingSample
@@ -362,38 +315,70 @@ export function ScannerStudio({
       });
   }, [pendingSample, onClearPendingSample, ingestDataUrlAsNewPage]);
 
-  const handleCaptureFrame = () => {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
-
-    if (continuousCapture) {
-      setCaptureFlash(true);
-      setTimeout(() => setCaptureFlash(false), 180);
-      void ingestDataUrlAsNewPage(dataUrl, undefined, {
-        keepCamera: true,
-        targetMode: 'capture',
-        skipAi: true,
-      });
-    } else {
-      void ingestDataUrlAsNewPage(dataUrl, undefined, {
-        keepCamera: false,
-        targetMode: 'crop',
-      });
+  const refreshScannerDevices = useCallback(async () => {
+    if (!scannerApi) return;
+    setScannerBusy('listing');
+    setScannerError(null);
+    try {
+      const res = await scannerApi.listDevices();
+      const devices: ScannerDevice[] = Array.isArray(res?.devices) ? res.devices : [];
+      setScannerDevices(devices);
+      setScannerEngine(res?.engine ? String(res.engine) : '');
+      setScannerDeviceId((curr) =>
+        curr && devices.some((d) => d.id === curr) ? curr : devices[0]?.id || ''
+      );
+      if (devices.length === 0) {
+        setScannerError(
+          res?.error
+            ? String(res.error)
+            : 'لم يتم العثور على ماسح ضوئي متصل. وصّل الجهاز وشغّله ثم اضغط تحديث القائمة.'
+        );
+      }
+    } catch (err: unknown) {
+      setScannerError(err instanceof Error ? err.message : 'تعذر قراءة قائمة أجهزة المسح.');
+    } finally {
+      setScannerBusy(null);
     }
-  };
+  }, [scannerApi]);
 
-  const handleFinishContinuousCapture = () => {
-    stopCamera();
-    if (pages.length > 0) {
-      setActiveIndex(0);
-      setMode('enhance');
+  useEffect(() => {
+    if (scannerApi) void refreshScannerDevices();
+  }, [scannerApi, refreshScannerDevices]);
+
+  const handleScannerScan = async () => {
+    if (!scannerApi) return;
+    setScannerBusy('scanning');
+    setScannerError(null);
+    try {
+      const res = await scannerApi.scan({ deviceId: scannerDeviceId || undefined });
+      const scannedPages: string[] = Array.isArray(res?.pages) ? res.pages : [];
+      if (!res?.success || scannedPages.length === 0) {
+        setScannerError(
+          res?.error ? String(res.error) : 'لم تُرجع عملية المسح أي صفحة. تأكد من وجود ورقة على الماسح.'
+        );
+        return;
+      }
+      if (res?.engine) setScannerEngine(String(res.engine));
+      const multi = scannedPages.length > 1 || pagesLengthRef.current > 0;
+      for (let i = 0; i < scannedPages.length; i++) {
+        if (scannedPages.length > 1) {
+          setBatchProgress({
+            current: i + 1,
+            total: scannedPages.length,
+            label: 'جاري تهذيب صفحات الماسح الضوئي...',
+          });
+        }
+        await ingestDataUrlAsNewPage(scannedPages[i], undefined, {
+          targetMode: multi ? 'enhance' : 'crop',
+          skipAi: scannedPages.length > 1,
+        });
+      }
+      setBatchProgress(null);
+      if (multi) setMode('enhance');
+    } catch (err: unknown) {
+      setScannerError(err instanceof Error ? err.message : 'تعذر تشغيل المسح الضوئي.');
+    } finally {
+      setScannerBusy(null);
     }
   };
 
@@ -419,7 +404,6 @@ export function ScannerStudio({
         reader.readAsDataURL(file);
       });
       await ingestDataUrlAsNewPage(dataUrl, undefined, {
-        keepCamera: false,
         targetMode: isMultiBatch ? 'enhance' : 'crop',
         skipAi: fileList.length > 1,
       });
@@ -838,10 +822,7 @@ export function ScannerStudio({
         <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
           <button
             type="button"
-            onClick={() => {
-              stopCamera();
-              onCancelToLibrary();
-            }}
+            onClick={() => onCancelToLibrary()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <ArrowRight className="h-3.5 w-3.5" />
@@ -942,10 +923,10 @@ export function ScannerStudio({
             <div className="mx-auto max-w-4xl space-y-6">
               <div className="text-center space-y-1.5">
                 <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-                  التصوير والمسح المتعدد للمستندات وتحويلها لملف PDF
+                  مسح المستندات المتعدد وتحويلها لملف PDF
                 </h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  التقط عدة صفحات متتالية بالكاميرا أو استورد مجموعة صور دفعة واحدة، ثم هذّبها جماعياً أو فردياً وادمجها في ملف PDF واحد.
+                  امسح عدة صفحات بالماسح الضوئي المكتبي أو استورد مجموعة صور أو ملف PDF دفعة واحدة، ثم هذّبها جماعياً أو فردياً وادمجها في ملف PDF واحد.
                 </p>
               </div>
 
@@ -980,129 +961,92 @@ export function ScannerStudio({
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {/* Camera Capture Card */}
+                {/* Office Scanner Card */}
                 <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 text-slate-900 dark:text-white">
-                        <Camera className="h-5 w-5 text-blue-700 dark:text-blue-400" />
-                        <h2 className="font-display text-base font-bold">المسح المباشر بالكاميرا</h2>
+                        <ScanLine className="h-5 w-5 text-blue-700 dark:text-blue-400" />
+                        <h2 className="font-display text-base font-bold">المسح بالماسح الضوئي</h2>
                       </div>
-                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={continuousCapture}
-                          onChange={(e) => setContinuousCapture(e.target.checked)}
-                          className="accent-blue-700 rounded"
-                        />
-                        <span>تصوير متتالي لعدة صفحات</span>
-                      </label>
+                      {scannerEngine && (
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          {scannerEngine}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                      في وضع التصوير المتتالي تبقى الكاميرا مفتوحة لالتقاط جميع صفحات العريضة أو الإعلان أو الحكم دفعة واحدة قبل الانتقال للتهذيب.
+                      وصّل الماسح الضوئي المكتبي بالكمبيوتر، واختر الجهاز ثم ابدأ المسح. تُضاف الصفحات مباشرة للتهذيب والدمج في ملف PDF واحد.
                     </p>
                   </div>
 
-                  {cameraActive ? (
-                    <div className="mt-4 space-y-3">
-                      <div className="relative overflow-hidden rounded-lg bg-slate-950 aspect-[4/3]">
-                        <video
-                          ref={videoRef}
-                          autoPlay
-                          playsInline
-                          muted
-                          className="h-full w-full object-cover"
-                        />
-                        {captureFlash && (
-                          <div className="absolute inset-0 bg-white/70 pointer-events-none transition-opacity" />
-                        )}
-                        {pages.length > 0 && (
-                          <div className="absolute top-2.5 right-2.5 rounded-lg bg-slate-900/85 px-2.5 py-1 text-xs font-bold text-white tabular-nums">
-                            تم التقاط {pages.length} {pages.length === 1 ? 'صفحة' : 'صفحات'}
+                  <div className="mt-4 space-y-2.5">
+                    {!scannerApi ? (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+                        المسح بالماسح الضوئي يعمل في نسخة الكمبيوتر فقط. من المتصفح أو الهاتف استخدم استيراد الصور من الجهاز.
+                      </div>
+                    ) : (
+                      <>
+                        {scannerError && (
+                          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                            {scannerError}
                           </div>
                         )}
-                      </div>
-
-                      {pages.length > 0 && (
-                        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                          {pages.map((p, idx) => (
-                            <div key={p.id} className="relative shrink-0 rounded border border-slate-200 dark:border-slate-700 bg-white">
-                              <img
-                                src={p.processedDataUrl}
-                                alt={`لقطة ${idx + 1}`}
-                                className="h-14 w-10 object-cover rounded"
-                              />
-                              <span className="absolute bottom-0.5 right-0.5 rounded bg-slate-900/80 px-1 text-[10px] font-bold text-white tabular-nums">
-                                {idx + 1}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleDeletePage(idx)}
-                                title="حذف اللقطة"
-                                className="absolute -top-1.5 -left-1.5 rounded-full bg-red-600 p-0.5 text-white shadow hover:bg-red-700"
-                              >
-                                <Trash2 className="h-2.5 w-2.5" />
-                              </button>
-                            </div>
-                          ))}
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={scannerDeviceId}
+                            onChange={(e) => setScannerDeviceId(e.target.value)}
+                            className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          >
+                            <option value="">
+                              {scannerDevices.length > 0 ? 'اختر الماسح الضوئي' : 'لا يوجد ماسح متصل'}
+                            </option>
+                            {scannerDevices.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => void refreshScannerDevices()}
+                            disabled={scannerBusy === 'listing'}
+                            title="تحديث قائمة أجهزة المسح"
+                            className="shrink-0 rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                          >
+                            {scannerBusy === 'listing' ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-4 w-4" />
+                            )}
+                          </button>
                         </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={handleCaptureFrame}
-                          className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 whitespace-nowrap dark:bg-blue-600"
+                          onClick={() => void handleScannerScan()}
+                          disabled={scannerBusy === 'scanning'}
+                          className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
                         >
-                          <Camera className="h-4 w-4" />
-                          <span>{continuousCapture ? 'التقاط صفحة وإضافة للملف' : 'التقاط الصورة'}</span>
+                          {scannerBusy === 'scanning' ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <ScanLine className="h-4 w-4" />
+                          )}
+                          <span>{scannerBusy === 'scanning' ? 'جاري المسح...' : 'ابدأ المسح'}</span>
                         </button>
                         {pages.length > 0 && (
                           <button
                             type="button"
-                            onClick={handleFinishContinuousCapture}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 whitespace-nowrap shrink-0"
+                            onClick={() => setMode('enhance')}
+                            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
                           >
                             <Wand2 className="h-3.5 w-3.5" />
-                            <span>إنهاء التصوير والتهذيب ({pages.length})</span>
+                            <span>الانتقال إلى تهذيب الصفحات الممسوحة ({pages.length})</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={stopCamera}
-                          className="rounded-lg border border-slate-200 px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                        >
-                          إيقاف
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-5 space-y-3">
-                      {cameraError && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
-                          {cameraError}
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={startCamera}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
-                      >
-                        <Camera className="h-4 w-4" />
-                        <span>{pages.length > 0 ? 'تشغيل الكاميرا لإضافة صفحات' : 'تشغيل الكاميرا'}</span>
-                      </button>
-                      {pages.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setMode('enhance')}
-                          className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-                        >
-                          <Wand2 className="h-3.5 w-3.5" />
-                          <span>الانتقال إلى تهذيب الصفحات الملتقطة ({pages.length})</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {/* Upload Dropzone Card */}
@@ -1117,7 +1061,7 @@ export function ScannerStudio({
                   <div>
                     <div className="flex items-center gap-2.5 text-slate-900 dark:text-white">
                       <Upload className="h-5 w-5 text-blue-700 dark:text-blue-400" />
-                      <h2 className="font-display text-base font-bold">استيراد مجموعة صور من الجهاز</h2>
+                      <h2 className="font-display text-base font-bold">رفع صور من الجهاز</h2>
                     </div>
                     <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                       اسحب وأفلت صورة أو عدة صفحات معاً (JPG, PNG, WebP) ليتم تهذيبها ودمجها في ملف PDF واحد (مثل ملف العريضة أو الإعلانات أو الأحكام).

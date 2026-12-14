@@ -701,6 +701,36 @@ function registerIpcHandlers(customIpcMain, getMainWindow = null, options = {}) 
   });
 
   // ============================================================================
+  // DESKTOP SCANNER IPC HANDLERS (scanner:*)
+  // ============================================================================
+
+  const scannerService = require(path.join(__dirname, 'scanner', 'scannerService.cjs'));
+
+  safeHandle(ipc, 'scanner:status', async () => {
+    try {
+      return { success: true, ...scannerService.status() };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  });
+
+  safeHandle(ipc, 'scanner:list-devices', async () => {
+    try {
+      return await scannerService.listDevices();
+    } catch (err) {
+      return { success: false, devices: [], error: err.message };
+    }
+  });
+
+  safeHandle(ipc, 'scanner:scan', async (_event, payload = {}) => {
+    try {
+      return await scannerService.scan(payload || {});
+    } catch (err) {
+      return { success: false, pages: [], error: err.message };
+    }
+  });
+
+  // ============================================================================
   // MESH VPN HUB-AND-SPOKE IPC HANDLERS (mesh:*)
   // ============================================================================
 

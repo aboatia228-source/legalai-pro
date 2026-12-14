@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Camera,
   Download,
   Eye,
   FileText,
@@ -269,7 +268,7 @@ export function CaseDocumentScanner({
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {clientOnly
                     ? `ستُحفظ ملفات PDF محلياً في مجلد مستقل داخل ملف ${initialClient?.name} وقاعدة المتصفح المحلية.`
-                    : 'اختر القضية والتصنيف القضائي؛ يتم تصوير وتهذيب الصفحات وتحويلها لملف PDF محلياً دون دخول طابور المزامنة.'}
+                    : 'اختر القضية والتصنيف القضائي؛ يتم مسح وتهذيب الصفحات وتحويلها لملف PDF محلياً دون دخول طابور المزامنة.'}
                 </p>
               </div>
             </div>
@@ -381,10 +380,10 @@ export function CaseDocumentScanner({
           </>
         ) : (
           <div className="flex min-h-32 md:min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/50 p-4 md:p-8 text-center dark:border-white/15 dark:bg-white/[0.02]">
-            <Camera className="mb-3 h-9 w-9 text-amber-500" />
+            <ScanLine className="mb-3 h-9 w-9 text-amber-500" />
             <p className="font-bold">اختر القضية لبدء المسح المتعدد</p>
             <p className="mt-1 text-sm text-slate-500">
-              سيظهر هنا استوديو التصوير المتتالي والتهذيب الجماعي وقائمة ملفات PDF المحفوظة محلياً.
+              سيظهر هنا استوديو المسح والتهذيب الجماعي وقائمة ملفات PDF المحفوظة محلياً.
             </p>
           </div>
         )}

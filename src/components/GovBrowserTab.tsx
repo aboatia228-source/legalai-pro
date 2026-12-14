@@ -12,7 +12,6 @@ import {
   Check, 
   Lock, 
   Scale, 
-  Car, 
   Users, 
   Building2, 
   Gavel, 
@@ -63,7 +62,7 @@ export const GovBrowserTab: React.FC<{
       icon: Landmark,
       badge: 'عرائض ونيابات الأسرة',
       category: 'قضائي',
-      description: 'تقديم العرائض الإلكترونية، متابعة شكاوى المحامين، وخدمات نيابة الأسرة والمرور.',
+      description: 'تقديم العرائض الإلكترونية، متابعة شكاوى المحامين، وخدمات نيابة الأسرة.',
     },
     {
       id: 'moj',
@@ -125,16 +124,6 @@ export const GovBrowserTab: React.FC<{
       category: 'نقابي مهني',
       description: 'مشروع العلاج، سداد الاشتراكات، استخراج البطاقات، ودليل مقرات النقابات الفرعية.',
     },
-    {
-      id: 'traffic',
-      title: 'بوابة مرور مصر والنيابة للمخالفات',
-      shortTitle: 'المرور والمخالفات',
-      url: 'https://ppo.gov.eg/ppo/r/ppoportal/ppoportal/traffic-service',
-      icon: Car,
-      badge: 'استعلام وسداد المخالفات',
-      category: 'مرور',
-      description: 'الاستعلام الفوري عن مخالفات رخص القيادة وتسيير المركبات وسدادها إلكترونياً.',
-    },
   ];
 
   const quickServices: QuickService[] = [
@@ -161,12 +150,6 @@ export const GovBrowserTab: React.FC<{
       url: 'https://digital.gov.eg',
       icon: Globe,
       portalName: 'مصر الرقمية',
-    },
-    {
-      title: 'استعلام مخالفات رخص المركبات والقيادة',
-      url: 'https://ppo.gov.eg/ppo/r/ppoportal/ppoportal/traffic-service',
-      icon: Car,
-      portalName: 'نيابة المرور',
     },
   ];
 
