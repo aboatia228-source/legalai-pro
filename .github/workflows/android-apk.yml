@@ -1,0 +1,76 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'versionCode (لازم يكون أكبر من النسخة المثبتة على التليفون)'
+        required: false
+        default: '35'
+      version_name:
+        description: 'versionName'
+        required: false
+        default: '1.2.1'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: حزمة الأندرويد (debug APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: سحب الكود
+        uses: actions/checkout@v4
+
+      - name: تثبيت Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: تثبيت JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: تثبيت Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: مكونات SDK المطلوبة
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          yes | sdkmanager --licenses > /dev/null || true
+
+      - name: تثبيت الحزم
+        run: npm ci
+
+      - name: بناء واجهة التطبيق
+        run: npx vite build
+
+      - name: إنشاء مشروع أندرويد ومزامنته
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: ضبط رقم الإصدار
+        run: |
+          sed -i "s/versionCode 1$/versionCode ${{ inputs.version_code }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"$/versionName \"${{ inputs.version_name }}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle | head -4
+
+      - name: بناء APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: رفع الأرتيفاكت
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegalAI-Pro-Android-APK
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30

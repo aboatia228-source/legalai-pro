@@ -1,5 +1,6 @@
 import { CaseItem, Client, DocumentItem, ExecutionItem, NoteItem, Session } from '../types';
 import { getLocalPdfBlob } from '../utils/documentScanner/localPdfStore';
+import { getHubBaseUrl, isNativeShell } from './hubEndpoint';
 
 export type AiDraftMode = 'full_draft' | 'defenses_enrich' | 'refine_text' | 'rebuttal';
 
@@ -311,19 +312,188 @@ export async function readFileAsAttachment(file: File): Promise<CaseDossierAttac
   };
 }
 
-async function postAiEndpoint<T>(url: string, payload: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal,
-  });
+/**
+ * رسالة واضحة بدل انهيار غامض: الخادم هنا هو خادم المكتب (أو الخادم المحلي على
+ * نفس الجهاز)، ولو مش موجود مفيش صياغة ذكية أصلاً. الرسالة بتقول للمستخدم
+ * يعمل إيه بدل ما يشوف خطأ جافاسكريبت.
+ */
+function hubUnreachableMessage(): string {
+  try {
+    if (isNativeShell() && !getHubBaseUrl()) {
+      return 'هذا الجهاز غير مربوط بكمبيوتر المكتب، وصياغة الذكاء القضائي تحتاج الاتصال بالمكتب. اربط الجهاز من «الإعدادات ← الربط والمزامنة» ثم أعد المحاولة.';
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'تعذر الوصول إلى خادم المكتب. تأكد أن كمبيوتر المكتب شغّال ومتصل بالشبكة، ثم أعد المحاولة.';
+}
 
-  const data = await response.json().catch(() => ({}));
+async function postAiEndpoint<T>(url: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (error: any) {
+    if (error?.name === 'AbortError') throw error;
+    throw new Error(hubUnreachableMessage());
+  }
+
+  const raw = await response.text().catch(() => '');
+  let data: any = null;
+  if (raw) {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = null;
+    }
+  }
+
+  // رد مش JSON معناه إن الطلب وقع على صفحة الواجهة نفسها، أي إن خادم المكتب مش موجود.
+  if (!data || typeof data !== 'object') {
+    throw new Error(
+      response.ok
+        ? hubUnreachableMessage()
+        : `تعذر إتمام الطلب (${response.status}). ${hubUnreachableMessage()}`
+    );
+  }
+
   if (!response.ok) {
-    throw new Error(data?.error || `تعذر إتمام الطلب (${response.status})`);
+    throw new Error(typeof data.error === 'string' && data.error ? data.error : `تعذر إتمام الطلب (${response.status})`);
+  }
+  if (data.success === false) {
+    throw new Error(
+      typeof data.error === 'string' && data.error ? data.error : 'لم يتم تنفيذ الطلب على خادم المكتب.'
+    );
   }
   return data as T;
+}
+
+const asText = (value: unknown): string => (typeof value === 'string' ? value : value == null ? '' : String(value));
+
+const asRecord = (value: unknown): Record<string, any> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, any>) : {};
+
+const asArray = (value: unknown): any[] => (Array.isArray(value) ? value : []);
+
+function missingPayloadMessage(what: string): string {
+  return `رد خادم المكتب ناقص (${what}). أعد المحاولة، ولو تكرر شغّل الطلب من كمبيوتر المكتب.`;
+}
+
+function normalizeJudicialDraft(value: unknown): AiJudicialDraftResult {
+  const source = asRecord(value);
+  return {
+    suggestedTitle: asText(source.suggestedTitle),
+    marginTitle: asText(source.marginTitle) || asText(source.suggestedTitle),
+    subjectBody: asText(source.subjectBody),
+    requestsBody: asText(source.requestsBody),
+    legalArticles: asText(source.legalArticles),
+    defenses: asArray(source.defenses).map((defense) => {
+      const item = asRecord(defense);
+      return {
+        title: asText(item.title),
+        type: asText(item.type),
+        legalBasis: asText(item.legalBasis),
+        explanation: asText(item.explanation),
+      };
+    }),
+    refinementNotes: asArray(source.refinementNotes).map((note) => asText(note)),
+  };
+}
+
+function normalizeCaseAnalysis(value: unknown): CaseAnalysisReport {
+  const source = asRecord(value);
+  return {
+    executiveSummary: asText(source.executiveSummary),
+    legalQualification: asText(source.legalQualification),
+    strengthPoints: asArray(source.strengthPoints).map((point) => asText(point)),
+    gapsAndRisks: asArray(source.gapsAndRisks).map((risk) => {
+      const item = asRecord(risk);
+      return {
+        severity: asText(item.severity),
+        title: asText(item.title),
+        detail: asText(item.detail),
+        remedy: asText(item.remedy),
+      };
+    }),
+    recommendedDefenses: asArray(source.recommendedDefenses).map((defense) => {
+      const item = asRecord(defense);
+      return {
+        title: asText(item.title),
+        type: asText(item.type),
+        legalBasis: asText(item.legalBasis),
+        argumentText: asText(item.argumentText),
+      };
+    }),
+    missingDocuments: asArray(source.missingDocuments).map((item) => asText(item)),
+    urgentActions: asArray(source.urgentActions).map((action) => {
+      const item = asRecord(action);
+      return {
+        title: asText(item.title),
+        suggestedType: asText(item.suggestedType),
+        suggestedDate: asText(item.suggestedDate),
+        detail: asText(item.detail),
+      };
+    }),
+  };
+}
+
+function normalizeDeadlinesResult(value: unknown): DeadlineAndPrecedentResult {
+  const source = asRecord(value);
+  const deadline = asRecord(source.deadlineCalculation);
+  const reminder = asRecord(source.recommendedReminder);
+  return {
+    title: asText(source.title),
+    deadlineCalculation: {
+      hasDeadline: Boolean(deadline.hasDeadline),
+      legalDays: Number.isFinite(Number(deadline.legalDays)) ? Number(deadline.legalDays) : 0,
+      calculatedLastDate: asText(deadline.calculatedLastDate),
+      statusLabel: asText(deadline.statusLabel),
+      governingRule: asText(deadline.governingRule),
+      distanceAndHolidayNote: asText(deadline.distanceAndHolidayNote),
+    },
+    principles: asArray(source.principles).map((principle) => {
+      const item = asRecord(principle);
+      return {
+        courtName: asText(item.courtName),
+        principleTitle: asText(item.principleTitle),
+        summary: asText(item.summary),
+        citationNote: asText(item.citationNote),
+      };
+    }),
+    practicalSteps: asArray(source.practicalSteps).map((step) => asText(step)),
+    recommendedReminder: {
+      title: asText(reminder.title),
+      suggestedDate: asText(reminder.suggestedDate),
+      actionText: asText(reminder.actionText),
+    },
+  };
+}
+
+function normalizeAssistantChat(value: unknown): AiAssistantChatResponse {
+  const source = asRecord(value);
+  const draftIntent = asRecord(source.draftIntent);
+  const noteDraft = asRecord(source.noteDraft);
+  return {
+    reply: asText(source.reply),
+    suggestedTab: asText(source.suggestedTab),
+    draftIntent: {
+      hasDraft: Boolean(draftIntent.hasDraft),
+      category: asText(draftIntent.category),
+      title: asText(draftIntent.title),
+      facts: asText(draftIntent.facts),
+      requests: asText(draftIntent.requests),
+    },
+    noteDraft: {
+      hasNote: Boolean(noteDraft.hasNote),
+      title: asText(noteDraft.title),
+      content: asText(noteDraft.content),
+    },
+    followUpPrompts: asArray(source.followUpPrompts).map((prompt) => asText(prompt)),
+  };
 }
 
 export async function requestAiJudicialDraft(
@@ -348,12 +518,15 @@ export async function requestAiJudicialDraft(
   },
   signal?: AbortSignal
 ): Promise<AiJudicialDraftResult> {
-  const data = await postAiEndpoint<{ success: boolean; result: AiJudicialDraftResult }>(
+  const data = await postAiEndpoint<{ success?: boolean; result?: unknown }>(
     '/api/ai/judicial-draft',
     payload,
     signal
   );
-  return data.result;
+  if (!data || typeof data.result !== 'object' || data.result === null) {
+    throw new Error(missingPayloadMessage('لا يوجد نص صياغة في الرد'));
+  }
+  return normalizeJudicialDraft(data.result);
 }
 
 export async function requestCaseDossierAnalysis(
@@ -364,12 +537,15 @@ export async function requestCaseDossierAnalysis(
   },
   signal?: AbortSignal
 ): Promise<CaseAnalysisReport> {
-  const data = await postAiEndpoint<{ success: boolean; report: CaseAnalysisReport }>(
+  const data = await postAiEndpoint<{ success?: boolean; report?: unknown }>(
     '/api/ai/analyze-case-dossier',
     payload,
     signal
   );
-  return data.report;
+  if (!data || typeof data.report !== 'object' || data.report === null) {
+    throw new Error(missingPayloadMessage('لا يوجد تحليل في الرد'));
+  }
+  return normalizeCaseAnalysis(data.report);
 }
 
 export async function requestDeadlinesResearch(
@@ -383,12 +559,15 @@ export async function requestDeadlinesResearch(
   },
   signal?: AbortSignal
 ): Promise<DeadlineAndPrecedentResult> {
-  const data = await postAiEndpoint<{ success: boolean; result: DeadlineAndPrecedentResult }>(
+  const data = await postAiEndpoint<{ success?: boolean; result?: unknown }>(
     '/api/ai/deadlines-research',
     payload,
     signal
   );
-  return data.result;
+  if (!data || typeof data.result !== 'object' || data.result === null) {
+    throw new Error(missingPayloadMessage('لا يوجد بحث في الرد'));
+  }
+  return normalizeDeadlinesResult(data.result);
 }
 
 export async function requestAssistantChat(
@@ -410,10 +589,13 @@ export async function requestAssistantChat(
   },
   signal?: AbortSignal
 ): Promise<AiAssistantChatResponse> {
-  const data = await postAiEndpoint<{ success: boolean; result: AiAssistantChatResponse }>(
+  const data = await postAiEndpoint<{ success?: boolean; result?: unknown }>(
     '/api/ai/assistant-chat',
     payload,
     signal
   );
-  return data.result;
+  if (!data || typeof data.result !== 'object' || data.result === null) {
+    throw new Error(missingPayloadMessage('لا يوجد رد من المساعد'));
+  }
+  return normalizeAssistantChat(data.result);
 }
