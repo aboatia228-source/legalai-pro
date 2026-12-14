@@ -267,7 +267,7 @@ export async function createLocalBackup(label = 'manual'): Promise<{ success: bo
   return resp.json();
 }
 
-export async function restoreLocalBackup(fileNameOrId: string): Promise<{ success: boolean; restoredFrom?: string; error?: string; details?: string; rollbackPersisted?: boolean }> {
+export async function restoreLocalBackup(fileNameOrId: string): Promise<{ success: boolean; restoredFrom?: string; error?: string; details?: string; rollbackPersisted?: boolean; recoveredFromLocked?: boolean; lockedFilePreservedAs?: string }> {
   const electronMesh = getElectronMesh();
   if (electronMesh) {
     return electronMesh.restoreBackup(fileNameOrId);
@@ -294,7 +294,7 @@ export async function openBackupDirectory() {
   return getElectronMesh()?.openBackupDirectory?.() || { success: false, error: 'فتح مجلد النسخ الاحتياطية متاح في تطبيق سطح المكتب فقط' };
 }
 
-export async function restoreLocalBackupFromPath(backupPath: string): Promise<{ success: boolean; restoredFrom?: string; error?: string; details?: string; rollbackPersisted?: boolean }> {
+export async function restoreLocalBackupFromPath(backupPath: string): Promise<{ success: boolean; restoredFrom?: string; error?: string; details?: string; rollbackPersisted?: boolean; recoveredFromLocked?: boolean; lockedFilePreservedAs?: string }> {
   const api = getElectronMesh();
   if (!api?.restoreBackupFromPath) return { success: false, error: 'الاستعادة من مسار خارجي متاحة في تطبيق سطح المكتب فقط' };
   return api.restoreBackupFromPath(backupPath);

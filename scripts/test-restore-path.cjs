@@ -105,6 +105,17 @@ const hubWrite = db5._atomicSaveToDisk();
 check('hub process with LEGALAI_DB_KEY can write', hubWrite === true, String(db5.lastWriteError || ''));
 delete process.env.LEGALAI_DB_KEY;
 
+// ---------- scenario 5: one-time import file at startup ----------
+const dir6 = fs.mkdtempSync(path.join(os.tmpdir(), 'legalai-restore-e-'));
+const storage6 = path.join(dir6, 'LegalAIPro_MasterStorage');
+fs.mkdirSync(storage6, { recursive: true });
+fs.copyFileSync(path.join(storage2, 'Backups', backup.fileName), path.join(storage6, 'RESTORE-ON-START.json'));
+const db6 = new RealDatabaseEngine(dir6);
+const importedClients = db6.getAllData().clients;
+const importedList = Array.isArray(importedClients) ? importedClients : Object.values(importedClients || {});
+check('RESTORE-ON-START.json imported on startup', importedList.some((c) => c && c.id === 'c2'), importedList.length + ' clients');
+check('one-time file moved aside', fs.readdirSync(storage6).some((f) => f.startsWith('RESTORE-ON-START.done')));
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);

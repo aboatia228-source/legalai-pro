@@ -300,8 +300,50 @@ class RealDatabaseEngine {
         }
       }
       this._scheduleAutoBackup();
+      this._processPendingRestoreFile();
     } catch (err) {
       console.error('[DB] Initialization error:', err.message);
+    }
+  }
+
+  /**
+   * استيراد نسخة احتياطية لمرة واحدة عند بدء التشغيل.
+   * المستخدم بيحط الملف باسم RESTORE-ON-START.json جوه مجلد البيانات، وبيفتح
+   * البرنامج: بيتعمل نسخة أمان من الحالة الحالية، والملف بيتنقل جانبًا بعد
+   * المحاولة (done أو failed) عشان ما يتكررش. مفيد لو شاشة الاستعادة نفسها
+   * مش قادرة تشتغل على جهاز معيّن.
+   */
+  _processPendingRestoreFile() {
+    const pendingPath = path.join(this.storageDir, 'RESTORE-ON-START.json');
+    try {
+      if (!fs.existsSync(pendingPath)) return;
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const claimed = path.join(this.storageDir, `RESTORE-ON-START.claimed-${process.pid}-${stamp}.json`);
+      try {
+        fs.renameSync(pendingPath, claimed);
+      } catch {
+        return; // عملية تانية خدت الملف
+      }
+      console.log('[DB] One-time restore requested from RESTORE-ON-START.json');
+      const res = this.restoreLocalBackupFromPath(claimed);
+      const doneName = path.join(
+        this.storageDir,
+        `RESTORE-ON-START.${res && res.success ? 'done' : 'failed'}-${stamp}.json`
+      );
+      try { fs.renameSync(claimed, doneName); } catch {}
+      console.log(
+        '[DB] One-time restore result:',
+        JSON.stringify({
+          success: Boolean(res && res.success),
+          error: (res && res.error) || null,
+          details: (res && res.details) || null,
+          recoveredFromLocked: Boolean(res && res.recoveredFromLocked),
+          counts: (res && res.counts) || null,
+        })
+      );
+      this._appendAuditEntry('backup', res && res.success ? 'one_time_restore' : 'one_time_restore_failed', path.basename(doneName));
+    } catch (err) {
+      console.error('[DB] One-time restore failed:', err.message);
     }
   }
 
@@ -2708,6 +2750,36 @@ class RealDatabaseEngine {
       return { success: false, error: 'SAFETY_BACKUP_FAILED', details: error.message };
     }
 
+    // لو قاعدة البيانات الحالية مشفّرة ومفتاحها مش مقروء على الجهاز، القراءة والكتابة
+    // واقفين (عشان محوّلناش نضيّع بيانات قديمة). الاستعادة الصريحة من نسخة احتياطية هي
+    // طريق الخروج: بننقل الملف القديم جانبًا (مش بنمسحه) وبنكتب البيانات المستعادة.
+    let recoveredFromLocked = false;
+    let lockedFilePreservedAs = '';
+    if (this.locked) {
+      try {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        if (fs.existsSync(this.dbFilePath)) {
+          const preserved = `${this.dbFilePath}.locked-${stamp}`;
+          fs.renameSync(this.dbFilePath, preserved);
+          lockedFilePreservedAs = path.basename(preserved);
+        }
+        if (fs.existsSync(this.dataKeyPath)) {
+          try { fs.renameSync(this.dataKeyPath, `${this.dataKeyPath}.locked-${stamp}`); } catch {}
+        }
+        this.locked = false;
+        this.lockedReason = null;
+        this.keyError = null;
+        this._dataKey = null;
+        recoveredFromLocked = true;
+      } catch (err) {
+        return {
+          success: false,
+          error: 'DATABASE_LOCKED',
+          details: `تعذر تنحية ملف قاعدة البيانات القديم: ${err.message}`,
+        };
+      }
+    }
+
     const previousStateSnapshot = {
       ...this.state,
       settings: { ...(this.state.settings || {}) },
@@ -2784,6 +2856,8 @@ class RealDatabaseEngine {
     return {
       success: true,
       restoredFrom: path.basename(backupPath),
+      recoveredFromLocked,
+      lockedFilePreservedAs,
       counts: {
         cases: Object.values(this.state.cases).filter((r) => r && !r.isDeleted).length,
         clients: Object.values(this.state.clients).filter((r) => r && !r.isDeleted).length,

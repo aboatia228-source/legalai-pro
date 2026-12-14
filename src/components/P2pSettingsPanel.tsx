@@ -1238,7 +1238,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       if (all?.success && all.data && onIngestMeshRecords) {
         onIngestMeshRecords({ ...all.data, restored: true });
       }
-      onNotify?.(`تمت استعادة النسخة (${inspection.fileName || res.restoredFrom || ''})`);
+      onNotify?.(
+        res.recoveredFromLocked
+          ? `تمت استعادة النسخة (${inspection.fileName || res.restoredFrom || ''}). قاعدة البيانات القديمة التي تعذر فتحها محفوظة بجانبها باسم ${res.lockedFilePreservedAs || '‎.locked'} ولم تُمسح.`
+          : `تمت استعادة النسخة (${inspection.fileName || res.restoredFrom || ''})`
+      );
     } catch (err: any) {
       onNotify?.(err?.message || 'تعذرت استعادة الملف');
     } finally {
@@ -1260,7 +1264,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             onIngestMeshRecords({ ...all.data, restored: true });
           }
         }
-        onNotify?.(`تمت استعادة البيانات من النسخة (${fileName})`);
+        onNotify?.(
+          res.recoveredFromLocked
+            ? `تمت استعادة البيانات من النسخة (${fileName}). قاعدة البيانات القديمة التي تعذر فتحها محفوظة بجانبها باسم ${res.lockedFilePreservedAs || '‎.locked'} ولم تُمسح.`
+            : `تمت استعادة البيانات من النسخة (${fileName})`
+        );
       } else {
         onNotify?.(describeRestoreFailure(res));
       }
