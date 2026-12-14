@@ -1230,8 +1230,9 @@ export function useOfficeSyncEngine({
           }
         }
 
-        markSyncStage('طلبات الاعتماد');
+        markSyncStage('طلبات الاعتماد — سحب');
         await refreshPendingApprovals({ throwOnError: true });
+        markSyncStage('إنهاء المزامنة');
 
         if (syncErrors.length) {
           const message = syncErrors.map((e) => describeSyncFailure(e)).join('؛ ');

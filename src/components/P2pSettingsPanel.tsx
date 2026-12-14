@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { safeJsonStringify } from '../lib/safeJson';
 import {
   ShieldCheck,
   ShieldOff,
@@ -1896,7 +1897,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                   {isExpanded && (
                     <div className="p-3 rounded-lg bg-slate-950/60 border border-white/10 text-[11px] font-mono text-slate-300 overflow-x-auto" dir="ltr">
                       <pre className="whitespace-pre-wrap break-words leading-relaxed">
-                        {JSON.stringify(item.record || {}, null, 2)}
+                        {safeJsonStringify(item.record || {}, { maxDepth: 4, maxLength: 3000 })}
                       </pre>
                     </div>
                   )}
