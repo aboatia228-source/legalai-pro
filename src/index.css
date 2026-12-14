@@ -1145,3 +1145,50 @@ html[data-glass="solid"] .app-zoom-root .liquid-glass-strip {
   background-color: var(--accent-primary) !important;
   color: var(--app-on-primary) !important;
 }
+
+
+/* ===== شريط علوي وسفلي بلون التطبيق على التليفون (native shell) ===== */
+:root {
+  --appbar-bg: var(--accent-primary);
+  --appbar-fg: #0f172a;
+  --appbar-fg-dim: rgba(15, 23, 42, 0.62);
+  --appbar-line: rgba(15, 23, 42, 0.18);
+}
+.theme-dark {
+  --appbar-bg: color-mix(in srgb, var(--accent-primary) 62%, #0b1220);
+  --appbar-fg: #f8fafc;
+  --appbar-fg-dim: rgba(248, 250, 252, 0.68);
+  --appbar-line: rgba(248, 250, 252, 0.16);
+}
+
+html.native-shell .app-topbar {
+  background: var(--appbar-bg) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: var(--appbar-line) !important;
+}
+html.native-shell .app-topbar,
+html.native-shell .app-topbar * {
+  color: var(--appbar-fg) !important;
+}
+html.native-shell .app-topbar svg {
+  stroke: var(--appbar-fg) !important;
+}
+html.native-shell .mobile-bottomnav {
+  background: var(--appbar-bg) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-top-color: var(--appbar-line) !important;
+}
+html.native-shell .mobile-bottomnav .nav-item {
+  color: var(--appbar-fg-dim) !important;
+}
+html.native-shell .mobile-bottomnav .nav-item.is-active {
+  color: var(--appbar-fg) !important;
+  font-weight: 700;
+}
+html.native-shell .mobile-bottomnav .nav-item svg {
+  stroke: currentColor !important;
+}

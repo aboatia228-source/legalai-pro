@@ -13,10 +13,20 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- شريط الحالة وشريط التنقل السفلي بنفس لون التطبيق، أيقونات غامقة عليه -->
+        <item name="android:statusBarColor">@color/appBarColor</item>
+        <item name="android:navigationBarColor">@color/appBarColor</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- شريط الحالة وشريط التنقل السفلي بنفس لون التطبيق، أيقونات غامقة عليه -->
+        <item name="android:statusBarColor">@color/appBarColor</item>
+        <item name="android:navigationBarColor">@color/appBarColor</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>
