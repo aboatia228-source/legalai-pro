@@ -334,9 +334,9 @@ export const TopNavbar: React.FC<Props> = ({
               {pullOffset >= 40 ? 'اترك للتحديث' : 'اسحب للتحديث'}
             </span>
           )}
-          <span className="hidden sm:inline text-[11px] font-bold">
-            {syncStatus === 'syncing' ? 'مزامنة...' : syncStatus === 'error' ? 'تعذرت المزامنة' : syncStatus === 'offline' ? 'غير متصل' : 'مزامنة المكتب'}
-          </span>
+          {/* النص اتشال من هنا: حالة الاتصال بقت سطر واحد مدمج في شريط الحالة السفلي،
+              والزرار ده بقى لمزامنة يدوية بأيقونة بس. */}
+          <span className="sr-only">مزامنة المكتب</span>
         </button>
 
         {/* Advanced Judicial AI Quick Access Button */}
