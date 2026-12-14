@@ -57,7 +57,8 @@ import type { SnapshotOverride } from './useOfficeDataStore';
 const SYNC_CURSOR_KEY = 'legalai_sync_cursor';
 const SYNC_CURSOR_LAG_MS = 5 * 60 * 1000;
 
-function syncPullUrl(): string {
+function syncPullUrl(forceFull = false): string {
+  if (forceFull) return '/api/sync';
   try {
     const cursor = localStorage.getItem(SYNC_CURSOR_KEY) || '';
     if (!cursor) return '/api/sync';
@@ -1208,7 +1209,14 @@ export function useOfficeSyncEngine({
         } else if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
           try {
             markSyncStage('سحب بيانات المكتب');
-            const pullRes = await fetch(syncPullUrl(), { headers: syncAuthHeaders() });
+            // جهاز لسه متفكّش أو بياناته فاضية: سحبة كاملة، مش فرق.
+            const localRecordCount =
+              (casesRef.current?.length || 0) +
+              (clientsRef.current?.length || 0) +
+              (sessionsRef.current?.length || 0) +
+              (notesRef.current?.length || 0) +
+              (financeRef.current?.length || 0);
+            const pullRes = await fetch(syncPullUrl(localRecordCount === 0), { headers: syncAuthHeaders() });
             if (!pullRes.ok) throw new Error(`HTTP ${pullRes.status}`);
             const contentType = pullRes.headers.get('content-type') || '';
             if (!contentType.toLowerCase().includes('application/json')) {

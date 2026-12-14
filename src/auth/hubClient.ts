@@ -385,7 +385,13 @@ export function saveDeviceToken(token: string): void {
   const storage = safeStorage();
   if (!storage || !token) return;
   try {
+    const previous = storage.getItem(DEVICE_TOKEN_KEYS[0]) || '';
     storage.setItem(DEVICE_TOKEN_KEYS[0], token);
+    // ربط جديد = سحبة كاملة: مؤشر المزامنة القديم يتمسح عشان الجهاز ما يبدأش
+    // بـ«فرق» على بيانات مش موجودة عنده.
+    if (previous !== token) {
+      storage.removeItem('legalai_sync_cursor');
+    }
   } catch {
     /* storage is best-effort */
   }
