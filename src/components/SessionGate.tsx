@@ -88,6 +88,9 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   };
 
   // على الكمبيوتر (نسخة المساعد): ربط بالتلات قيم أو ملف — مفيش كاميرا ولا QR.
+  // قاعدة صلبة: نسخة المكتب الرئيسي ما بتعرضش شاشة ربط عميل أبداً — مهما كانت
+  // حالة الجلسة. هي المكتب، فبتجهّز نفسها مديراً عاماً.
+  const isMainEdition = edition === 'main';
   const pairingBlock = (onDone?: () => void) =>
     isAssistantEdition ? (
       <DesktopPairingForm
@@ -173,7 +176,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     );
   }
 
-  if (state.status === 'revoked') {
+  if (state.status === 'revoked' && !isMainEdition) {
     return card(
       <div className="space-y-4">
         <div className="flex items-start gap-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">
@@ -185,7 +188,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     );
   }
 
-  if (state.status === 'disabled') {
+  if (state.status === 'disabled' && !isMainEdition) {
     return card(
       <div className="space-y-4">
         <div className="flex items-start gap-2 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">
@@ -209,7 +212,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   }
 
   // Office PC: no scanning needed, the machine itself is the authority.
-  if (isOfficePc && !showPairing) {
+  if (isOfficePc && (!showPairing || isMainEdition)) {
     return card(
       <div className="space-y-4">
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-100 leading-relaxed">

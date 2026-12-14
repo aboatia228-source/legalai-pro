@@ -46,6 +46,27 @@ try {
 // القفل مربوط بمجلد بيانات النسخة، والنسختين ليهم مجلدين مختلفين،
 // فقفل المكتب الرئيسي ما بيمنعش المساعد والعكس.
 // ============================================================================
+// منافذ منفصلة لكل منتج، وقابلة للتغيير من ملف الإعدادات أو متغير بيئة.
+// مفيش رجوع صامت لمنفذ تاني: لو المنفذ مشغول النسخة بتفشل بوضوح بدل ما
+// تتشارك origin مع النسخة التانية.
+function resolveEditionPorts() {
+  const defaults = IS_ASSISTANT ? { hub: 3100, ui: 3101 } : { hub: 3000, ui: 3001 };
+  let cfg = {};
+  try {
+    const cfgPath = path.join(app.getPath('userData'), 'ports.json');
+    if (fs.existsSync(cfgPath)) cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) || {};
+  } catch {}
+  const envHub = Number(process.env.LEGALAI_HUB_PORT);
+  const envUi = Number(process.env.LEGALAI_UI_PORT);
+  return {
+    hub: Number.isFinite(envHub) && envHub > 0 ? envHub : Number(cfg.hub) > 0 ? Number(cfg.hub) : defaults.hub,
+    ui: Number.isFinite(envUi) && envUi > 0 ? envUi : Number(cfg.ui) > 0 ? Number(cfg.ui) : defaults.ui,
+  };
+}
+const EDITION_PORTS = resolveEditionPorts();
+const HUB_PORT = EDITION_PORTS.hub;
+const UI_PORT = EDITION_PORTS.ui;
+
 const singleInstanceLock = app.requestSingleInstanceLock();
 if (!singleInstanceLock) {
   // نسخة تانية شغالة بالفعل: اقفل دي فوراً قبل أي تهيئة (سيرفر/نافذة/شريط مهام).
@@ -156,7 +177,7 @@ async function startEmbeddedHub() {
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
-        PORT: '3000',
+        PORT: String(HUB_PORT),
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
@@ -190,7 +211,7 @@ async function startEmbeddedHub() {
         env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
-        PORT: '3000',
+        PORT: String(HUB_PORT),
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
@@ -572,7 +593,14 @@ function startStaticOnlyServer(distDir) {
           res.writeHead(500); res.end('error');
         }
       });
-      server.listen(0, '127.0.0.1', () => {
+      server.on('error', (err) => {
+        if (err && err.code === 'EADDRINUSE') {
+          reject(new Error(`المنفذ ${UI_PORT} مشغول — عدّل المنفذ في ports.json داخل مجلد بيانات النسخة.`));
+          return;
+        }
+        reject(err);
+      });
+      server.listen(UI_PORT, '127.0.0.1', () => {
         const port = server.address().port;
         console.log(`[assistant] UI served on http://localhost:${port} (no office database)`);
         resolve(port);
@@ -689,6 +717,8 @@ async function createWindow() {
     title: 'المحامي الرقمي • LegalAI Pro - نظام إدارة مكاتب المحاماة',
     backgroundColor: '#f8fafc',
     webPreferences: {
+      // قسم جلسة مستقل لكل منتج: كوكيز و localStorage منفصلين فعلياً.
+      partition: IS_ASSISTANT ? 'persist:legalai-assistant' : 'persist:legalai-main',
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
