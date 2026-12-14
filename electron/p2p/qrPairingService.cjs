@@ -17,6 +17,47 @@ const { getCryptoManager } = require('./cryptoManager.cjs');
 const PAIRING_EXPIRY_MS = 5 * 60 * 1000;
 const NONCE_CLEANUP_INTERVAL_MS = 30 * 1000;
 
+/** محولات وهمية (Hyper-V / VMware / VirtualBox / Docker / WSL) مش شبكة حقيقية. */
+function isVirtualAdapter(ifaceName = '') {
+  const n = String(ifaceName).toLowerCase();
+  return (
+    n.includes('vethernet') ||
+    n.includes('hyper-v') ||
+    n.includes('vmware') ||
+    n.includes('virtualbox') ||
+    n.includes('vbox') ||
+    n.includes('docker') ||
+    n.includes('wsl') ||
+    n.includes('loopback') ||
+    n.includes('bluetooth') ||
+    n.includes('npcap') ||
+    n.includes('tap-')
+  );
+}
+
+/**
+ * عنوان الشبكة المحلية الحقيقي: بنسأل نظام التشغيل نفسه عن الواجهة اللي
+ * عليها المسار الافتراضي (بدون إرسال أي بايت فعلياً)، بدل ما نختار أول
+ * واجهة بالاسم. لو فشل، بنرجع لقائمة الواجهات الفيزيائية.
+ */
+function detectPrimaryLanIp() {
+  try {
+    const dgram = require('dgram');
+    const socket = dgram.createSocket('udp4');
+    let found = null;
+    try {
+      socket.connect(53, '8.8.8.8');
+      found = socket.address()?.address || null;
+    } finally {
+      try { socket.close(); } catch {}
+    }
+    if (found && found !== '0.0.0.0' && !String(found).startsWith('127.')) return found;
+  } catch {
+    /* نكمل بالبديل */
+  }
+  return null;
+}
+
 function isMeshVpnInterface(ifaceName = '', ip = '') {
   const lower = String(ifaceName).toLowerCase();
   if (
@@ -90,23 +131,53 @@ class QrPairingService {
         }
       }
 
+      // 1) العنوان الحقيقي من المسار الافتراضي (نظام التشغيل هو اللي يحدده)
+      const routeIp = detectPrimaryLanIp();
+
+      // 2) واجهات LAN الفيزيائية فقط (بدون Hyper-V / VMware / Docker / WSL)
+      const physicalLan = allLanInterfaces.filter((i) => !isVirtualAdapter(i.name));
+      const virtualLan = allLanInterfaces.filter((i) => isVirtualAdapter(i.name));
+
       const preferredLan =
-        allLanInterfaces.find((i) => {
+        (routeIp && (physicalLan.find((i) => i.ip === routeIp) || { name: 'default-route', ip: routeIp })) ||
+        physicalLan.find((i) => {
           const l = i.name.toLowerCase();
           return l.includes('wi-fi') || l.includes('wifi') || l.includes('wlan') || l.includes('eth') || l.includes('en');
-        }) || allLanInterfaces[0];
+        }) ||
+        physicalLan[0] ||
+        allLanInterfaces.find((i) => i.ip === routeIp) ||
+        allLanInterfaces[0];
 
       const localIp = preferredLan ? preferredLan.ip : '127.0.0.1';
-      const dedicatedMeshIp = allMeshInterfaces.length > 0 ? allMeshInterfaces[0].ip : null;
+
+      // 3) Tailscale بالاسم أو بنطاق 100.64.0.0/10 — بنعرضه لوحده كمان
+      const tailscaleIface =
+        allMeshInterfaces.find((i) => i.name.toLowerCase().includes('tailscale')) ||
+        allMeshInterfaces.find((i) => {
+          const second = Number(String(i.ip).split('.')[1]);
+          return String(i.ip).startsWith('100.') && second >= 64 && second <= 127;
+        }) ||
+        null;
+      const tailscaleIp = tailscaleIface ? tailscaleIface.ip : null;
+
+      const dedicatedMeshIp = tailscaleIp || (allMeshInterfaces.length > 0 ? allMeshInterfaces[0].ip : null);
       const effectiveMeshIp = dedicatedMeshIp || (localIp !== '127.0.0.1' ? localIp : '100.64.0.1');
 
       return {
         localIp,
         meshIp: effectiveMeshIp,
+        tailscaleIp,
         dedicatedMeshIp,
         hasDedicatedMesh: Boolean(dedicatedMeshIp),
+        routeIp: routeIp || null,
         allMeshInterfaces,
-        allLanInterfaces,
+        allLanInterfaces: physicalLan,
+        virtualInterfaces: virtualLan,
+        // كل العناوين الممكنة للربط، مرتبة: LAN الحقيقي أولاً ثم Tailscale
+        advertisedAddresses: [
+          ...(localIp && localIp !== '127.0.0.1' ? [{ kind: 'lan', name: preferredLan?.name || 'lan', ip: localIp }] : []),
+          ...(tailscaleIp ? [{ kind: 'tailscale', name: tailscaleIface?.name || 'tailscale', ip: tailscaleIp }] : []),
+        ],
       };
     } catch (err) {
       console.warn('[QrPairingService] Interface detection notice:', err.message);
