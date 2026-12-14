@@ -256,16 +256,16 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                   }`}
                   title="انقر لعرض تفاصيل القضية وخط سير الجلسات التراكمي"
                 >
-                  <td className="px-2 py-1.5 font-bold max-w-[125px]" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-2 py-1.5 align-top font-bold" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
                       onClick={() => onOpenCaseDetails?.(cs)}
-                      className="group flex flex-col items-start gap-0.5 text-right font-bold cursor-pointer max-w-full"
+                      className="group flex w-[104px] flex-col items-start gap-0.5 overflow-hidden text-right font-bold cursor-pointer sm:w-[150px]"
                       title="عرض تفاصيل القضية وخط سير الجلسات"
                     >
                       <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 group-hover:text-amber-700 dark:group-hover:text-amber-300 group-hover:underline tabular-nums">
                         <Briefcase className="w-3 h-3 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity" />
-                        <span className="truncate">{cs.no}</span>
+                        <span className="min-w-0 flex-1 truncate">{cs.no}</span>
                       </span>
                       {cs.appealNo && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 border border-indigo-500/25 px-1 py-0.2 rounded tabular-nums">
@@ -275,27 +275,24 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       )}
                     </button>
                   </td>
-                  <td className="px-2 py-1.5 max-w-[140px]" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex flex-col items-start gap-0.5">
-                      <div className="flex flex-wrap items-center gap-1">
-                        {(clientParties.length > 0 ? clientParties : [{ name: cs.client }]).map((cp, idx) => (
-                          <button
-                            key={`${cp.name}-${idx}`}
-                            type="button"
-                            onClick={() => openClientByName(cp.name)}
-                            className="inline-flex items-center gap-1 hover:underline text-slate-800 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-400 font-medium cursor-pointer text-right"
-                            title="عرض بطاقة الموكل والملف الشامل"
-                          >
-                            <span>{cp.name}</span>
-                            {cp.role && (
-                              <span className="text-[9.5px] px-1 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 font-semibold">
-                                {cp.role}
-                              </span>
-                            )}
-                            {idx < clientParties.length - 1 && <span className="text-slate-400">،</span>}
-                          </button>
-                        ))}
-                      </div>
+                  <td className="px-2 py-1.5 align-top" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex w-[132px] flex-col items-start gap-1 sm:w-[176px]">
+                      {(clientParties.length > 0 ? clientParties : [{ name: cs.client }]).map((cp, idx) => (
+                        <button
+                          key={`${cp.name}-${idx}`}
+                          type="button"
+                          onClick={() => openClientByName(cp.name)}
+                          className="flex w-full min-w-0 items-start gap-1.5 text-right hover:underline text-slate-800 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-400 font-medium cursor-pointer"
+                          title="عرض بطاقة الموكل والملف الشامل"
+                        >
+                          {cp.role && (
+                            <span className="shrink-0 whitespace-nowrap text-[9.5px] px-1 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 font-semibold leading-tight">
+                              {cp.role}
+                            </span>
+                          )}
+                          <span className="min-w-0 flex-1 break-words leading-snug">{cp.name}</span>
+                        </button>
+                      ))}
                       {cs.appealClientRole && (
                         <span className="text-[9.5px] px-1 py-0.2 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 font-semibold">
                           في الاستئناف: {cs.appealClientRole}
@@ -303,24 +300,21 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       )}
                     </div>
                   </td>
-                  <td className="px-2 py-1.5 text-slate-700 dark:text-slate-300 max-w-[140px]">
-                    <div className="flex flex-col items-start gap-0.5">
+                  <td className="px-2 py-1.5 align-top text-slate-700 dark:text-slate-300">
+                    <div className="flex w-[132px] flex-col items-start gap-1 sm:w-[176px]">
                       {oppParties.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1">
-                          {oppParties.map((op, idx) => (
-                            <span key={`${op.name}-${idx}`} className="inline-flex items-center gap-1">
-                              <span>{op.name}</span>
-                              {op.role && (
-                                <span className="text-[9.5px] px-1 py-0.2 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25 font-semibold">
-                                  {op.role}
-                                </span>
-                              )}
-                              {idx < oppParties.length - 1 && <span className="text-slate-400">،</span>}
-                            </span>
-                          ))}
-                        </div>
+                        oppParties.map((op, idx) => (
+                          <div key={`${op.name}-${idx}`} className="flex w-full min-w-0 items-start gap-1.5">
+                            {op.role && (
+                              <span className="shrink-0 whitespace-nowrap text-[9.5px] px-1 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25 font-semibold leading-tight">
+                                {op.role}
+                              </span>
+                            )}
+                            <span className="min-w-0 flex-1 break-words leading-snug">{op.name}</span>
+                          </div>
+                        ))
                       ) : (
-                        <span>{cs.opp || '-'}</span>
+                        <span className="min-w-0 break-words leading-snug">{cs.opp || '-'}</span>
                       )}
                       {cs.appealOpponentRole && (
                         <span className="text-[9.5px] px-1 py-0.2 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 font-semibold">
