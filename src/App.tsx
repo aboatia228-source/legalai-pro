@@ -909,7 +909,10 @@ export default function App() {
                   text: 'مشكلة في المزامنة — تعذر تحديث بيانات المكتب',
                   cls: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
                   dot: 'bg-rose-500',
-                  title: 'آخر محاولة مزامنة فشلت. البيانات المحلية سليمة، وسيُعاد المحاولة تلقائياً.',
+                  // السبب الحقيقي بدل رسالة عامة: يبان في التلميح، وبضغطة يظهر كتنبيه.
+                  title: sync.syncErrorDetail
+                    ? `آخر محاولة فشلت: ${sync.syncErrorDetail} — البيانات المحلية سليمة، وسيُعاد المحاولة تلقائياً.`
+                    : 'آخر محاولة مزامنة فشلت. البيانات المحلية سليمة، وسيُعاد المحاولة تلقائياً.',
                 }
               : offline
               ? {
@@ -927,7 +930,16 @@ export default function App() {
                   title: sync.lastSyncTime ? `آخر مزامنة: ${sync.lastSyncTime}` : 'متصل بالمكتب',
                 };
             return (
-              <div className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border ${state.cls}`} title={state.title} dir="rtl">
+              <div
+                className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border ${state.cls} ${problem ? 'cursor-pointer' : ''}`}
+                title={state.title}
+                dir="rtl"
+                onClick={
+                  problem
+                    ? () => showToast(state.title)
+                    : undefined
+                }
+              >
                 <span className="relative flex h-2 w-2">
                   <span className={`relative inline-flex rounded-full h-2 w-2 ${state.dot} shadow-[0_0_8px_rgba(16,185,129,0.6)] ${offline || problem ? '' : 'animate-pulse'}`}></span>
                 </span>

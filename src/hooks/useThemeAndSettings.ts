@@ -25,6 +25,7 @@ import {
   THEME_ORDER,
   LEGACY_PALETTE_MAP,
 } from '../config/themePalettes';
+import { applyNativeAppBars } from '../lib/appBars';
 
 export function useThemeAndSettings(showToast: (msg: string) => void) {
   const [profile, setProfile] = useState<LawyerProfile>(() => {
@@ -290,6 +291,9 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     root.style.setProperty('--sidebar-text', cfg.sidebarText);
     root.style.setProperty('--sidebar-muted', cfg.sidebarMuted);
     root.dataset.themeMode = cfg.mode;
+
+    // شريطا النظام في أندرويد بياخدوا نفس لون اللوحة المختارة.
+    applyNativeAppBars(themeMode);
   }, [themeMode, palette, opacity]);
 
   // Apply UI display zoom (native ZoomFactor in Electron, CSS root zoom in Web mode)

@@ -155,6 +155,24 @@ export function useOfficeSyncEngine({
   showToast,
 }: UseOfficeSyncEngineOptions) {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('synced');
+  // سبب آخر فشل مزامنة — بيظهر للمستخدم بدل ما يشوف «مشكلة في المزامنة» وبس.
+  const [syncErrorDetail, setSyncErrorDetail] = useState<string>(() => {
+    try {
+      return localStorage.getItem('legalai_last_sync_error') || '';
+    } catch {
+      return '';
+    }
+  });
+  const rememberSyncError = React.useCallback((message: string) => {
+    const text = String(message || '').trim();
+    setSyncErrorDetail(text);
+    try {
+      if (text) localStorage.setItem('legalai_last_sync_error', text);
+      else localStorage.removeItem('legalai_last_sync_error');
+    } catch {
+      /* التخزين مش متاح */
+    }
+  }, []);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => {
     return localStorage.getItem('legalai_last_sync_time') || null;
   });
@@ -1102,12 +1120,14 @@ export function useOfficeSyncEngine({
         if (syncErrors.length) {
           const message = syncErrors.join('؛ ');
           setSyncStatus('error');
+          rememberSyncError(message);
           if (isManual) showToast(`تعذرت بعض خطوات المزامنة: ${message}`);
           console.warn('Partial sync failure:', syncErrors);
           return;
         }
 
         setSyncStatus('synced');
+        rememberSyncError('');
         setLastSyncTime(nowStr);
         localStorage.setItem('legalai_last_sync_time', nowStr);
 
@@ -1121,6 +1141,7 @@ export function useOfficeSyncEngine({
       } catch (err: any) {
         console.warn('Sync notice:', err);
         setSyncStatus('error');
+        rememberSyncError(String(err?.message || err || 'تعذر الاتصال بالخدمة'));
         if (isManual) {
           showToast(
             totalReceived > 0
@@ -1361,6 +1382,7 @@ export function useOfficeSyncEngine({
 
   return {
     syncStatus,
+    syncErrorDetail,
     lastSyncTime,
     autoPullSecondsLeft,
     isPullingNow,
