@@ -49,6 +49,22 @@ export interface AiGenerateResult {
   provider: AiProvider;
 }
 
+/**
+ * الموديل الافتراضي: qwen3-4b المدمج في نسخة المكتب. التطبيق بيشغّله بنفسه
+ * (محرك llama.cpp جوّا الحزمة)، فالمستخدم ما بيظبطش أي إعداد.
+ */
+export const DEFAULT_MODEL = 'qwen3-4b';
+
+/** النسخة المدمجة بتحكم إعداداتها من متغيرات البيئة اللي بتحطها نافذة Electron. */
+export function isManagedRuntime(): boolean {
+  return readEnv('LEGALAI_AI_MANAGED') === '1';
+}
+
+function positiveNumber(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 const DEFAULT_BASE_URLS: Record<AiProvider, string> = {
   ollama: 'http://127.0.0.1:11434',
   openai: 'http://127.0.0.1:1234',
@@ -71,10 +87,10 @@ export function resolveAiConfig(overrides?: Partial<AiConfig> | null): AiConfig 
   return {
     provider,
     baseUrl,
-    model: overrides?.model || readEnv('LEGALAI_AI_MODEL'),
-    temperature: Number(overrides?.temperature ?? readEnv('LEGALAI_AI_TEMPERATURE') ?? 0.4) || 0.4,
-    maxTokens: Number(overrides?.maxTokens ?? readEnv('LEGALAI_AI_MAX_TOKENS') ?? 2048) || 2048,
-    timeoutMs: Number(overrides?.timeoutMs ?? readEnv('LEGALAI_AI_TIMEOUT_MS') ?? 120000) || 120000,
+    model: overrides?.model || readEnv('LEGALAI_AI_MODEL') || DEFAULT_MODEL,
+    temperature: positiveNumber(overrides?.temperature ?? readEnv('LEGALAI_AI_TEMPERATURE'), 0.3),
+    maxTokens: positiveNumber(overrides?.maxTokens ?? readEnv('LEGALAI_AI_MAX_TOKENS'), 900),
+    timeoutMs: positiveNumber(overrides?.timeoutMs ?? readEnv('LEGALAI_AI_TIMEOUT_MS'), 300000),
   };
 }
 
@@ -87,6 +103,7 @@ export function aiConfigSummary(config: AiConfig) {
     temperature: config.temperature,
     maxTokens: config.maxTokens,
     timeoutMs: config.timeoutMs,
+    managed: isManagedRuntime(),
     localOnly: true,
   };
 }
@@ -178,6 +195,22 @@ function getJson(url: string, timeoutMs: number): Promise<{ status: number; body
 }
 
 /**
+ * Qwen3 بيكتب تفكيره بين وسوم `<think`، والتفكير ده مش جزء من العريضة.
+ * المحرك بيقفل التفكير من الأساس، ودي شبكة أمان تانية لو النسخة اللي شغالة
+ * ما قبلتش الإعداد: بنشيل الوسوم وكل اللي جوّاها، ولو الوسم مفتوح وما اتقفلش
+ * بنرمي اللي بعده.
+ */
+export function stripReasoning(text: string | null | undefined): string {
+  let out = String(text || '');
+  if (!out) return '';
+  out = out.replace(new RegExp('<' + 'think' + '[^>]*>[\\s\\S]*?<' + '/think' + '>', 'gi'), ' ');
+  const openAt = out.search(new RegExp('<' + 'think' + '[^>]*>', 'i'));
+  if (openAt !== -1) out = out.slice(0, openAt);
+  out = out.replace(new RegExp('</?' + 'think' + '[^>]*>', 'gi'), ' ');
+  return out.replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
  * Generates text from the local model. Throws when the backend is unreachable or
  * no model is configured; callers keep their existing offline legal templates
  * as the final fallback.
@@ -213,7 +246,7 @@ export async function generateText(
       throw new Error(`Ollama رد بحالة ${status}: ${body.slice(0, 300)}`);
     }
     const parsed = JSON.parse(body);
-    const text = String(parsed?.message?.content || '').trim();
+    const text = stripReasoning(parsed?.message?.content);
     if (!text) throw new Error('لم يرجع النموذج أي نص.');
     return { text, model, provider: 'ollama' };
   }
@@ -227,7 +260,7 @@ export async function generateText(
     throw new Error(`مزود الذكاء الصناعي رد بحالة ${status}: ${body.slice(0, 300)}`);
   }
   const parsed = JSON.parse(body);
-  const text = String(parsed?.choices?.[0]?.message?.content || '').trim();
+  const text = stripReasoning(parsed?.choices?.[0]?.message?.content);
   if (!text) throw new Error('لم يرجع النموذج أي نص.');
   return { text, model, provider: 'openai' };
 }

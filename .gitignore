@@ -34,3 +34,6 @@ Thumbs.db
 *.aab
 *.exe
 *.msi
+
+# محرك الذكاء المدمج: بينزل في الـCI وقت البناء، مش في السورس
+build/ai-runtime/

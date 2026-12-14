@@ -352,8 +352,22 @@ async function startServer() {
 
   // ---------- خدمة الذكاء الصناعي المحلية (Ollama / سيرفر متوافق) ----------
   function currentAiConfig(): AiConfig {
+    // النسخة المدمجة (محرك + موديل جوّا التطبيق) هي المصدر الوحيد للإعدادات،
+    // فأي إعداد قديم متخزّن من شاشة الإعدادات ما يلخبطهاش.
+    if (process.env.LEGALAI_AI_MANAGED === '1') return resolveAiConfig();
     const stored = (officeDbStore && (officeDbStore as any).aiConfig) || {};
     return resolveAiConfig(stored);
+  }
+
+  // آخر حالة لمحرك الذكاء المدمج، بيكتبها برنامج النسخة (Electron) في ملف جوه
+  // مجلد البيانات، فالواجهة بتعرف منها: بينزّل، بيحمّل، جاهز، ولا فيه مشكلة.
+  function readAiRuntimeState(): any {
+    try {
+      const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
+      return JSON.parse(fs.readFileSync(path.join(dir, 'ai-runtime-state.json'), 'utf-8'));
+    } catch {
+      return null;
+    }
   }
 
   app.post('/api/ai', async (req, res) => {
@@ -368,7 +382,7 @@ async function startServer() {
       return res.status(502).json({
         success: false,
         error: err?.message || 'تعذر توليد الرد من النموذج المحلي',
-        hint: 'تأكد من تشغيل Ollama على جهاز المكتب ومن ضبط LEGALAI_AI_MODEL.',
+        hint: 'الموديل المدمج qwen3-4b لسه بيجهز أو وقف — بص على حالة الذكاء الصناعي في البرنامج.',
       });
     }
   });
@@ -376,7 +390,7 @@ async function startServer() {
   app.get('/api/ai/status', async (_req, res) => {
     const config = currentAiConfig();
     const health = await checkAiHealth(config);
-    return res.json({ success: true, config: aiConfigSummary(config), health });
+    return res.json({ success: true, config: aiConfigSummary(config), health, runtime: readAiRuntimeState() });
   });
 
   app.post('/api/ai/config', (req, res) => {

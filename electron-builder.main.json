@@ -57,5 +57,12 @@
   "compression": "normal",
   "extraMetadata": {
     "edition": "main"
-  }
+  },
+  "extraResources": [
+    {
+      "from": "build/ai-runtime",
+      "to": "ai-runtime"
+    }
+  ],
+  "beforeBuild": "scripts/prepare-ai-runtime.cjs"
 }

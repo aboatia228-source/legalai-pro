@@ -5,6 +5,7 @@ const http = require('http');
 const crypto = require('crypto');
 const os = require('os');
 const { execFile } = require('child_process');
+const aiRuntime = require('./aiRuntime.cjs');
 const QRCode = require('qrcode');
 
 // Window / taskbar icon. Lives in electron/assets so it is packed inside the asar
@@ -204,6 +205,8 @@ async function startEmbeddedHub() {
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
+        // محرك الذكاء المدمج: إعداداته ثابتة ومكتوبة في الكود، مش في شاشة إعدادات.
+        ...aiRuntime.hubEnv(),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
@@ -238,6 +241,7 @@ async function startEmbeddedHub() {
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
+        ...aiRuntime.hubEnv(),
       },
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
@@ -253,6 +257,11 @@ async function startEmbeddedHub() {
     }
     hubPort = hubPortToUse;
     hubStartupError = '';
+    // محرك الذكاء المحلي بيجهز في الخلفية بعد ما الواجهة تفتح: أول مرة بينزّل
+    // الموديل مرة واحدة، وبعدها بيشغّله. مش بنستناه عشان البرنامج يفتح فورًا.
+    if (!IS_ASSISTANT) {
+      aiRuntime.start().catch((err) => console.warn('[ai] runtime start failed:', err?.message || err));
+    }
     return hubPort;
   } catch (err) {
     hubStartupError = String((err && err.message) || err);
@@ -338,9 +347,17 @@ function stopEmbeddedHub() {
 }
 
 app.on('will-quit', stopEmbeddedHub);
+app.on('will-quit', () => {
+  try {
+    aiRuntime.stop();
+  } catch {}
+});
 app.on('before-quit', () => {
   isQuitting = true;
   stopEmbeddedHub();
+  try {
+    aiRuntime.stop();
+  } catch {}
 });
 
 function getDistDirectory() {
