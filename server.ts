@@ -56,7 +56,7 @@ import {
   type AiConfig,
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
-import { roleDefaultModules } from './src/auth/roles';
+import { canAccessModule, roleDefaultModules } from './src/auth/roles';
 
 dotenv.config();
 
@@ -1111,6 +1111,11 @@ async function startServer() {
       const authToken = crypto.randomBytes(24).toString('hex');
       const device = {
         deviceId,
+        // الحساب والدور والفرع محفوظين على الجهاز نفسه: ده اللي بيخلي المكتب
+        // يعرف صلاحيات الجهاز بعد كده من غير ما يدوّر في مكان تاني.
+        uid: user.uid,
+        role: user.role,
+        branchId: user.branchId || 'main',
         lawyerId: user.uid,
         lawyerName: user.displayName || 'مستخدم',
         deviceName: String(body.deviceName || '').trim() || `جهاز ${user.displayName || ''}`.trim(),
@@ -2315,7 +2320,9 @@ async function startServer() {
 
     // مالية المكتب (أتعاب/دخل/حسابات الموكلين) تُرسل للمدير العام فقط.
     const readerProfile = hubActorOf(req).profile;
-    const readerIsGeneralManager = !callerAuth || String(readerProfile?.role || '') === 'general_manager';
+    // المالية (المقبوض/الدخل/حسابات الموكلين) تتبع صلاحية شاشة «المالية» للحساب،
+    // مش اسم الدور حرفياً: أي حساب عنده الشاشة بياخد بياناته، والجهاز المجهول لأ.
+    const readerIsGeneralManager = !callerAuth || canAccessModule(readerProfile, 'finance');
     const officeFinanceForReader = readerIsGeneralManager
       ? sortByUpdatedDesc(
           (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
@@ -2499,7 +2506,7 @@ async function startServer() {
       // موثّق، أو من جهاز المكتب المحلي (بدون توكن). أي دور آخر لا يرفعها ولا يستلمها.
       const callerProfileForFinance = hubActorOf(req).profile;
       const financeCallerIsGeneralManager =
-        !callerAuth || String(callerProfileForFinance?.role || '') === 'general_manager';
+        !callerAuth || canAccessModule(callerProfileForFinance, 'finance');
       // Only a paired/authenticated Android device may submit field expenses.
       const incomingFieldExpenses = callerAuth?.valid && callerAuth.device?.deviceId
         ? firstList(data.field_expenses, data.fieldExpenses).map((e: any) =>

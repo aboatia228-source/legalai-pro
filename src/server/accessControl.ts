@@ -354,12 +354,24 @@ export function createStoreRoleDirectory(getStore: () => any): RoleDirectory {
       );
       if (!device) return null;
       if (device.disabled || device.access_status === 'blocked' || device.access_status === 'revoked') return null;
-      const uid = device.uid || device.user_uid || '';
+      // الربط بيخزّن حساب صاحب الجهاز في lawyerId، مش في uid — لازم نقراه هنا
+      // وإلا الجهاز يفضل «مش عارفين صاحبه» والمالية تتقطع عنه.
+      const uid = device.uid || device.user_uid || device.lawyerId || device.lawyer_id || device.ownerUid || '';
       const profile = uid ? findUser((row) => row.uid === uid || row.id === uid) : null;
       if (profile) return profile;
       // A device with a role but no linked account still maps to that role.
       const role = device.role;
-      if (!['general_manager', 'branch_manager', 'assistant_lawyer'].includes(role)) return null;
+      if (!['general_manager', 'branch_manager', 'assistant_lawyer'].includes(role)) {
+        // جهاز مربوط من غير حساب ولا دور (زي ربط قديم): في مكتب فيه مدير عام
+        // واحد بس، الجهاز ده بتاعه. ده بيمنع إن المالية تتقطع عن تليفون صاحب المكتب.
+        const users: any[] = Array.isArray(store.users) ? store.users : [];
+        const owners = users.filter((row) => row && row.role === 'general_manager' && !row.disabled);
+        if (owners.length === 1) {
+          const owner = findUser((row) => row === owners[0]);
+          if (owner) return owner;
+        }
+        return null;
+      }
       return {
         uid: String(device.ownerUid || device.uid || deviceId),
         email: String(device.email || ''),

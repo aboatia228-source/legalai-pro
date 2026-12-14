@@ -232,7 +232,7 @@ export function filterPayloadForProfile<T extends OfficePayload>(
     }
     const list = (payload as any)[key];
     if (Array.isArray(list)) {
-      scoped[key] = list.filter((row: any) => (row?.branchId || '') === profile.branchId);
+      scoped[key] = list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));
     }
   });
 
@@ -240,13 +240,13 @@ export function filterPayloadForProfile<T extends OfficePayload>(
     const list = (payload as any)[key];
     if (!Array.isArray(list)) return;
     if (isManager(profile)) {
-      scoped[key] = list.filter((row: any) => (row?.branchId || '') === profile.branchId);
+      scoped[key] = list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));
     } else {
       scoped[key] = list.filter(
         (row: any) =>
           row?.scope === 'field' &&
           row?.created_by_uid === profile.uid &&
-          (row?.branchId || '') === profile.branchId
+          (row?.branchId || 'main') === (profile.branchId || 'main')
       );
     }
   });
