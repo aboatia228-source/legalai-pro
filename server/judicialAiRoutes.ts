@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from 'express';
 import { generateText as generateLocalAiText, resolveAiConfig } from '../src/server/aiService';
+import { runJudicialPipeline } from '../src/lib/judicial/pipeline';
 
 /**
  * Local-model adapter.
@@ -271,115 +272,46 @@ export function registerJudicialAiRoutes(app: Express): void {
         : null;
       const contextText = serializeCaseContext(ctxObj);
 
-      const modeInstructions: Record<string, string> = {
-        full_draft:
-          'قم بصياغة موضوع الصحيفة أو المذكرة صياغة قانونية مصرية متكاملة ومحكمة البناء، تبدأ بعرض الوقائع بتسلسل زمني منطقي، ثم الأسانيد القانونية والمواد المنطبقة، ثم الدفوع الحاكمة، ثم الطلبات الختامية الدقيقة.',
-        defenses_enrich:
-          'حافظ على جوهر الوقائع الحالية وطوّرها بإضافة أسانيد قانونية مصرية رصينة ودفوع شكلية وموضوعية قوية ومواد قانونية دقيقة تعزز مركز الموكل.',
-        refine_text:
-          'أعد تنقيح وصياغة النصوص الحالية لغةً وقانوناً بأسلوب المحاكم المصرية الرصين الخالي من الركاكة أو التكرار، مع تدقيق الصياغة الإجرائية ومطابقتها لصفة الخصوم.',
-        rebuttal:
-          'ركّز في الصياغة على الرد المفحِم والقانوني على دفوع وطلبات الخصم المذكورة مع تفنيدها مادةً بمادة واستخلاص النتائج القانونية اللازمة.',
+      // الصياغة تمر الآن على مسار استدلالي: استرجاع المواد من مكتبته ثم خطة ثم صياغة ثم تحقق.
+      const model = async (call: { system?: string; prompt: string }) => {
+        const response = await withRetry(() =>
+          generateLocalAiText({ system: call.system, prompt: call.prompt }, resolveAiConfig())
+        );
+        return response.text;
       };
 
-      const systemInstruction = [
-        'أنت مستشار قانوني ومحامٍ مصري بالنقض متخصص في صياغة صحف الدعاوى، إعلانات المحضرين، مذكرات الدفاع، والطعون أمام المحاكم المصرية بكافة درجاتها.',
-        'التزم باللغة العربية الفصحى القضائية المصرية الرصينة، واحترم جنس وصفة الطالب (مذكر/مؤنث)، ولا تخترع أرقام قضايا أو تواريخ غير موجودة في المدخلات (اترك فراغات نقطية أو عبارات عامة لما لم يرد).',
-        'أعد النتيجة بصيغة JSON مطابقة تماماً للمخطط المطلوب. لا تضع ترويسة المكتب أو ديباجة المحضر في subjectBody لأن قالب A4 يبنيها تلقائياً؛ اجعل subjectBody يحتوي فقط على متن (((الموضوع))) والأسانيد والدفوع، وrequestsBody يحتوي على الطلبات الختامية كل طلب في سطر مستقل.',
-      ].join('\n');
+      const documentsText = includeDocuments
+        ? (ctxObj?.documents || [])
+            .map((doc: any) => String(doc?.extractedText || '').trim())
+            .filter(Boolean)
+            .join('\n')
+        : '';
 
-      const prompt = [
-        `المهمة المطلوبة (${mode}): ${modeInstructions[mode] || modeInstructions.full_draft}`,
-        `القسم القضائي: ${category} | النوع: ${caseTypeLabel || 'غير محدد'} | المسمى: ${lawsuitType || 'غير محدد'}`,
-        `المحكمة: ${court || 'غير محددة'}`,
-        `الطالب/المدعي: ${plaintiff || 'الطالب'} (${plaintiffRole || 'مدعٍ'}) — الصيغة النحوية: ${plaintiffGender === 'female' ? 'مؤنث (الطالبة / المدعية)' : 'مذكر (الطالب / المدعي)'}`,
-        `المعلن إليه/الخصم: ${defendant || 'الخصم'} (${defendantRole || 'مدعى عليه'})`,
-        facts ? `\nالوقائع الحالية المدخلة:\n${facts}` : '',
-        legalArticles ? `\nالمواد القانونية الحالية:\n${legalArticles}` : '',
-        customRequests ? `\nالطلبات الحالية:\n${customRequests}` : '',
-        opponentArguments ? `\nادعاءات ودفوع الخصم المطلوب الرد عليها:\n${opponentArguments}` : '',
-        promptInstruction ? `\nتوجيهات إضافية من المحامي:\n${promptInstruction}` : '',
-        `\nسياق القضية المسحوب تلقائياً من سجلات المكتب:\n${contextText}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const response = await withRetry(() =>
-        ai.models.generateContent({
-          model: resolveModel(),
-          contents: prompt,
-          config: {
-            systemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                suggestedTitle: {
-                  type: Type.STRING,
-                  description: 'المسمى الرسمي الدقيق للصحيفة أو المذكرة أو الإعلان',
-                },
-                marginTitle: {
-                  type: Type.STRING,
-                  description: 'عنوان مختصر مناسب للهامش الجانبي للورقة',
-                },
-                subjectBody: {
-                  type: Type.STRING,
-                  description: 'المتن القانوني الكامل لقسم الموضوع والوقائع والأسانيد والدفوع',
-                },
-                requestsBody: {
-                  type: Type.STRING,
-                  description: 'الطلبات الختامية مرتبة بحيث يكون كل طلب في سطر منفصل',
-                },
-                legalArticles: {
-                  type: Type.STRING,
-                  description: 'ملخص المواد القانونية والتشريعات المصرية المستند إليها',
-                },
-                defenses: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      type: { type: Type.STRING },
-                      legalBasis: { type: Type.STRING },
-                      explanation: { type: Type.STRING },
-                    },
-                  },
-                },
-                refinementNotes: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description: 'ملاحظات إجرائية ومواضع ينصح المحامي بمراجعتها أو استيفائها',
-                },
-              },
-            },
-          },
-        })
+      const { result, trace } = await runJudicialPipeline(
+        {
+          mode: mode as 'full_draft' | 'defenses_enrich' | 'refine_text' | 'rebuttal',
+          category,
+          lawsuitType,
+          court,
+          caseTypeLabel,
+          plaintiff,
+          plaintiffRole,
+          plaintiffGender,
+          defendant,
+          defendantRole,
+          facts,
+          legalArticles,
+          customRequests,
+          opponentArguments,
+          promptInstruction,
+          caseContextText: contextText,
+          typedContext: contextText,
+          extractedDocuments: documentsText,
+        },
+        { model, maxRepairs: 1 }
       );
 
-      const parsed = parseJsonOutput(response.text, {
-        suggestedTitle: lawsuitType || 'صحيفة دعوى قضائية',
-        marginTitle: lawsuitType || 'صحيفة دعوى',
-        subjectBody: facts,
-        requestsBody: customRequests,
-        legalArticles,
-        defenses: [],
-        refinementNotes: [],
-      });
-
-      res.json({
-        success: true,
-        result: {
-          suggestedTitle: String(parsed.suggestedTitle || lawsuitType || 'صحيفة دعوى قضائية'),
-          marginTitle: String(parsed.marginTitle || parsed.suggestedTitle || lawsuitType || 'صحيفة دعوى'),
-          subjectBody: String(parsed.subjectBody || facts || ''),
-          requestsBody: String(parsed.requestsBody || customRequests || ''),
-          legalArticles: String(parsed.legalArticles || legalArticles || ''),
-          defenses: Array.isArray(parsed.defenses) ? parsed.defenses : [],
-          refinementNotes: Array.isArray(parsed.refinementNotes) ? parsed.refinementNotes : [],
-        },
-      });
+      return res.json({ success: true, result, trace });
     } catch (error: any) {
       console.error('Judicial AI draft error:', error);
       const mapped = mapGeminiError(error);
