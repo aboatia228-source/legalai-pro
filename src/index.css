@@ -1390,3 +1390,11 @@ table td, table th { overflow-wrap: anywhere; word-break: break-word; }
   background-color: #0f172a !important;
   color: #f1f5f9 !important;
 }
+
+/* قوائم منسدلة على سطح صلب: لون الخط من نفس الثيم، مهما كانت كلاسات الأبناء. */
+.dropdown-surface-clean :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]):not([class*="text-slate-500"]) {
+  color: #0f172a !important;
+}
+.theme-dark .dropdown-surface-clean :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]) {
+  color: #f1f5f9 !important;
+}

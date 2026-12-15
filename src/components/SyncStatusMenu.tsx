@@ -120,7 +120,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 top-full mt-2 w-72 dropdown-surface-clean rounded-2xl shadow-2xl p-3 space-y-2.5 z-50 text-xs fast-gpu" dir="rtl">
+        <div className="absolute left-0 top-full mt-2 w-72 dropdown-surface-clean rounded-2xl shadow-2xl p-3 space-y-2.5 z-50 text-xs fast-gpu max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto max-sm:max-h-[70vh] max-sm:overflow-y-auto max-sm:z-[85]" dir="rtl">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-200">
               <Activity className="w-4 h-4 text-sky-400" />

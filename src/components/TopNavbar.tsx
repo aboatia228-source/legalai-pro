@@ -131,7 +131,7 @@ export const TopNavbar: React.FC<Props> = ({
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   // شيت واحد بس: أي شيت تاني يتفتح يقفل شيتات الشريط العلوي.
-  useEffect(() => onOtherSheetOpen('topbar', () => {
+  useEffect(() => onOtherSheetOpen(['notifications', 'quick'], () => {
     setIsQuickOpen(false);
     setIsNotificationOpen(false);
   }), []);

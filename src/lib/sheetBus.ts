@@ -13,10 +13,11 @@ export function announceSheetOpen(id: string): void {
 }
 
 /** يستدعي close لما أي شيت تاني يتفتح. بيرجع دالة الفك. */
-export function onOtherSheetOpen(id: string, close: () => void): () => void {
+export function onOtherSheetOpen(id: string | string[], close: () => void): () => void {
+  const own = Array.isArray(id) ? id : [id];
   const handler = (event: Event) => {
     const detail = (event as CustomEvent).detail;
-    if (detail !== id) close();
+    if (!own.includes(detail)) close();
   };
   window.addEventListener(EVENT, handler);
   return () => window.removeEventListener(EVENT, handler);
