@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import {
   Client,
@@ -123,7 +124,7 @@ export function useOfficeDataStore({
 
   const [clients, setClients] = useState<Client[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_clients');
+      const saved = readOfficeCache('pro_clients');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -139,7 +140,7 @@ export function useOfficeDataStore({
 
   const [sessions, setSessions] = useState<Session[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_sessions');
+      const saved = readOfficeCache('pro_sessions');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -155,7 +156,7 @@ export function useOfficeDataStore({
 
   const [cases, setCases] = useState<CaseItem[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_cases');
+      const saved = readOfficeCache('pro_cases');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -171,7 +172,7 @@ export function useOfficeDataStore({
 
   const [executions, setExecutions] = useState<ExecutionItem[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_execution');
+      const saved = readOfficeCache('pro_execution');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -187,7 +188,7 @@ export function useOfficeDataStore({
 
   const [borrowings, setBorrowings] = useState<BorrowItem[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_borrowing');
+      const saved = readOfficeCache('pro_borrowing');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -203,7 +204,7 @@ export function useOfficeDataStore({
 
   const [notes, setNotes] = useState<NoteItem[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_notes');
+      const saved = readOfficeCache('pro_notes');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -219,7 +220,7 @@ export function useOfficeDataStore({
 
   const [reviewCases, setReviewCases] = useState<ReviewCaseItem[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_review_cases');
+      const saved = readOfficeCache('pro_review_cases');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -235,7 +236,7 @@ export function useOfficeDataStore({
 
   const [financeTransactions, setFinanceTransactions] = useState<FinanceTransaction[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_finance_transactions');
+      const saved = readOfficeCache('pro_finance_transactions');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -251,7 +252,7 @@ export function useOfficeDataStore({
 
   const [audioNotes, setAudioNotes] = useState<AudioNoteItem[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_audio_notes');
+      const saved = readOfficeCache('pro_audio_notes');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -267,7 +268,7 @@ export function useOfficeDataStore({
 
   const [phoneDocuments, setPhoneDocuments] = useState<DocumentItem[]>(() => {
     try {
-      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_phone_documents');
+      const saved = readOfficeCache('pro_phone_documents');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -282,7 +283,7 @@ export function useOfficeDataStore({
   });
   const [scannedCaseDocuments, setScannedCaseDocuments] = useState<DocumentItem[]>(() => {
     try {
-      const raw = localStorage.getItem('legalai_scanned_case_documents');
+      const raw = readOfficeCache('legalai_scanned_case_documents');
       const parsed = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(parsed)) return [];
       const tombstones = getLocalTombstones();
@@ -317,21 +318,21 @@ export function useOfficeDataStore({
   useEffect(() => { phoneDocumentsRef.current = phoneDocuments; }, [phoneDocuments]);
   useEffect(() => { scannedCaseDocumentsRef.current = scannedCaseDocuments; }, [scannedCaseDocuments]);
 
-  useEffect(() => { localStorage.setItem('pro_clients', JSON.stringify(clients)); }, [clients]);
-  useEffect(() => { localStorage.setItem('pro_sessions', JSON.stringify(sessions)); }, [sessions]);
-  useEffect(() => { localStorage.setItem('pro_cases', JSON.stringify(cases)); }, [cases]);
-  useEffect(() => { localStorage.setItem('pro_execution', JSON.stringify(executions)); }, [executions]);
-  useEffect(() => { localStorage.setItem('pro_borrowing', JSON.stringify(borrowings)); }, [borrowings]);
-  useEffect(() => { localStorage.setItem('pro_notes', JSON.stringify(notes)); }, [notes]);
-  useEffect(() => { localStorage.setItem('pro_audio_notes', JSON.stringify(audioNotes)); }, [audioNotes]);
-  useEffect(() => { localStorage.setItem('pro_phone_documents', JSON.stringify(phoneDocuments)); }, [phoneDocuments]);
-  useEffect(() => { localStorage.setItem('legalai_scanned_case_documents', JSON.stringify(scannedCaseDocuments)); }, [scannedCaseDocuments]);
-  useEffect(() => { localStorage.setItem('pro_review_cases', JSON.stringify(reviewCases)); }, [reviewCases]);
+  useEffect(() => { writeOfficeCache('pro_clients', clients); }, [clients]);
+  useEffect(() => { writeOfficeCache('pro_sessions', sessions); }, [sessions]);
+  useEffect(() => { writeOfficeCache('pro_cases', cases); }, [cases]);
+  useEffect(() => { writeOfficeCache('pro_execution', executions); }, [executions]);
+  useEffect(() => { writeOfficeCache('pro_borrowing', borrowings); }, [borrowings]);
+  useEffect(() => { writeOfficeCache('pro_notes', notes); }, [notes]);
+  useEffect(() => { writeOfficeCache('pro_audio_notes', audioNotes); }, [audioNotes]);
+  useEffect(() => { writeOfficeCache('pro_phone_documents', phoneDocuments); }, [phoneDocuments]);
+  useEffect(() => { writeOfficeCache('legalai_scanned_case_documents', scannedCaseDocuments); }, [scannedCaseDocuments]);
+  useEffect(() => { writeOfficeCache('pro_review_cases', reviewCases); }, [reviewCases]);
   // المكتب مابيكتبش نسخة كاش من ماليته في المتصفح: مخزنه هو الأصل، والكاش
   // ده كان بيلفّ ويرجّع أرقام قديمة قبل ما المخزن يتقرأ.
   useEffect(() => {
     if (isOfficeHostEdition()) return;
-    localStorage.setItem('pro_finance_transactions', JSON.stringify(financeTransactions));
+    writeOfficeCache('pro_finance_transactions', financeTransactions);
   }, [financeTransactions]);
 
   const currentDeviceType: 'desktop' | 'mobile' = 'desktop';
@@ -382,7 +383,7 @@ export function useOfficeDataStore({
       ];
       scannedCaseDocumentsRef.current = nextScanned;
       setScannedCaseDocuments(nextScanned);
-      localStorage.setItem('legalai_scanned_case_documents', JSON.stringify(nextScanned));
+      writeOfficeCache('legalai_scanned_case_documents', nextScanned);
 
       if (normalized.syncWithMobile !== false) {
         const syncedDocs = collectSyncedDocumentsList(nextScanned, phoneDocumentsRef.current);
@@ -401,8 +402,8 @@ export function useOfficeDataStore({
       phoneDocumentsRef.current = nextPhone;
       setScannedCaseDocuments(nextScanned);
       setPhoneDocuments(nextPhone);
-      localStorage.setItem('legalai_scanned_case_documents', JSON.stringify(nextScanned));
-      localStorage.setItem('pro_phone_documents', JSON.stringify(nextPhone));
+      writeOfficeCache('legalai_scanned_case_documents', nextScanned);
+      writeOfficeCache('pro_phone_documents', nextPhone);
       void deleteLocalPdfBlob(id);
       const syncedDocs = collectSyncedDocumentsList(nextScanned, nextPhone);
       void onSnapshotPushRef.current?.({ documents: syncedDocs });
@@ -426,7 +427,7 @@ export function useOfficeDataStore({
         );
         audioNotesRef.current = next;
         setAudioNotes(next);
-        localStorage.setItem('pro_audio_notes', JSON.stringify(next));
+        writeOfficeCache('pro_audio_notes', next);
         const edited = next.find((a) => a.id === editId);
         if (edited && typeof window !== 'undefined' && (window as any).electronAPI?.saveAudioNote) {
           (window as any).electronAPI.saveAudioNote(edited).catch(() => {});
@@ -453,7 +454,7 @@ export function useOfficeDataStore({
         const next = sortByUpdatedDesc([created, ...audioNotesRef.current.filter((a) => a.id !== created.id)]);
         audioNotesRef.current = next;
         setAudioNotes(next);
-        localStorage.setItem('pro_audio_notes', JSON.stringify(next));
+        writeOfficeCache('pro_audio_notes', next);
         if (typeof window !== 'undefined' && (window as any).electronAPI?.saveAudioNote) {
           (window as any).electronAPI.saveAudioNote(created).catch(() => {});
         }
@@ -470,7 +471,7 @@ export function useOfficeDataStore({
       const next = audioNotesRef.current.filter((a) => a.id !== id);
       audioNotesRef.current = next;
       setAudioNotes(next);
-      localStorage.setItem('pro_audio_notes', JSON.stringify(next));
+      writeOfficeCache('pro_audio_notes', next);
       void onSnapshotPushRef.current?.({ audioNotes: next });
       showToast('🗑️ تم حذف الملاحظة الصوتية ومزامنتها');
     },
@@ -486,7 +487,7 @@ export function useOfficeDataStore({
       );
       clientsRef.current = next;
       setClients(next);
-      localStorage.setItem('pro_clients', JSON.stringify(next));
+      writeOfficeCache('pro_clients', next);
       void onSnapshotPushRef.current?.({ clients: next });
       if (typeof window !== 'undefined' && (window as any).electronAPI?.updateClient) {
         (window as any).electronAPI.updateClient({ id: editId, updates: { ...clientData, isDeleted: false, updatedAt: nowMs, updated_at: now } }).catch(() => {});
@@ -508,7 +509,7 @@ export function useOfficeDataStore({
       const next = sortByUpdatedDesc([newClient, ...clientsRef.current]);
       clientsRef.current = next;
       setClients(next);
-      localStorage.setItem('pro_clients', JSON.stringify(next));
+      writeOfficeCache('pro_clients', next);
       void onSnapshotPushRef.current?.({ clients: next });
       if (typeof window !== 'undefined' && (window as any).electronAPI?.saveClient) {
         (window as any).electronAPI.saveClient(newClient).catch(() => {});
@@ -522,7 +523,7 @@ export function useOfficeDataStore({
     const next = clientsRef.current.filter((c) => c.id !== id);
     clientsRef.current = next;
     setClients(next);
-    localStorage.setItem('pro_clients', JSON.stringify(next));
+    writeOfficeCache('pro_clients', next);
     void onSnapshotPushRef.current?.({ clients: next });
     showToast('✅ تم وضع علامة الحذف على الموكل ومزامنتها');
   }, [onSnapshotPushRef, showToast]);
@@ -622,7 +623,7 @@ export function useOfficeDataStore({
     const next = sortSessionsByDateDesc(updatedList);
     sessionsRef.current = next;
     setSessions(next);
-    localStorage.setItem('pro_sessions', JSON.stringify(next));
+    writeOfficeCache('pro_sessions', next);
     void onSnapshotPushRef.current?.({ sessions: next });
 
     if (createdRolloverDates.length > 1) {
@@ -641,7 +642,7 @@ export function useOfficeDataStore({
     const next = sessionsRef.current.filter((s) => s.id !== id);
     sessionsRef.current = next;
     setSessions(next);
-    localStorage.setItem('pro_sessions', JSON.stringify(next));
+    writeOfficeCache('pro_sessions', next);
     void onSnapshotPushRef.current?.({ sessions: next });
     showToast('✅ تم وضع علامة الحذف على الجلسة ومزامنتها');
   }, [onSnapshotPushRef, showToast]);
@@ -665,7 +666,7 @@ export function useOfficeDataStore({
       if (updatedCaseRecord) {
         onCaseUpdatedRef.current?.(updatedCaseRecord);
       }
-      localStorage.setItem('pro_cases', JSON.stringify(next));
+      writeOfficeCache('pro_cases', next);
       void onSnapshotPushRef.current?.({ cases: next });
       if (typeof window !== 'undefined' && (window as any).electronAPI?.updateCase) {
         (window as any).electronAPI.updateCase({ id: editId, updates: { ...caseData, isDeleted: false, updatedAt: nowMs, updated_at: now } }).catch(() => {});
@@ -685,7 +686,7 @@ export function useOfficeDataStore({
       const next = sortByUpdatedDesc([newCase, ...casesRef.current]);
       casesRef.current = next;
       setCases(next);
-      localStorage.setItem('pro_cases', JSON.stringify(next));
+      writeOfficeCache('pro_cases', next);
       void onSnapshotPushRef.current?.({ cases: next });
       if (typeof window !== 'undefined' && (window as any).electronAPI?.saveCase) {
         (window as any).electronAPI.saveCase(newCase).catch(() => {});
@@ -699,7 +700,7 @@ export function useOfficeDataStore({
     const next = casesRef.current.filter((cs) => cs.id !== id);
     casesRef.current = next;
     setCases(next);
-    localStorage.setItem('pro_cases', JSON.stringify(next));
+    writeOfficeCache('pro_cases', next);
     void onSnapshotPushRef.current?.({ cases: next });
     showToast('✅ تم وضع علامة الحذف على القضية ومزامنتها');
   }, [onSnapshotPushRef, showToast]);
@@ -724,7 +725,7 @@ export function useOfficeDataStore({
       const next = executionsRef.current.map((e) => (e.id === editId ? { ...e, ...execData, isDeleted: false, updatedAt: nowMs, updated_at: now } : e));
       executionsRef.current = next;
       setExecutions(next);
-      localStorage.setItem('pro_execution', JSON.stringify(next));
+      writeOfficeCache('pro_execution', next);
       void onSnapshotPushRef.current?.({ executions: next });
       showToast('✅ تم تعديل بيانات الإجراء بنجاح');
     } else {
@@ -741,7 +742,7 @@ export function useOfficeDataStore({
       const next = [newExec, ...executionsRef.current];
       executionsRef.current = next;
       setExecutions(next);
-      localStorage.setItem('pro_execution', JSON.stringify(next));
+      writeOfficeCache('pro_execution', next);
       void onSnapshotPushRef.current?.({ executions: next });
       showToast('✅ تم تسجيل الإجراء بنجاح');
     }
@@ -752,7 +753,7 @@ export function useOfficeDataStore({
     const next = executionsRef.current.filter((e) => e.id !== id);
     executionsRef.current = next;
     setExecutions(next);
-    localStorage.setItem('pro_execution', JSON.stringify(next));
+    writeOfficeCache('pro_execution', next);
     void onSnapshotPushRef.current?.({ executions: next });
     showToast('✅ تم حذف الإجراء بنجاح');
   }, [onSnapshotPushRef, showToast]);
@@ -764,7 +765,7 @@ export function useOfficeDataStore({
       const next = borrowingsRef.current.map((b) => (b.id === editId ? { ...b, ...borrowData, isDeleted: false, updatedAt: nowMs, updated_at: now } : b));
       borrowingsRef.current = next;
       setBorrowings(next);
-      localStorage.setItem('pro_borrowing', JSON.stringify(next));
+      writeOfficeCache('pro_borrowing', next);
       void onSnapshotPushRef.current?.({ borrowings: next });
       showToast('✅ تم تعديل بيانات الإعارة بنجاح');
     } else {
@@ -781,7 +782,7 @@ export function useOfficeDataStore({
       const next = [newBorrow, ...borrowingsRef.current];
       borrowingsRef.current = next;
       setBorrowings(next);
-      localStorage.setItem('pro_borrowing', JSON.stringify(next));
+      writeOfficeCache('pro_borrowing', next);
       void onSnapshotPushRef.current?.({ borrowings: next });
       showToast('✅ تم تسجيل الإعارة بنجاح');
     }
@@ -792,7 +793,7 @@ export function useOfficeDataStore({
     const next = borrowingsRef.current.filter((b) => b.id !== id);
     borrowingsRef.current = next;
     setBorrowings(next);
-    localStorage.setItem('pro_borrowing', JSON.stringify(next));
+    writeOfficeCache('pro_borrowing', next);
     void onSnapshotPushRef.current?.({ borrowings: next });
     showToast('✅ تم حذف سجل الإعارة بنجاح');
   }, [onSnapshotPushRef, showToast]);
@@ -820,7 +821,7 @@ export function useOfficeDataStore({
     });
     borrowingsRef.current = next;
     setBorrowings(next);
-    localStorage.setItem('pro_borrowing', JSON.stringify(next));
+    writeOfficeCache('pro_borrowing', next);
     void onSnapshotPushRef.current?.({ borrowings: next });
     showToast('✅ تم تحديث حالة المستند');
   }, [onSnapshotPushRef, showToast]);
@@ -832,7 +833,7 @@ export function useOfficeDataStore({
       const next = notesRef.current.map((n) => (n.id === editId ? { ...n, ...noteData, isDeleted: false, updatedAt: nowMs, updated_at: now } : n));
       notesRef.current = next;
       setNotes(next);
-      localStorage.setItem('pro_notes', JSON.stringify(next));
+      writeOfficeCache('pro_notes', next);
       void onSnapshotPushRef.current?.({ notes: next });
       showToast('✅ تم تعديل الملاحظة بنجاح');
     } else {
@@ -848,7 +849,7 @@ export function useOfficeDataStore({
       const next = [newNote, ...notesRef.current];
       notesRef.current = next;
       setNotes(next);
-      localStorage.setItem('pro_notes', JSON.stringify(next));
+      writeOfficeCache('pro_notes', next);
       void onSnapshotPushRef.current?.({ notes: next });
       showToast('✅ تم تدوين الملاحظة بنجاح في المفكرة');
     }
@@ -859,7 +860,7 @@ export function useOfficeDataStore({
     const next = notesRef.current.filter((n) => n.id !== id);
     notesRef.current = next;
     setNotes(next);
-    localStorage.setItem('pro_notes', JSON.stringify(next));
+    writeOfficeCache('pro_notes', next);
     void onSnapshotPushRef.current?.({ notes: next });
     showToast('🗑️ تم حذف الملاحظة من المفكرة');
   }, [onSnapshotPushRef, showToast]);
@@ -874,7 +875,7 @@ export function useOfficeDataStore({
     );
     notesRef.current = next;
     setNotes(next);
-    localStorage.setItem('pro_notes', JSON.stringify(next));
+    writeOfficeCache('pro_notes', next);
     void onSnapshotPushRef.current?.({ notes: next });
   }, [onSnapshotPushRef]);
 
@@ -950,7 +951,7 @@ export function useOfficeDataStore({
       const next = [...newItems, ...reviewCasesRef.current];
       reviewCasesRef.current = next;
       setReviewCases(next);
-      localStorage.setItem('pro_review_cases', JSON.stringify(next));
+      writeOfficeCache('pro_review_cases', next);
       void onSnapshotPushRef.current?.({ reviewCases: next });
       showToast(
         newItems.length === 1
@@ -976,7 +977,7 @@ export function useOfficeDataStore({
       );
       reviewCasesRef.current = next;
       setReviewCases(next);
-      localStorage.setItem('pro_review_cases', JSON.stringify(next));
+      writeOfficeCache('pro_review_cases', next);
 
       if (reviewCasesSyncTimerRef.current) {
         clearTimeout(reviewCasesSyncTimerRef.current);
@@ -994,7 +995,7 @@ export function useOfficeDataStore({
       const next = reviewCasesRef.current.filter((item) => item.id !== id);
       reviewCasesRef.current = next;
       setReviewCases(next);
-      localStorage.setItem('pro_review_cases', JSON.stringify(next));
+      writeOfficeCache('pro_review_cases', next);
       void onSnapshotPushRef.current?.({ reviewCases: next });
       showToast('🗑️ تم إزالة القضية من قائمة قيد الاطلاع');
     },
@@ -1007,7 +1008,7 @@ export function useOfficeDataStore({
     });
     reviewCasesRef.current = [];
     setReviewCases([]);
-    localStorage.setItem('pro_review_cases', JSON.stringify([]));
+    writeOfficeCache('pro_review_cases', []);
     void onSnapshotPushRef.current?.({ reviewCases: [] });
     showToast('🧹 تم تفريغ قائمة قضايا قيد الاطلاع');
   }, [onSnapshotPushRef, showToast]);
@@ -1029,7 +1030,7 @@ export function useOfficeDataStore({
         : [stampedTx, ...financeRef.current];
     financeRef.current = next;
     setFinanceTransactions(next);
-    localStorage.setItem('pro_finance_transactions', JSON.stringify(next));
+    writeOfficeCache('pro_finance_transactions', next);
     void onSnapshotPushRef.current?.({ financeTransactions: next });
 
     if (typeof window !== 'undefined' && (window as any).electronAPI?.saveExpense) {
@@ -1052,7 +1053,7 @@ export function useOfficeDataStore({
     const next = financeRef.current.filter((t) => t.id !== id);
     financeRef.current = next;
     setFinanceTransactions(next);
-    localStorage.setItem('pro_finance_transactions', JSON.stringify(next));
+    writeOfficeCache('pro_finance_transactions', next);
     void onSnapshotPushRef.current?.({ financeTransactions: next });
 
     if (typeof window !== 'undefined' && (window as any).electronAPI?.deleteExpense) {

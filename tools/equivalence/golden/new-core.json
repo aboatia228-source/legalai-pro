@@ -1675,7 +1675,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -1746,7 +1746,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -1797,7 +1797,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -1862,7 +1862,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -1927,7 +1927,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -2848,7 +2848,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -2919,7 +2919,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -2970,7 +2970,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -3035,7 +3035,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -3100,7 +3100,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6231,7 +6231,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6302,7 +6302,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6353,7 +6353,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6418,7 +6418,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6483,7 +6483,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9737,7 +9737,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9808,7 +9808,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9859,7 +9859,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9924,7 +9924,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9989,7 +9989,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13302,7 +13302,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13373,7 +13373,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13424,7 +13424,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13489,7 +13489,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13554,7 +13554,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -16867,7 +16867,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -16938,7 +16938,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -16989,7 +16989,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -17025,7 +17025,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -17090,7 +17090,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -17155,7 +17155,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20468,7 +20468,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20539,7 +20539,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20590,7 +20590,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20626,7 +20626,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20691,7 +20691,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20756,7 +20756,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24073,7 +24073,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24144,7 +24144,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24195,7 +24195,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c5_1797377728217",
+            "id": "appr_clients_c5_1797378082582",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24246,7 +24246,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24282,7 +24282,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24347,7 +24347,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24412,7 +24412,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27863,7 +27863,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27934,7 +27934,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27985,7 +27985,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c5_1797377728217",
+            "id": "appr_clients_c5_1797378082582",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -28036,7 +28036,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -28072,7 +28072,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -28137,7 +28137,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -28202,7 +28202,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31657,7 +31657,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31728,7 +31728,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31779,7 +31779,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c5_1797377728217",
+            "id": "appr_clients_c5_1797378082582",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31830,7 +31830,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31866,7 +31866,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31931,7 +31931,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31996,7 +31996,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -35447,7 +35447,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -35518,7 +35518,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -35569,7 +35569,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c5_1797377728217",
+            "id": "appr_clients_c5_1797378082582",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -35620,7 +35620,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c6_1797377728234",
+            "id": "appr_clients_c6_1797378082600",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -35671,7 +35671,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -35707,7 +35707,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -35772,7 +35772,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -35837,7 +35837,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -39412,7 +39412,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -39483,7 +39483,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -39534,7 +39534,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c5_1797377728217",
+            "id": "appr_clients_c5_1797378082582",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -39585,7 +39585,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c6_1797377728234",
+            "id": "appr_clients_c6_1797378082600",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -39636,7 +39636,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -39672,7 +39672,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -39737,7 +39737,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -39802,7 +39802,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -43372,7 +43372,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -43443,7 +43443,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -43494,7 +43494,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c5_1797377728217",
+            "id": "appr_clients_c5_1797378082582",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -43545,7 +43545,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c6_1797377728234",
+            "id": "appr_clients_c6_1797378082600",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -43596,7 +43596,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -43632,7 +43632,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -43697,7 +43697,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -43762,7 +43762,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -47334,7 +47334,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377728158",
+            "id": "appr_cases_cs_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -47405,7 +47405,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377728158",
+            "id": "appr_clients_c_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -47456,7 +47456,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c5_1797377728217",
+            "id": "appr_clients_c5_1797378082582",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -47507,7 +47507,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c6_1797377728234",
+            "id": "appr_clients_c6_1797378082600",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -47558,7 +47558,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377728200",
+            "id": "appr_financeTransactions_f_wrong_1797378082567",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -47594,7 +47594,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377728158",
+            "id": "appr_hearings_s0_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -47659,7 +47659,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377728158",
+            "id": "appr_hearings_s1_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -47724,7 +47724,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377728158",
+            "id": "appr_sessions_s_new_1797378082504",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",

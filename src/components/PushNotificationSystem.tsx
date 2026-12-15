@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import {
   BellRing,
   Clock,
@@ -160,7 +161,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
   // Sound preference state
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('pro_push_sound') !== 'disabled';
+      return readOfficeCache('pro_push_sound') !== 'disabled';
     } catch {
       return true;
     }
@@ -336,7 +337,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
         setSoundEnabled(detail.enabled);
       } else {
         try {
-          setSoundEnabled(localStorage.getItem('pro_push_sound') !== 'disabled');
+          setSoundEnabled(readOfficeCache('pro_push_sound') !== 'disabled');
         } catch {}
       }
     };

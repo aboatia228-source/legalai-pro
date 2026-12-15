@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { filterSyncPayloadForProfile, recordScopeAudit } from '../auth/syncScope';
 import { readLiveProfile } from '../auth/session';
 import { canAccessModule } from '../auth/roles';
@@ -258,7 +259,7 @@ export function useOfficeSyncEngine({
   // سبب آخر فشل مزامنة — بيظهر للمستخدم بدل ما يشوف «مشكلة في المزامنة» وبس.
   const [syncErrorDetail, setSyncErrorDetail] = useState<string>(() => {
     try {
-      return localStorage.getItem('legalai_last_sync_error') || '';
+      return readOfficeCache('legalai_last_sync_error') || '';
     } catch {
       return '';
     }
@@ -271,13 +272,13 @@ export function useOfficeSyncEngine({
     setSyncErrorDetail(text);
     try {
       if (text) localStorage.setItem('legalai_last_sync_error', text);
-      else localStorage.removeItem('legalai_last_sync_error');
+      else removeOfficeCache('legalai_last_sync_error');
     } catch {
       /* التخزين مش متاح */
     }
   }, []);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => {
-    return localStorage.getItem('legalai_last_sync_time') || null;
+    return readOfficeCache('legalai_last_sync_time') || null;
   });
   const [autoPullSecondsLeft, setAutoPullSecondsLeft] = useState<number>(20);
   const [isPullingNow, setIsPullingNow] = useState(false);
@@ -466,14 +467,14 @@ export function useOfficeSyncEngine({
         );
         casesRef.current = nextCases;
         setCases(nextCases);
-        localStorage.setItem('pro_cases', safeJsonStringify(nextCases));
+        writeOfficeCache('pro_cases', nextCases);
 
         const nextClients = sortByUpdatedDesc(
           filterAllowed(Array.isArray(d.clients) ? d.clients : [], 'client').map((raw) => normalizeClientRecord(raw))
         );
         clientsRef.current = nextClients;
         setClients(nextClients);
-        localStorage.setItem('pro_clients', safeJsonStringify(nextClients));
+        writeOfficeCache('pro_clients', nextClients);
 
         const incomingSessionsArr = Array.isArray(d.sessions)
           ? d.sessions
@@ -485,7 +486,7 @@ export function useOfficeSyncEngine({
         );
         sessionsRef.current = nextSessions;
         setSessions(nextSessions);
-        localStorage.setItem('pro_sessions', safeJsonStringify(nextSessions));
+        writeOfficeCache('pro_sessions', nextSessions);
 
         const restoredDocs = sortByUpdatedDesc([
           ...filterAllowed(rawDocumentsArr || [], 'document')
@@ -498,7 +499,7 @@ export function useOfficeSyncEngine({
         if (phoneDocumentsRef && setPhoneDocuments) {
           phoneDocumentsRef.current = restoredDocs;
           setPhoneDocuments(restoredDocs);
-          localStorage.setItem('pro_phone_documents', safeJsonStringify(restoredDocs));
+          writeOfficeCache('pro_phone_documents', restoredDocs);
         }
 
         const nextExecs = sortByUpdatedDesc(
@@ -508,7 +509,7 @@ export function useOfficeSyncEngine({
         );
         executionsRef.current = nextExecs;
         setExecutions(nextExecs);
-        localStorage.setItem('pro_execution', safeJsonStringify(nextExecs));
+        writeOfficeCache('pro_execution', nextExecs);
 
         const nextBorrows = sortByUpdatedDesc(
           filterAllowed(rawBorrowsArr || [], 'borrow')
@@ -517,7 +518,7 @@ export function useOfficeSyncEngine({
         );
         borrowingsRef.current = nextBorrows;
         setBorrowings(nextBorrows);
-        localStorage.setItem('pro_borrowing', safeJsonStringify(nextBorrows));
+        writeOfficeCache('pro_borrowing', nextBorrows);
 
         const nextNotes = sortByUpdatedDesc(
           filterAllowed(rawNotesArr || [], 'note')
@@ -527,7 +528,7 @@ export function useOfficeSyncEngine({
         );
         notesRef.current = nextNotes;
         setNotes(nextNotes);
-        localStorage.setItem('pro_notes', safeJsonStringify(nextNotes));
+        writeOfficeCache('pro_notes', nextNotes);
 
         const nextAudioNotes = sortByUpdatedDesc(
           filterAllowed(rawAudioNotesArr || [], 'audio_note')
@@ -537,7 +538,7 @@ export function useOfficeSyncEngine({
         if (audioNotesRef && setAudioNotes) {
           audioNotesRef.current = nextAudioNotes;
           setAudioNotes(nextAudioNotes);
-          localStorage.setItem('pro_audio_notes', safeJsonStringify(nextAudioNotes));
+          writeOfficeCache('pro_audio_notes', nextAudioNotes);
         }
 
         const rawRestoredReview = Array.isArray(d.reviewCases)
@@ -552,7 +553,7 @@ export function useOfficeSyncEngine({
         );
         reviewCasesRef.current = nextReviewCases;
         setReviewCases(nextReviewCases);
-        localStorage.setItem('pro_review_cases', safeJsonStringify(nextReviewCases));
+        writeOfficeCache('pro_review_cases', nextReviewCases);
 
         const rawRestoredFinance = Array.isArray(d.financeTransactions)
           ? d.financeTransactions
@@ -590,7 +591,7 @@ export function useOfficeSyncEngine({
         ]);
         financeRef.current = nextFinance;
         setFinanceTransactions(nextFinance);
-        localStorage.setItem('pro_finance_transactions', safeJsonStringify(nextFinance));
+        writeOfficeCache('pro_finance_transactions', nextFinance);
 
         const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
         setLastSyncTime(nowStr);
@@ -615,7 +616,7 @@ export function useOfficeSyncEngine({
           latestCasesSnapshot = pruned;
           casesRef.current = pruned;
           setCases(pruned);
-          localStorage.setItem('pro_cases', safeJsonStringify(pruned));
+          writeOfficeCache('pro_cases', pruned);
           changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
         }
       } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
@@ -625,7 +626,7 @@ export function useOfficeSyncEngine({
           latestCasesSnapshot = pruned;
           casesRef.current = pruned;
           setCases(pruned);
-          localStorage.setItem('pro_cases', safeJsonStringify(pruned));
+          writeOfficeCache('pro_cases', pruned);
         }
       }
 
@@ -644,7 +645,7 @@ export function useOfficeSyncEngine({
         if (res.hasChanges || prunedAny) {
           clientsRef.current = pruned;
           setClients(pruned);
-          localStorage.setItem('pro_clients', safeJsonStringify(pruned));
+          writeOfficeCache('pro_clients', pruned);
           changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
         }
       } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
@@ -653,7 +654,7 @@ export function useOfficeSyncEngine({
           changedCount += clientsRef.current.length - pruned.length;
           clientsRef.current = pruned;
           setClients(pruned);
-          localStorage.setItem('pro_clients', safeJsonStringify(pruned));
+          writeOfficeCache('pro_clients', pruned);
         }
       }
 
@@ -676,7 +677,7 @@ export function useOfficeSyncEngine({
         if (res.hasChanges || prunedAny) {
           sessionsRef.current = pruned;
           setSessions(pruned);
-          localStorage.setItem('pro_sessions', safeJsonStringify(pruned));
+          writeOfficeCache('pro_sessions', pruned);
           changedCount += res.addedCount + res.updatedCount + (prunedAny ? res.merged.length - pruned.length : 0);
         }
       } else if (tombRes.addedOrUpdatedCount > 0 || (incomingDeletedIds && Object.keys(incomingDeletedIds).length > 0)) {
@@ -685,7 +686,7 @@ export function useOfficeSyncEngine({
           changedCount += sessionsRef.current.length - pruned.length;
           sessionsRef.current = pruned;
           setSessions(pruned);
-          localStorage.setItem('pro_sessions', safeJsonStringify(pruned));
+          writeOfficeCache('pro_sessions', pruned);
         }
       }
 
@@ -713,7 +714,7 @@ export function useOfficeSyncEngine({
             const sortedDocs = sortByUpdatedDesc(resDocs.merged);
             phoneDocumentsRef.current = sortedDocs;
             setPhoneDocuments(sortedDocs);
-            localStorage.setItem('pro_phone_documents', safeJsonStringify(sortedDocs));
+            writeOfficeCache('pro_phone_documents', sortedDocs);
             changedCount += Math.max(1, Math.abs(sortedDocs.length - prevLen));
           }
         }
@@ -726,7 +727,7 @@ export function useOfficeSyncEngine({
         if (prunedScanned.length !== scannedCaseDocumentsRef.current.length) {
           scannedCaseDocumentsRef.current = prunedScanned;
           setScannedCaseDocuments(prunedScanned);
-          localStorage.setItem('legalai_scanned_case_documents', safeJsonStringify(prunedScanned));
+          writeOfficeCache('legalai_scanned_case_documents', prunedScanned);
           changedCount += 1;
         }
       }
@@ -744,7 +745,7 @@ export function useOfficeSyncEngine({
         if (resExec.hasChanges) {
           executionsRef.current = resExec.merged;
           setExecutions(resExec.merged);
-          localStorage.setItem('pro_execution', safeJsonStringify(resExec.merged));
+          writeOfficeCache('pro_execution', resExec.merged);
           changedCount += Math.max(1, Math.abs(resExec.merged.length - prevLen));
         }
       }
@@ -760,7 +761,7 @@ export function useOfficeSyncEngine({
         if (resBorrow.hasChanges) {
           borrowingsRef.current = resBorrow.merged;
           setBorrowings(resBorrow.merged);
-          localStorage.setItem('pro_borrowing', safeJsonStringify(resBorrow.merged));
+          writeOfficeCache('pro_borrowing', resBorrow.merged);
           changedCount += Math.max(1, Math.abs(resBorrow.merged.length - prevLen));
         }
       }
@@ -778,7 +779,7 @@ export function useOfficeSyncEngine({
         if (resNotes.hasChanges) {
           notesRef.current = resNotes.merged;
           setNotes(resNotes.merged);
-          localStorage.setItem('pro_notes', safeJsonStringify(resNotes.merged));
+          writeOfficeCache('pro_notes', resNotes.merged);
           changedCount += Math.max(1, Math.abs(resNotes.merged.length - prevLen));
         }
       }
@@ -796,7 +797,7 @@ export function useOfficeSyncEngine({
             const sortedAudio = sortByUpdatedDesc(resAudio.merged);
             audioNotesRef.current = sortedAudio;
             setAudioNotes(sortedAudio);
-            localStorage.setItem('pro_audio_notes', safeJsonStringify(sortedAudio));
+            writeOfficeCache('pro_audio_notes', sortedAudio);
             changedCount += Math.max(1, Math.abs(sortedAudio.length - prevLen));
           }
         }
@@ -823,7 +824,7 @@ export function useOfficeSyncEngine({
         if (resReview.hasChanges) {
           reviewCasesRef.current = resReview.merged;
           setReviewCases(resReview.merged);
-          localStorage.setItem('pro_review_cases', safeJsonStringify(resReview.merged));
+          writeOfficeCache('pro_review_cases', resReview.merged);
           changedCount += Math.max(1, Math.abs(resReview.merged.length - prevLen));
         }
       }
@@ -904,7 +905,7 @@ export function useOfficeSyncEngine({
         if (resFin.hasChanges || repairedTypes) {
           financeRef.current = resFin.merged;
           setFinanceTransactions(resFin.merged);
-          localStorage.setItem('pro_finance_transactions', safeJsonStringify(resFin.merged));
+          writeOfficeCache('pro_finance_transactions', resFin.merged);
           changedCount += 1;
         }
         // نموذج واحد من الرد ومن الجهاز لنفس المعرّف: بيوضح لو النوع أو
@@ -1134,7 +1135,7 @@ export function useOfficeSyncEngine({
         let role: string | null = null;
         let uid = '';
         try {
-          const cached = JSON.parse(localStorage.getItem('app_role_profile_cache') || 'null');
+          const cached = JSON.parse(readOfficeCache('app_role_profile_cache') || 'null');
           role = cached?.profile?.role || null;
           uid = String(cached?.profile?.uid || '');
         } catch {}
@@ -1236,7 +1237,7 @@ export function useOfficeSyncEngine({
     if (!electronApi?.saveAllData) return;
     let latestPushSound = rendererSettingsRef.current.pushSoundEnabled;
     try {
-      latestPushSound = localStorage.getItem('pro_push_sound') !== 'disabled';
+      latestPushSound = readOfficeCache('pro_push_sound') !== 'disabled';
     } catch {}
     const fullSettings = {
       ...rendererSettingsRef.current,
@@ -1514,7 +1515,7 @@ export function useOfficeSyncEngine({
             };
             // اللي الشاشة بتقراه فعلاً من التخزين بعد المزامنة.
             try {
-              const stored = JSON.parse(localStorage.getItem('pro_finance_transactions') || '[]');
+              const stored = JSON.parse(readOfficeCache('pro_finance_transactions') || '[]');
               if (Array.isArray(stored)) {
                 report.applyTrace.screenStoreCount = stored.length;
                 report.applyTrace.screenStoreIncome = stored.filter((r: any) => String(r?.type || '') === 'income').length;
