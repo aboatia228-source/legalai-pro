@@ -96,6 +96,40 @@ function readStore(dbFile, unseal) {
   } finally { key.fill(0); }
 }
 
+/**
+ * كتابة الملف النهائي في مكانه بتخلي نافذة كسر: لو العملية اتقطعت في نصها
+ * (كهربا، قرص مليان، العملية اتقتلت) قاعدة البيانات تبقى نص ملف. بنكتب في
+ * ملف مؤقت في نفس المجلد، بنجبره على القرص، وبعدين بنستبدل بالاسم — فإما
+ * النسخة القديمة كاملة أو الجديدة كاملة، ومفيش حالة تالتة.
+ */
+function writeFileAtomic(filePath, data) {
+  const dir = path.dirname(filePath);
+  const tmp = path.join(dir, `.${path.basename(filePath)}.tmp-${process.pid}-${Date.now()}`);
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'wx', 0o600);
+    fs.writeFileSync(fd, data);
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    let lastErr = null;
+    for (let i = 0; i < 4; i += 1) {
+      try { fs.renameSync(tmp, filePath); lastErr = null; break; }
+      catch (err) {
+        lastErr = err;
+        if (!['EPERM', 'EBUSY', 'EACCES'].includes(String(err && err.code))) break;
+        const until = Date.now() + 120;
+        while (Date.now() < until) { /* انتظار قصير قبل إعادة المحاولة */ }
+      }
+    }
+    if (lastErr) throw lastErr;
+  } catch (err) {
+    if (fd !== null) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+    try { fs.unlinkSync(tmp); } catch { /* ignore */ }
+    throw err;
+  }
+}
+
 function writeStore(dbFile, state, unseal) {
   const existing = fs.readFileSync(dbFile);
   const text = JSON.stringify(state);
@@ -111,7 +145,7 @@ function writeStore(dbFile, state, unseal) {
       output = Buffer.concat([DB_MAGIC, iv, cipher.getAuthTag(), body]);
     } finally { key.fill(0); }
   }
-  fs.writeFileSync(dbFile, output, { mode: 0o600 });
+  writeFileAtomic(dbFile, output);
 }
 
 function databaseRelativePath(name) {
@@ -249,4 +283,4 @@ function verifySnapshot(stage, unseal, authorize, { recovery = false } = {}) {
   return manifest;
 }
 
-module.exports = { EDITIONS, MASTER, BACKUP_FOLDERS, MANIFEST_NAME, RECOVERY_NAME, FILE_VERSION, KEY_NAME, assertOutsideProfiles, fileDigest, inventory, countRecords, snapshot, verifySnapshot, rebaseScannerAssets };
+module.exports = { EDITIONS, MASTER, BACKUP_FOLDERS, MANIFEST_NAME, RECOVERY_NAME, FILE_VERSION, KEY_NAME, assertOutsideProfiles, fileDigest, inventory, countRecords, snapshot, verifySnapshot, rebaseScannerAssets, writeStore, writeFileAtomic };

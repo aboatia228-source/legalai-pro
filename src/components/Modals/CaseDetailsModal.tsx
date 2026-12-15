@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { computeFinanceTotals } from '../../lib/financeTotals';
 import {
   X,
   Briefcase,
@@ -1314,8 +1315,9 @@ export const CaseDetailsModal: React.FC<Props> = ({
               (t: any) => t && !t.isDeleted && !t.is_deleted && String(t.caseId || '') === String(caseItem.id)
             );
             if (caseTransactions.length === 0) return null;
-            const caseIncome = caseTransactions.filter((t: any) => t.type === 'income').reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0);
-            const caseExpense = caseTransactions.filter((t: any) => t.type === 'expense').reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0);
+            const caseTotals = computeFinanceTotals(caseTransactions);
+            const caseIncome = caseTotals.income;
+            const caseExpense = caseTotals.expense;
             return (
               <div className="p-4 rounded-xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">

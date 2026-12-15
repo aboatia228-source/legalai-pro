@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { computeFinanceTotals } from '../lib/financeTotals';
 import { Wallet, Plus, Trash2, Calendar, Briefcase, Receipt, Info } from 'lucide-react';
 import type { CaseItem, FinanceTransaction, TransactionCategory } from '../types';
 import type { RoleProfile } from '../auth/roles';
@@ -45,7 +46,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
     [transactions, actor.uid]
   );
 
-  const total = useMemo(() => mine.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0), [mine]);
+  const total = useMemo(() => computeFinanceTotals(mine).expense, [mine]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

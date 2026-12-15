@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { computeFinanceTotals, computeClientBalance } from '../lib/financeTotals';
 import {
   Plus,
   ArrowDownLeft,
@@ -128,17 +129,11 @@ export const FinanceTab: React.FC<Props> = ({
   const [feeInput, setFeeInput] = useState<string>('');
 
   // 1. Overall Calculations
-  const totalIncome = useMemo(() => {
-    return activeTransactions
-      .filter((t) => t.type === 'income')
-      .reduce((sum, t) => sum + toAmount(t.amount), 0);
-  }, [activeTransactions]);
+  // الحساب من الدالة الواحدة — نفس الرقم على كل شاشة.
+  const financeTotals = useMemo(() => computeFinanceTotals(activeTransactions), [activeTransactions]);
+  const totalIncome = financeTotals.income;
 
-  const totalExpense = useMemo(() => {
-    return activeTransactions
-      .filter((t) => t.type === 'expense')
-      .reduce((sum, t) => sum + toAmount(t.amount), 0);
-  }, [activeTransactions]);
+  const totalExpense = financeTotals.expense;
 
   const netBalance = totalIncome - totalExpense;
 
@@ -171,18 +166,19 @@ export const FinanceTab: React.FC<Props> = ({
         ...(transactionsByClientName.get(normalizePartyName(c.name))?.entries() || []),
       ]).values();
       const clientTransactionList = Array.from(clientTx);
-      const paid = clientTransactionList
-        .filter((t) => t.type === 'income')
-        .reduce((sum, t) => sum + toAmount(t.amount), 0);
-      const expenses = clientTransactionList
-        .filter((t) => t.type === 'expense')
-        .reduce((sum, t) => sum + toAmount(t.amount), 0);
-      
-      const agreed = toAmount(resolvedAgreedFees[c.id]);
-      const remaining = Math.max(0, agreed - paid);
-      const credit = agreed > 0 ? Math.max(0, paid - agreed) : 0;
+      // نفس حساب كشف الحساب بالحرف: دالة واحدة، ومفيش جمع محلي تاني.
       const settlementRecord = resolvedSettlements[c.id];
-      const isSettled = settlementRecord?.isSettled === true || (agreed > 0 && remaining === 0);
+      const clientBalance = computeClientBalance({
+        agreedFees: resolvedAgreedFees[c.id],
+        rows: clientTransactionList,
+        isSettled: settlementRecord?.isSettled === true,
+      });
+      const paid = clientBalance.paid;
+      const expenses = clientBalance.expenses;
+      const agreed = clientBalance.agreed;
+      const remaining = clientBalance.remaining;
+      const credit = clientBalance.credit;
+      const isSettled = clientBalance.settled;
 
       return {
         client: c,

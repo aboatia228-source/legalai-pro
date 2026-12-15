@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { computeFinanceTotals } from '../lib/financeTotals';
 import { Bot, Send, X, Trash2, Brain, Scale, BookMarked } from 'lucide-react';
 import { APP_MODULE_GUIDE } from '../lib/appKnowledge';
 import { getHubBaseUrl } from '../lib/hubEndpoint';
@@ -351,8 +352,9 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
     }
 
     if (hasAny(q, ['ملخص مالي', 'الوضع المالي', 'الرصيد الصافي']) && q.split(' ').length <= 4) {
-      const income = activeTx.filter((t) => t.type === 'income').reduce((a, t) => a + (Number(t.amount) || 0), 0);
-      const expense = activeTx.filter((t) => t.type === 'expense').reduce((a, t) => a + (Number(t.amount) || 0), 0);
+      const officeTotals = computeFinanceTotals(activeTx);
+      const income = officeTotals.income;
+      const expense = officeTotals.expense;
       return {
         text: `الملخص المالي للمكتب:\n• الإيرادات والأتعاب: ${formatMoney(income)}\n• المصروفات: ${formatMoney(expense)}\n• الرصيد الصافي: ${formatMoney(income - expense)}`,
         actions: [
@@ -404,8 +406,9 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
   // لو السؤال برّه اللي عندنا، بنقولها بصراحة بدل ما نخترع إجابة أو مرجع.
   const buildLocalFallback = (raw: string): { text: string; actions?: StoredActionDescriptor[]; sourceLabel?: string } => {
     const q = normalize(raw);
-    const income = activeTx.filter((t) => t.type === 'income').reduce((a, t) => a + (Number(t.amount) || 0), 0);
-    const expense = activeTx.filter((t) => t.type === 'expense').reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    const totalsNow = computeFinanceTotals(activeTx);
+    const income = totalsNow.income;
+    const expense = totalsNow.expense;
     const upcoming = activeSessions
       .filter((s) => s.date >= todayIso && !s.isArchived)
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -436,7 +439,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
       const field = activeTx.filter(
         (t) => t.type === 'expense' && ((t as any).scope === 'field' || (t as any).device_type === 'mobile')
       );
-      const total = field.reduce((a, t) => a + (Number(t.amount) || 0), 0);
+      const total = computeFinanceTotals(field).expense;
       return {
         text: field.length
           ? `المصروفات الميدانية: ${field.length} بند بإجمالي ${formatMoney(total)} — داخلة في مصروفات الخزينة وبتتخصم من صافي الرصيد مرة واحدة.`
@@ -575,8 +578,9 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
 
     setTyping(true);
     try {
-      const income = activeTx.filter((t) => t.type === 'income').reduce((a, t) => a + (Number(t.amount) || 0), 0);
-      const expense = activeTx.filter((t) => t.type === 'expense').reduce((a, t) => a + (Number(t.amount) || 0), 0);
+      const officeTotals = computeFinanceTotals(activeTx);
+      const income = officeTotals.income;
+      const expense = officeTotals.expense;
       const todaySessionsList = sessionsOn(todayIso);
       const upcomingSessionsList = activeSessions
         .filter((s) => s.date >= todayIso && !s.isArchived)

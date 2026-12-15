@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { computeFinanceTotals } from '../../lib/financeTotals';
 import {
   X,
   Printer,
@@ -60,13 +61,9 @@ export const ClientStatementModal: React.FC<Props> = ({
       );
 
   // Financial calculations
-  const totalPaid = clientTransactions
-    .filter((t) => t.type === 'income')
-    .reduce((sum, t) => sum + toAmount(t.amount), 0);
-
-  const totalExpenses = clientTransactions
-    .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => sum + toAmount(t.amount), 0);
+  const statementTotals = computeFinanceTotals(clientTransactions);
+  const totalPaid = statementTotals.income;
+  const totalExpenses = statementTotals.expense;
 
   const normalizedAgreedFees = toAmount(agreedFees);
   const balanceBeforeClamping = normalizedAgreedFees - totalPaid;

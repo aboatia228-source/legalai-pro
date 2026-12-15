@@ -11,6 +11,8 @@ import {
   ReviewCaseItem,
   Session,
 } from '../types';
+import { computeFinanceTotals } from './financeTotals';
+import { formatNumber } from './format';
 import {
   doesCaseBelongToClient,
   formatPartiesSummary,
@@ -610,10 +612,11 @@ export async function printClientInfoPdf({
     <td>${index + 1}</td><td>${escapeHtml(tx.date || '-')}</td>
     <td>${escapeHtml(tx.type === 'income' ? 'إيراد' : 'مصروف')}</td>
     <td>${escapeHtml(tx.category || '-')}</td><td>${escapeHtml(tx.caseNo || 'عام')}</td>
-    <td>${escapeHtml(tx.description || tx.notes || '-')}</td><td>${escapeHtml(Number(tx.amount || 0).toLocaleString('ar-EG'))}</td>
+    <td>${escapeHtml(tx.description || tx.notes || '-')}</td><td>${escapeHtml(formatNumber(tx.amount))}</td>
   </tr>`).join('');
-  const clientIncomeTotal = clientFinanceTransactions.filter((tx) => tx.type === 'income').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-  const clientExpenseTotal = clientFinanceTransactions.filter((tx) => tx.type === 'expense').reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+  const clientTotals = computeFinanceTotals(clientFinanceTransactions);
+  const clientIncomeTotal = clientTotals.income;
+  const clientExpenseTotal = clientTotals.expense;
   const agreedFee = Math.max(0, Number(clientAgreedFee) || 0);
   const remainingFee = Math.max(0, agreedFee - clientIncomeTotal);
 
@@ -735,8 +738,8 @@ export async function printClientInfoPdf({
     ${clientDocuments.length ? `<table><thead><tr><th>م</th><th>اسم المستند</th><th>القضية / النطاق</th><th>التاريخ</th></tr></thead><tbody>${documentRows}</tbody></table>` : '<div class="empty-msg">لا توجد مستندات مرتبطة مسجلة.</div>'}
 
     <div class="section-title">سادساً: الحركات المالية المرتبطة (${clientFinanceTransactions.length})</div>
-    <div class="kpi-row"><div class="kpi-box"><span class="kpi-label">الأتعاب المتفق عليها</span><span class="kpi-num">${escapeHtml(agreedFee.toLocaleString('ar-EG'))}</span></div><div class="kpi-box"><span class="kpi-label">المتحصل من الإيرادات</span><span class="kpi-num">${escapeHtml(clientIncomeTotal.toLocaleString('ar-EG'))}</span></div><div class="kpi-box"><span class="kpi-label">المتبقي من الأتعاب</span><span class="kpi-num">${escapeHtml(remainingFee.toLocaleString('ar-EG'))}</span></div></div>
-    <div class="kpi-row"><div class="kpi-box"><span class="kpi-label">إجمالي الإيرادات</span><span class="kpi-num">${escapeHtml(clientIncomeTotal.toLocaleString('ar-EG'))}</span></div><div class="kpi-box"><span class="kpi-label">المصروفات</span><span class="kpi-num">${escapeHtml(clientExpenseTotal.toLocaleString('ar-EG'))}</span></div><div class="kpi-box"><span class="kpi-label">الصافي</span><span class="kpi-num">${escapeHtml((clientIncomeTotal - clientExpenseTotal).toLocaleString('ar-EG'))}</span></div></div>
+    <div class="kpi-row"><div class="kpi-box"><span class="kpi-label">الأتعاب المتفق عليها</span><span class="kpi-num">${escapeHtml(formatNumber(agreedFee))}</span></div><div class="kpi-box"><span class="kpi-label">المتحصل من الإيرادات</span><span class="kpi-num">${escapeHtml(formatNumber(clientIncomeTotal))}</span></div><div class="kpi-box"><span class="kpi-label">المتبقي من الأتعاب</span><span class="kpi-num">${escapeHtml(formatNumber(remainingFee))}</span></div></div>
+    <div class="kpi-row"><div class="kpi-box"><span class="kpi-label">إجمالي الإيرادات</span><span class="kpi-num">${escapeHtml(formatNumber(clientIncomeTotal))}</span></div><div class="kpi-box"><span class="kpi-label">المصروفات</span><span class="kpi-num">${escapeHtml(formatNumber(clientExpenseTotal))}</span></div><div class="kpi-box"><span class="kpi-label">الصافي</span><span class="kpi-num">${escapeHtml(formatNumber(clientIncomeTotal - clientExpenseTotal))}</span></div></div>
     ${financialRows ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>القضية</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${financialRows}</tbody></table>` : '<div class="empty-msg">لا توجد حركات مالية مرتبطة مسجلة.</div>'}
 
     <div class="doc-footer">
@@ -806,7 +809,7 @@ export async function printCaseSummaryPdf({
   );
   const caseTransactionRows = caseTransactions.map((tx, index) => `<tr>
     <td>${index + 1}</td><td>${escapeHtml(tx.date || '-')}</td><td>${escapeHtml(tx.type === 'income' ? 'إيراد' : 'مصروف')}</td>
-    <td>${escapeHtml(tx.category || '-')}</td><td>${escapeHtml(tx.description || tx.notes || '-')}</td><td>${escapeHtml(Number(tx.amount || 0).toLocaleString('ar-EG'))}</td>
+    <td>${escapeHtml(tx.category || '-')}</td><td>${escapeHtml(tx.description || tx.notes || '-')}</td><td>${escapeHtml(formatNumber(tx.amount))}</td>
   </tr>`).join('');
 
   const clientsText = formatPartiesSummary(getCaseClientsList(caseItem), caseItem.client || 'غير محدد');
