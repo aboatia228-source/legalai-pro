@@ -564,7 +564,30 @@ export function useOfficeSyncEngine({
         const restoredFieldExpenses = filterAllowed(rawFieldExpensesArr || [], 'expense')
           .map((raw) => normalizeFieldExpenseRecord(raw, 'mobile'))
           .filter((x): x is FinanceTransaction => Boolean(x));
-        const nextFinance = sortByUpdatedDesc([...filterAllowed(rawRestoredFinance, 'expense'), ...restoredFieldExpenses]);
+        // نفس حارس الاتجاه اللي بيتطبق على الوارد من المكتب، بيتطبق هنا كمان
+        // على اللي جاي من قاعدة بيانات الجهاز — عشان ما تظهرش لحظة واحدة
+        // بأرقام غلط (كل حاجة مصروف ونقص في الخزنة) قبل ما تتصحح.
+        const previousFinanceById = new Map(
+          (Array.isArray(financeRef.current) ? financeRef.current : []).map((row: any) => [String(row?.id || ''), row])
+        );
+        const guardFinanceDirection = (rows: any[]) =>
+          rows.map((row: any) => {
+            if (!row || typeof row !== 'object') return row;
+            const prev = previousFinanceById.get(String(row.id || ''));
+            const prevType = String((prev as any)?.type || '');
+            const rowType = String(row.type || '');
+            if ((prevType === 'income' || prevType === 'expense') && rowType !== prevType) {
+              return { ...row, type: prevType };
+            }
+            if (String(row.scope || '') === 'field' && rowType !== 'expense') {
+              return { ...row, type: 'expense' };
+            }
+            return row;
+          });
+        const nextFinance = sortByUpdatedDesc([
+          ...guardFinanceDirection(filterAllowed(rawRestoredFinance, 'expense')),
+          ...guardFinanceDirection(restoredFieldExpenses),
+        ]);
         financeRef.current = nextFinance;
         setFinanceTransactions(nextFinance);
         localStorage.setItem('pro_finance_transactions', safeJsonStringify(nextFinance));
