@@ -165,7 +165,7 @@ export const DashboardTab: React.FC<Props> = ({
           <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider block mb-1">
             نظام إدارة مكاتب المحاماة الرقمي • Liquid Glass
           </span>
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-100 drop-shadow-sm">
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 drop-shadow-sm">
             {welcomeUser || profile.name ? `مرحباً بك، ${welcomeUser || profile.name}` : 'مرحباً بك في نظام إدارة المكتب الرقمي'}
           </h2>
           <p className="text-xs text-slate-800 dark:text-slate-300/80 font-medium mt-1 max-w-2xl leading-relaxed break-words [overflow-wrap:anywhere]">
@@ -263,7 +263,7 @@ export const DashboardTab: React.FC<Props> = ({
         <div className="flex items-start justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base md:text-lg font-bold text-slate-100 flex items-center gap-2">
+              <h3 className="text-base md:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <span>{profile.name || 'بطاقة هوية المحامي والرقم النقابي'}</span>
               </h3>
               {!profile.name && (
@@ -296,19 +296,19 @@ export const DashboardTab: React.FC<Props> = ({
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 mt-3 md:mt-4">
           <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
             <span className="text-[11px] text-amber-500 font-bold block mb-1">رقم القيد بالنقابة</span>
-            <span className="text-sm font-semibold text-slate-100 tracking-wider">
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-wider">
               {profile.union || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
             </span>
           </div>
           <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
             <span className="text-[11px] text-amber-500 font-bold block mb-1">الرقم القومي</span>
-            <span className="text-sm font-semibold text-slate-100 tracking-wider">
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-wider">
               {profile.national || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
             </span>
           </div>
           <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
             <span className="text-[11px] text-amber-500 font-bold block mb-1">رقم الهاتف / WhatsApp</span>
-            <span className="text-sm font-semibold text-slate-100 dir-ltr text-right block">
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 dir-ltr text-right block">
               {profile.phone || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
             </span>
           </div>
@@ -331,7 +331,7 @@ export const DashboardTab: React.FC<Props> = ({
       >
         <div className={isAgendaFullscreen ? 'liquid-glass liquid-glass-card rounded-2xl p-4 sm:p-6 border border-slate-200/80 dark:border-white/10 shadow-xl flex-1 flex flex-col min-h-0 gap-3 overflow-hidden' : 'flex flex-col gap-3'}>
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Calendar className="w-4 h-4 text-amber-400" />
             <span>مواعيد الجلسات والإعلانات القادمة ({upcomingSessions.length})</span>
             {isAgendaFullscreen && (
