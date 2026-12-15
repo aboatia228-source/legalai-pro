@@ -13,10 +13,13 @@ export default defineConfig(() => {
     }
   })();
   const buildNumber = String(process.env.APP_BUILD_NUMBER || process.env.GITHUB_RUN_NUMBER || '0');
+  // نسخة الإصدار اللي بتتبني فعلاً بتيجي من الـworkflow (version_name/version)،
+  // مش من package.json، عشان الشاشة ما تقولش 1.2.2 والتطبيق يبقى 1.2.7.
+  const releaseVersion = String(process.env.APP_VERSION_NAME || '').trim() || pkgVersion;
   return {
     base: './',
     define: {
-      __APP_VERSION__: JSON.stringify(pkgVersion),
+      __APP_VERSION__: JSON.stringify(releaseVersion),
       __APP_BUILD__: JSON.stringify(buildNumber),
     },
     plugins: [

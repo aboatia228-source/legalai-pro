@@ -390,8 +390,8 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
             dir="ltr"
             value={manualHub}
             onChange={(e) => setManualHub(e.target.value)}
-            placeholder="http://100.101.102.103:3000"
-            className="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-400/60"
+            placeholder="اكتب العنوان هنا — مثال: http://100.101.102.103:3000"
+            className="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 placeholder:text-slate-500 placeholder:italic placeholder:text-[10px] focus:outline-none focus:border-sky-400/60"
           />}
           <label className="block text-[10px] text-sky-200">كود الربط</label>
           <input
@@ -399,9 +399,30 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
             dir="ltr"
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value.toUpperCase())}
-            placeholder="ABC-DEF"
-            className="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[13px] tracking-widest text-center font-mono text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-400/60"
+            placeholder="اكتب الكود — مثال: ABC-DEF"
+            className="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[13px] tracking-widest text-center font-mono text-slate-100 placeholder:text-slate-500 placeholder:italic placeholder:text-[10px] placeholder:tracking-normal focus:outline-none focus:border-sky-400/60"
           />
+          {/* العنوان اللي الجهاز بيستخدمه فعلاً، وآخر مرة نجحت المزامنة — مش مثال. */}
+          <div className="rounded-xl bg-slate-950/40 border border-white/10 px-2.5 py-2 space-y-1">
+            <p className="text-[10px] text-sky-200">
+              العنوان المحفوظ على الجهاز:{' '}
+              <span dir="ltr" className="font-mono text-[10px] text-slate-100">
+                {initialHubUrl || getHubBaseUrl() || 'مفيش — لسه متربطش'}
+              </span>
+            </p>
+            <p className="text-[10px] text-sky-200">
+              آخر مزامنة ناجحة:{' '}
+              <span className="font-mono text-[10px] text-slate-100">
+                {(() => {
+                  try {
+                    return localStorage.getItem('legalai_last_sync_time') || 'لسه مفيش';
+                  } catch {
+                    return 'لسه مفيش';
+                  }
+                })()}
+              </span>
+            </p>
+          </div>
           <button
             type="submit"
             disabled={busy}

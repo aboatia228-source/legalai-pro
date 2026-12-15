@@ -85,6 +85,7 @@ import {
 import { hubCreatePairingToken, hubListUsers, hubListBranches, hubUnbindDevice, hubUnbindDeviceResult } from '../auth/hubClient';
 import { ROLE_LABELS, type UserRole } from '../auth/roles';
 import { PairingScanner } from './PairingScanner';
+import { SyncDiagnosticCard } from './SyncDiagnosticCard';
 
 interface Props {
   onNotify?: (msg: string) => void;
@@ -1323,15 +1324,18 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
   if (isPhone) {
     return (
-      <PhonePairingView
-        paired={Boolean(phonePairing?.paired)}
-        deviceLabel={phonePairing?.deviceLabel}
-        roleLabel={phonePairing?.roleLabel}
-        lastSyncLabel={phonePairing?.lastSyncLabel}
-        recentSync={phonePairing?.recentSync}
-        onPaired={() => phonePairing?.onPaired?.()}
-        onUnpair={() => phonePairing?.onUnpair?.()}
-      />
+      <div className="flex flex-col gap-3 text-right" dir="rtl">
+        <PhonePairingView
+          paired={Boolean(phonePairing?.paired)}
+          deviceLabel={phonePairing?.deviceLabel}
+          roleLabel={phonePairing?.roleLabel}
+          lastSyncLabel={phonePairing?.lastSyncLabel}
+          recentSync={phonePairing?.recentSync}
+          onPaired={() => phonePairing?.onPaired?.()}
+          onUnpair={() => phonePairing?.onUnpair?.()}
+        />
+        <SyncDiagnosticCard refreshToken={phonePairing?.lastSyncLabel} />
+      </div>
     );
   }
 

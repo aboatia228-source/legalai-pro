@@ -59,6 +59,7 @@ import { getHubBaseUrl, isNativeShell } from './lib/hubEndpoint';
 import { clearDeviceToken, hubUnbindDevice, readHubIdentity } from './auth/hubClient';
 import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
+import { readHubReachability } from './lib/hubReachability';
 
 export default function App() {
   // Role & permission session: nothing renders until a role is known.
@@ -962,7 +963,8 @@ export default function App() {
                 case 'offline':
                   return 'لا يوجد إنترنت — شغّال محلي';
                 case 'unreachable':
-                  return 'المكتب غير متاح — بمحاولة تلقائية';
+                  // السبب الحقيقي من آخر فحص اتصال (Tailscale، العنوان، إنترنت…)
+                  return readHubReachability()?.reason || 'المكتب غير متاح — بمحاولة تلقائية';
                 case 'auth':
                   return 'الربط مرفوض — أعد الربط';
                 case 'server':

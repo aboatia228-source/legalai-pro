@@ -23,6 +23,13 @@ import {
 } from '../lib/meshLinkClient';
 import { clearHubIdentityToken, hubHeaders, readHubIdentity } from '../auth/hubClient';
 import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';
+import {
+  saveSyncDiagnostic,
+  financeApplyTrace,
+  resetFinanceApplyTrace,
+  type SyncDiagnostic,
+} from '../lib/syncDiagnostics';
+import { probeHubReachability, readHubReachability } from '../lib/hubReachability';
 import { classifySyncFailure, describeSyncFailure, OfficeSyncError, requestOfficeSync, type SyncFailureKind } from '../lib/officeSyncFailure';
 import {
   recordRemoteTombstones,
@@ -842,6 +849,9 @@ export function useOfficeSyncEngine({
           officeTypeById.set(String(row.id), rawType as 'income' | 'expense');
         }
       }
+      financeApplyTrace.canUseFinance = canUseFinance;
+      financeApplyTrace.payloadCount = incomingSnapshotFinance.length;
+      financeApplyTrace.repairRan = incomingSnapshotFinance.length > 0;
       const localFinanceBeforeMerge =
         officeTypeById.size === 0
           ? financeRef.current
@@ -852,6 +862,10 @@ export function useOfficeSyncEngine({
               if (String((local as any).scope || '') === 'field') return local;
               return { ...local, type: officeType };
             });
+      financeApplyTrace.repairedCount = localFinanceBeforeMerge.reduce(
+        (count, row, index) => (row !== financeRef.current[index] ? count + 1 : count),
+        0
+      );
       if (mergedIncomingFinance.length > 0 || tombRes.addedOrUpdatedCount > 0) {
         // حارس: صف مالي واحد بايظ مايوقفش باقي المزامنة.
         try {
@@ -866,6 +880,26 @@ export function useOfficeSyncEngine({
           setFinanceTransactions(resFin.merged);
           localStorage.setItem('pro_finance_transactions', safeJsonStringify(resFin.merged));
           changedCount += 1;
+        }
+        // نموذج واحد من الرد ومن الجهاز لنفس المعرّف: بيوضح لو النوع أو
+        // وقت التحديث اختلفوا بين الاتنين.
+        try {
+          financeApplyTrace.mergedCount = resFin.merged.length;
+          const samplePayload = incomingSnapshotFinance.find((r) => String((r as any)?.type || '') === 'income') ||
+            incomingSnapshotFinance[0];
+          if (samplePayload) {
+            const sampleId = String((samplePayload as any)?.id || '');
+            const localRow = resFin.merged.find((r) => String((r as any)?.id || '') === sampleId) as any;
+            financeApplyTrace.sampleId = sampleId;
+            financeApplyTrace.samplePayloadType = String((samplePayload as any)?.type || '');
+            financeApplyTrace.sampleLocalType = String(localRow?.type || '');
+            financeApplyTrace.samplePayloadUpdatedAt = String(
+              (samplePayload as any)?.updated_at || (samplePayload as any)?.updatedAt || ''
+            );
+            financeApplyTrace.sampleLocalUpdatedAt = String(localRow?.updated_at || localRow?.updatedAt || '');
+          }
+        } catch {
+          /* trace only */
         }
         } catch (financeError) {
           console.warn('Finance merge failed, continuing:', financeError);
@@ -1261,7 +1295,19 @@ export function useOfficeSyncEngine({
           if (isNativeShell() && !getHubBaseUrl()) throw new OfficeSyncError('endpoint');
           const localRecordCount = (casesRef.current?.length || 0) + (clientsRef.current?.length || 0) +
             (sessionsRef.current?.length || 0) + (notesRef.current?.length || 0) + (financeRef.current?.length || 0);
-          const pullJson = await requestOfficeSync(syncPullUrl(localRecordCount === 0), { headers: syncAuthHeaders() });
+          // سبب الوصول للمكتب قبل أي سحب: بيتحفظ ويتعرض في التقرير وشريط الحالة.
+          try {
+            await probeHubReachability();
+          } catch {
+            /* probe is diagnostic only */
+          }
+          resetFinanceApplyTrace();
+          const pullUrl = syncPullUrl(localRecordCount === 0);
+          const pullKind: 'full' | 'delta' = pullUrl === '/api/sync' ? 'full' : 'delta';
+          let pullMeta = { url: pullUrl, status: 0, bytes: 0, ms: 0, aborted: false };
+          const pullJson = await requestOfficeSync(pullUrl, { headers: syncAuthHeaders() }, fetch, (meta) => {
+            pullMeta = meta;
+          });
           pulledSummaryText = summarizePayload(pullJson).text;
           markSyncStage('دمج بيانات المكتب');
           totalReceived += ingestIncomingOfficeData(pullJson, { notifyOnNew: !isManual, sourceHint: 'mobile' });
@@ -1269,15 +1315,17 @@ export function useOfficeSyncEngine({
           // أو مقارنة خسرت بسبب نفس الوقت) بنسحب سحبة كاملة في نفس الدورة،
           // بدل ما نستنى المستخدم يعيد الربط كذا مرة.
           const hubCounts = (pullJson as any)?.counts;
+          let shortCollections: string[] = [];
+          let fullPullDone = false;
+          const localCounts: Record<string, number> = {
+            clients: clientsRef.current?.length || 0,
+            cases: casesRef.current?.length || 0,
+            sessions: sessionsRef.current?.length || 0,
+            documents: (collectSyncedDocsForSnapshot() || []).length,
+            notes: notesRef.current?.length || 0,
+            financeTransactions: financeRef.current?.length || 0,
+          };
           if (hubCounts && typeof hubCounts === 'object') {
-            const localCounts: Record<string, number> = {
-              clients: clientsRef.current?.length || 0,
-              cases: casesRef.current?.length || 0,
-              sessions: sessionsRef.current?.length || 0,
-              documents: (collectSyncedDocsForSnapshot() || []).length,
-              notes: notesRef.current?.length || 0,
-              financeTransactions: financeRef.current?.length || 0,
-            };
             const short = Object.keys(localCounts).filter(
               (key) => Number(hubCounts[key]) > localCounts[key]
             );
@@ -1285,6 +1333,8 @@ export function useOfficeSyncEngine({
               markSyncStage('سحب كامل (ناقص: ' + short.join(', ') + ')');
               const fullJson = await requestOfficeSync('/api/sync', { headers: syncAuthHeaders() });
               totalReceived += ingestIncomingOfficeData(fullJson, { notifyOnNew: false, sourceHint: 'mobile' });
+              shortCollections = short;
+              fullPullDone = true;
             }
           }
           // بايتات المستندات بتيجي في طلب منفصل: المزامنة نفسها ميتاداتا صغيرة،
@@ -1313,6 +1363,76 @@ export function useOfficeSyncEngine({
             }
           } catch (docsError) {
             console.warn('Document bytes pull failed:', docsError);
+          }
+          // تقرير آخر مزامنة: بيتحفظ على الجهاز ويتعرض من شاشة الربط.
+          try {
+            const financeRows = financeRef.current || [];
+            const payloadFinance = Array.isArray((pullJson as any)?.financeTransactions)
+              ? ((pullJson as any).financeTransactions as any[])
+              : [];
+            const sumBy = (rows: any[], type: string) =>
+              rows.filter((r) => String(r?.type || '') === type).reduce((total, r) => total + Number(r?.amount || 0), 0);
+            const newestIso = (rows: any[]) =>
+              rows
+                .filter((r) => String(r?.type || '') === 'income')
+                .map((r) => String(r?.updated_at || r?.updatedAt || ''))
+                .sort()
+                .pop() || '';
+            const hubInfo = (pullJson as any)?.hub || {};
+            const report: SyncDiagnostic = {
+              at: new Date().toISOString(),
+              url: pullMeta.url,
+              kind: pullKind,
+              status: pullMeta.status,
+              bytes: pullMeta.bytes,
+              ms: pullMeta.ms,
+              aborted: pullMeta.aborted,
+              error: '',
+              hubVersion: String(hubInfo.version || ''),
+              hubApiVersion: String(hubInfo.apiVersion ?? ''),
+              hubStartedAt: String(hubInfo.startedAt || ''),
+              collections: Object.keys(localCounts).reduce((acc, key) => {
+                acc[key] = {
+                  hub: Number((hubCounts as any)?.[key] ?? 0),
+                  local: key === 'financeTransactions' ? financeRows.length : localCounts[key],
+                };
+                return acc;
+              }, {} as SyncDiagnostic['collections']),
+              short: shortCollections,
+              fullPullTriggered: fullPullDone,
+              finance: {
+                localIncome: financeRows.filter((r) => String((r as any)?.type || '') === 'income').length,
+                localExpense: financeRows.filter((r) => String((r as any)?.type || '') === 'expense').length,
+                payloadIncome: payloadFinance.filter((r) => String(r?.type || '') === 'income').length,
+                payloadExpense: payloadFinance.filter((r) => String(r?.type || '') === 'expense').length,
+                localIncomeTotal: sumBy(financeRows as any[], 'income'),
+                localExpenseTotal: sumBy(financeRows as any[], 'expense'),
+                payloadIncomeTotal: sumBy(payloadFinance, 'income'),
+                payloadExpenseTotal: sumBy(payloadFinance, 'expense'),
+                localNewestIncome: newestIso(financeRows as any[]),
+                payloadNewestIncome: newestIso(payloadFinance),
+              },
+              applyTrace: { ...financeApplyTrace },
+              reachability: (() => {
+                const r = readHubReachability();
+                return r ? { ok: r.ok, reason: r.reason, detail: r.detail } : null;
+              })(),
+              role: String(readLiveProfile()?.role || ''),
+            };
+            // اللي الشاشة بتقراه فعلاً من التخزين بعد المزامنة.
+            try {
+              const stored = JSON.parse(localStorage.getItem('pro_finance_transactions') || '[]');
+              if (Array.isArray(stored)) {
+                report.applyTrace.screenStoreCount = stored.length;
+                report.applyTrace.screenStoreIncome = stored.filter((r: any) => String(r?.type || '') === 'income').length;
+                report.applyTrace.screenStoreExpense = stored.filter((r: any) => String(r?.type || '') === 'expense').length;
+              }
+            } catch {
+              /* ignore */
+            }
+            saveSyncDiagnostic(report);
+          } catch (diagError) {
+            console.warn('Sync diagnostic failed:', diagError);
           }
           advanceSyncCursor();
           markSyncStage('دفع التغييرات للمكتب');

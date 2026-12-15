@@ -54,6 +54,7 @@ jobs:
       - name: بناء واجهة التطبيق
         env:
           APP_BUILD_NUMBER: ${{ github.event.inputs.version_code }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name }}
         run: npx vite build
 
       - name: استعادة مفتاح التوقيع

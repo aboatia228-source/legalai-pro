@@ -62,6 +62,7 @@ jobs:
         env:
           VITE_APP_EDITION: ${{ matrix.edition }}
           APP_BUILD_NUMBER: ${{ github.run_number }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version }}
 
       - name: بناء المثبّت (${{ matrix.edition }})
         run: npx electron-builder --win nsis --x64 --publish never --config ${{ matrix.config }}

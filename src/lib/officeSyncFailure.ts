@@ -45,9 +45,23 @@ export function describeSyncFailure(error: unknown): string {
   return `${texts[kind]}${status ? ` (HTTP ${status})` : ''}`;
 }
 
-export async function requestOfficeSync(path: string, init: RequestInit, fetcher: typeof fetch = fetch): Promise<any> {
+export interface SyncResponseMeta {
+  url: string;
+  status: number;
+  bytes: number;
+  ms: number;
+  aborted: boolean;
+}
+
+export async function requestOfficeSync(
+  path: string,
+  init: RequestInit,
+  fetcher: typeof fetch = fetch,
+  onMeta?: (meta: SyncResponseMeta) => void
+): Promise<any> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30_000);
+  const startedAt = Date.now();
   try {
     const response = await fetcher(path, { ...init, signal: controller.signal });
     const code = response.status;
@@ -60,12 +74,36 @@ export async function requestOfficeSync(path: string, init: RequestInit, fetcher
       throw new OfficeSyncError(kind, code, replyCode, serverMessage);
     }
     if (!isJson) throw new OfficeSyncError('endpoint');
-    const data = await response.json().catch(() => null);
+    const rawText = await response.text().catch(() => '');
+    let data: any = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+    // تقرير التشخيص بياخد الحجم والحالة والزمن الحقيقي للرد.
+    try {
+      onMeta?.({ url: path, status: code, bytes: rawText.length, ms: Date.now() - startedAt, aborted: false });
+    } catch {
+      /* diagnostics never break a sync */
+    }
     if (!data || typeof data !== 'object' || data.success === false) throw new OfficeSyncError('server');
     return data;
   } catch (e) {
     if (e instanceof OfficeSyncError) throw e;
-    if (controller.signal.aborted) throw new OfficeSyncError('unreachable');
+    if (controller.signal.aborted) {
+      try {
+        onMeta?.({ url: path, status: 0, bytes: 0, ms: Date.now() - startedAt, aborted: true });
+      } catch {
+        /* ignore */
+      }
+      throw new OfficeSyncError('unreachable');
+    }
+    try {
+      onMeta?.({ url: path, status: 0, bytes: 0, ms: Date.now() - startedAt, aborted: false });
+    } catch {
+      /* ignore */
+    }
     throw e;
   } finally { clearTimeout(timer); }
 }

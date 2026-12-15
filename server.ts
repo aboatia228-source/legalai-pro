@@ -506,12 +506,23 @@ async function startServer() {
   });
 
   // فحص سريع: هل جهاز المكتب يعمل، وأي إمكانات يدعمها؟ الواجهة تستخدمه قبل أي زر.
+  // نسخة المكتب وساعة تشغيله: التليفون بيعرضهم عشان يبان لو النسخة القديمة
+  // لسه شغالة (سيرفر قديم على نفس المنفذ) بدل ما نحزر.
+  const HUB_STARTED_AT = new Date().toISOString();
+  const HUB_VERSION_INFO = {
+    version: String(process.env.LEGALAI_APP_VERSION || '').trim() || 'unknown',
+    apiVersion: HUB_API_VERSION,
+    startedAt: HUB_STARTED_AT,
+    pid: process.pid,
+  };
+
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       success: true,
       app: 'legalai-hub',
       apiVersion: HUB_API_VERSION,
+      hub: HUB_VERSION_INFO,
       mode: accessControl.mode,
       claimed: hubUsersStore().length > 0,
       capabilities: HUB_CAPABILITIES,
@@ -2481,6 +2492,7 @@ async function startServer() {
     // الرد بقى نسخة واحدة، ومعاه counts عشان الجهاز يعرف إذا كان ناقصه حاجة.
     return res.json({
       success: true,
+      hub: HUB_VERSION_INFO,
       ...visiblePayload,
       counts: payloadCounts,
       server_time: visiblePayload.updated_at,
