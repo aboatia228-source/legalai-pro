@@ -56,6 +56,7 @@ import {
   type AiConfig,
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
+import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
 import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
 import { makeNoticeFeed } from './src/server/noticeFeed';
 
@@ -2460,6 +2461,7 @@ async function startServer() {
       ...deletedBuckets,
       deletedIds: deletedBuckets.deletedIds,
       tombstones: deletedBuckets.tombstones,
+      ...(AUTHORITY_CORE_ENABLED ? { reviews: (store.reviews || []).filter((r: any) => r.status === 'open') } : {}),
       updated_at: store.updated_at || new Date().toISOString(),
     };
 
@@ -2501,11 +2503,203 @@ async function startServer() {
     });
   });
 
+  // ===== النواة الواحدة =====
+  // LEGALAI_CORE=new: كل كتابة على المكتب بتمر من mergeStore في src/core/authority/merge.ts
+  // — مكان واحد يقرر مين بيكسب، وإيه اتجاه السجل، وإيه معنى الحذف، وإيه معنى التكرار.
+  // القديم بيفضل متاح لحد ما الاختبار المزدوج (القديم مقابل الجديد على نفس المدخلات) يخلص.
+  const AUTHORITY_CORE_ENABLED = String(process.env.LEGALAI_CORE || 'legacy').toLowerCase() === 'new';
+
+  const handleSyncViaAuthorityCore = (req: express.Request, res: express.Response) => {
+    try {
+      let rawBody = req.body;
+      if (typeof rawBody === 'string') {
+        try { rawBody = JSON.parse(rawBody); } catch { /* ignore */ }
+      }
+      if (!rawBody || typeof rawBody !== 'object') {
+        return res.status(400).json({ error: 'بيانات غير صالحة' });
+      }
+      const callerAuth = checkSyncCallerAuth(req, rawBody);
+      if (callerAuth && !callerAuth.valid) {
+        return res.status(callerAuth.statusCode || 401).json({
+          success: false,
+          error: callerAuth.error,
+          message: callerAuth.message,
+          access_status: callerAuth.accessStatus || undefined,
+        });
+      }
+      const isOffice = isLoopbackRequest(req);
+      const deviceId = reqDeviceId(req) || String(callerAuth?.device?.deviceId || '');
+      let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
+      const pushed = accessControl.sanitizePush(req, data);
+      if (pushed.dropped > 0) console.warn('[core] dropped', pushed.dropped, 'records from an unauthorized push');
+      data = stampBranchOnPush(req, pushed.data);
+
+      const store = ensureStoreInitialized();
+      // الحذف بيوصل في نفس الطلب؛ بيتحول لخريطة id → وقت.
+      const deleteMap: Record<string, string> = {};
+      for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases']) {
+        const list = (data as any)?.[key];
+        if (!Array.isArray(list)) continue;
+        for (const row of list) {
+          if (row && row.id && (row.isDeleted === true || row.is_deleted === true)) {
+            deleteMap[String(row.id)] = String(row.deletedAt || row.deleted_at || row.updated_at || row.updatedAt || new Date().toISOString());
+          }
+        }
+      }
+      const incomingDeletedIds = { ...((data as any)?.deletedIds || (data as any)?.tombstones || {}), ...deleteMap };
+
+      // applyVersionGuard بيتنادى للشكل بس (ترقيم، وحقول created_by/updated_by/history):
+      // conflict resolution بتاعه مبيشتغلش هنا (officeLocal دايمًا) لأن قرار
+      // التعارض بقى في النواة — المراجعة عند المدير العام، مش حسم بالنسخة.
+      const shapedGuard = applyVersionGuard(
+        store && typeof store === 'object' ? store : {},
+        data,
+        deviceId,
+        hubActorOf(req).profile?.uid || '',
+        { officeLocal: true },
+      );
+      data = shapedGuard.data;
+      // نفس المُطبِّنات اللي المسار القديم بيستخدمها، عشان السجل يطلع بنفس الشكل
+      // بالحرف من المسارين — الفرق المسموح بينهم هو القرار بس، مش اسم حقل.
+      const sourceHint: 'mobile' | 'desktop' | undefined =
+        String(req.headers['x-client-type'] || '').toLowerCase().includes('mobile') ? 'mobile' : isOffice ? 'desktop' : 'mobile';
+      // is_deleted علم مخزَّن على كل صف في المسار القديم؛ بيثبت هنا بنفس الشكل
+      // عشان الصفوف تطلع متطابقة من المسارين (الحذف نفسه قرار النواة).
+      const shapedList = (list: any, fn: (row: any) => any) =>
+        Array.isArray(list)
+          ? list.map(fn).filter(Boolean).map((row: any) => ({ ...row, is_deleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false) }))
+          : list;
+      data = {
+        ...data,
+        clients: shapedList((data as any).clients, (r) => normalizeClientRecord(r, sourceHint)),
+        cases: shapedList((data as any).cases, (r) => normalizeCaseRecord(r, sourceHint)),
+        sessions: shapedList((data as any).sessions, (r) => normalizeSessionRecord(r, (data as any).cases || [], sourceHint)),
+        hearings: shapedList((data as any).hearings, (r) => normalizeSessionRecord(r, (data as any).cases || [], sourceHint)),
+        archive: shapedList((data as any).archive, (r) => normalizeArchiveRecord(r, sourceHint)),
+        documents: shapedList((data as any).documents, (r) => normalizeDocumentRecord(r, sourceHint)),
+        executions: shapedList((data as any).executions, (r) => normalizeExecutionRecord(r, sourceHint)),
+        borrowings: shapedList((data as any).borrowings, (r) => normalizeBorrowRecord(r, sourceHint)),
+        notes: shapedList((data as any).notes, (r) => normalizeNoteRecord(r, sourceHint)),
+        audio_notes: shapedList((data as any).audio_notes, (r) => normalizeAudioNoteRecord(r, sourceHint)),
+        reviewCases: shapedList((data as any).reviewCases, (r) => normalizeReviewCaseRecord(r, sourceHint)),
+      };
+      // والسجلات اللي في المخزن نفسها بتتطبع بنفس الشكل قبل الدمج، وإلا الصف
+      // القديم يفضل بشكله القديم والجديد بشكله الجديد في نفس الجدول.
+      const shapedCases = shapedList(store.cases, (r) => normalizeCaseRecord(r, 'desktop'));
+      const shapedStore = {
+        ...store,
+        clients: shapedList(store.clients, (r) => normalizeClientRecord(r, 'desktop')),
+        cases: shapedCases,
+        sessions: shapedList(store.sessions, (r) => normalizeSessionRecord(r, shapedCases || [], 'desktop')),
+        archive: shapedList(store.archive, (r) => normalizeArchiveRecord(r, 'desktop')),
+        documents: shapedList(store.documents, (r) => normalizeDocumentRecord(r, 'desktop')),
+        executions: shapedList(store.executions, (r) => normalizeExecutionRecord(r, 'desktop')),
+        borrowings: shapedList(store.borrowings, (r) => normalizeBorrowRecord(r, 'desktop')),
+        notes: shapedList(store.notes, (r) => normalizeNoteRecord(r, 'desktop')),
+        audio_notes: shapedList(store.audio_notes, (r) => normalizeAudioNoteRecord(r, 'desktop')),
+        reviewCases: shapedList(store.reviewCases, (r) => normalizeReviewCaseRecord(r, 'desktop')),
+        financeTransactions: Array.isArray(store.financeTransactions)
+          ? store.financeTransactions.map((row: any) => ({
+              ...row,
+              isDeleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false),
+              is_deleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false),
+            }))
+          : store.financeTransactions,
+      };
+      // المالية بتتطبع بنفس حقول المسار القديم (is_deleted/device_type)، عشان
+      // الشاشة تقرا نفس الشكل من المسارين.
+      data = {
+        ...data,
+        financeTransactions: Array.isArray((data as any).financeTransactions)
+          ? (data as any).financeTransactions.map((row: any) => ({
+              ...row,
+              isDeleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false),
+              is_deleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false),
+              device_type: row?.device_type ?? (row?.scope === 'field' ? 'mobile' : sourceHint || 'desktop'),
+            }))
+          : (data as any).financeTransactions,
+      };
+      const { store: nextStore, report } = authorityMergeStore(
+        shapedStore,
+        { ...data, deletedIds: incomingDeletedIds },
+        { deviceId, isOffice, at: new Date().toISOString() },
+      );
+      // الجهاز مابيغيّرش حسابات المكتب ولا أجهزته؛ ده قرار المكتب لوحده.
+      if (!isOffice) {
+        nextStore.users = store.users;
+        nextStore.lawyerDevices = store.lawyerDevices;
+        nextStore.meshConfig = store.meshConfig;
+      }
+      // hearings مرآة للجلسات في المسار القديم والواجهة لسه بتقراها؛ بتتطبع هنا
+      // لحد ما العميل يتنضّف منها في نواة جديدة.
+      // الجلسات بتتطبع تاني بعد الدمج، لأن رقم القضية بيتحسب من القضايا المدمجة
+      // (والقضية الجديدة بتبقى موجودة في الدمج مش في الطلب).
+      nextStore.sessions = Array.isArray(nextStore.sessions)
+        ? nextStore.sessions.map((row: any) => normalizeSessionRecord(row, nextStore.cases || [], 'desktop'))
+        : nextStore.sessions;
+      nextStore.hearings = Array.isArray(nextStore.sessions)
+        ? nextStore.sessions.map((row: any) => normalizeSessionRecord(row, nextStore.cases || [], 'desktop'))
+        : [];
+      officeDbStore = nextStore;
+      persistOfficeDbStoreSync();
+      return res.json({
+        success: true,
+        core: 'authority',
+        applied: report.applied.length,
+        unchanged: report.unchanged,
+        conflicts: report.conflicts.length,
+        underReview: report.underReview,
+        reviews: (nextStore.reviews || []).filter((r: any) => r.status === 'open'),
+        server_time: officeDbStore.updated_at || new Date().toISOString(),
+        message: report.underReview.length > 0 ? 'في تعديلات مستنية قرار المدير العام' : 'تم استقبال البيانات',
+      });
+    } catch (err) {
+      console.warn('[core] sync failed:', String(err));
+      return res.status(500).json({ success: false, error: 'تعذر حفظ البيانات' });
+    }
+  };
+
+  // قرار المدير العام على تعديلين متعارضين: يعتمد واحد، أو يرفض الاتنين.
+  app.get(['/api/sync/reviews'], (req, res) => {
+    if (!AUTHORITY_CORE_ENABLED) return res.status(404).json({ error: 'not enabled' });
+    try {
+      const store = ensureStoreInitialized();
+      const open = (store.reviews || []).filter((r: any) => r.status === 'open');
+      return res.json({ success: true, reviews: open });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: String(err) });
+    }
+  });
+
+  app.post(['/api/sync/reviews/decide'], (req, res) => {
+    if (!AUTHORITY_CORE_ENABLED) return res.status(404).json({ error: 'not enabled' });
+    try {
+      const body = req.body || {};
+      const collection = String(body.collection || '');
+      const id = String(body.id || '');
+      if (!collection || !id) return res.status(400).json({ success: false, error: 'ناقص' });
+      const store = ensureStoreInitialized();
+      const decision = body.rejectBoth === true || body.reject === true
+        ? { rejectBoth: true as const }
+        : { approveDeviceId: String(body.approveDeviceId || body.approve || '') };
+      const { store: nextStore, item } = authorityDecideReview(store, collection as any, id, decision);
+      if (!item) return res.status(404).json({ success: false, error: 'مفيش مراجعة مفتوحة للسجل ده' });
+      officeDbStore = nextStore;
+      persistOfficeDbStoreSync();
+      return res.json({ success: true, review: item, status: item.status, decidedDeviceId: item.decidedDeviceId || null });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: String(err) });
+    }
+  });
+
   // API Route: Save / Push Office Data to Server (normalizes & merges Android + Desktop payloads cleanly)
   app.post(['/api/sync', '/api/p2p/sync', '/sync', '/api/p2p/sync/push', '/sync/push'], (req, res) => {
     // جهاز مربوط = نسخة من المكتب. تعديلاته بتوصل كطلبات يعتمدها المكتب،
     // ومش بتتكتب فوق سجله. الطلبات الجاية من نفس الجهاز (loopback) هي المكتب
     // نفسه، فبتتطبق مباشرة.
+    if (AUTHORITY_CORE_ENABLED) {
+      return handleSyncViaAuthorityCore(req, res);
+    }
     if (!isLoopbackRequest(req)) {
       return handleDeviceProposalPush(req, res);
     }
@@ -6366,6 +6560,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * دي القاعدة الوحيدة: الجهاز نسخة، والمكتب هو الأصل.
    */
   const handleDeviceProposalPush = (req: express.Request, res: express.Response) => {
+    if (AUTHORITY_CORE_ENABLED) {
+      return handleSyncViaAuthorityCore(req, res);
+    }
     try {
       const auth = authenticateMeshReq(req);
       if (!auth.valid) {

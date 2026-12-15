@@ -127,17 +127,33 @@ export function mergeCollection(
 
 /** A deletion is a fact with a time; it wins over anything older and is never undone by a stale row. */
 export function applyDeletions(
-  tombstones: Record<string, string>,
+  tombstones: Record<string, any>,
   incomingDeletes: Record<string, any> | undefined,
   report: MergeReport,
-): Record<string, string> {
-  const next = { ...(tombstones || {}) };
+  now: string = '1970-01-01T00:00:00.000Z',
+): Record<string, any> {
+  const next: Record<string, any> = { ...(tombstones || {}) };
+  const isTimestamp = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v);
   for (const [id, value] of Object.entries(incomingDeletes || {})) {
     if (!id) continue;
-    const at = typeof value === 'string' && value.includes('T') ? value : typeof value?.deletedAt === 'string' ? value.deletedAt : null;
+    // الحذف ممكن يوصل بثلاث أشكال: وقت، أو { deletedAt }, أو اسم نوع بس («client»)
+    // — والتلاتة معناهم واحد: السجل ده اتحذف. اللي مالوش وقت بياخد وقت العملية.
+    const at = isTimestamp(value) ? value
+      : isTimestamp(value?.deletedAt) ? value.deletedAt
+      : isTimestamp(value?.deleted_at) ? value.deleted_at
+      : isTimestamp(value?.at) ? value.at
+      : now;
     if (!at) continue;
-    if (!next[id] || next[id] < at) {
-      next[id] = at;
+    // بنحفظ الحذف بالشكل اللي وصل بيه لو كان كائن (فيه type/deletedAt)، عشان
+    // اللي بيقرا الـtombstone يلاقي نفس اللي كان بيلاقيه قبل كده.
+    const stored: any = value && typeof value === 'object' && !Array.isArray(value)
+      ? { ...value, deletedAt: value.deletedAt || at }
+      : typeof value === 'string' && !isTimestamp(value)
+        ? { id, type: 'record', deletedAt: at, updatedAt: at }
+        : at;
+    const prevAt = typeof next[id] === 'object' ? (next[id] as any)?.deletedAt : next[id];
+    if (!prevAt || prevAt < at) {
+      next[id] = stored as any;
       report.applied.push({ collection: 'deletions', id, change: 'deleted' });
     }
   }
@@ -154,7 +170,7 @@ export function mergeStore(
   const reviews: ReviewItem[] = Array.isArray(previous?.reviews) ? previous.reviews.map((r: ReviewItem) => ({ ...r, candidates: [...(r.candidates || [])] })) : [];
   const editBases: Record<string, { version: number; row: Row | null; deviceId: string }> =
     previous?.editBases && typeof previous.editBases === 'object' ? { ...previous.editBases } : {};
-  const tombstones = applyDeletions(previous?.tombstones || {}, incoming?.deletedIds || incoming?.tombstones, report);
+  const tombstones = applyDeletions(previous?.tombstones || {}, incoming?.deletedIds || incoming?.tombstones, report, at);
   const store: Record<string, any> = { ...previous };
   const collections: Collection[] = ['clients', 'cases', 'sessions', 'financeTransactions', 'notes', 'documents', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases', 'hearings'];
   for (const collection of collections) {
@@ -207,8 +223,15 @@ export function mergeStore(
     }
 
     const merged = mergeCollection(collection, prevRows, passable, report);
-    // a tombstoned row is gone, whatever a stale device still holds
-    store[collection] = merged.filter((row) => !tombstones[row.id]);
+    // الحذف بيتسجّل على الصف نفسه (زي ما الواجهة بتقراه) وفي الـtombstone في نفس
+    // الوقت: الصف بيفضل موجود ومعلَّم محذوف، فمفيش دفع قديم بيرجّعه.
+    store[collection] = merged.map((row) => {
+      const raw = tombstones[row.id];
+      const at = typeof raw === 'object' && raw ? raw.deletedAt : raw;
+      if (!at) return row;
+      if (row.is_deleted === true && row.isDeleted === true && row.deletedAt === at) return row;
+      return { ...row, is_deleted: true, isDeleted: true, deletedAt: at };
+    });
 
     // remember the base each device edit started from, so a competing edit can be put back
     if (fromDevice) {
@@ -229,7 +252,10 @@ export function mergeStore(
     void deferred;
   }
   store.tombstones = tombstones;
-  store.deletedIds = tombstones;
+  // deletedIds بيفضل خريطة id → وقت زي ما الواجهة بتقراه، والtombstones فيها التفاصيل.
+  store.deletedIds = Object.fromEntries(
+    Object.entries(tombstones).map(([id, v]: [string, any]) => [id, v && typeof v === 'object' ? v.deletedAt : v]),
+  );
   store.reviews = reviews;
   store.editBases = editBases;
   return { store, report };

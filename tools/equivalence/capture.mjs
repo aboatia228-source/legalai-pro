@@ -3,6 +3,7 @@
 // then compare with diff.mjs. Anything that differs is a decision, not a detail.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { canonical } from './canonical.mjs';
 import { buildSeed, STEPS } from './scenarios.mjs';
@@ -12,6 +13,14 @@ const PORT = Number(process.env.EQ_PORT || 3061);
 const DIR = process.env.EQ_DIR || '/tmp/eq-core';
 const OUT = process.argv[2] || path.join(ROOT, 'tools/equivalence/golden/current-core.json');
 const BASE = `http://127.0.0.1:${PORT}`;
+// الأجهزة لازم تبان مش loopback زي ما هي في الحقيقة؛ المكتب هو اللي loopback.
+const LAN_IP = (() => {
+  for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) {
+    if (i.family === 'IPv4' && !i.internal) return i.address;
+  }
+  return '';
+})();
+const BASE_FOR = (actor) => (actor === 'pc_local' || !LAN_IP ? BASE : `http://${LAN_IP}:${PORT}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 fs.rmSync(DIR, { recursive: true, force: true });
@@ -42,7 +51,7 @@ async function up() {
   return false;
 }
 async function call(actor, method, url, body) {
-  const res = await fetch(BASE + url, { method, headers: headersFor(actor), body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(BASE_FOR(actor) + url, { method, headers: headersFor(actor), body: body ? JSON.stringify(body) : undefined });
   let json = null;
   try { json = await res.json(); } catch {}
   return { status: res.status, body: json };

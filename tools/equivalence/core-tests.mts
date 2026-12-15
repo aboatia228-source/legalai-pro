@@ -65,7 +65,9 @@ check('a repeat edit from the same device does not open a second review', (again
 // 5. a deletion wins over a stale row from a device
 const deleted = mergeStore(seed, { deletedIds: { [seed.clients[0].id]: T.t1 } });
 const stale = mergeStore(deleted.store, { clients: [seed.clients[0]] });
-check('a deleted client is not resurrected by a stale push', !stale.store.clients.some((c: any) => c.id === seed.clients[0].id));
+const staleRow = stale.store.clients.find((c: any) => c.id === seed.clients[0].id);
+check('a deleted client is not resurrected by a stale push', !staleRow || (staleRow.is_deleted === true && staleRow.isDeleted === true), staleRow);
+check('and a stale push cannot clear the deletion mark', staleRow?.deletedAt === T.t1, staleRow?.deletedAt);
 check('the tombstone survives', Boolean(stale.store.tombstones[seed.clients[0].id]));
 
 // 6. direction is decided on the way in, so the stored books are right the first time

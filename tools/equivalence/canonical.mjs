@@ -13,8 +13,12 @@ export function canonical(value, key = '') {
   if (DROP_KEYS.has(key)) return undefined;
   if (Array.isArray(value)) {
     const rows = value.map((v) => canonical(v, key)).filter((v) => v !== undefined);
-    // order is part of behaviour, except for sets of plain ids, which are sorted
+    // order in the file is not behaviour: both sides sort for display when they read.
+    // Rows are compared by id, so a different write order is not counted as a difference.
     if (rows.every((r) => typeof r === 'string')) return [...rows].sort();
+    if (rows.every((r) => r && typeof r === 'object' && typeof r.id === 'string')) {
+      return [...rows].sort((x, y) => String(x.id).localeCompare(String(y.id)));
+    }
     return rows;
   }
   if (value && typeof value === 'object') {
