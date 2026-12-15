@@ -185,9 +185,9 @@ export const DashboardTab: React.FC<Props> = ({
       <div className="shrink-0 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 md:gap-3">
         <div 
           onClick={() => onNavigateTab('clients')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-sky-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-white/10 shadow-lg"
+          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-sky-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
         >
-          <div className="flex items-center justify-center gap-1.5 text-slate-300 text-[10px] md:text-xs mb-1.5">
+          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
             <Users className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">الموكلين</span>
           </div>
@@ -196,9 +196,9 @@ export const DashboardTab: React.FC<Props> = ({
 
         <div 
           onClick={() => onNavigateTab('calendar-sessions')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-amber-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-white/10 shadow-lg"
+          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-amber-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
         >
-          <div className="flex items-center justify-center gap-1.5 text-slate-300 text-[10px] md:text-xs mb-1.5">
+          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
             <CalendarClock className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">جلسات الغد</span>
           </div>
@@ -207,9 +207,9 @@ export const DashboardTab: React.FC<Props> = ({
 
         <div 
           onClick={() => onNavigateTab('cases')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-emerald-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-white/10 shadow-lg"
+          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-emerald-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
         >
-          <div className="flex items-center justify-center gap-1.5 text-slate-300 text-[10px] md:text-xs mb-1.5">
+          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
             <FolderGit2 className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">القضايا النشطة</span>
           </div>
@@ -218,9 +218,9 @@ export const DashboardTab: React.FC<Props> = ({
 
         <div 
           onClick={() => canAccess('execution-notices') && onNavigateTab('execution-notices')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-orange-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-white/10 shadow-lg"
+          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-orange-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
         >
-          <div className="flex items-center justify-center gap-1.5 text-slate-300 text-[10px] md:text-xs mb-1.5">
+          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
             <Stamp className="w-4 h-4 text-orange-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">إعلانات وتنفيذ</span>
           </div>
@@ -229,9 +229,9 @@ export const DashboardTab: React.FC<Props> = ({
 
         <div 
           onClick={() => canAccess('borrowing') && onNavigateTab('borrowing')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-rose-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-white/10 shadow-lg"
+          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-rose-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
         >
-          <div className="flex items-center justify-center gap-1.5 text-slate-300 text-[10px] md:text-xs mb-1.5">
+          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
             <HandHelping className="w-4 h-4 text-rose-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">أوراق معارة</span>
           </div>
@@ -241,9 +241,9 @@ export const DashboardTab: React.FC<Props> = ({
         {canAccess('finance') && (
         <div 
           onClick={() => onNavigateTab('finance')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-amber-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-white/10 shadow-lg"
+          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-amber-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
         >
-          <div className="flex items-center justify-center gap-1.5 text-slate-300 text-[10px] md:text-xs mb-1.5">
+          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
             <Coins className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">خزينة الأتعاب</span>
           </div>
@@ -293,28 +293,28 @@ export const DashboardTab: React.FC<Props> = ({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 mt-3 md:mt-4">
-          <div className="p-3.5 liquid-glass rounded-xl border border-white/10">
+          <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
             <span className="text-[11px] text-amber-500 font-bold block mb-1">رقم القيد بالنقابة</span>
             <span className="text-sm font-semibold text-slate-100 tracking-wider">
-              {profile.union || <span className="text-slate-400 font-normal text-xs">— غير مسجل —</span>}
+              {profile.union || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
             </span>
           </div>
-          <div className="p-3.5 liquid-glass rounded-xl border border-white/10">
+          <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
             <span className="text-[11px] text-amber-500 font-bold block mb-1">الرقم القومي</span>
             <span className="text-sm font-semibold text-slate-100 tracking-wider">
-              {profile.national || <span className="text-slate-400 font-normal text-xs">— غير مسجل —</span>}
+              {profile.national || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
             </span>
           </div>
-          <div className="p-3.5 liquid-glass rounded-xl border border-white/10">
+          <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
             <span className="text-[11px] text-amber-500 font-bold block mb-1">رقم الهاتف / WhatsApp</span>
             <span className="text-sm font-semibold text-slate-100 dir-ltr text-right block">
-              {profile.phone || <span className="text-slate-400 font-normal text-xs">— غير مسجل —</span>}
+              {profile.phone || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
             </span>
           </div>
-          <div className="p-3.5 liquid-glass rounded-xl border border-white/10">
+          <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
             <span className="text-[11px] text-amber-500 font-bold block mb-1">عنوان المكتب الرئيسي</span>
-            <span className="text-xs font-medium text-slate-300 truncate block">
-              {profile.address || <span className="text-slate-400 font-normal text-xs">— غير مسجل —</span>}
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-300 truncate block">
+              {profile.address || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
             </span>
           </div>
         </div>
@@ -325,7 +325,7 @@ export const DashboardTab: React.FC<Props> = ({
         className={
           isAgendaFullscreen
             ? 'fixed inset-0 z-[100] p-3 sm:p-5 overflow-hidden bg-slate-50/98 dark:bg-slate-950/98 backdrop-blur-2xl flex flex-col animate-in fade-in duration-150'
-            : 'p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-white/10 shadow-xl flex flex-col'
+            : 'p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl flex flex-col'
         }
       >
         <div className={isAgendaFullscreen ? 'liquid-glass liquid-glass-card rounded-2xl p-4 sm:p-6 border border-slate-200/80 dark:border-white/10 shadow-xl flex-1 flex flex-col min-h-0 gap-3 overflow-hidden' : 'flex flex-col gap-3'}>
@@ -366,7 +366,7 @@ export const DashboardTab: React.FC<Props> = ({
               className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border cursor-pointer whitespace-nowrap shrink-0 ${
                 isAgendaFullscreen
                   ? 'bg-amber-500 text-slate-950 border-amber-400'
-                  : 'liquid-glass-btn bg-white/[0.04] hover:bg-white/[0.1] text-amber-400 hover:text-amber-300 border-white/10'
+                  : 'liquid-glass-btn bg-white/[0.04] hover:bg-white/[0.1] text-amber-400 hover:text-amber-300 border-slate-200/70 dark:border-white/10'
               }`}
               title={isAgendaFullscreen ? 'إنهاء العرض الكامل (Esc)' : 'عرض السجل الكامل بملء الشاشة'}
             >
@@ -378,7 +378,7 @@ export const DashboardTab: React.FC<Props> = ({
                 setIsAgendaFullscreen(false);
                 onNavigateTab('calendar-sessions');
               }}
-              className="text-xs text-slate-300 hover:text-amber-400 flex items-center gap-1 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="text-xs text-slate-500 dark:text-slate-300 hover:text-amber-400 flex items-center gap-1 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>التقويم والرول</span>
               <ArrowUpLeft className="w-3.5 h-3.5" />
@@ -400,7 +400,7 @@ export const DashboardTab: React.FC<Props> = ({
             <tbody className="divide-y divide-white/5">
               {upcomingSessions.length === 0 ? (
                 <tr className="h-full">
-                  <td colSpan={5} className="p-6 text-center text-slate-400 align-middle">
+                  <td colSpan={5} className="p-6 text-center text-slate-500 dark:text-slate-400 align-middle">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Calendar className="w-8 h-8 opacity-40 text-amber-400" />
                       <span className="text-xs">لا توجد جلسات قادمة في الرول الحالي. جميع الجلسات السابقة محفوظة في التقويم والأرشيف.</span>
@@ -432,13 +432,13 @@ export const DashboardTab: React.FC<Props> = ({
                           const cl = clients.find(c => c.name === s.client);
                           if (cl) onOpenClientDossier(cl);
                         }}
-                        className="text-slate-300 hover:text-amber-400 cursor-pointer underline underline-offset-2"
+                        className="text-slate-500 dark:text-slate-300 hover:text-amber-400 cursor-pointer underline underline-offset-2"
                       >
                         {s.client}
                       </span>
                     </td>
-                    <td className="px-2.5 py-1.5 text-slate-400 max-w-[160px] truncate" title={s.court}>{s.court}</td>
-                    <td className="px-2.5 py-1.5 text-slate-300 truncate max-w-[200px]" title={s.action}>{s.action}</td>
+                    <td className="px-2.5 py-1.5 text-slate-500 dark:text-slate-400 max-w-[160px] truncate" title={s.court}>{s.court}</td>
+                    <td className="px-2.5 py-1.5 text-slate-500 dark:text-slate-300 truncate max-w-[200px]" title={s.action}>{s.action}</td>
                   </tr>
                 ))
               )}

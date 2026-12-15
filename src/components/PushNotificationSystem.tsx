@@ -604,7 +604,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                     className="p-2 rounded-xl bg-slate-100 dark:bg-white/[0.05] hover:bg-slate-200 dark:hover:bg-white/[0.1] text-slate-500 dark:text-slate-400 hover:text-amber-500 transition cursor-pointer"
                     title={soundEnabled ? 'كتم صوت الإشعار' : 'تفعيل صوت الإشعار'}
                   >
-                    {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-500" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+                    {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-500" /> : <VolumeX className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
                   </button>
                 </div>
               </div>
@@ -634,7 +634,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                       خلال 24 ساعة
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                     <Clock className="w-3 h-3 text-amber-400" />
                     <span>{activeAlert.formattedTimeText}</span>
                   </p>
@@ -643,7 +643,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
               <button
                 onClick={() => setActiveAlert(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-white/10 transition cursor-pointer"
+                className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-white/10 transition cursor-pointer"
                 title="إغلاق التنبيه"
               >
                 <X className="w-4 h-4" />
@@ -651,19 +651,19 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
             </div>
 
             {/* Session Information Card */}
-            <div className="bg-white/[0.04] rounded-xl p-3 border border-white/10 space-y-2 mb-3">
+            <div className="bg-white/[0.04] rounded-xl p-3 border border-slate-200/70 dark:border-white/10 space-y-2 mb-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">رقم القضية / الرول:</span>
+                <span className="text-slate-500 dark:text-slate-400">رقم القضية / الرول:</span>
                 <span className="font-extrabold text-amber-300 font-mono">{activeAlert.session.no}</span>
               </div>
 
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">الموكل:</span>
+                <span className="text-slate-500 dark:text-slate-400">الموكل:</span>
                 <span className="font-bold text-slate-100">{activeAlert.session.client || 'غير محدد'}</span>
               </div>
 
               <div className="flex items-start justify-between text-xs gap-2">
-                <span className="text-slate-400 whitespace-nowrap">المحكمة:</span>
+                <span className="text-slate-500 dark:text-slate-400 whitespace-nowrap">المحكمة:</span>
                 <span className="font-medium text-slate-200 text-left line-clamp-1">{activeAlert.session.court}</span>
               </div>
 
@@ -689,7 +689,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
               <button
                 onClick={() => handleSnooze(activeAlert.session.id)}
-                className="py-2 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-slate-300 text-xs font-bold transition border border-white/10 cursor-pointer"
+                className="py-2 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-slate-500 dark:text-slate-300 text-xs font-bold transition border border-slate-200/70 dark:border-white/10 cursor-pointer"
                 title="تأجيل التنبيه 15 دقيقة"
               >
                 <span>تأجيل 15د</span>
@@ -697,10 +697,10 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
               <button
                 onClick={toggleSound}
-                className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-slate-400 hover:text-amber-400 transition cursor-pointer"
+                className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-400 hover:text-amber-400 transition cursor-pointer"
                 title={soundEnabled ? 'كتم صوت الإشعار' : 'تفعيل صوت الإشعار'}
               >
-                {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+                {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
               </button>
             </div>
           </div>

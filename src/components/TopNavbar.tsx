@@ -179,12 +179,12 @@ export const TopNavbar: React.FC<Props> = ({
     : [];
 
   return (
-    <header className="app-topbar liquid-glass border-b border-white/10 px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 select-none z-30 fast-gpu">
+    <header className="app-topbar liquid-glass border-b border-slate-200/70 dark:border-white/10 px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 select-none z-30 fast-gpu">
       {/* Mobile Menu Hamburger (Visible on small screens) */}
       {onToggleMobileMenu && (
         <button
           onClick={onToggleMobileMenu}
-          className="md:hidden p-2 rounded-xl liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-amber-400 border border-white/10 transition cursor-pointer"
+          className="md:hidden p-2 rounded-xl liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-amber-400 border border-slate-200/70 dark:border-white/10 transition cursor-pointer"
           title="القائمة الرئيسية"
         >
           <Menu className="w-5 h-5" />
@@ -203,7 +203,7 @@ export const TopNavbar: React.FC<Props> = ({
           }}
           onFocus={() => setShowSearchResults(true)}
           placeholder="بحث سريع: اسم الموكل، الهاتف، التوكيل، أو رقم القضية..."
-          className="w-full liquid-glass-input rounded-full pr-9 pl-4 py-1.5 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none transition-all"
+          className="w-full liquid-glass-input rounded-full pr-9 pl-4 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 dark:text-slate-400 focus:outline-none transition-all"
         />
 
         {/* Floating Fast Search Results with Clean Surface */}
@@ -376,7 +376,7 @@ export const TopNavbar: React.FC<Props> = ({
                 className={`relative p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer ${
                   totalNotifications > 0
                     ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)] animate-pulse'
-                    : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 hover:text-amber-400 border-white/10'
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-amber-400 border-slate-200/70 dark:border-white/10'
                 }`}
                 title="الإشعارات التلقائية (بيانات بانتظار الاعتماد وجلسات الـ 24 ساعة القادمة)"
               >
@@ -546,7 +546,7 @@ export const TopNavbar: React.FC<Props> = ({
         {/* Theme Toggle Button */}
         <button
           onClick={onToggleTheme}
-          className="p-2 liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 rounded-xl text-xs transition-all cursor-pointer border-white/10"
+          className="p-2 liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 rounded-xl text-xs transition-all cursor-pointer border-slate-200/70 dark:border-white/10"
           title={themeMode === 'dark' ? 'التحويل للوضع الفاتح' : 'التحويل للوضع الداكن'}
         >
           {themeMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-400" />}

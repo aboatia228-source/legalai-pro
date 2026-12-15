@@ -382,7 +382,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
               : `صالح ${minutesLeft} دقيقة (حتى ${until.toLocaleString('ar-EG')})`}
           </span>
         </div>
-        <p className="text-[10px] text-slate-300 leading-relaxed">
+        <p className="text-[10px] text-slate-500 dark:text-slate-300 leading-relaxed">
           الربط بيدّي الجهاز توكن مزامنة خاص به، وبعد كده يفتح المكتب من أي مكان بدون إنترنت. إلغاء الربط من
           صف الحساب بيوقف الجهاز فوراً. الكود لمستخدم واحد ولمرة واحدة.
         </p>
@@ -390,38 +390,38 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           {offer.qrDataUrl ? (
             <img src={offer.qrDataUrl} alt="رمز ربط الجهاز" className="w-72 h-72 shrink-0 rounded-xl bg-white p-1" />
           ) : (
-            <div className="w-40 h-40 rounded-xl border border-white/10 flex items-center justify-center text-[10px] text-slate-400">
+            <div className="w-40 h-40 rounded-xl border border-slate-200/70 dark:border-white/10 flex items-center justify-center text-[10px] text-slate-500 dark:text-slate-400">
               تعذر رسم الرمز
             </div>
           )}
           <div className="space-y-1 text-[11px] text-slate-200 min-w-0">
-            <p className="text-[10px] text-slate-400">الكود اليدوي (لو تعذر المسح):</p>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400">الكود اليدوي (لو تعذر المسح):</p>
             <p className="text-2xl font-black tracking-[0.3em] font-mono text-amber-300" dir="ltr">
               {offer.pairing.code}
             </p>
-            <p className="text-[10px] text-slate-400">عنوان IP والمنفذ (المنفذ الحقيقي للسيرفر):</p>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400">عنوان IP والمنفذ (المنفذ الحقيقي للسيرفر):</p>
             <div className="flex items-center gap-1.5" dir="ltr">
               <span className="text-[11px] font-mono text-sky-300">{splitHubUrl(offer.pairing.hubUrl).ip}</span>
               <button
                 type="button"
                 onClick={() => void copyValue(splitHubUrl(offer.pairing.hubUrl).ip, 'عنوان IP')}
-                className="p-1 rounded border border-white/15 text-slate-300 hover:text-white hover:bg-white/10"
+                className="p-1 rounded border border-white/15 text-slate-500 dark:text-slate-300 hover:text-white hover:bg-white/10"
                 title="نسخ عنوان IP"
               >
                 <Copy className="w-3 h-3" />
               </button>
-              <span className="text-slate-500">:</span>
+              <span className="text-slate-600 dark:text-slate-400">:</span>
               <span className="text-[11px] font-mono text-emerald-300">{splitHubUrl(offer.pairing.hubUrl).port || '—'}</span>
               <button
                 type="button"
                 onClick={() => void copyValue(splitHubUrl(offer.pairing.hubUrl).port, 'المنفذ')}
-                className="p-1 rounded border border-white/15 text-slate-300 hover:text-white hover:bg-white/10"
+                className="p-1 rounded border border-white/15 text-slate-500 dark:text-slate-300 hover:text-white hover:bg-white/10"
                 title="نسخ المنفذ"
               >
                 <Copy className="w-3 h-3" />
               </button>
             </div>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-slate-600 dark:text-slate-400">
               الدور: {ROLE_LABELS[offer.pairing.role] || offer.pairing.role}
             </p>
           </div>
@@ -487,7 +487,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           <button
             type="button"
             onClick={() => void handleRevokePairing(offer.pairing.code)}
-            className="px-3 py-1.5 rounded-lg border border-white/10 text-slate-400 text-[11px] font-bold hover:bg-white/5"
+            className="px-3 py-1.5 rounded-lg border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400 text-[11px] font-bold hover:bg-white/5"
           >
             إلغاء الرمز
           </button>
@@ -573,18 +573,18 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const selectClass =
     'bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:border-amber-400/60 disabled:opacity-50';
   const inputClass =
-    'bg-slate-900/70 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400/60';
+    'bg-slate-900/70 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-400/60';
 
   return (
     <div className="space-y-5 animate-fadeIn flex-1 flex flex-col min-h-0" dir="rtl">
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-amber-400">
             <ShieldCheck className="w-5 h-5" />
             <span className="text-xs font-bold tracking-wide uppercase">المستخدمون والصلاحيات</span>
           </div>
           <h2 className="text-xl font-black text-slate-100 drop-shadow-sm">إدارة حسابات المكتب والأدوار</h2>
-          <p className="text-xs text-slate-300/80 max-w-2xl leading-relaxed">
+          <p className="text-xs text-slate-500 dark:text-slate-300/80 max-w-2xl leading-relaxed">
             من هنا تضيف المستخدم وتحدد دوره وفرعه وتوقف حسابه. الدور محفوظ على جهاز المكتب ومحمي هناك،
             ولا يستطيع أي مستخدم تغيير دوره بنفسه — ولا أنت من هذه الشاشة.
           </p>
@@ -608,10 +608,10 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </div>
 
       {showMatrix && (
-        <div className="liquid-glass rounded-2xl border border-white/10 p-4 overflow-x-auto">
+        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 overflow-x-auto">
           <table className="w-full text-[11px] text-slate-200">
             <thead>
-              <tr className="text-slate-400">
+              <tr className="text-slate-500 dark:text-slate-400">
                 <th className="text-right font-bold py-1.5">القسم</th>
                 {USER_ROLES.map((role) => (
                   <th key={role} className="text-center font-bold py-1.5 px-2">
@@ -641,16 +641,16 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       )}
 
       {migration && (
-        <div className="liquid-glass rounded-2xl border border-white/10 p-4 space-y-2">
+        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-2">
           <div className="text-xs font-bold text-slate-200">ترحيل الفروع (مرة واحدة)</div>
-          <p className="text-[10px] text-slate-400 leading-relaxed">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
             السجلات التي أُنشئت قبل ربط الفروع نُسبت إلى الفرع الرئيسي ({migration.targetBranch}).
             عدد السجلات المرحّلة: {migration.total} — بتاريخ {new Date(migration.at).toLocaleString('ar-EG')}.
           </p>
           {migration.total > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(migration.counts).map(([key, count]) => (
-                <span key={key} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-300">
+                <span key={key} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-500 dark:text-slate-300">
                   {MODULE_LABELS[key] || key}: {count}
                 </span>
               ))}
@@ -665,18 +665,18 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             <AlertTriangle className="w-4 h-4" />
             <span>تعارضات في انتظار قرارك ({conflicts.length})</span>
           </div>
-          <p className="text-[10px] text-slate-400 leading-relaxed">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
             التعديلات العادية تُطبَّق وتُوزَّع تلقائياً. هذه السجلات لها نسختان (من المكتب ومن جهاز)،
             أو أنها سجلات مالية. اختر النسخة التي تبقى، وقرارك يُسجَّل باسمك ووقته.
           </p>
           <div className="space-y-2">
             {conflicts.map((conflict) => (
-              <div key={conflict.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+              <div key={conflict.id} className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.02] p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="font-bold text-slate-100">
                     {MODULE_LABELS[conflict.collection] || conflict.collection} — {conflict.recordId}
                   </span>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
                     {conflict.reason === 'sensitive-record'
                       ? 'سجل مالي'
                       : conflict.reason === 'stale-edit'
@@ -686,15 +686,15 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="rounded-lg border border-white/10 bg-slate-950/40 p-2">
+                  <div className="rounded-lg border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-2">
                     <p className="text-[10px] font-bold text-sky-300 mb-1">نسخة المكتب</p>
-                    <pre className="text-[9px] text-slate-400 whitespace-pre-wrap break-all max-h-24 overflow-y-auto" dir="ltr">
+                    <pre className="text-[9px] text-slate-500 dark:text-slate-400 whitespace-pre-wrap break-all max-h-24 overflow-y-auto" dir="ltr">
                       {JSON.stringify(conflict.existing, null, 1).slice(0, 500)}
                     </pre>
                   </div>
-                  <div className="rounded-lg border border-white/10 bg-slate-950/40 p-2">
+                  <div className="rounded-lg border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-2">
                     <p className="text-[10px] font-bold text-amber-300 mb-1">نسخة الجهاز</p>
-                    <pre className="text-[9px] text-slate-400 whitespace-pre-wrap break-all max-h-24 overflow-y-auto" dir="ltr">
+                    <pre className="text-[9px] text-slate-500 dark:text-slate-400 whitespace-pre-wrap break-all max-h-24 overflow-y-auto" dir="ltr">
                       {JSON.stringify(conflict.incoming, null, 1).slice(0, 500)}
                     </pre>
                   </div>
@@ -737,7 +737,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
               </strong>{' '}
               ({ROLE_LABELS[confirmDelete.role] || confirmDelete.role} — فرع {confirmDelete.branchId}).
             </p>
-            <ul className="text-[11px] text-slate-300 space-y-1 list-disc pr-4">
+            <ul className="text-[11px] text-slate-500 dark:text-slate-300 space-y-1 list-disc pr-4">
               <li>تُلغى أجهزته المرتبطة ({confirmDelete.deviceIds?.length || 0}) ويتوقف وصوله فوراً.</li>
               <li>يختفي الحساب من قائمة المستخدمين ولا يستطيع الدخول بعد ذلك.</li>
               <li>يُسجَّل في سجل التدقيق: من حذفه ومتى.</li>
@@ -760,7 +760,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
               <button
                 type="button"
                 onClick={() => setConfirmDelete(null)}
-                className="px-4 py-2 rounded-xl border border-white/15 text-slate-300 text-xs font-bold hover:bg-white/5"
+                className="px-4 py-2 rounded-xl border border-white/15 text-slate-500 dark:text-slate-300 text-xs font-bold hover:bg-white/5"
               >
                 إلغاء
               </button>
@@ -771,12 +771,12 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
 
       {justAddedUser && pairingOffer && pairingOffer.uid === justAddedUser.uid ? (
-        <div className="liquid-glass rounded-2xl border border-white/10 p-4 space-y-3">
+        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
           <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
             <QrCode className="w-4 h-4" />
             <span>اربط جهاز المستخدم الآن</span>
           </div>
-          <p className="text-[10px] text-slate-400 leading-relaxed">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
             الحساب «{justAddedUser.displayName || justAddedUser.email}» اتضاف. امسح الرمز من جهازه، أو ابعتله
             الكود والعنوان، أو اربط جهاز تاني لنفس الحساب.
           </p>
@@ -798,14 +798,14 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                 setPairingOffer(null);
                 setPairingUid(null);
               }}
-              className="px-3 py-1.5 rounded-lg border border-white/10 text-slate-300 text-[11px] font-bold hover:bg-white/5"
+              className="px-3 py-1.5 rounded-lg border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 text-[11px] font-bold hover:bg-white/5"
             >
               بعدين
             </button>
           </div>
         </div>
       ) : (
-      <form onSubmit={handleAdd} className="liquid-glass rounded-2xl border border-white/10 p-4 space-y-3">
+      <form onSubmit={handleAdd} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
           <UserPlus className="w-4 h-4" />
           <span>إضافة مستخدم جديد</span>
@@ -851,7 +851,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             {busyKey === 'add' ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
             <span>إضافة المستخدم</span>
           </button>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-slate-500 dark:text-slate-400">
             بعد الإضافة يظهر رمز ربط جهازه على طول: الربط بيدّي الجهاز توكن مزامنة خاص به، وإلغاء الربط من صف
             الحساب بيوقف الجهاز فوراً.
           </span>
@@ -859,18 +859,18 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </form>
       )}
 
-      <div className="liquid-glass rounded-2xl border border-white/10 p-4 space-y-3">
+      <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
           <Users className="w-4 h-4 text-amber-400" />
           <span>حسابات المكتب ({users.length})</span>
         </div>
 
         {loading ? (
-          <div className="flex items-center gap-2 text-[11px] text-slate-400">
+          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
             <Loader2 className="w-4 h-4 animate-spin" /> جارٍ التحميل…
           </div>
         ) : users.length === 0 ? (
-          <p className="text-[11px] text-slate-400">لا توجد حسابات بعد.</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">لا توجد حسابات بعد.</p>
         ) : (
           <div className="space-y-2">
             {users.map((user) => {
@@ -906,7 +906,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                       ? 'border-amber-400/30 bg-amber-500/5'
                       : editingModulesUid === user.uid
                       ? 'border-sky-500/40 bg-sky-500/5'
-                      : 'border-white/10 bg-white/[0.02] hover:border-sky-500/30 hover:bg-white/[0.04]'
+                      : 'border-slate-200/70 dark:border-white/10 bg-white/[0.02] hover:border-sky-500/30 hover:bg-white/[0.04]'
                   }`}
                 >
                   <div className="min-w-0">
@@ -935,16 +935,16 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                         {editingModulesUid === user.uid ? 'إخفاء الصلاحيات ▲' : 'اضغط لتعديل صلاحيات هذا الحساب ▾'}
                       </p>
                     )}
-                    <p className="text-[10px] text-slate-400 truncate">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                       {user.email}
                     </p>
                     {user.deviceIds && user.deviceIds.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <span className="text-[10px] text-slate-500">أجهزة:</span>
+                        <span className="text-[10px] text-slate-600 dark:text-slate-400">أجهزة:</span>
                         {user.deviceIds.map((dev) => (
                           <span
                             key={dev}
-                            className="flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300 font-mono"
+                            className="flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-500 dark:text-slate-300 font-mono"
                             dir="ltr"
                           >
                             {dev}
@@ -1046,7 +1046,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                               className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] cursor-pointer ${
                                 checked
                                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                                  : 'border-white/10 bg-white/[0.02] text-slate-400'
+                                  : 'border-slate-200/70 dark:border-white/10 bg-white/[0.02] text-slate-500 dark:text-slate-400'
                               }`}
                             >
                               <input
@@ -1073,7 +1073,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                           type="button"
                           disabled={busyKey === `mod-${user.uid}`}
                           onClick={() => void resetModules(user)}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-white/15 text-slate-300 text-[11px] font-bold hover:bg-white/5 disabled:opacity-60"
+                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-white/15 text-slate-500 dark:text-slate-300 text-[11px] font-bold hover:bg-white/5 disabled:opacity-60"
                         >
                           <RotateCcw className="w-3 h-3" />
                           <span>رجوع لافتراضيات الدور</span>
@@ -1081,7 +1081,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                         <button
                           type="button"
                           onClick={() => setEditingModulesUid(null)}
-                          className="px-3 py-1.5 rounded-lg border border-white/10 text-slate-400 text-[11px] font-bold hover:bg-white/5"
+                          className="px-3 py-1.5 rounded-lg border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400 text-[11px] font-bold hover:bg-white/5"
                         >
                           إلغاء
                         </button>
@@ -1102,24 +1102,24 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </div>
 
       {pairingTokens.length > 0 && (
-        <div className="liquid-glass rounded-2xl border border-white/10 p-4 space-y-2">
+        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <Clock className="w-4 h-4 text-amber-400" />
             <span>رموز ربط فعّالة ({pairingTokens.length})</span>
           </div>
-          <p className="text-[10px] text-slate-400">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">
             كل رمز لمستخدم واحد ولمرة واحدة. اقفل أي رمز مش محتاجه من هنا.
           </p>
           <div className="flex flex-wrap gap-1.5">
             {pairingTokens.map((t) => (
               <span
                 key={t.code}
-                className="flex items-center gap-1.5 rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-300"
+                className="flex items-center gap-1.5 rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-500 dark:text-slate-300"
               >
                 <span className="font-mono" dir="ltr">
                   {t.code}
                 </span>
-                <span className="text-slate-500">{t.displayName || t.email || ROLE_LABELS[t.role] || t.role}</span>
+                <span className="text-slate-600 dark:text-slate-400">{t.displayName || t.email || ROLE_LABELS[t.role] || t.role}</span>
                 <button
                   type="button"
                   onClick={() => void handleRevokePairing(t.code)}
@@ -1134,7 +1134,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         </div>
       )}
 
-      <form onSubmit={handleCreateBranch} className="liquid-glass rounded-2xl border border-white/10 p-4 space-y-3">
+      <form onSubmit={handleCreateBranch} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
           <Building2 className="w-4 h-4 text-emerald-400" />
           <span>الفروع ({branchOptions.length})</span>
@@ -1143,7 +1143,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           {branchOptions.map((b) => (
             <span
               key={b.id}
-              className="text-[11px] px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-300"
+              className="text-[11px] px-2.5 py-1 rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.03] text-slate-500 dark:text-slate-300"
             >
               {b.name}
             </span>

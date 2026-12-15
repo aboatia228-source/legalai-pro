@@ -71,7 +71,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'ALL'
               ? 'bg-amber-400 text-slate-950 font-bold shadow-[0_0_12px_var(--accent-glow)]'
-              : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border border-white/5'
+              : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >
           الكل ({executions.length})
@@ -81,7 +81,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'إعلان قضائي'
               ? 'bg-blue-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(96,165,250,0.4)]'
-              : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border border-white/5'
+              : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >
           <Scroll className="w-3.5 h-3.5 text-blue-400" />
@@ -92,7 +92,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'صيغة تنفيذية / توكيل'
               ? 'bg-rose-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(251,113,133,0.4)]'
-              : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border border-white/5'
+              : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >
           <Gavel className="w-3.5 h-3.5 text-rose-400" />
@@ -103,7 +103,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'جلسة خبراء'
               ? 'bg-purple-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(168,85,247,0.4)]'
-              : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border border-white/5'
+              : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >
           <UserCheck className="w-3.5 h-3.5 text-purple-400" />
@@ -114,7 +114,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'جلسة بيوع عقارية'
               ? 'bg-orange-400 text-slate-950 font-bold shadow-[0_0_12px_var(--accent-glow)]'
-              : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border border-white/5'
+              : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >
           <Scale className="w-3.5 h-3.5 text-orange-400" />
@@ -133,9 +133,9 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
       >
         {/* تليفون: كروت بدل جدول سطح المكتب */}
         <div className="md:hidden space-y-2 p-2">
-          {filtered.length === 0 && <p className="text-center text-xs text-slate-400 py-6">لا توجد إجراءات مسجلة في هذا القسم.</p>}
+          {filtered.length === 0 && <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">لا توجد إجراءات مسجلة في هذا القسم.</p>}
           {filtered.map((e) => (
-            <div key={`card-${e.id}`} className="liquid-glass liquid-glass-card rounded-2xl border border-white/10 p-3">
+            <div key={`card-${e.id}`} className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
               <div className="flex items-start justify-between gap-2">
                 <span className={`inline-block px-2 py-0.5 rounded border text-[10.5px] font-bold ${getTagStyle(e.type)}`}>{e.type}</span>
                 <span className="font-bold text-[12.5px] text-sky-600 dark:text-sky-300 font-mono">{e.caseNo || '—'}</span>
@@ -146,7 +146,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                 <div className="truncate">الموضوع: {e.caseType || '—'}</div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono tabular-nums">{e.date || '—'}</span>
-                  {e.status && <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px]">{e.status}</span>}
+                  {e.status && <span className="px-1.5 py-0.5 rounded bg-white/5 border border-slate-200/70 dark:border-white/10 text-[10px]">{e.status}</span>}
                 </div>
               </div>
             </div>
@@ -211,7 +211,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                         if (linkedClient) onOpenClientDossier(linkedClient);
                       }}
                       title={e.client || '-'}
-                      className="hover:underline text-slate-300 hover:text-amber-400 font-medium cursor-pointer truncate block max-w-full text-right"
+                      className="hover:underline text-slate-500 dark:text-slate-300 hover:text-amber-400 font-medium cursor-pointer truncate block max-w-full text-right"
                     >
                       {e.client || '-'}
                     </button>
@@ -221,15 +221,15 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                       </div>
                     )}
                   </td>
-                  <td className="px-2 py-1.5 text-slate-300 max-w-[125px] truncate" title={e.expertName}>{e.expertName || '-'}</td>
-                  <td className="px-2 py-1.5 text-slate-400 max-w-[130px]" title={e.caseType}>
+                  <td className="px-2 py-1.5 text-slate-500 dark:text-slate-300 max-w-[125px] truncate" title={e.expertName}>{e.expertName || '-'}</td>
+                  <td className="px-2 py-1.5 text-slate-500 dark:text-slate-400 max-w-[130px]" title={e.caseType}>
                     <div className="truncate">{e.caseType || '-'}</div>
                     {amtText && (
                       <div className="text-[10px] text-emerald-400 truncate tabular-nums">{amtText}</div>
                     )}
                   </td>
                   <td className="px-2 py-1.5 font-bold text-amber-400 whitespace-nowrap tabular-nums">{e.date}</td>
-                  <td className="px-2 py-1.5 text-slate-300 max-w-[175px]" title={e.notes ? `${e.action} — ${e.notes}` : e.action}>
+                  <td className="px-2 py-1.5 text-slate-500 dark:text-slate-300 max-w-[175px]" title={e.notes ? `${e.action} — ${e.notes}` : e.action}>
                     <div className="truncate">{e.action || e.status || '-'}</div>
                     {e.status && e.status !== e.action && (
                       <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-white/10 text-[9.5px] text-amber-300">
@@ -253,7 +253,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                     <div className="flex items-center justify-center gap-1">
                       <button
                         onClick={() => onEditExecution(e)}
-                        className="p-1 text-slate-300 hover:text-amber-400 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                        className="p-1 text-slate-500 dark:text-slate-300 hover:text-amber-400 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                         title="تعديل بيانات الإجراء"
                       >
                         <Edit3 className="w-3.5 h-3.5" />

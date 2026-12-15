@@ -128,7 +128,7 @@ export const Sidebar: React.FC<Props> = ({
         isCollapsed ? 'md:w-16 w-64' : 'w-64'
       } ${
         isDark
-          ? 'liquid-glass text-slate-100 border-l border-white/10 shadow-2xl'
+          ? 'liquid-glass text-slate-100 border-l border-slate-200/70 dark:border-white/10 shadow-2xl'
           : 'liquid-glass text-slate-800 border-l border-[#f1fcfc]/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)]'
       } ${
         isOpenMobile 
@@ -142,7 +142,7 @@ export const Sidebar: React.FC<Props> = ({
           isCollapsed ? 'px-2 py-3 justify-center' : 'px-4 py-3.5'
         } ${
           isDark 
-            ? 'border-white/10 bg-white/[0.02]' 
+            ? 'border-slate-200/70 dark:border-white/10 bg-white/[0.02]' 
             : 'border-slate-200/80 bg-slate-50/70'
         }`}>
           {!isCollapsed ? (
@@ -166,7 +166,7 @@ export const Sidebar: React.FC<Props> = ({
                     {brandTitle}
                   </h1>
                   <p className={`text-[11px] truncate font-medium transition-colors ${
-                    isDark ? 'text-slate-300/80' : 'text-slate-500'
+                    isDark ? 'text-slate-500 dark:text-slate-300/80' : 'text-slate-600 dark:text-slate-400'
                   }`}>
                     نظام المحامي الرقمي
                   </p>
@@ -180,8 +180,8 @@ export const Sidebar: React.FC<Props> = ({
                   onClick={onToggleCollapse}
                   className={`hidden md:flex p-1.5 rounded-lg transition-colors cursor-pointer ${
                     isDark 
-                      ? 'text-slate-400 hover:text-amber-300 hover:bg-white/10' 
-                      : 'text-slate-400 hover:text-slate-800 hover:bg-slate-200/70'
+                      ? 'text-slate-500 dark:text-slate-400 hover:text-amber-300 hover:bg-white/10' 
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 hover:bg-slate-200/70'
                   }`}
                   title="ضم القائمة الجانبية (رموز فقط)"
                 >
@@ -213,8 +213,8 @@ export const Sidebar: React.FC<Props> = ({
               onClick={onCloseMobile}
               className={`md:hidden p-1.5 rounded-lg transition-colors cursor-pointer ${
                 isDark 
-                  ? 'text-slate-400 hover:text-white hover:bg-white/10' 
-                  : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/70'
+                  ? 'text-slate-500 dark:text-slate-400 hover:text-white hover:bg-white/10' 
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 hover:bg-slate-200/70'
               }`}
             >
               ✕
@@ -244,7 +244,7 @@ export const Sidebar: React.FC<Props> = ({
                           ? 'bg-amber-500/30 text-amber-300 border border-amber-400/50 shadow-[0_0_14px_var(--accent-glow)]'
                           : 'bg-amber-500 text-white shadow-md'
                         : isDark
-                          ? 'text-slate-400 hover:text-amber-300 hover:bg-white/[0.08]'
+                          ? 'text-slate-500 dark:text-slate-400 hover:text-amber-300 hover:bg-white/[0.08]'
                           : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
                     }`}
                     title={item.label}
@@ -289,7 +289,7 @@ export const Sidebar: React.FC<Props> = ({
                       ? 'bg-gradient-to-r from-amber-500/25 via-amber-500/15 to-transparent text-amber-300 border border-amber-400/35 border-r-4 border-r-amber-400 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_12px_rgba(0,0,0,0.2)]'
                       : 'bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/5 text-amber-950 font-bold border border-amber-400/40 border-r-4 border-r-amber-500 shadow-sm'
                     : isDark
-                      ? 'text-slate-300 hover:text-amber-300 hover:bg-white/[0.06] hover:border-white/10 border border-transparent'
+                      ? 'text-slate-500 dark:text-slate-300 hover:text-amber-300 hover:bg-white/[0.06] hover:border-slate-200/70 dark:border-white/10 border border-transparent'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/90 hover:border-slate-200/80 border border-transparent'
                 }`}
               >
@@ -297,7 +297,7 @@ export const Sidebar: React.FC<Props> = ({
                   <Icon className={`w-4 h-4 shrink-0 transition-transform ${
                     isActive 
                       ? isDark ? 'text-amber-400 scale-110' : 'text-amber-600 scale-110' 
-                      : isDark ? 'text-slate-400' : 'text-slate-400 group-hover:text-slate-600'
+                      : isDark ? 'text-slate-500 dark:text-slate-400' : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-600'
                   }`} />
                   <span className="truncate">{item.label}</span>
                 </div>
@@ -394,8 +394,8 @@ export const Sidebar: React.FC<Props> = ({
         {/* Footer Info */}
         <div className={`p-2.5 border-t text-[11px] text-center transition-colors ${
           isDark 
-            ? 'border-white/10 bg-white/[0.02] text-slate-400' 
-            : 'border-slate-200/80 bg-slate-50/70 text-slate-500'
+            ? 'border-slate-200/70 dark:border-white/10 bg-white/[0.02] text-slate-500 dark:text-slate-400' 
+            : 'border-slate-200/80 bg-slate-50/70 text-slate-600 dark:text-slate-400'
         }`}>
           {!isCollapsed ? (
             <div className="flex items-center justify-between">
@@ -406,7 +406,7 @@ export const Sidebar: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={onToggleCollapse}
-                  className="p-1 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-1 text-slate-500 dark:text-slate-400 hover:text-amber-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                   title="ضم القائمة (رموز فقط)"
                 >
                   <PanelRightClose className="w-3.5 h-3.5" />
@@ -417,7 +417,7 @@ export const Sidebar: React.FC<Props> = ({
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="w-full flex items-center justify-center p-1 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-center p-1 text-slate-500 dark:text-slate-400 hover:text-amber-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
               title="توسيع القائمة الجانبية"
             >
               <PanelRightOpen className="w-4 h-4" />

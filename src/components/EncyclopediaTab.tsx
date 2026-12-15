@@ -164,7 +164,7 @@ export const EncyclopediaTab: React.FC<Props> = ({
 
   return (
     <div className="min-h-full flex flex-col">
-      <div className="p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-4 fast-gpu border border-white/10 shadow-xl min-h-full flex flex-col">
+      <div className="p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl min-h-full flex flex-col">
         
         {/* Header */}
         <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -175,7 +175,7 @@ export const EncyclopediaTab: React.FC<Props> = ({
             </h3>
             {!phoneMode && (
               <p className="text-xs text-slate-800 dark:text-slate-300/80 mt-0.5">
-                المسار المعتمد: <code className="text-amber-300 font-mono text-[11px] liquid-glass px-2.5 py-0.5 rounded-lg border border-white/10 shadow-inner">{basePath}</code>
+                المسار المعتمد: <code className="text-amber-300 font-mono text-[11px] liquid-glass px-2.5 py-0.5 rounded-lg border border-slate-200/70 dark:border-white/10 shadow-inner">{basePath}</code>
               </p>
             )}
           </div>
@@ -194,7 +194,7 @@ export const EncyclopediaTab: React.FC<Props> = ({
             <button
               id="encyclopedia-notice-action-top-btn"
               onClick={() => setIsNoticeModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold transition-all border border-white/10 cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold transition-all border border-slate-200/70 dark:border-white/10 cursor-pointer"
             >
               <Stamp className="w-4 h-4 text-amber-400" />
               <span>إجراءات الإعلانات والإنذارات</span>
@@ -203,7 +203,7 @@ export const EncyclopediaTab: React.FC<Props> = ({
             {!phoneMode && (
               <button
                 onClick={onNavigateSettings}
-                className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 rounded-xl text-xs font-medium transition-all border border-white/10 shrink-0 self-start sm:self-auto cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 rounded-xl text-xs font-medium transition-all border border-slate-200/70 dark:border-white/10 shrink-0 self-start sm:self-auto cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5 text-amber-400" />
                 <span>إعدادات المسارات</span>
@@ -255,7 +255,7 @@ export const EncyclopediaTab: React.FC<Props> = ({
                     ? 'border-amber-400/30 bg-gradient-to-br from-amber-500/[0.04] to-slate-900/50 hover:border-amber-400/70 shadow-md'
                     : cat.isSpecial
                     ? 'border-amber-400/30 bg-amber-500/[0.03] hover:border-amber-400/60 shadow-md'
-                    : 'border-white/10 hover:border-amber-400/50 hover:shadow-[0_0_15px_var(--accent-glow)]'
+                    : 'border-slate-200/70 dark:border-white/10 hover:border-amber-400/50 hover:shadow-[0_0_15px_var(--accent-glow)]'
                 }`}
               >
                 <div>
@@ -268,11 +268,11 @@ export const EncyclopediaTab: React.FC<Props> = ({
                     <FolderOpen className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
                   </div>
 
-                  <p className="text-[11px] text-slate-300 mt-1.5 leading-relaxed line-clamp-2">{cat.desc}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300 mt-1.5 leading-relaxed line-clamp-2">{cat.desc}</p>
                 </div>
 
                 {!phoneMode && (
-                  <p className="text-[10px] text-slate-400 font-mono mt-2 truncate dir-ltr text-right pt-1.5 border-t border-white/10" title={folderPath}>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-2 truncate dir-ltr text-right pt-1.5 border-t border-slate-200/70 dark:border-white/10" title={folderPath}>
                     {folderPath}
                   </p>
                 )}

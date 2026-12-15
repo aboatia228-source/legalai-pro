@@ -213,7 +213,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                 disabled={items.length === 0}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border whitespace-nowrap shrink-0 cursor-pointer ${
                   items.length === 0
-                    ? 'bg-slate-100 dark:bg-white/[0.04] text-slate-400 dark:text-slate-500 border-slate-200 dark:border-white/10 cursor-not-allowed'
+                    ? 'bg-slate-100 dark:bg-white/[0.04] text-slate-400 dark:text-slate-400 border-slate-200 dark:border-white/10 cursor-not-allowed'
                     : 'bg-sky-600 hover:bg-sky-500 text-white border-sky-500/50 shadow-sm'
                 }`}
                 title="معاينة وطباعة تقرير قضايا قيد الاطلاع"
@@ -239,7 +239,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                     >
                       تأكيد التفريغ
                     </button>
-                    <span className="text-slate-400" aria-hidden="true">
+                    <span className="text-slate-500 dark:text-slate-400" aria-hidden="true">
                       ·
                     </span>
                     <button
@@ -454,7 +454,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
             {/* Search & Batch Controls */}
             <div className="px-5 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={pickerSearch}
@@ -467,7 +467,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => setPickerSearch('')}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -540,7 +540,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                           ) : isChecked ? (
                             <CheckSquare className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                           ) : (
-                            <Square className="w-4 h-4 text-slate-400" />
+                            <Square className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
@@ -548,7 +548,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                             <span className="text-xs font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
                               {cs.no}
                             </span>
-                            <span className="text-slate-400" aria-hidden="true">
+                            <span className="text-slate-500 dark:text-slate-400" aria-hidden="true">
                               ·
                             </span>
                             <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">
@@ -612,7 +612,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                   disabled={selectedCaseIds.length === 0}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     selectedCaseIds.length === 0
-                      ? 'bg-slate-200 dark:bg-white/10 text-slate-400 cursor-not-allowed'
+                      ? 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                       : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm'
                   }`}
                 >

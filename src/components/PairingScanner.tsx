@@ -276,13 +276,13 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
 
   return (
     <div className="space-y-3">
-      <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3 space-y-3">
+      <div className="rounded-2xl border border-slate-200/70 dark:border-white/10 bg-slate-950/60 p-3 space-y-3">
         <div className="flex items-center gap-2 text-[11px] font-bold text-amber-300">
           <QrCode className="w-4 h-4" />
           <span>امسح رمز الربط من جهاز المكتب</span>
         </div>
 
-        <div className="relative rounded-xl overflow-hidden bg-black/60 border border-white/10 aspect-[4/3] flex items-center justify-center">
+        <div className="relative rounded-xl overflow-hidden bg-black/60 border border-slate-200/70 dark:border-white/10 aspect-[4/3] flex items-center justify-center">
           <video
             ref={videoRef}
             playsInline
@@ -295,7 +295,7 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
               {phase === 'starting' ? (
                 <>
                   <Loader2 className="w-6 h-6 animate-spin text-amber-400" />
-                  <p className="text-[11px] text-slate-300">جارٍ تشغيل الكاميرا…</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300">جارٍ تشغيل الكاميرا…</p>
                 </>
               ) : phase === 'denied' ? (
                 <>
@@ -304,8 +304,8 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
                 </>
               ) : (
                 <>
-                  <Camera className="w-7 h-7 text-slate-300" />
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                  <Camera className="w-7 h-7 text-slate-500 dark:text-slate-300" />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300 leading-relaxed">
                     سيطلب الهاتف إذن الكاميرا مرة واحدة. المسح هو تسجيل الدخول.
                   </p>
                   <button
@@ -334,7 +334,7 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
                 stopCamera();
                 setPhase('idle');
               }}
-              className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-300 text-[11px] font-bold hover:bg-white/5"
+              className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-500 dark:text-slate-300 text-[11px] font-bold hover:bg-white/5"
             >
               إيقاف الكاميرا
             </button>
@@ -342,7 +342,7 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
             <button
               type="button"
               onClick={() => void startCamera()}
-              className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-300 text-[11px] font-bold hover:bg-white/5"
+              className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-500 dark:text-slate-300 text-[11px] font-bold hover:bg-white/5"
             >
               <span className="flex items-center gap-1.5">
                 <Camera className="w-3.5 h-3.5" />
@@ -351,7 +351,7 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
             </button>
           )}
 
-          <label className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-300 text-[11px] font-bold hover:bg-white/5 cursor-pointer">
+          <label className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-500 dark:text-slate-300 text-[11px] font-bold hover:bg-white/5 cursor-pointer">
             <span>تصوير الرمز بدل المسح</span>
             <input
               type="file"
@@ -366,7 +366,7 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
             <button
               type="button"
               onClick={() => setShowManual((v) => !v)}
-              className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-300 text-[11px] font-bold hover:bg-white/5"
+              className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-500 dark:text-slate-300 text-[11px] font-bold hover:bg-white/5"
             >
               <span className="flex items-center gap-1.5">
                 <Keyboard className="w-3.5 h-3.5" />
@@ -389,7 +389,7 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
             value={manualHub}
             onChange={(e) => setManualHub(e.target.value)}
             placeholder="http://100.101.102.103:3000"
-            className="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60"
+            className="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[11px] text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-400/60"
           />}
           <label className="block text-[10px] text-sky-200">كود الربط</label>
           <input
@@ -398,7 +398,7 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value.toUpperCase())}
             placeholder="ABC-DEF"
-            className="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[13px] tracking-widest text-center font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60"
+            className="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-[13px] tracking-widest text-center font-mono text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-400/60"
           />
           <button
             type="submit"
@@ -419,20 +419,20 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
       )}
 
       {busy && (
-        <div className="flex items-center gap-2 text-[11px] text-slate-300">
+        <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
           <span>جارٍ ربط الجهاز بجهاز المكتب…</span>
         </div>
       )}
 
       {attempts.length > 0 && (
-        <details className="rounded-xl border border-white/10 bg-slate-950/50 p-2" open={attempts.every((a) => !a.ok)}>
-          <summary className="text-[10px] font-bold text-slate-300 cursor-pointer">
+        <details className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/50 p-2" open={attempts.every((a) => !a.ok)}>
+          <summary className="text-[10px] font-bold text-slate-500 dark:text-slate-300 cursor-pointer">
             تفاصيل محاولة الاتصال بجهاز المكتب
           </summary>
           <div className="mt-1.5 space-y-1" dir="ltr">
             {attempts.map((attempt, idx) => (
-              <p key={`${attempt.url}-${idx}`} className={`text-[9px] font-mono ${attempt.ok ? 'text-emerald-300' : 'text-slate-400'}`}>
+              <p key={`${attempt.url}-${idx}`} className={`text-[9px] font-mono ${attempt.ok ? 'text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>
                 {attempt.url} — {attempt.detail}
               </p>
             ))}
@@ -440,7 +440,7 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
         </details>
       )}
 
-      <p className="text-[10px] text-slate-500" dir="ltr">
+      <p className="text-[10px] text-slate-600 dark:text-slate-400" dir="ltr">
         v{APP_VERSION} · build {APP_VERSION_CODE} · device: {deviceId}
       </p>
     </div>

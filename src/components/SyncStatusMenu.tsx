@@ -100,7 +100,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
       : syncStatus === 'syncing'
       ? 'text-amber-300'
       : syncStatus === 'offline' || !online
-      ? 'text-slate-400'
+      ? 'text-slate-500 dark:text-slate-400'
       : 'text-emerald-400';
 
   return (
@@ -108,10 +108,10 @@ export const SyncStatusMenu: React.FC<Props> = ({
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-white/10 bg-white/5 hover:bg-white/10 transition cursor-pointer"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200/70 dark:border-white/10 bg-white/5 hover:bg-white/10 transition cursor-pointer"
         title={isPhone ? 'حالة الاتصال والمزامنة' : 'حالة الأجهزة والمزامنة'}
       >
-        {online ? <Wifi className={`w-3.5 h-3.5 ${statusColor}`} /> : <WifiOff className="w-3.5 h-3.5 text-slate-400" />}
+        {online ? <Wifi className={`w-3.5 h-3.5 ${statusColor}`} /> : <WifiOff className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
         <span className="hidden xs:inline sm:inline">{isPhone ? 'الاتصال' : 'الأجهزة'}</span>
       </button>
 
@@ -214,11 +214,11 @@ export const SyncStatusMenu: React.FC<Props> = ({
               <span className="flex items-center gap-1.5 text-slate-200 font-bold">
                 <FolderOpen className="w-4 h-4 text-amber-400" /> ملفات الهاتف والمستندات
               </span>
-              <span className="text-slate-400 font-bold">{counts.documents}</span>
+              <span className="text-slate-500 dark:text-slate-400 font-bold">{counts.documents}</span>
             </button>
           )}
 
-          <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+          <div className="flex items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-400">
             <ShieldCheck className="w-3 h-3" />
             <span>المزامنة تمر عبر جهاز المكتب فقط</span>
           </div>

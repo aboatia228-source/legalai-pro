@@ -2639,7 +2639,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                                   className="text-[15.5px] leading-[1.75] text-justify"
                                 />
                                 <div className="mt-1.5 pr-3">
-                                  <div className="text-[11px] text-slate-500 font-sans mb-1">
+                                  <div className="text-[11px] text-slate-600 dark:text-slate-400 font-sans mb-1">
                                     الطلبات (كل سطر يظهر كنقطة مستقلة • في الطباعة):
                                   </div>
                                   <SheetTextarea

@@ -251,7 +251,7 @@ export function CaseDocumentScanner({
 
   return (
     <div
-      className={`min-h-full flex flex-col rounded-2xl border border-white/10 liquid-glass p-3 sm:p-4 ${
+      className={`min-h-full flex flex-col rounded-2xl border border-slate-200/70 dark:border-white/10 liquid-glass p-3 sm:p-4 ${
         isDark ? 'dark' : ''
       }`}
       dir="rtl"
@@ -382,7 +382,7 @@ export function CaseDocumentScanner({
           <div className="flex min-h-32 md:min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/50 p-4 md:p-8 text-center dark:border-white/15 dark:bg-white/[0.02]">
             <ScanLine className="mb-3 h-9 w-9 text-amber-500" />
             <p className="font-bold">اختر القضية لبدء المسح المتعدد</p>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               سيظهر هنا استوديو المسح والتهذيب الجماعي وقائمة ملفات PDF المحفوظة محلياً.
             </p>
           </div>
@@ -537,7 +537,7 @@ export function CaseDocumentScanner({
                 })}
               </div>
             ) : (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 لم تُحفظ ملفات PDF ممسوحة في هذا التصنيف بعد.
               </p>
             )}

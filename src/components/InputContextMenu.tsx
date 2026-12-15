@@ -509,7 +509,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             <span>{hasSelection ? 'قص النص المحدد' : 'قص بيانات الحقل'}</span>
           </div>
           <kbd className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-400 border border-slate-700'
+            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-700'
           }`}>
             Ctrl+X
           </kbd>
@@ -534,7 +534,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             <span>{hasSelection ? 'نسخ المحدد' : 'نسخ كل الحقل'}</span>
           </div>
           <kbd className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-400 border border-slate-700'
+            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-700'
           }`}>
             Ctrl+C
           </kbd>
@@ -559,7 +559,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             <span>لصق من الحافظة</span>
           </div>
           <kbd className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-400 border border-slate-700'
+            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-700'
           }`}>
             Ctrl+V
           </kbd>
@@ -586,7 +586,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             <span>تحديد كل النص</span>
           </div>
           <kbd className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-400 border border-slate-700'
+            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-700'
           }`}>
             Ctrl+A
           </kbd>
@@ -655,7 +655,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             <span>تراجع عن التعديل</span>
           </div>
           <kbd className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-400 border border-slate-700'
+            isLight ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-700'
           }`}>
             Ctrl+Z
           </kbd>
@@ -664,9 +664,9 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
 
       {/* Footer hint */}
       <div className={`mt-1.5 pt-1.5 border-t px-2 text-[10px] text-center flex items-center justify-center gap-1 ${
-        isLight ? 'border-slate-200 text-slate-400' : 'border-white/5 text-slate-500'
+        isLight ? 'border-slate-200 text-slate-500 dark:text-slate-400' : 'border-white/5 text-slate-500'
       }`}>
-        <Layers className="w-3 h-3 text-slate-400 shrink-0" />
+        <Layers className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
         <span>Shift + يمين الماوس لإظهار قائمة المتصفح</span>
       </div>
     </div>

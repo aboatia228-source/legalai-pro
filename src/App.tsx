@@ -897,7 +897,7 @@ export default function App() {
       </div>
 
       {/* Desktop Workstation Bottom Status Bar */}
-      <footer className="h-9 shrink-0 liquid-glass border-t border-white/10 px-2 sm:px-4 flex items-center justify-between gap-2 text-[11px] select-none z-20 overflow-hidden whitespace-nowrap max-md:mb-14">
+      <footer className="h-9 shrink-0 liquid-glass border-t border-slate-200/70 dark:border-white/10 px-2 sm:px-4 flex items-center justify-between gap-2 text-[11px] select-none z-20 overflow-hidden whitespace-nowrap max-md:mb-14">
         <div className="flex items-center gap-2 sm:gap-3">
           {/* سطر حالة واحد بدل مؤشرين: محلي/غير متصل، متصل، أو مشكلة مزامنة */}
           {(() => {
@@ -948,15 +948,15 @@ export default function App() {
             );
           })()}
 
-          <div className="hidden xl:flex items-center gap-2 text-slate-400 text-[10px]">
-            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-white/10 text-slate-300">Ctrl+F</span> بحث
-            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-white/10 text-slate-300">Ctrl+N</span> إضافة
-            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-white/10 text-slate-300">Ctrl+P</span> طباعة
-            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-white/10 text-slate-300">F2</span> الرول
+          <div className="hidden xl:flex items-center gap-2 text-slate-500 dark:text-slate-400 text-[10px]">
+            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">Ctrl+F</span> بحث
+            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">Ctrl+N</span> إضافة
+            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">Ctrl+P</span> طباعة
+            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">F2</span> الرول
           </div>
         </div>
 
-        <div className="hidden md:flex items-center gap-3 text-[11px] text-slate-300">
+        <div className="hidden md:flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-300">
           <span className="hover:text-amber-400 cursor-pointer" onClick={() => setActiveTab('clients')}>
             الموكلون: <strong className="text-amber-400 tabular-nums">{store.clients.length}</strong>
           </span>
@@ -988,9 +988,9 @@ export default function App() {
                 <span>Counselor Mohamed Attia</span>
               </strong>
             </button>
-            <span className="text-slate-400 hidden sm:inline">| LegalAI Pro © 2026</span>
+            <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">| LegalAI Pro © 2026</span>
           </div>
-          <div className="font-medium text-slate-400 border-r border-white/10 pr-3 mr-1 hidden sm:block shrink-0">{currentTimeStr}</div>
+          <div className="font-medium text-slate-500 dark:text-slate-400 border-r border-slate-200/70 dark:border-white/10 pr-3 mr-1 hidden sm:block shrink-0">{currentTimeStr}</div>
         </div>
       </footer>
 

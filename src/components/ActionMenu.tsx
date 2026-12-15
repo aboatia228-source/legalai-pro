@@ -115,7 +115,7 @@ export const ActionMenu: React.FC<Props> = ({
         className={`flex items-center justify-center gap-1 px-2 py-1 liquid-glass-btn rounded-lg text-xs font-semibold transition-all border cursor-pointer ${
           isOpen
             ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
-            : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 hover:text-slate-100 border-white/10'
+            : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-slate-100 border-slate-200/70 dark:border-white/10'
         }`}
         title={title}
       >
@@ -224,7 +224,7 @@ export const ActionMenu: React.FC<Props> = ({
               className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">
-                <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                 <span className="truncate">{onCopyText.label}</span>
               </div>
               {copiedKey === 'text' && <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
@@ -238,7 +238,7 @@ export const ActionMenu: React.FC<Props> = ({
               className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">
-                <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                 <span className="truncate">{onCopyFull.label}</span>
               </div>
               {copiedKey === 'full' && <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
@@ -254,7 +254,7 @@ export const ActionMenu: React.FC<Props> = ({
               }}
               className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
-              <Bookmark className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-amber-500 fill-amber-500' : 'text-slate-400'}`} />
+              <Bookmark className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-amber-500 fill-amber-500' : 'text-slate-500 dark:text-slate-400'}`} />
               <span>{isSelected ? 'إلغاء تحديد السجل' : 'تحديد / تمييز السجل'}</span>
             </button>
           )}

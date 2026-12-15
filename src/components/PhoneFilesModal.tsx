@@ -126,7 +126,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                 السحب القادم بعد <strong className="text-amber-300 font-mono text-sm">{autoPullSecondsLeft}</strong> ثانية
               </span>
               {lastPullTime && (
-                <span className="text-slate-400 mr-2 text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400 mr-2 text-[11px]">
                   (آخر سحب: {lastPullTime})
                 </span>
               )}
@@ -147,24 +147,24 @@ export const PhoneFilesModal: React.FC<Props> = ({
         <div className="p-6 space-y-4 overflow-y-auto flex-1">
           <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="بحث باسم المستند، القضية، أو الموكل..."
-                className="w-full pl-3 pr-9 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-amber-400/50"
+                className="w-full pl-3 pr-9 py-2 rounded-xl bg-white/[0.05] border border-slate-200/70 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-500 dark:text-slate-400 focus:outline-none focus:border-amber-400/50"
               />
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-slate-300 w-full sm:w-auto justify-between sm:justify-start">
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-300 w-full sm:w-auto justify-between sm:justify-start">
               <button
                 type="button"
                 onClick={() => setActiveTab('documents')}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
                   activeTab === 'documents'
                     ? 'bg-amber-500 text-slate-950 border-amber-400'
-                    : 'bg-white/[0.04] border-white/10 text-slate-300'
+                    : 'bg-white/[0.04] border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -176,7 +176,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
                   activeTab === 'audio'
                     ? 'bg-rose-500 text-white border-rose-400'
-                    : 'bg-white/[0.04] border-white/10 text-slate-300'
+                    : 'bg-white/[0.04] border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300'
                 }`}
               >
                 <Mic className="w-3.5 h-3.5" />
@@ -189,11 +189,11 @@ export const PhoneFilesModal: React.FC<Props> = ({
           {activeTab === 'documents' ? (
             filtered.length === 0 ? (
               <div className="text-center py-12 px-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3">
-                <div className="w-14 h-14 mx-auto rounded-2xl bg-white/[0.04] flex items-center justify-center text-slate-400">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-white/[0.04] flex items-center justify-center text-slate-500 dark:text-slate-400">
                   <FileText className="w-7 h-7" />
                 </div>
                 <h4 className="text-sm font-bold text-slate-200">لا توجد ملفات مسحوبة حالياً تطابق البحث</h4>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
                   تظهر ملفات PDF والصور التي تُمسح على الهاتف بعد اتصال الجهاز بشبكة مزامنة المكتب.
                 </p>
                 <button
@@ -216,7 +216,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                   return (
                     <div
                       key={doc.id}
-                      className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 transition-all flex flex-col justify-between group space-y-3"
+                      className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-slate-200/70 dark:border-white/10 transition-all flex flex-col justify-between group space-y-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-3">
@@ -236,7 +236,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                               </p>
                             )}
                             {doc.client_name && (
-                              <p className="text-[11px] text-slate-400 truncate">
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                                 الموكل: {doc.client_name}
                               </p>
                             )}
@@ -252,9 +252,9 @@ export const PhoneFilesModal: React.FC<Props> = ({
                         </span>
                       </div>
 
-                      <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-400">
+                      <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                         <div className="flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-slate-500" />
+                          <Clock className="w-3 h-3 text-slate-600 dark:text-slate-400" />
                           <span>{doc.created_at ? new Date(doc.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : 'مسحوب تلقائياً'}</span>
                         </div>
 
@@ -264,7 +264,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                               href={`https://drive.google.com/file/d/${encodeURIComponent(doc.drive_file_id)}/view`}
                               target="_blank"
                               rel="noreferrer"
-                              className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition-colors"
+                              className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-amber-500 hover:text-slate-950 text-slate-500 dark:text-slate-300 transition-colors"
                               title="فتح في Google Drive"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -288,7 +288,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                             <button
                               type="button"
                               onClick={() => onDeleteDocument(doc.id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
                               title="حذف الملف"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -307,7 +307,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                 <Mic className="w-7 h-7" />
               </div>
               <h4 className="text-sm font-bold text-slate-200">لا توجد ملاحظات صوتية متزامنة حالياً</h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
                 عند تسجيل أقوال أو وقائع ميدانية على تطبيق الأندرويد، ستظهر هنا مع مشغل الصوت المباشر.
               </p>
             </div>
@@ -322,7 +322,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                 return (
                   <div
                     key={audio.id}
-                    className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5"
+                    className="p-4 rounded-2xl bg-white/[0.03] border border-slate-200/70 dark:border-white/10 space-y-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -331,7 +331,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                         <span className="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/25 text-[10px] font-bold">
                           {audio.noteType || audio.note_type || 'تسجيل صوتي'}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                           {formatDuration(audio.durationSeconds ?? audio.duration_seconds)}
                         </span>
                       </div>
@@ -343,7 +343,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                           <button
                             type="button"
                             onClick={() => onDeleteAudioNote(audio.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
                             title="حذف التسجيل الصوتي"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -358,7 +358,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                         المسار المحلي: {audio.filePath || audio.file_path || 'ملف صوتي قيد التحميل'}
                       </p>
                     )}
-                    {audio.notes && <p className="text-xs text-slate-400">{audio.notes}</p>}
+                    {audio.notes && <p className="text-xs text-slate-500 dark:text-slate-400">{audio.notes}</p>}
                   </div>
                 );
               })}
@@ -367,8 +367,8 @@ export const PhoneFilesModal: React.FC<Props> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-white/[0.02] border-t border-white/10 flex items-center justify-between">
-          <div className="text-xs text-slate-400 flex items-center gap-1.5">
+        <div className="px-6 py-4 bg-white/[0.02] border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between">
+          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-amber-400" />
             <span>نظام الحفظ اللحظي الآمن وتفادي التعارض التزامني (Server Timestamp)</span>
           </div>

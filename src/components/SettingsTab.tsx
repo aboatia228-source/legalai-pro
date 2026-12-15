@@ -184,7 +184,7 @@ export const SettingsTab: React.FC<Props> = ({
       />
 
       {/* 1. Appearance & Customization */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <PaletteIcon className="w-4 h-4 text-amber-400" />
           <span>تخصيص نمط الواجهة الزجاجية السائلة (Liquid Glass) والألوان ودرجة الشفافية</span>
@@ -194,7 +194,7 @@ export const SettingsTab: React.FC<Props> = ({
           {/* Opacity slider */}
           <div className="p-4 liquid-glass rounded-xl border border-[#f1fcfc]/80 space-y-2.5">
             <div className="flex justify-between text-xs font-semibold">
-              <span className="text-slate-300">درجة شفافية الزجاج السائل:</span>
+              <span className="text-slate-500 dark:text-slate-300">درجة شفافية الزجاج السائل:</span>
               <span className="text-amber-400 font-bold">{Math.round(opacity * 100)}%</span>
             </div>
             <input
@@ -206,15 +206,15 @@ export const SettingsTab: React.FC<Props> = ({
               onChange={(e) => onUpdateOpacity(parseFloat(e.target.value))}
               className="w-full accent-amber-400 cursor-pointer"
             />
-            <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium pt-0.5">
+            <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium pt-0.5">
               <span>0% لوح زجاجي مصقول</span>
               <span>100% شفافية متوسطة</span>
             </div>
           </div>
 
           {/* Palette selector */}
-          <div className="p-4 liquid-glass rounded-xl border border-white/10 space-y-2.5">
-            <span className="text-xs font-semibold text-slate-300 block">
+          <div className="p-4 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 space-y-2.5">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-300 block">
               ثيمات المكتب (الزجاج السائل):
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 pt-0.5">
@@ -230,7 +230,7 @@ export const SettingsTab: React.FC<Props> = ({
                     className={`text-right rounded-xl border px-2.5 py-2 transition-all cursor-pointer ${
                       active
                         ? 'border-[var(--accent-primary)] shadow-[0_0_14px_var(--accent-glow)] scale-[1.02]'
-                        : 'border-white/10 hover:border-[var(--accent-border)]'
+                        : 'border-slate-200/70 dark:border-white/10 hover:border-[var(--accent-border)]'
                     }`}
                     style={{ background: cfg.appBg }}
                   >
@@ -266,12 +266,12 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
 
         {/* Display Scale / UI Zoom Control Card — كمبيوتر فقط */}
-        <div className="hidden md:block p-4 liquid-glass rounded-xl border border-white/10 space-y-3">
+        <div className="hidden md:block p-4 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Monitor className="w-4 h-4 text-amber-400 shrink-0" />
               <span className="text-xs font-bold text-slate-200">نسبة عرض الواجهة</span>
-              <span className="text-[11px] text-slate-400 hidden sm:inline">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
                 (تُطبّق على كامل التطبيق والمتصفح الحكومي المدمج)
               </span>
             </div>
@@ -292,7 +292,7 @@ export const SettingsTab: React.FC<Props> = ({
                 disabled={Math.round(uiZoom * 100) === Math.round(DEFAULT_UI_ZOOM * 100)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap shrink-0 ${
                   Math.round(uiZoom * 100) === Math.round(DEFAULT_UI_ZOOM * 100)
-                    ? 'bg-white/[0.04] text-slate-400 border border-white/10 opacity-60 cursor-default'
+                    ? 'bg-white/[0.04] text-slate-500 dark:text-slate-400 border border-slate-200/70 dark:border-white/10 opacity-60 cursor-default'
                     : 'liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/15 cursor-pointer'
                 }`}
                 title="إعادة ضبط نسبة العرض إلى الوضع الافتراضي (85%)"
@@ -320,7 +320,7 @@ export const SettingsTab: React.FC<Props> = ({
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                     isActive
                       ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_var(--accent-glow)] scale-105'
-                      : 'liquid-glass-btn bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] border border-white/10'
+                      : 'liquid-glass-btn bg-white/[0.05] text-slate-500 dark:text-slate-300 hover:bg-white/[0.1] border border-slate-200/70 dark:border-white/10'
                   }`}
                 >
                   {preset.label}
@@ -343,7 +343,7 @@ export const SettingsTab: React.FC<Props> = ({
               onKeyUp={(e) => onUpdateUiZoom?.(parseFloat((e.target as HTMLInputElement).value))}
               className="w-full accent-amber-400 cursor-pointer"
             />
-            <div className="flex items-center justify-between text-[10px] text-slate-400 font-medium tabular-nums">
+            <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium tabular-nums">
               <span>{Math.round(MIN_UI_ZOOM * 100)}% مساحة أوسع</span>
               <span>85% الافتراضي الموصى به</span>
               <span>{Math.round(MAX_UI_ZOOM * 100)}% تكبير مريح</span>
@@ -353,12 +353,12 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
 
       {/* تنبيهات الجلسات — قابلة للتعديل */}
-      <div className="p-4 liquid-glass liquid-glass-card rounded-2xl space-y-3 border border-white/10 shadow-xl">
+      <div className="p-4 liquid-glass liquid-glass-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <Bell className="w-4 h-4 text-amber-400" />
           <span>تنبيهات الجلسات (تشتغل والتطبيق مقفول)</span>
         </h3>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
           التنبيه بيضرب على الجهاز نفسه في الوقتين اللي تحت. على التليفون بيشتغل من غير إنترنت ومن غير ما التطبيق يكون مفتوح.
           لو قفلت التطبيق من إعدادات الأندرويد (Force stop) التنبيهات بتتوقف لحد ما تفتحه تاني.
         </p>
@@ -373,7 +373,7 @@ export const SettingsTab: React.FC<Props> = ({
         </label>
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">الليلة اللي قبل الجلسة</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">الليلة اللي قبل الجلسة</label>
             <input
               type="time"
               value={reminderSettings.nightBefore}
@@ -382,7 +382,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">صباح يوم الجلسة</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">صباح يوم الجلسة</label>
             <input
               type="time"
               value={reminderSettings.sameDay}
@@ -391,13 +391,13 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
         </div>
-        <p className="text-[10.5px] text-slate-500">
+        <p className="text-[10.5px] text-slate-600 dark:text-slate-400">
           الافتراضي: {DEFAULT_REMINDER_SETTINGS.nightBefore} الليلة اللي قبل الجلسة، و{DEFAULT_REMINDER_SETTINGS.sameDay} صباح يوم الجلسة. أي تعديل بيتطبق فوراً على الجدول.
         </p>
       </div>
 
       {/* 2. Welcome Banner Customization */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amber-400" />
           <span>تخصيص لوحة الترحيب بالشاشة الرئيسية (قابلة للتغيير بالكامل)</span>
@@ -405,7 +405,7 @@ export const SettingsTab: React.FC<Props> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">اسم المستخدم / اللقب في الترحيب:</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">اسم المستخدم / اللقب في الترحيب:</label>
             <input
               type="text"
               value={wUser}
@@ -415,7 +415,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">الصفة / الوصف الإداري:</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">الصفة / الوصف الإداري:</label>
             <input
               type="text"
               value={wRole}
@@ -437,7 +437,7 @@ export const SettingsTab: React.FC<Props> = ({
 
       {/* 3. System Paths & Folders Configuration — على الهاتف القسم كله مخفي */}
       {!phoneNoPaths && (
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <FolderGit2 className="w-4 h-4 text-amber-400" />
@@ -449,7 +449,7 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
 
         {/* Informational Banner explaining base path */}
-        <div className="p-3.5 liquid-glass rounded-xl border border-amber-400/20 bg-amber-500/[0.05] flex items-start gap-3 text-xs text-slate-300">
+        <div className="p-3.5 liquid-glass rounded-xl border border-amber-400/20 bg-amber-500/[0.05] flex items-start gap-3 text-xs text-slate-500 dark:text-slate-300">
           <Info className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             المسار الرئيسي هو المسار المعتمد لإنشاء أي ملفات عن طريق التطبيق، يُحفظ بداخله كافة البيانات الخاصة بالتطبيق من ناحية القضايا والموكلين وغيرها. 
@@ -459,7 +459,7 @@ export const SettingsTab: React.FC<Props> = ({
 
         {/* Path 1: Main Application & Encyclopedia Base Path — على الهاتف لا مسارات */}
         {!phoneNoPaths && (<>
-        <div className="p-4 liquid-glass rounded-xl border border-white/10 space-y-2 bg-white/[0.02]">
+        <div className="p-4 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 space-y-2 bg-white/[0.02]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <label className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
               <span>المسار الرئيسي للتطبيق والموسوعة القانونية على الجهاز:</span>
@@ -477,7 +477,7 @@ export const SettingsTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => handleCopy(bPath, 'basePath')}
-                className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-300 rounded-lg text-xs font-medium border border-white/10 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-300 rounded-lg text-xs font-medium border border-slate-200/70 dark:border-white/10 transition-all cursor-pointer"
                 title="نسخ المسار"
               >
                 {copiedKey === 'basePath' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -497,7 +497,7 @@ export const SettingsTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setBPath(DEFAULT_APP_BASE_PATH)}
-                className="p-1 text-slate-400 hover:text-amber-300 rounded transition-colors cursor-pointer"
+                className="p-1 text-slate-500 dark:text-slate-400 hover:text-amber-300 rounded transition-colors cursor-pointer"
                 title="استعادة المسار الافتراضي"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -520,7 +520,7 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
 
         {/* Path 2: Clients Files Base Path */}
-        <div className="p-4 liquid-glass rounded-xl border border-white/10 space-y-2 bg-white/[0.02]">
+        <div className="p-4 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 space-y-2 bg-white/[0.02]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <label className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
               <span>مسار ملفات الموكلين على الجهاز:</span>
@@ -538,7 +538,7 @@ export const SettingsTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => handleCopy(cPath, 'clientsPath')}
-                className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-300 rounded-lg text-xs font-medium border border-white/10 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-300 rounded-lg text-xs font-medium border border-slate-200/70 dark:border-white/10 transition-all cursor-pointer"
                 title="نسخ المسار"
               >
                 {copiedKey === 'clientsPath' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -558,7 +558,7 @@ export const SettingsTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setCPath(`${bPath}\\الموكلين`)}
-                className="p-1 text-slate-400 hover:text-amber-300 rounded transition-colors cursor-pointer"
+                className="p-1 text-slate-500 dark:text-slate-400 hover:text-amber-300 rounded transition-colors cursor-pointer"
                 title="استعادة المسار الافتراضي للموكلين"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -572,7 +572,7 @@ export const SettingsTab: React.FC<Props> = ({
             onChange={(e) => setCPath(e.target.value)}
             className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-100 font-mono text-xs focus:outline-none transition-all"
           />
-          <p className="text-[10px] text-slate-400">
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">
             📌 مجلد فرعي داخل المسار الأساسي: تُنشأ مجلدات الموكلين بداخله مباشرة لكل موكل باسمه تلقائياً.
           </p>
         </div>
@@ -591,7 +591,7 @@ export const SettingsTab: React.FC<Props> = ({
       )}
 
       {/* 4. Lawyer Profile ID Card Details */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <UserCheck className="w-4 h-4 text-amber-400" />
           <span>بيانات بطاقة هوية المحامي الرسمية</span>
@@ -599,7 +599,7 @@ export const SettingsTab: React.FC<Props> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">اسم الأستاذ المحامي بالكامل:</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">اسم الأستاذ المحامي بالكامل:</label>
             <input
               type="text"
               value={prof.name}
@@ -609,7 +609,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">الدرجة والصفة القضائية:</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">الدرجة والصفة القضائية:</label>
             <input
               type="text"
               value={prof.title}
@@ -619,7 +619,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">رقم القيد بنقابة المحامين:</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">رقم القيد بنقابة المحامين:</label>
             <input
               type="text"
               value={prof.union}
@@ -629,7 +629,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">الرقم القومي:</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">الرقم القومي:</label>
             <input
               type="text"
               value={prof.national}
@@ -639,7 +639,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">رقم الهاتف / المحمول:</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">رقم الهاتف / المحمول:</label>
             <input
               type="text"
               value={prof.phone}
@@ -649,7 +649,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">عنوان المكتب والمراسلات:</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">عنوان المكتب والمراسلات:</label>
             <input
               type="text"
               value={prof.address}
@@ -659,7 +659,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">وصف المكتب بترويسة العرائض (عربي):</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">وصف المكتب بترويسة العرائض (عربي):</label>
             <input
               type="text"
               value={prof.officeSubtitleAr || ''}
@@ -669,7 +669,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">اسم المكتب بالإنجليزية (لترويسة A4):</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">اسم المكتب بالإنجليزية (لترويسة A4):</label>
             <input
               type="text"
               dir="ltr"
@@ -680,7 +680,7 @@ export const SettingsTab: React.FC<Props> = ({
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-slate-300 font-medium mb-1.5">وصف المكتب بالإنجليزية (لترويسة A4):</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">وصف المكتب بالإنجليزية (لترويسة A4):</label>
             <input
               type="text"
               dir="ltr"
@@ -725,7 +725,7 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
 
       {/* 4b. الربط والمزامنة: اختياري، من هنا فقط */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <RefreshCw className="w-4 h-4 text-amber-400" />
@@ -735,21 +735,21 @@ export const SettingsTab: React.FC<Props> = ({
             className={`text-[11px] px-2.5 py-0.5 rounded-full border font-bold ${
               pairing?.paired
                 ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
-                : 'bg-white/5 text-slate-400 border-white/10'
+                : 'bg-white/5 text-slate-500 dark:text-slate-400 border-slate-200/70 dark:border-white/10'
             }`}
           >
             {pairing?.paired ? 'مربوط' : 'غير مربوط — يعمل محلياً'}
           </span>
         </div>
 
-        <p className="text-xs text-slate-300 leading-relaxed">
+        <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
           التطبيق يعمل بالكامل على هذا الجهاز بقاعدة بياناته المحلية، والربط بجهاز المكتب اختياري: لما تربط
           يبقى الدور والصلاحيات من المكتب، وتتزامن السجلات مع باقي الأجهزة. لو المكتب مش متاح، البرنامج يفضل
           شغال محلياً ويكمّل أول ما يرجع.
         </p>
 
         {pairing?.hubUrl && (
-          <p className="text-[11px] text-slate-400" dir="ltr">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">
             hub: {pairing.hubUrl}
           </p>
         )}
@@ -776,7 +776,7 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
 
         {showPairing && (
-          <div className="rounded-xl border border-white/10 bg-slate-950/40 p-3">
+          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3">
             <PairingScanner
               initialHubUrl={pairing?.hubUrl || ''}
               onPaired={() => {
@@ -800,7 +800,7 @@ export const SettingsTab: React.FC<Props> = ({
           </span>
         </div>
 
-        <p className="text-xs text-slate-300 leading-relaxed">
+        <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
           إذا كنت ترغب في بدء استخدام التطبيق لمكتبك بسجل نظيف خالٍ من أي موكلين أو جلسات أو قضايا أو أرقام تعريفية سابقة، يمكنك الضغط على الزر أدناه لإعادة تهيئة النظام فوراً للبدء في إضافة بياناتك الفعلية.
         </p>
 

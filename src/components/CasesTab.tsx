@@ -155,7 +155,7 @@ export const CasesTab: React.FC<Props> = ({
                 {/* تليفون: كروت بدل جدول سطح المكتب */}
         <div className="md:hidden space-y-2 p-2">
           {visibleCases.length === 0 && (
-            <p className="text-center text-xs text-slate-400 py-6">لا توجد قضايا مطابقة للبحث.</p>
+            <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">لا توجد قضايا مطابقة للبحث.</p>
           )}
           {visibleCases.map((cs) => {
             const clientParties = getCaseClientsList(cs);
@@ -164,7 +164,7 @@ export const CasesTab: React.FC<Props> = ({
               <div
                 key={`card-${cs.id}`}
                 onClick={() => onOpenCaseDetails?.(cs)}
-                className="liquid-glass liquid-glass-card rounded-2xl border border-white/10 p-3 active:scale-[0.995] transition"
+                className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 active:scale-[0.995] transition"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-bold text-[13px] text-sky-600 dark:text-sky-300 flex items-center gap-1 min-w-0">
@@ -448,7 +448,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                           </button>
                           <button
                             onClick={() => setConfirmDeleteId(null)}
-                            className="px-1 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded text-[10px] transition cursor-pointer"
+                            className="px-1 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-500 dark:text-slate-300 rounded text-[10px] transition cursor-pointer"
                             title="إلغاء الحذف"
                           >
                             لا

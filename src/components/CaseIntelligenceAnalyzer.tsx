@@ -426,7 +426,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
                       <button
                         type="button"
                         onClick={() => setManualFiles((prev) => prev.filter((_, i) => i !== idx))}
-                        className="text-slate-400 hover:text-red-500 cursor-pointer shrink-0"
+                        className="text-slate-500 dark:text-slate-400 hover:text-red-500 cursor-pointer shrink-0"
                         title="إزالة الملف"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

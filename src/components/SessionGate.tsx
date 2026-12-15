@@ -110,16 +110,16 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
 
   const card = (children: React.ReactNode) => (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#030712] text-slate-100" dir="rtl">
-      <div className="w-full max-w-lg liquid-glass rounded-2xl border border-white/10 shadow-2xl p-6 space-y-5">
+      <div className="w-full max-w-lg liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-2xl p-6 space-y-5">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-amber-500/15 border border-amber-400/30 text-amber-400">
             <Scale className="w-6 h-6" />
           </div>
           <div>
             <h1 className="text-base font-black text-slate-100">LegalAI Pro — دخول الأجهزة</h1>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {isOfficePc ? 'جهاز المكتب — سلطة الصلاحيات' : 'الدخول بمسح رمز الربط من جهاز المكتب'}
-              <span className="text-slate-500" dir="ltr"> · v{APP_VERSION}</span>
+              <span className="text-slate-600 dark:text-slate-400" dir="ltr"> · v{APP_VERSION}</span>
             </p>
           </div>
         </div>
@@ -136,7 +136,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
 
   if (state.status === 'loading') {
     return card(
-      <div className="flex items-center gap-2 text-xs text-slate-300">
+      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-300">
         <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
         <span>جارٍ التحقق من صلاحيات هذا الجهاز…</span>
       </div>
@@ -154,7 +154,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
           </span>
         </div>
         {state.detail && (
-          <p className="text-[10px] text-slate-500" dir="ltr">
+          <p className="text-[10px] text-slate-600 dark:text-slate-400" dir="ltr">
             {state.detail}
           </p>
         )}
@@ -167,7 +167,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
         </button>
         <button
           onClick={() => run(session.refresh)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-white/10 text-slate-400 text-[11px] font-bold hover:bg-white/5"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400 text-[11px] font-bold hover:bg-white/5"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>إعادة المحاولة</span>
@@ -197,7 +197,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
         </div>
         <button
           onClick={() => run(session.refresh)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-slate-300 text-xs font-bold hover:bg-white/5"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-slate-500 dark:text-slate-300 text-xs font-bold hover:bg-white/5"
         >
           <RefreshCw className="w-4 h-4" />
           <span>إعادة المحاولة</span>
@@ -208,7 +208,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
 
   if (state.status === 'ready') {
     // App shows the workspace; this is only a safety net.
-    return card(<p className="text-xs text-slate-300">جارٍ فتح البرنامج…</p>);
+    return card(<p className="text-xs text-slate-500 dark:text-slate-300">جارٍ فتح البرنامج…</p>);
   }
 
   // Office PC: no scanning needed, the machine itself is the authority.
@@ -230,14 +230,14 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
         </button>
         <button
           onClick={copyDeviceId}
-          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-white/10 text-[11px] text-slate-300 font-mono hover:border-amber-400/40"
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-300 font-mono hover:border-amber-400/40"
         >
           <span className="truncate">{deviceId}</span>
           {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
         </button>
         <button
           onClick={() => setShowPairing(true)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-white/10 text-slate-400 text-[11px] font-bold hover:bg-white/5"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400 text-[11px] font-bold hover:bg-white/5"
         >
           <Monitor className="w-3.5 h-3.5" />
           <span>دخول جهاز آخر من هذا المتصفح</span>
@@ -277,7 +277,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
       {isOfficePc && (
         <button
           onClick={() => setShowPairing(false)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-white/10 text-slate-400 text-[11px] font-bold hover:bg-white/5"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400 text-[11px] font-bold hover:bg-white/5"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>رجوع إلى شاشة جهاز المكتب</span>

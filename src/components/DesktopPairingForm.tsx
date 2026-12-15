@@ -125,7 +125,7 @@ export const DesktopPairingForm: React.FC<{
     dir: 'rtl' | 'ltr' = 'ltr'
   ) => (
     <div>
-      <label className="flex items-center gap-1.5 text-[11px] text-slate-300 font-semibold mb-1.5">
+      <label className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-300 font-semibold mb-1.5">
         {icon}
         <span>{label}</span>
       </label>
@@ -147,7 +147,7 @@ export const DesktopPairingForm: React.FC<{
               /* المتصفح مش بيسمح بالقراءة */
             }
           }}
-          className="shrink-0 px-2.5 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-[11px] font-bold hover:bg-white/10"
+          className="shrink-0 px-2.5 py-2 rounded-xl bg-white/5 border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 text-[11px] font-bold hover:bg-white/10"
           title="لصق"
         >
           لصق
@@ -158,11 +158,11 @@ export const DesktopPairingForm: React.FC<{
 
   return (
     <div className="space-y-3">
-      <p className="text-[11px] text-slate-400 leading-relaxed">
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
         افتح جهاز المكتب → المستخدمون والصلاحيات → إضافة جهاز، وخد منه التلات قيم، أو استورد ملف الربط اللي صدّره.
       </p>
 
-      <label className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl border border-dashed border-white/20 text-[11px] font-bold text-slate-300 hover:border-amber-400/40 cursor-pointer">
+      <label className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl border border-dashed border-white/20 text-[11px] font-bold text-slate-500 dark:text-slate-300 hover:border-amber-400/40 cursor-pointer">
         <Upload className="w-3.5 h-3.5 text-amber-400" />
         <span>{imported ? `تم استيراد: ${imported}` : 'استيراد ملف الربط (JSON)'}</span>
         <input

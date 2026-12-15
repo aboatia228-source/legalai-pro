@@ -350,11 +350,11 @@ export const CalendarSessionsTab: React.FC<Props> = ({
       case 'تحقيق وسماع شهود':
         return 'bg-indigo-500/15 text-indigo-300 border-indigo-400/40';
       case 'محكوم فيها':
-        return 'bg-slate-500/20 text-slate-300 border-slate-400/30';
+        return 'bg-slate-500/20 text-slate-500 dark:text-slate-300 border-slate-400/30';
       case 'مشطوبة':
         return 'bg-rose-500/15 text-rose-300 border-rose-400/40';
       default:
-        return 'bg-slate-500/15 text-slate-300 border-slate-500/30';
+        return 'bg-slate-500/15 text-slate-500 dark:text-slate-300 border-slate-500/30';
     }
   };
 
@@ -363,8 +363,8 @@ export const CalendarSessionsTab: React.FC<Props> = ({
       {/* Top Section: Interactive Calendar + Daily Roll details */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
         {/* Calendar Card (7 cols) */}
-        <div className="lg:col-span-7 p-3.5 sm:p-4 liquid-glass liquid-glass-card rounded-2xl border border-white/10 space-y-2.5 fast-gpu shadow-xl">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+        <div className="lg:col-span-7 p-3.5 sm:p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 space-y-2.5 fast-gpu shadow-xl">
+          <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-2">
             <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
               <CalendarDays className="w-5 h-5" />
               <span>أجندة الجلسات والتقويم القضائي</span>
@@ -373,7 +373,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={handlePrevMonth}
-                className="p-1.5 liquid-glass-btn text-slate-300 hover:text-amber-400 rounded-lg border border-white/10 transition-colors cursor-pointer"
+                className="p-1.5 liquid-glass-btn text-slate-500 dark:text-slate-300 hover:text-amber-400 rounded-lg border border-slate-200/70 dark:border-white/10 transition-colors cursor-pointer"
                 title="الشهر السابق"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -383,7 +383,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               </span>
               <button
                 onClick={handleNextMonth}
-                className="p-1.5 liquid-glass-btn text-slate-300 hover:text-amber-400 rounded-lg border border-white/10 transition-colors cursor-pointer"
+                className="p-1.5 liquid-glass-btn text-slate-500 dark:text-slate-300 hover:text-amber-400 rounded-lg border border-slate-200/70 dark:border-white/10 transition-colors cursor-pointer"
                 title="الشهر القادم"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -392,7 +392,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
           </div>
 
           {/* Days of week header */}
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400">
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400">
             <div>السبت</div>
             <div>الأحد</div>
             <div>الاثنين</div>
@@ -460,7 +460,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
             })}
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-white/10 text-[11px] text-slate-300">
+          <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-white/10 text-[11px] text-slate-500 dark:text-slate-300">
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-amber-400" />
@@ -485,14 +485,14 @@ export const CalendarSessionsTab: React.FC<Props> = ({
         </div>
 
         {/* Selected Day Agenda (5 cols) */}
-        <div className="lg:col-span-5 p-3.5 sm:p-4 liquid-glass liquid-glass-card rounded-2xl border border-white/10 flex flex-col fast-gpu shadow-xl gap-2.5">
-          <div className="shrink-0 flex items-center justify-between border-b border-white/10 pb-2">
+        <div className="lg:col-span-5 p-3.5 sm:p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 flex flex-col fast-gpu shadow-xl gap-2.5">
+          <div className="shrink-0 flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-2">
             <div>
               <h4 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-amber-400" />
                 <span>رول ومواعيد يوم: {selectedDate}</span>
               </h4>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 إجمالي: {selectedDaySessions.length} جلسات رول، و {selectedDayExecutions.length} إعلانات/خبراء
               </p>
             </div>
@@ -508,8 +508,8 @@ export const CalendarSessionsTab: React.FC<Props> = ({
 
           <div className="space-y-2">
             {selectedDaySessions.length === 0 && selectedDayExecutions.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center py-8 text-center text-slate-400 text-xs">
-                <CalendarDays className="w-8 h-8 text-slate-500 mb-2 opacity-60" />
+              <div className="h-full flex flex-col items-center justify-center py-8 text-center text-slate-500 dark:text-slate-400 text-xs">
+                <CalendarDays className="w-8 h-8 text-slate-600 dark:text-slate-400 mb-2 opacity-60" />
                 <span>لا توجد مواعيد أو جلسات مسجلة في هذا اليوم.</span>
               </div>
             ) : (
@@ -531,7 +531,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                   return (
                     <div
                       key={s.id}
-                      className={`p-3.5 liquid-glass rounded-xl space-y-1.5 text-xs border border-white/10 border-r-4 shadow-md ${
+                      className={`p-3.5 liquid-glass rounded-xl space-y-1.5 text-xs border border-slate-200/70 dark:border-white/10 border-r-4 shadow-md ${
                         sessionDegree === 'appeal' ? 'border-r-violet-400' : 'border-r-amber-400'
                       }`}
                     >
@@ -577,7 +577,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => onEditSession(s)}
-                            className="p-1 text-slate-300 hover:text-amber-400 hover:bg-white/10 rounded transition-colors cursor-pointer"
+                            className="p-1 text-slate-500 dark:text-slate-300 hover:text-amber-400 hover:bg-white/10 rounded transition-colors cursor-pointer"
                             title="تعديل بيانات الجلسة"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -601,7 +601,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                       </div>
                       <div className="text-slate-200 text-[11px] flex items-center justify-between gap-2">
                         <span>الموكل: {s.client}</span>
-                        <span className="text-slate-400 text-[10px]">
+                        <span className="text-slate-500 dark:text-slate-400 text-[10px]">
                           {s.court}{s.chamber ? ` • ${s.chamber}` : ''}
                         </span>
                       </div>
@@ -610,7 +610,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                           <span>نوع القضية: {sessionCaseType}</span>
                         </div>
                       )}
-                      <div className="text-slate-300 text-[11px] bg-white/[0.04] p-2 rounded-lg border border-white/5">
+                      <div className="text-slate-500 dark:text-slate-300 text-[11px] bg-white/[0.04] p-2 rounded-lg border border-white/5">
                         <span>المطلوب / القرار: {s.action || '-'}</span>
                       </div>
                     </div>
@@ -620,7 +620,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 {selectedDayExecutions.map((e) => (
                   <div
                     key={e.id}
-                    className={`p-3.5 liquid-glass rounded-xl space-y-1.5 text-xs border border-white/10 border-r-4 shadow-md ${
+                    className={`p-3.5 liquid-glass rounded-xl space-y-1.5 text-xs border border-slate-200/70 dark:border-white/10 border-r-4 shadow-md ${
                       e.type === 'جلسة خبراء'
                         ? 'border-r-purple-400'
                         : e.type === 'جلسة بيوع عقارية'
@@ -633,17 +633,17 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                         <Stamp className="w-3.5 h-3.5 text-purple-400" />
                         <span>{e.type}</span>
                       </span>
-                      <span className="text-[11px] text-slate-300 font-mono">{e.caseNo}</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-300 font-mono">{e.caseNo}</span>
                     </div>
                     <div className="text-slate-200 text-[11px]">
                       <span>الموكل: {e.client}</span>
                     </div>
                     {e.expertName && (
-                      <div className="text-slate-300 text-[10px]">
+                      <div className="text-slate-500 dark:text-slate-300 text-[10px]">
                         <span>الجهة: {e.expertName}</span>
                       </div>
                     )}
-                    <div className="text-slate-300 text-[11px] bg-white/[0.04] p-2 rounded-lg border border-white/5">
+                    <div className="text-slate-500 dark:text-slate-300 text-[11px] bg-white/[0.04] p-2 rounded-lg border border-white/5">
                       <span>الإجراء: {e.action}</span>
                     </div>
                   </div>
@@ -744,18 +744,18 @@ export const CalendarSessionsTab: React.FC<Props> = ({
             </button>
             {/* Quick Text Search */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="بحث برقم القضية، النوع، الموكل، أو المحكمة..."
-                className="liquid-glass-input rounded-xl pr-8 pl-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none w-44 sm:w-52 transition-all"
+                className="liquid-glass-input rounded-xl pr-8 pl-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 dark:text-slate-400 focus:outline-none w-44 sm:w-52 transition-all"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 hover:text-slate-200 p-0.5"
                   title="مسح البحث"
                 >
                   <X className="w-3 h-3" />
@@ -810,7 +810,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
                 isFilterPanelOpen || activeFiltersCount > 0
                   ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)]'
-                  : 'bg-white/[0.05] text-slate-300 hover:bg-white/10 border-white/10'
+                  : 'bg-white/[0.05] text-slate-500 dark:text-slate-300 hover:bg-white/10 border-slate-200/70 dark:border-white/10'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -838,7 +838,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
 
         {/* Expandable Advanced Filtering Panel */}
         {isFilterPanelOpen && (
-          <div className="shrink-0 mx-4 p-4 bg-slate-900/80 rounded-xl border border-white/10 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="shrink-0 mx-4 p-4 bg-slate-900/80 rounded-xl border border-slate-200/70 dark:border-white/10 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
             <div className="flex items-center justify-between border-b border-white/5 pb-2">
               <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
                 <Filter className="w-4 h-4" />
@@ -846,7 +846,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               </div>
               <button
                 onClick={() => setIsFilterPanelOpen(false)}
-                className="text-slate-400 hover:text-slate-200 p-1 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
+                className="text-slate-500 dark:text-slate-400 hover:text-slate-200 p-1 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
                 title="إغلاق لوحة الفلاتر"
               >
                 <X className="w-4 h-4" />
@@ -886,7 +886,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                         className={`text-[10px] px-2 py-0.5 rounded-lg border transition-all cursor-pointer ${
                           courtFilter === c
                             ? 'bg-amber-500/20 text-amber-300 border-amber-400/40 font-bold'
-                            : 'bg-white/[0.04] text-slate-300 hover:bg-white/10 border-white/10'
+                            : 'bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/10 border-slate-200/70 dark:border-white/10'
                         }`}
                       >
                         {c}
@@ -921,7 +921,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                       className={`text-[10px] py-1 px-1 rounded-lg border text-center transition-all cursor-pointer ${
                         datePreset === preset.id
                           ? 'bg-sky-500/25 text-sky-200 border-sky-400/50 font-bold shadow-[0_0_8px_rgba(56,189,248,0.2)]'
-                          : 'bg-white/[0.03] text-slate-300 hover:bg-white/10 border-white/10'
+                          : 'bg-white/[0.03] text-slate-500 dark:text-slate-300 hover:bg-white/10 border-slate-200/70 dark:border-white/10'
                       }`}
                     >
                       {preset.label}
@@ -933,7 +933,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 {datePreset === 'custom' && (
                   <div className="grid grid-cols-2 gap-1.5 pt-1">
                     <div>
-                      <span className="text-[10px] text-slate-400 block mb-0.5">من تاريخ:</span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-0.5">من تاريخ:</span>
                       <input
                         type="date"
                         value={customDateFrom}
@@ -942,7 +942,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                       />
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-400 block mb-0.5">إلى تاريخ:</span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block mb-0.5">إلى تاريخ:</span>
                       <input
                         type="date"
                         value={customDateTo}
@@ -967,7 +967,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                     className={`text-[10px] px-2 py-1 rounded-lg border transition-all cursor-pointer ${
                       statusFilter === ''
                         ? 'bg-amber-500/20 text-amber-300 border-amber-400/40 font-bold'
-                        : 'bg-white/[0.03] text-slate-300 hover:bg-white/10 border-white/10'
+                        : 'bg-white/[0.03] text-slate-500 dark:text-slate-300 hover:bg-white/10 border-slate-200/70 dark:border-white/10'
                     }`}
                   >
                     جميع الحالات
@@ -982,7 +982,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                         className={`text-[10px] px-2 py-1 rounded-lg border transition-all flex items-center gap-1 cursor-pointer ${
                           isSelected
                             ? `${badgeClass} font-bold shadow-sm ring-1 ring-white/20`
-                            : 'bg-white/[0.03] text-slate-300 hover:bg-white/10 border-white/10'
+                            : 'bg-white/[0.03] text-slate-500 dark:text-slate-300 hover:bg-white/10 border-slate-200/70 dark:border-white/10'
                         }`}
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
@@ -1000,7 +1000,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
         {/* Active Filter Chips Row */}
         {activeFiltersCount > 0 && (
           <div className="shrink-0 mx-4 flex flex-wrap items-center gap-2 p-2.5 bg-amber-500/[0.05] rounded-xl border border-amber-400/20 text-xs">
-            <span className="text-slate-400 text-[11px] font-medium">الفلاتر النشطة:</span>
+            <span className="text-slate-500 dark:text-slate-400 text-[11px] font-medium">الفلاتر النشطة:</span>
 
             {courtFilter && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[11px]">
@@ -1065,7 +1065,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
 
             <button
               onClick={handleResetFilters}
-              className="text-[11px] text-slate-400 hover:text-rose-300 underline mr-auto cursor-pointer"
+              className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-rose-300 underline mr-auto cursor-pointer"
             >
               تفريغ كل الفلاتر ({activeFiltersCount})
             </button>
@@ -1082,7 +1082,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               <p className="text-slate-200 font-bold text-sm">
                 لا توجد جلسات تطابق معايير الفلترة المحددة
               </p>
-              <p className="text-slate-400 text-xs">
+              <p className="text-slate-500 dark:text-slate-400 text-xs">
                 {activeFiltersCount > 0
                   ? 'جرب تعديل خيارات اسم المحكمة، نطاق التاريخ، أو حالة القضية للوصول للرول المطلوب.'
                   : 'لم يتم قيد أي جلسات بعد، يمكنك البدء بإضافة جلسة جديدة.'}
@@ -1204,7 +1204,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                           </span>
                           </div>
                         ) : (
-                          <span className="text-slate-400">-</span>
+                          <span className="text-slate-500 dark:text-slate-400">-</span>
                         )}
                       </td>
                       <td className="px-2 py-1.5 max-w-[140px]">
@@ -1295,7 +1295,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteSessionId(null)}
-                                className="px-1 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded text-[10px] transition cursor-pointer"
+                                className="px-1 py-0.5 bg-slate-700 hover:bg-slate-600 text-slate-500 dark:text-slate-300 rounded text-[10px] transition cursor-pointer"
                                 title="إلغاء الحذف"
                               >
                                 لا

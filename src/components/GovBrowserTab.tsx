@@ -522,9 +522,9 @@ export const GovBrowserTab: React.FC<{
               </div>
               <div className="flex items-center gap-2 min-w-0 text-xs">
                 <span className="font-black text-slate-900 truncate">{selectedPortal.shortTitle}</span>
-                <span aria-hidden="true" className="text-slate-400 hidden sm:inline">·</span>
+                <span aria-hidden="true" className="text-slate-500 dark:text-slate-400 hidden sm:inline">·</span>
                 <span className="text-[11px] text-slate-600 truncate hidden md:inline">{selectedPortal.category}</span>
-                <span aria-hidden="true" className="text-slate-400 hidden lg:inline">·</span>
+                <span aria-hidden="true" className="text-slate-500 dark:text-slate-400 hidden lg:inline">·</span>
                 <span className="text-[11px] font-semibold text-emerald-700 hidden lg:inline whitespace-nowrap">
                   {isElectron ? 'Chromium مدمج' : 'وسيط التخطي نشط'}
                 </span>
@@ -598,7 +598,7 @@ export const GovBrowserTab: React.FC<{
                     <h2 className="text-sm sm:text-base font-black text-slate-900 whitespace-nowrap">
                       المتصفح القضائي والحكومي المدمج
                     </h2>
-                    <span aria-hidden="true" className="text-slate-400 hidden sm:inline">·</span>
+                    <span aria-hidden="true" className="text-slate-500 dark:text-slate-400 hidden sm:inline">·</span>
                     <span className="text-[11px] font-semibold text-emerald-700 inline-flex items-center gap-1 whitespace-nowrap">
                       {isElectron ? (
                         <>
@@ -662,7 +662,7 @@ export const GovBrowserTab: React.FC<{
               <div className="flex items-center gap-1.5 text-slate-700">
                 <KeyRound className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span className="font-semibold text-emerald-700">الجلسات محفوظة تلقائياً</span>
-                <span aria-hidden="true" className="text-slate-400">·</span>
+                <span aria-hidden="true" className="text-slate-500 dark:text-slate-400">·</span>
                 <span className="truncate">
                   {isElectron ? 'جلسة GovPortals الدائمة' : 'خزانة الجلسات المشفرة TLS 1.3'}
                 </span>
@@ -755,7 +755,7 @@ export const GovBrowserTab: React.FC<{
               className={`p-1.5 rounded-lg border border-slate-200/90 transition ${
                 canGoBack
                   ? 'bg-white/95 hover:bg-white text-slate-800 shadow-2xs cursor-pointer'
-                  : 'bg-slate-100/70 text-slate-400 cursor-not-allowed opacity-60'
+                  : 'bg-slate-100/70 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-60'
               }`}
             >
               <ArrowRight className="w-4 h-4" />
@@ -769,7 +769,7 @@ export const GovBrowserTab: React.FC<{
               className={`p-1.5 rounded-lg border border-slate-200/90 transition ${
                 canGoForward
                   ? 'bg-white/95 hover:bg-white text-slate-800 shadow-2xs cursor-pointer'
-                  : 'bg-slate-100/70 text-slate-400 cursor-not-allowed opacity-60'
+                  : 'bg-slate-100/70 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-60'
               }`}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -803,7 +803,7 @@ export const GovBrowserTab: React.FC<{
           {/* Address Input Bar */}
           <form onSubmit={handleNavigate} className="flex-1 min-w-[240px] flex items-center gap-1.5">
             <div className="relative flex-1">
-              <Globe className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Globe className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="gov-browser-url-input"
                 type="text"

@@ -400,7 +400,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                     </p>
                   )}
                   {result.deadlineCalculation.distanceAndHolidayNote && (
-                    <div className="text-[11px] text-slate-700 dark:text-slate-300 pt-1 border-t border-black/10 dark:border-white/10">
+                    <div className="text-[11px] text-slate-700 dark:text-slate-300 pt-1 border-t border-black/10 dark:border-slate-200/70 dark:border-white/10">
                       مواعيد المسافة والعطلات: {result.deadlineCalculation.distanceAndHolidayNote}
                     </div>
                   )}

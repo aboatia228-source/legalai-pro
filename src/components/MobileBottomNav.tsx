@@ -55,7 +55,7 @@ export const MobileBottomNav: React.FC<Props> = ({
             key={item.id}
             onClick={() => onSelectTab(item.id)}
             className={`nav-item relative flex flex-col items-center justify-center flex-1 py-1 transition-colors cursor-pointer ${
-              isActive ? 'is-active text-amber-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              isActive ? 'is-active text-amber-400 font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-200'
             }`}
           >
             <Icon className="w-4 h-4" />

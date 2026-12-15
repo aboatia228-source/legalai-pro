@@ -227,33 +227,33 @@ const MeshLimitedView: React.FC<{
 
   return (
     <div className="space-y-4 p-4" dir="rtl">
-      <div className="liquid-glass liquid-glass-card rounded-2xl border border-white/10 p-5 space-y-4">
+      <div className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <Radar className="w-4 h-4 text-amber-400" />
             <span>الربط الشبكي والمزامنة</span>
           </h2>
-          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-300 font-bold">
+          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-white/5 border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 font-bold">
             {ROLE_LABELS[role]}
           </span>
         </div>
 
-        <p className="text-xs text-slate-300 leading-relaxed">
+        <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
           {officeName} — التطبيق يعمل على هذا الجهاز بقاعدة بياناته المحلية. إدارة الشبكة والنسخ الاحتياطية
           والمفاتيح والاعتمادات عند المدير العام، والربط هنا للاتصال فقط.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-white/10 bg-slate-950/40 p-3">
-            <p className="text-[10px] text-slate-400 mb-1">عنوان المكتب</p>
+          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-1">عنوان المكتب</p>
             <p className="text-sm font-mono font-bold text-white" dir="ltr">{hub || 'غير معروف بعد'}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-slate-950/40 p-3">
-            <p className="text-[10px] text-slate-400 mb-1">المنفذ</p>
+          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-1">المنفذ</p>
             <p className="text-sm font-mono font-bold text-white" dir="ltr">{port}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-slate-950/40 p-3">
-            <p className="text-[10px] text-slate-400 mb-1">حالة الاتصال</p>
+          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-1">حالة الاتصال</p>
             <p className={`text-sm font-bold ${reachable ? 'text-emerald-300' : 'text-slate-100'}`}>
               {reachable === null ? 'لم يُختبر بعد' : reachable ? `مستجيب${latency ? ` (${latency} ms)` : ''}` : 'غير مستجيب الآن'}
             </p>
@@ -290,13 +290,13 @@ const MeshLimitedView: React.FC<{
         )}
 
         {pairing && (
-          <div className="rounded-xl border border-white/10 bg-slate-950/50 p-4 space-y-3">
-            <p className="text-[11px] text-slate-400">امسح الكود من التطبيق على الجهاز الجديد، أو اكتب الكود:</p>
+          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/50 p-4 space-y-3">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">امسح الكود من التطبيق على الجهاز الجديد، أو اكتب الكود:</p>
             <p className="text-lg font-black tracking-[0.3em] text-amber-300 text-center" dir="ltr">{pairing.code}</p>
             {pairing.qrDataUrl && (
               <img src={pairing.qrDataUrl} alt="QR" className="mx-auto w-44 h-44 rounded-xl bg-white p-2" />
             )}
-            <p className="text-[10px] text-slate-500 text-center" dir="ltr">expires {new Date(pairing.expiresAt).toLocaleTimeString('ar-EG')}</p>
+            <p className="text-[10px] text-slate-600 dark:text-slate-400 text-center" dir="ltr">expires {new Date(pairing.expiresAt).toLocaleTimeString('ar-EG')}</p>
             <button
               type="button"
               onClick={() => {
@@ -307,7 +307,7 @@ const MeshLimitedView: React.FC<{
                   /* clipboard is optional */
                 }
               }}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-white/10 text-slate-300 text-[11px] font-bold hover:bg-white/5 cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 text-[11px] font-bold hover:bg-white/5 cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>نسخ الكود</span>
@@ -316,7 +316,7 @@ const MeshLimitedView: React.FC<{
         )}
 
         {!canPair && (
-          <p className="text-[11px] text-slate-400 leading-relaxed">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
             ربط الأجهزة يتم من مدير الفرع أو المدير العام. لو محتاج جهازك يزامن، اطلب منهم كود ربط.
           </p>
         )}
@@ -351,7 +351,7 @@ const PhonePairingView: React.FC<{
 
   return (
     <div className="space-y-4 p-4" dir="rtl">
-      <div className="liquid-glass liquid-glass-card rounded-2xl border border-white/10 p-5 space-y-4">
+      <div className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <QrCode className="w-4 h-4 text-amber-400" />
@@ -361,7 +361,7 @@ const PhonePairingView: React.FC<{
             className={`text-[11px] px-2.5 py-0.5 rounded-full border font-bold ${
               paired
                 ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
-                : 'bg-white/5 text-slate-300 border-white/10'
+                : 'bg-white/5 text-slate-500 dark:text-slate-300 border-slate-200/70 dark:border-white/10'
             }`}
           >
             {paired ? 'مربوط' : 'غير مربوط'}
@@ -370,15 +370,15 @@ const PhonePairingView: React.FC<{
 
         {paired ? (
           <>
-            <div className="rounded-xl border border-white/10 bg-slate-950/40 p-4 space-y-1">
-              <p className="text-[11px] text-slate-400">مربوط بالمكتب باسم</p>
+            <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-4 space-y-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">مربوط بالمكتب باسم</p>
               <p className="text-sm font-bold text-white">{deviceLabel || 'مستخدم'}</p>
               {roleLabel && (
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   الدور: {ROLE_LABELS[roleLabel as UserRole] || roleLabel}
                 </p>
               )}
-              <p className="text-[11px] text-slate-400 pt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
                 السجلات بتتزامن مع المكتب تلقائياً. لو المكتب مش متاح، الشغل بيكمل على الهاتف ويزامن أول ما يرجع.
               </p>
               {lastSyncLabel && (
@@ -387,27 +387,27 @@ const PhonePairingView: React.FC<{
             </div>
 
             {/* آخر ما تمت مزامنته — بدل الفراغ اللي كان في الشاشة */}
-            <div className="rounded-xl border border-white/10 bg-slate-950/30 p-3 space-y-2">
+            <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/30 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[12px] font-bold text-slate-100 flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5 text-amber-400" />
                   <span>آخر ما تمت مزامنته</span>
                 </h3>
-                <span className="text-[10px] text-slate-400 tabular-nums">{recentSync?.length || 0} من آخر السجلات</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">{recentSync?.length || 0} من آخر السجلات</span>
               </div>
               {recentSync && recentSync.length > 0 ? (
                 <ul className="divide-y divide-white/5">
                   {recentSync.map((row, i) => (
                     <li key={`${row.type}-${i}-${row.ts}`} className="py-1.5 flex items-center gap-2">
-                      <span className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-slate-300">
+                      <span className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-white/[0.06] border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">
                         {row.type}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[11.5px] font-bold text-slate-100 truncate">{row.title}</span>
-                        {row.sub ? <span className="block text-[10px] text-slate-400 truncate">{row.sub}</span> : null}
+                        {row.sub ? <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate">{row.sub}</span> : null}
                       </span>
                       <span className="shrink-0 text-left">
-                        <span className="block text-[10px] text-slate-400 tabular-nums">{sinceLabel(row.ts)}</span>
+                        <span className="block text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">{sinceLabel(row.ts)}</span>
                         <span className={`block text-[9.5px] font-semibold ${row.source === 'mobile' ? 'text-amber-300' : 'text-emerald-300'}`}>
                           {row.source === 'mobile' ? 'من الهاتف' : 'متزامن'}
                         </span>
@@ -416,7 +416,7 @@ const PhonePairingView: React.FC<{
                   ))}
                 </ul>
               ) : (
-                <p className="text-[11px] text-slate-400 py-3 text-center">لسه مفيش سجلات متزامنة. أول ما تسجل موكل أو قضية هتظهر هنا.</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 py-3 text-center">لسه مفيش سجلات متزامنة. أول ما تسجل موكل أو قضية هتظهر هنا.</p>
               )}
             </div>
 
@@ -458,7 +458,7 @@ const PhonePairingView: React.FC<{
           </>
         ) : (
           <>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
               امسح كود الربط اللي بيطلع من جهاز المكتب (المستخدمون والصلاحيات ← ربط جهاز). الكود نفسه فيه
               عنوان المكتب والمنفذ والتوكن، فمفيش أي إعدادات شبكة على الهاتف.
             </p>
@@ -1343,7 +1343,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   return (
     <div className="flex flex-col gap-3 text-right" dir="rtl">
       {/* Top Status Strip */}
-      <div className="shrink-0 liquid-glass liquid-glass-card rounded-xl border border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="shrink-0 liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -1351,19 +1351,19 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               محطة ربط المكتب عبر الشبكة الافتراضية الخاصة (Mesh VPN Hub-and-Spoke)
             </h2>
             {lastSyncTime && (
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-slate-300 tabular-nums">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/[0.06] border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 tabular-nums">
                 آخر مزامنة: {lastSyncTime}
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             تواصل مباشر ومشفر عبر WireGuard / Tailscale / NetBird بدون خوادم سحابية وسيطة — تخزين محلي أولاً (Offline-First) مع مراجعة واعتماد مدير المكتب.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs tabular-nums">
-          <div className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/10">
-            <span className="text-slate-400 block text-[10px]">حالة المستمع</span>
+          <div className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-slate-200/70 dark:border-white/10">
+            <span className="text-slate-500 dark:text-slate-400 block text-[10px]">حالة المستمع</span>
             <span className={serverStatus.isRunning ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
               {serverStatus.isRunning ? `نشط :${serverStatus.port}` : 'متوقف'}
             </span>
@@ -1373,15 +1373,15 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             onClick={handleToggleAllowPairing}
             disabled={togglingPairing}
             title="تشغيل/إيقاف استقبال أجهزة جديدة على مستوى الشبكة (الربط نفسه من شاشة المستخدمين)"
-            className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 hover:bg-white/[0.08] cursor-pointer disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-slate-200/70 dark:border-white/10 hover:bg-white/[0.08] cursor-pointer disabled:opacity-50"
           >
-            <span className="text-slate-400 block text-[10px]">حالة الإقران</span>
+            <span className="text-slate-500 dark:text-slate-400 block text-[10px]">حالة الإقران</span>
             <span className={isPairingAllowed ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
               {togglingPairing ? '...' : isPairingAllowed ? 'مفعل' : 'متوقف'}
             </span>
           </button>
-          <div className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/10">
-            <span className="text-slate-400 block text-[10px]">بانتظار الاعتماد</span>
+          <div className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-slate-200/70 dark:border-white/10">
+            <span className="text-slate-500 dark:text-slate-400 block text-[10px]">بانتظار الاعتماد</span>
             <span className={pendingReviewCount > 0 ? 'text-amber-400 font-bold' : 'text-slate-200 font-bold'}>
               {pendingReviewCount}
             </span>
@@ -1423,7 +1423,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             type="button"
             onClick={loadAll}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-200 text-xs font-semibold cursor-pointer transition whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-slate-200/70 dark:border-white/10 text-slate-200 text-xs font-semibold cursor-pointer transition whitespace-nowrap shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>تحديث</span>
@@ -1431,10 +1431,10 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="liquid-glass rounded-2xl border border-white/10 p-3 sm:p-4 space-y-4">
+      <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 sm:p-4 space-y-4">
       {/* Section 1: Mesh VPN Endpoint & Port Configuration */}
-      <form onSubmit={handleSaveConfig} className="liquid-glass liquid-glass-card rounded-xl border border-white/10 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+      <form onSubmit={handleSaveConfig} className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <Server className="w-4 h-4 text-amber-400" />
             <h3 className="text-sm font-bold text-slate-100">
@@ -1442,7 +1442,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             </h3>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               {interfaces.hasDedicatedMesh
                 ? `واجهة VPN مكتشفة: ${interfaces.dedicatedMeshIp}`
                 : `شبكة محلية: ${interfaces.localIp}`}
@@ -1451,7 +1451,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               type="button"
               onClick={handleScanInterfaces}
               disabled={scanningInterfaces}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 text-[11px] font-semibold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 text-[11px] font-semibold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-50"
               title="إعادة فحص واجهات الشبكة وVPN المتاحة على الجهاز"
             >
               <Radar className={`w-3.5 h-3.5 text-amber-400 ${scanningInterfaces ? 'animate-spin' : ''}`} />
@@ -1464,7 +1464,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         {((interfaces.allMeshInterfaces && interfaces.allMeshInterfaces.length > 0) ||
           (interfaces.allLanInterfaces && interfaces.allLanInterfaces.length > 0)) && (
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="text-slate-400">واجهات الشبكة المكتشفة على الجهاز:</span>
+            <span className="text-slate-500 dark:text-slate-400">واجهات الشبكة المكتشفة على الجهاز:</span>
             {interfaces.allMeshInterfaces?.map((iface) => (
               <button
                 key={`${iface.name}-${iface.ip}`}
@@ -1480,7 +1480,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                 key={`${iface.name}-${iface.ip}`}
                 type="button"
                 onClick={() => setConfig((prev) => ({ ...prev, meshIp: iface.ip }))}
-                className="px-2 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-300 font-mono tabular-nums cursor-pointer transition"
+                className="px-2 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 font-mono tabular-nums cursor-pointer transition"
               >
                 {iface.name}: {iface.ip}
               </button>
@@ -1490,7 +1490,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <div className="md:col-span-2">
-            <label className="block text-slate-300 font-semibold mb-1.5">
+            <label className="block text-slate-500 dark:text-slate-300 font-semibold mb-1.5">
               عنوان المكتب في الشبكة الافتراضية (Mesh IP / Hostname):
             </label>
             <input
@@ -1504,7 +1504,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1.5">رقم المنفذ (Port):</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-semibold mb-1.5">رقم المنفذ (Port):</label>
             <input
               type="text"
               inputMode="numeric"
@@ -1517,7 +1517,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1.5">نطاق الاستماع (Bind Mode):</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-semibold mb-1.5">نطاق الاستماع (Bind Mode):</label>
             <select
               value={config.bindMode}
               onChange={(e) =>
@@ -1589,18 +1589,18 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         )}
 
         {/* Windows Firewall Helper */}
-        <div className="pt-2 border-t border-white/10">
+        <div className="pt-2 border-t border-slate-200/70 dark:border-white/10">
           <button
             type="button"
             onClick={() => setShowFirewallCmd((v) => !v)}
-            className="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-amber-300 cursor-pointer transition"
+            className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 hover:text-amber-300 cursor-pointer transition"
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>{showFirewallCmd ? 'إخفاء أمر جدار حماية ويندوز' : 'عرض أمر فتح المنفذ في جدار حماية ويندوز (Windows Firewall)'}</span>
           </button>
 
           {showFirewallCmd && (
-            <div className="mt-2 p-2.5 rounded-lg bg-slate-950/70 border border-white/10 flex items-center justify-between gap-2">
+            <div className="mt-2 p-2.5 rounded-lg bg-slate-950/70 border border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
               <code className="text-[11px] font-mono text-amber-300 overflow-x-auto" dir="ltr">
                 {firewallCommand}
               </code>
@@ -1618,8 +1618,8 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </form>
 
       {/* Section 2: bound devices (pairing itself happens in the users screen) */}
-      <div className="liquid-glass liquid-glass-card rounded-xl border border-white/10 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+      <div className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-amber-400" />
             <h3 className="text-sm font-bold text-slate-100">2. الأجهزة المربوطة بالمكتب</h3>
@@ -1648,11 +1648,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         </div>
 
         {devices.length === 0 ? (
-          <div className="py-6 text-center text-xs text-slate-400">
+          <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
             لا توجد أجهزة مربوطة بعد. اربط جهازاً من شاشة «المستخدمون والصلاحيات».
           </div>
         ) : (
-          <div className="divide-y divide-white/10 border-t border-white/10">
+          <div className="divide-y divide-white/10 border-t border-slate-200/70 dark:border-white/10">
             {devices.map((dev) => {
               const isRevoked = dev.status === 'revoked' || dev.isActive === false || (!dev.authToken && !dev.sessionToken);
               const isBlocked =
@@ -1685,7 +1685,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                         )}
                       </div>
 
-                      <div className="text-[11px] text-slate-300 flex flex-wrap gap-3">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-300 flex flex-wrap gap-3">
                         <span>
                           الحساب:{' '}
                           <strong className="text-slate-100">
@@ -1704,7 +1704,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                         )}
                       </div>
 
-                      <div className="text-[11px] text-slate-500 font-mono tabular-nums flex flex-wrap gap-3" dir="ltr">
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums flex flex-wrap gap-3" dir="ltr">
                         <span>device: {dev.deviceId}</span>
                         {dev.meshIp && <span>ip: {dev.meshIp}</span>}
                         {dev.lastSyncAt && <span>lastSync: {new Date(dev.lastSyncAt).toLocaleString('ar-EG')}</span>}
@@ -1733,8 +1733,8 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Section 3: Pending Approval Queue */}
-      <div id="pending-approvals-section" className="liquid-glass liquid-glass-card rounded-xl border border-white/10 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+      <div id="pending-approvals-section" className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <ClipboardCheck className="w-4 h-4 text-amber-400" />
             <h3 className="text-sm font-bold text-slate-100">
@@ -1743,7 +1743,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-lg bg-white/[0.04] border border-white/10 p-0.5 text-[11px]">
+            <div className="inline-flex items-center rounded-lg bg-white/[0.04] border border-slate-200/70 dark:border-white/10 p-0.5 text-[11px]">
               {(
                 [
                   { id: 'pending_review', label: `بانتظار الاعتماد (${pendingReviewCount})` },
@@ -1759,7 +1759,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                   className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition whitespace-nowrap ${
                     approvalFilter === tab.id
                       ? 'bg-amber-500 text-slate-950'
-                      : 'text-slate-300 hover:text-amber-300'
+                      : 'text-slate-500 dark:text-slate-300 hover:text-amber-300'
                   }`}
                 >
                   {tab.label}
@@ -1789,11 +1789,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                     >
                       تأكيد رفض الكل
                     </button>
-                    <span className="text-slate-400">·</span>
+                    <span className="text-slate-500 dark:text-slate-400">·</span>
                     <button
                       type="button"
                       onClick={() => setConfirmRejectAll(false)}
-                      className="text-slate-300 hover:underline cursor-pointer whitespace-nowrap"
+                      className="text-slate-500 dark:text-slate-300 hover:underline cursor-pointer whitespace-nowrap"
                     >
                       إلغاء
                     </button>
@@ -1815,7 +1815,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         </div>
 
         {approvals.length === 0 ? (
-          <div className="py-6 text-center text-xs text-slate-400">
+          <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
             {approvalFilter === 'pending_review'
               ? 'لا توجد تعديلات معلقة من المحامين في المحاكم حالياً.'
               : 'لا توجد سجلات في هذا التصنيف حالياً.'}
@@ -1849,7 +1849,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                         )}
                         <span className="font-bold text-slate-100">{item.summary}</span>
                       </div>
-                      <div className="text-[11px] text-slate-400 flex flex-wrap gap-3 tabular-nums">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-3 tabular-nums">
                         <span>المرسل: {item.lawyerName} ({item.lawyerId})</span>
                         <span>الوقت: {new Date(item.submittedAt).toLocaleString('ar-EG')}</span>
                         <span className="font-mono text-[10px]">UUID: {item.recordId}</span>
@@ -1860,7 +1860,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => setExpandedApprovalId(isExpanded ? null : item.id)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
                         title="معاينة كافة حقول السجل المرسل"
                       >
                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -1895,7 +1895,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                   </div>
 
                   {isExpanded && (
-                    <div className="p-3 rounded-lg bg-slate-950/60 border border-white/10 text-[11px] font-mono text-slate-300 overflow-x-auto" dir="ltr">
+                    <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] font-mono text-slate-300 overflow-x-auto" dir="ltr">
                       <pre className="whitespace-pre-wrap break-words leading-relaxed">
                         {safeJsonStringify(item.recordPreview || item.record || {}, { maxDepth: 3, maxLength: 2000 })}
                       </pre>
@@ -1909,10 +1909,10 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Section 4: Local Backups & Recovery (Collapsible - collapsed by default) */}
-      <div className={`liquid-glass liquid-glass-card rounded-xl border border-white/10 p-5 ${isBackupsExpanded ? 'space-y-4' : ''}`}>
+      <div className={`liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isBackupsExpanded ? 'space-y-4' : ''}`}>
         <div
           className={`flex flex-wrap items-center justify-between gap-3 ${
-            isBackupsExpanded ? 'pb-3 border-b border-white/10' : ''
+            isBackupsExpanded ? 'pb-3 border-b border-slate-200/70 dark:border-white/10' : ''
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -1920,7 +1920,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <h3 className="text-sm font-bold text-slate-100">
               4. النسخ الاحتياطي المحلي واستعادة قاعدة البيانات (Local Backups)
             </h3>
-            <span className="text-[11px] px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 text-slate-300 font-mono tabular-nums">
+            <span className="text-[11px] px-2 py-0.5 rounded-md bg-white/[0.05] border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 font-mono tabular-nums">
               {backups.length} نسخة
             </span>
           </div>
@@ -1929,7 +1929,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             type="button"
             onClick={() => setIsBackupsExpanded((prev) => !prev)}
             aria-expanded={isBackupsExpanded}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition"
             title={isBackupsExpanded ? 'ضم البطاقة وإخفاء المحتوى' : 'تكبير وعرض النسخ الاحتياطي المحلي'}
           >
             {isBackupsExpanded ? (
@@ -1948,20 +1948,20 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
         {isBackupsExpanded && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="min-w-0 flex-1 text-xs text-slate-300">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.03] p-4">
+              <div className="min-w-0 flex-1 text-xs text-slate-500 dark:text-slate-300">
                 <div className="font-semibold">مسار حفظ النسخ الاحتياطية الكاملة</div>
-                <div className="mt-0.5 text-[11px] text-slate-400">
+                <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                   ملف ذاكرة واحد شامل (الموكلون، الجلسات، القضايا، الحسابات، وإعدادات المكتب والواجهة) • الإبقاء على أحدث نسختين فقط وحذف الأقدم تلقائياً
                 </div>
-                <div className="mt-1 truncate font-mono text-[11px] text-slate-400" dir="ltr">
+                <div className="mt-1 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">
                   {config.backupDirectory || 'المسار الداخلي الافتراضي للتطبيق (يمكنك اختيار مجلد دائم خارج التثبيت)'}
                 </div>
-                {config.lastExternalBackupAt && <div className="mt-1 text-[11px] text-slate-500">آخر نسخة في المسار المحدد: {new Date(config.lastExternalBackupAt).toLocaleString('ar-EG')}</div>}
+                {config.lastExternalBackupAt && <div className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">آخر نسخة في المسار المحدد: {new Date(config.lastExternalBackupAt).toLocaleString('ar-EG')}</div>}
                 {config.lastBackupError && <div className="mt-1 text-[11px] text-rose-300">فشل آخر نسخ تلقائي: {config.lastBackupError}</div>}
               </div>
-              <button type="button" onClick={handleChooseBackupDirectory} disabled={choosingBackupDir} className="rounded-lg border border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 cursor-pointer disabled:opacity-50">{choosingBackupDir ? 'جارِ حفظ المسار...' : 'اختيار مجلد الحفظ'}</button>
-              <button type="button" onClick={async () => { try { const result = await openBackupDirectory(); if (!result.success) onNotify?.(result.error || 'تعذر فتح مجلد النسخ'); } catch (error: any) { onNotify?.(error?.message || 'تعذر فتح مجلد النسخ'); } }} className="rounded-lg border border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 cursor-pointer">فتح مجلد النسخ</button>
+              <button type="button" onClick={handleChooseBackupDirectory} disabled={choosingBackupDir} className="rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 cursor-pointer disabled:opacity-50">{choosingBackupDir ? 'جارِ حفظ المسار...' : 'اختيار مجلد الحفظ'}</button>
+              <button type="button" onClick={async () => { try { const result = await openBackupDirectory(); if (!result.success) onNotify?.(result.error || 'تعذر فتح مجلد النسخ'); } catch (error: any) { onNotify?.(error?.message || 'تعذر فتح مجلد النسخ'); } }} className="rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 cursor-pointer">فتح مجلد النسخ</button>
               <button type="button" onClick={handleRestoreExternalBackup} disabled={restoringId === 'external' || inspectingBackup} className="rounded-lg border border-sky-400/30 bg-sky-500/20 hover:bg-sky-500/30 px-3.5 py-2 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-50">{restoringId === 'external' ? 'جارِ الاستعادة...' : inspectingBackup ? 'جارِ فحص النسخة...' : 'استعراض نسخة واستعادتها'}</button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2063,7 +2063,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             </div>
 
             {backups.length === 0 ? (
-              <div className="py-5 text-center text-xs text-slate-400">
+              <div className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
                 لا توجد نسخ احتياطية محفوظة بعد. اضغط على «إنشاء نسخة احتياطية الآن» لحفظ لقطة محلية كاملة.
               </div>
             ) : (
@@ -2079,7 +2079,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                         <div className="font-mono font-semibold text-slate-200" dir="ltr">
                           {b.fileName}
                         </div>
-                        <div className="text-[11px] text-slate-400 tabular-nums flex flex-wrap gap-3">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums flex flex-wrap gap-3">
                           <span>التاريخ: {new Date(b.createdAt).toLocaleString('ar-EG')}</span>
                           <span>الحجم: {formatBytes(b.sizeBytes)}</span>
                           <span className="text-sky-300">{b.hasUiSettings ? 'ذاكرة كاملة (مع إعدادات الواجهة)' : 'نسخة كاملة'}</span>
@@ -2123,7 +2123,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                             onClick={() => setConfirmRestoreBackupName(b.fileName)}
                             disabled={isRestoring || isDeleting || b.integrityStatus === 'invalid'}
                             title={b.integrityStatus === 'invalid' ? 'فشل التحقق من سلامة هذه النسخة، لذلك تم إيقاف الاستعادة.' : 'استعادة النسخة'}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition disabled:opacity-50 whitespace-nowrap shrink-0"
+                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition disabled:opacity-50 whitespace-nowrap shrink-0"
                           >
                             <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
                             <span>{isRestoring ? 'جارِ الاستعادة...' : 'استعادة'}</span>
@@ -2173,7 +2173,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Section 5: Data Changes Audit Log (Collapsed by default, expands only on click) */}
-      <section className={`liquid-glass liquid-glass-card rounded-xl border border-white/10 p-5 ${isAuditLogExpanded ? 'space-y-3' : ''}`}>
+      <section className={`liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isAuditLogExpanded ? 'space-y-3' : ''}`}>
         <div
           role="button"
           tabIndex={0}
@@ -2186,16 +2186,16 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             }
           }}
           className={`flex flex-wrap items-center justify-between gap-3 cursor-pointer select-none ${
-            isAuditLogExpanded ? 'pb-2 border-b border-white/10' : ''
+            isAuditLogExpanded ? 'pb-2 border-b border-slate-200/70 dark:border-white/10' : ''
           }`}
           title={isAuditLogExpanded ? 'اضغط لضم السجل' : 'اضغط لعرض سجل تغييرات البيانات'}
         >
           <div>
             <h3 className="text-sm font-bold text-slate-100">5. سجل تغييرات البيانات (Audit Log)</h3>
-            <p className="mt-1 text-[11px] text-slate-400">يسجل نوع العملية ووقتها ومعرّف السجل فقط، دون حفظ محتوى ملفات الموكلين.</p>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">يسجل نوع العملية ووقتها ومعرّف السجل فقط، دون حفظ محتوى ملفات الموكلين.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] text-slate-300 tabular-nums">
+            <span className="rounded-md border border-slate-200/70 dark:border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] text-slate-500 dark:text-slate-300 tabular-nums">
               {auditEntries.length} عملية
             </span>
             <button
@@ -2205,7 +2205,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                 handleRefreshAuditLog();
               }}
               disabled={refreshingAudit}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 text-[11px] font-semibold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 text-[11px] font-semibold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshingAudit ? 'animate-spin' : ''}`} />
               <span>تحديث السجل</span>
@@ -2229,7 +2229,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                 setIsAuditLogExpanded((prev) => !prev);
               }}
               aria-expanded={isAuditLogExpanded}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
               title={isAuditLogExpanded ? 'ضم السجل وإخفاء المحتوى' : 'فرد وعرض سجل تغييرات البيانات'}
             >
               {isAuditLogExpanded ? (
@@ -2287,12 +2287,12 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       ? 'سياسة الأمان'
                       : 'سجل'}
                   </span>
-                  <span className="font-mono text-slate-400" dir="ltr">{entry.recordId}</span>
-                  <time className="text-slate-500 tabular-nums">{new Date(entry.at).toLocaleString('ar-EG')}</time>
+                  <span className="font-mono text-slate-500 dark:text-slate-400" dir="ltr">{entry.recordId}</span>
+                  <time className="text-slate-600 dark:text-slate-400 tabular-nums">{new Date(entry.at).toLocaleString('ar-EG')}</time>
                 </div>
               ))}
             </div>
-          ) : <p className="text-xs text-slate-500">لا توجد تغييرات مسجلة بعد.</p>
+          ) : <p className="text-xs text-slate-600 dark:text-slate-400">لا توجد تغييرات مسجلة بعد.</p>
         )}
       </section>
       </div>

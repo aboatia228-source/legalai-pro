@@ -131,7 +131,7 @@ export const ClientsTab: React.FC<Props> = ({
         {/* تليفون: كروت بدل جدول سطح المكتب */}
         <div className="md:hidden space-y-2 p-2">
           {visibleClients.length === 0 && (
-            <p className="text-center text-xs text-slate-400 py-6">لا يوجد موكلون مسجلون يطابقون البحث.</p>
+            <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">لا يوجد موكلون مسجلون يطابقون البحث.</p>
           )}
           {visibleClients.map((client) => {
             const linkedCount = caseCountsByClient.get(normalizePartyName(client.name)) || 0;
@@ -139,7 +139,7 @@ export const ClientsTab: React.FC<Props> = ({
               <div
                 key={`card-${client.id}`}
                 onClick={() => onOpenDossier(client)}
-                className="liquid-glass liquid-glass-card rounded-2xl border border-white/10 p-3 active:scale-[0.995] transition"
+                className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 active:scale-[0.995] transition"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-bold text-[13px] text-amber-600 dark:text-amber-300 flex items-center gap-1 min-w-0">

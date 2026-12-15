@@ -158,7 +158,7 @@ export const NotesTab: React.FC<Props> = ({
       case 'slate':
         return {
           border: 'border-slate-500/30 hover:border-slate-400/60',
-          accent: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+          accent: 'bg-slate-500/15 text-slate-500 dark:text-slate-300 border-slate-500/30',
           glow: 'hover:shadow-[0_0_20px_rgba(148,163,184,0.15)]',
         };
       case 'amber':
@@ -195,42 +195,42 @@ export const NotesTab: React.FC<Props> = ({
         {/* Quick Statistics Bar */}
         {!isFullscreen && (
           <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-3 px-4 pt-3">
-            <div className="p-3 liquid-glass rounded-xl border border-white/10 flex items-center gap-3">
+            <div className="p-3 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-amber-400/10 flex items-center justify-center text-amber-400 border border-amber-400/20 shrink-0">
                 <Layers className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">إجمالي الملاحظات</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">إجمالي الملاحظات</div>
                 <div className="text-lg font-black text-slate-100 tabular-nums">{totalNotes}</div>
               </div>
             </div>
 
-            <div className="p-3 liquid-glass rounded-xl border border-white/10 flex items-center gap-3">
+            <div className="p-3 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-sky-400/10 flex items-center justify-center text-sky-400 border border-sky-400/20 shrink-0">
                 <FolderOpen className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">مرتبطة بقضايا</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">مرتبطة بقضايا</div>
                 <div className="text-lg font-black text-slate-100 tabular-nums">{caseLinkedNotesCount}</div>
               </div>
             </div>
 
-            <div className="p-3 liquid-glass rounded-xl border border-white/10 flex items-center gap-3">
+            <div className="p-3 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-400 border border-amber-400/20 shrink-0">
                 <Pin className="w-4 h-4 fill-current" />
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">المثبتة</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">المثبتة</div>
                 <div className="text-lg font-black text-slate-100 tabular-nums">{pinnedNotesCount}</div>
               </div>
             </div>
 
-            <div className="p-3 liquid-glass rounded-xl border border-white/10 flex items-center gap-3">
+            <div className="p-3 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-emerald-400/10 flex items-center justify-center text-emerald-400 border border-emerald-400/20 shrink-0">
                 <StickyNote className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">ملاحظات عامة للمكتب</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">ملاحظات عامة للمكتب</div>
                 <div className="text-lg font-black text-slate-100 tabular-nums">{generalNotesCount}</div>
               </div>
             </div>
@@ -244,7 +244,7 @@ export const NotesTab: React.FC<Props> = ({
               <select
                 value={selectedCaseFilter}
                 onChange={(e) => setSelectedCaseFilter(e.target.value)}
-                className="w-full liquid-glass-input rounded-xl px-3 py-2 text-xs text-slate-100 bg-slate-900/90 border border-white/10 focus:outline-none cursor-pointer"
+                className="w-full liquid-glass-input rounded-xl px-3 py-2 text-xs text-slate-100 bg-slate-900/90 border border-slate-200/70 dark:border-white/10 focus:outline-none cursor-pointer"
               >
                 <option value="all">📁 جميع الملاحظات (كل القضايا والملاحظات العامة)</option>
                 <option value="unlinked">📝 الملاحظات العامة غير المرتبطة بقضية</option>
@@ -261,7 +261,7 @@ export const NotesTab: React.FC<Props> = ({
               className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                 showPinnedOnly
                   ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_10px_var(--accent-glow)]'
-                  : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                  : 'bg-white/5 hover:bg-white/10 text-slate-500 dark:text-slate-300 border-slate-200/70 dark:border-white/10'
               }`}
             >
               <Pin className={`w-3.5 h-3.5 ${showPinnedOnly ? 'fill-current' : ''}`} />
@@ -276,7 +276,7 @@ export const NotesTab: React.FC<Props> = ({
                   setSelectedCategory('الكل');
                   setShowPinnedOnly(false);
                 }}
-                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-200 border border-white/10 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-200 border border-slate-200/70 dark:border-white/10 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 إعادة ضبط
               </button>
@@ -284,7 +284,7 @@ export const NotesTab: React.FC<Props> = ({
           </div>
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
-            <span className="text-[11px] text-slate-400 whitespace-nowrap ml-1 flex items-center gap-1 shrink-0">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap ml-1 flex items-center gap-1 shrink-0">
               <Tag className="w-3 h-3" />
               التصنيف:
             </span>
@@ -295,7 +295,7 @@ export const NotesTab: React.FC<Props> = ({
                 className={`text-xs px-3 py-1 rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer border ${
                   selectedCategory === cat
                     ? 'bg-amber-400 text-slate-950 font-bold border-amber-400 shadow-sm'
-                    : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                    : 'bg-white/5 hover:bg-white/10 text-slate-500 dark:text-slate-300 border-slate-200/70 dark:border-white/10'
                 }`}
               >
                 {cat}
@@ -314,7 +314,7 @@ export const NotesTab: React.FC<Props> = ({
               <h3 className="text-base font-bold text-slate-200">
                 {notes.length === 0 ? 'المفكرة القانونية خالية حتى الآن' : 'لا توجد ملاحظات تطابق معايير البحث'}
               </h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
                 {notes.length === 0
                   ? 'سجل ملاحظاتك وأفكار الدفوع والمهام القضائية بكل سهولة، واربطها بالقضايا والموكلين لتظل في متناول يدك دائماً.'
                   : 'جرّب تغيير كلمات البحث أو إعادة ضبط خيارات التصفية.'}
@@ -356,7 +356,7 @@ export const NotesTab: React.FC<Props> = ({
                           </span>
 
                           {(note.sourceSection || note.source_section) && (note.sourceSection || note.source_section) !== 'مفكرة حرة' && (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white/[0.06] text-slate-300 border border-white/10">
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white/[0.06] text-slate-500 dark:text-slate-300 border border-slate-200/70 dark:border-white/10">
                               {note.sourceSection || note.source_section}
                             </span>
                           )}
@@ -381,7 +381,7 @@ export const NotesTab: React.FC<Props> = ({
                             className={`p-1 rounded-lg transition-colors cursor-pointer ${
                               note.isPinned
                                 ? 'text-amber-400 hover:text-amber-300 bg-amber-400/10'
-                                : 'text-slate-400 hover:text-slate-200 hover:bg-white/10'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-200 hover:bg-white/10'
                             }`}
                             title={note.isPinned ? 'إلغاء التثبيت' : 'تثبيت الملاحظة بالقمة'}
                           >
@@ -390,7 +390,7 @@ export const NotesTab: React.FC<Props> = ({
 
                           <button
                             onClick={() => onEditNote(note)}
-                            className="p-1 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                            className="p-1 text-slate-500 dark:text-slate-400 hover:text-amber-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                             title="تعديل الملاحظة"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -411,7 +411,7 @@ export const NotesTab: React.FC<Props> = ({
                               </button>
                               <button
                                 onClick={() => setDeletingNoteId(null)}
-                                className="px-1.5 py-0.5 bg-white/10 hover:bg-white/20 text-slate-300 rounded cursor-pointer transition"
+                                className="px-1.5 py-0.5 bg-white/10 hover:bg-white/20 text-slate-500 dark:text-slate-300 rounded cursor-pointer transition"
                                 title="إلغاء"
                               >
                                 لا
@@ -420,7 +420,7 @@ export const NotesTab: React.FC<Props> = ({
                           ) : (
                             <button
                               onClick={() => setDeletingNoteId(note.id)}
-                              className="p-1 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                              className="p-1 text-slate-500 dark:text-slate-400 hover:text-rose-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                               title="حذف الملاحظة"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -432,7 +432,7 @@ export const NotesTab: React.FC<Props> = ({
                       <h3 className="text-sm font-bold text-slate-100 leading-snug">{note.title}</h3>
 
                       {note.caseNo || note.clientName ? (
-                        <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1 text-[11px]">
+                        <div className="p-2.5 rounded-xl bg-white/[0.04] border border-slate-200/70 dark:border-white/10 space-y-1 text-[11px]">
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-amber-300 flex items-center gap-1 font-mono tabular-nums">
                               <FolderOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -450,16 +450,16 @@ export const NotesTab: React.FC<Props> = ({
                           </div>
 
                           {note.clientName && (
-                            <div className="flex items-center justify-between text-slate-300">
-                              <span className="flex items-center gap-1 text-slate-300 truncate">
-                                <User className="w-3 h-3 text-slate-400 shrink-0" />
+                            <div className="flex items-center justify-between text-slate-500 dark:text-slate-300">
+                              <span className="flex items-center gap-1 text-slate-500 dark:text-slate-300 truncate">
+                                <User className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
                                 {note.clientName}
                               </span>
                               {linkedClient && onOpenClientDossier && (
                                 <button
                                   type="button"
                                   onClick={() => onOpenClientDossier(linkedClient)}
-                                  className="text-[10px] text-slate-400 hover:text-amber-300 hover:underline cursor-pointer"
+                                  className="text-[10px] text-slate-500 dark:text-slate-400 hover:text-amber-300 hover:underline cursor-pointer"
                                 >
                                   الملف الشامل
                                 </button>
@@ -468,14 +468,14 @@ export const NotesTab: React.FC<Props> = ({
                           )}
 
                           {note.court && (
-                            <div className="flex items-center gap-1 text-slate-400 text-[10px] truncate">
+                            <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400 text-[10px] truncate">
                               <Building2 className="w-3 h-3 shrink-0" />
                               <span>{note.court}</span>
                             </div>
                           )}
                         </div>
                       ) : (
-                        <div className="text-[10px] text-slate-400 bg-white/[0.02] px-2 py-1 rounded-lg border border-white/5 flex items-center gap-1">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 bg-white/[0.02] px-2 py-1 rounded-lg border border-white/5 flex items-center gap-1">
                           <StickyNote className="w-3 h-3 opacity-60" />
                           <span>ملاحظة عامة للمكتب (غير مرتبطة بقضية محددة)</span>
                         </div>
@@ -486,9 +486,9 @@ export const NotesTab: React.FC<Props> = ({
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
+                    <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
                       <div className="flex items-center gap-1 tabular-nums">
-                        <Clock className="w-3 h-3 text-slate-500" />
+                        <Clock className="w-3 h-3 text-slate-600 dark:text-slate-400" />
                         <span>
                           {note.created_at
                             ? new Date(note.created_at).toLocaleDateString('ar-EG', {
@@ -503,7 +503,7 @@ export const NotesTab: React.FC<Props> = ({
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => handleCopyNote(note)}
-                          className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-amber-300 border border-white/5 transition-colors flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-500 dark:text-slate-300 hover:text-amber-300 border border-white/5 transition-colors flex items-center gap-1 cursor-pointer"
                           title="نسخ نص الملاحظة"
                         >
                           {isCopied ? (
@@ -521,7 +521,7 @@ export const NotesTab: React.FC<Props> = ({
 
                         <button
                           onClick={() => handlePrintNote(note)}
-                          className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-200 border border-white/5 transition-colors cursor-pointer"
+                          className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-200 border border-white/5 transition-colors cursor-pointer"
                           title="طباعة الملاحظة"
                         >
                           <Printer className="w-3 h-3" />

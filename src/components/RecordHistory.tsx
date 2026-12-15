@@ -55,7 +55,7 @@ export const RecordHistory: React.FC<Props> = ({ record, compact = false }) => {
   if (!record) return null;
 
   return (
-    <div className="liquid-glass rounded-xl border border-white/10 p-3 text-right" dir="rtl">
+    <div className="liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 p-3 text-right" dir="rtl">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -75,7 +75,7 @@ export const RecordHistory: React.FC<Props> = ({ record, compact = false }) => {
 
       {open && (
         <div className="mt-2 space-y-1.5">
-          <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-400">
+          <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-500 dark:text-slate-400">
             <span className="flex items-center gap-1">
               <User className="w-3 h-3" /> أنشأه: {record.created_by_uid || '—'}
             </span>
@@ -91,7 +91,7 @@ export const RecordHistory: React.FC<Props> = ({ record, compact = false }) => {
           </div>
 
           {entries.length === 0 ? (
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-slate-600 dark:text-slate-400">
               لا يوجد سجل بعد — يُسجَّل تلقائياً عند المزامنة مع جهاز المكتب.
             </p>
           ) : (
@@ -99,13 +99,13 @@ export const RecordHistory: React.FC<Props> = ({ record, compact = false }) => {
               {entries.map((entry, index) => (
                 <li
                   key={`${entry.at}-${index}`}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1 text-[10px] text-slate-300"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.02] px-2 py-1 text-[10px] text-slate-500 dark:text-slate-300"
                 >
                   <span className="truncate">
                     {ACTION_LABELS[entry.action] || entry.action}
-                    <span className="text-slate-500"> — {entry.uid || 'غير معروف'}</span>
+                    <span className="text-slate-600 dark:text-slate-400"> — {entry.uid || 'غير معروف'}</span>
                   </span>
-                  <span className="flex items-center gap-1 text-slate-500 shrink-0">
+                  <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400 shrink-0">
                     <Smartphone className="w-3 h-3" />
                     {entry.deviceId || '—'} · v{entry.version} · {formatWhen(entry.at)}
                   </span>
