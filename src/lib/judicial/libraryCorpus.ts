@@ -23,9 +23,14 @@ export interface LibraryDoc {
 let cache: LibraryDoc[] | null = null;
 let loading: Promise<LibraryDoc[]> | null = null;
 
-function assetUrl(): string {
+function assetUrls(): string[] {
   const base = (import.meta as any).env?.BASE_URL || '/';
-  return `${base.replace(/\/$/, '')}/data/library-corpus.json.gz`;
+  const root = base.replace(/\/$/, '');
+  // أندرويد بيفك ضغط أي ملف امتداده .gz وقت التغليف وبيشيل الامتداد نفسه،
+  // فالتليفون بيلاقي الكوربس باسم library-corpus.json والمتصفح/الديسكتوب
+  // بيلاقيه library-corpus.json.gz. بنجرب الاتنين، والقارئ بيفك الضغط لو
+  // البايتات مضغوطة أصلًا.
+  return [`${root}/data/library-corpus.json.gz`, `${root}/data/library-corpus.json`];
 }
 
 /** تحميل وفك ضغط الكوربس المدمج مرة واحدة. */
@@ -33,8 +38,21 @@ export function loadLibrary(): Promise<LibraryDoc[]> {
   if (cache) return Promise.resolve(cache);
   if (loading) return loading;
   loading = (async () => {
-    const response = await fetch(assetUrl());
-    if (!response.ok) throw new Error(`library corpus: HTTP ${response.status}`);
+    let response: Response | null = null;
+    let lastError = '';
+    for (const url of assetUrls()) {
+      try {
+        const attempt = await fetch(url);
+        if (attempt.ok) {
+          response = attempt;
+          break;
+        }
+        lastError = `HTTP ${attempt.status} ${url}`;
+      } catch (err: any) {
+        lastError = `${String(err?.message || err)} ${url}`;
+      }
+    }
+    if (!response) throw new Error(`library corpus: ${lastError || 'not found'}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     let text: string;
     // السيرفر ممكن يبعت الملف مضغوط وممكن يبعت محتواه بعد فك الضغط (Content-Encoding).
