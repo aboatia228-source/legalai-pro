@@ -397,12 +397,12 @@ export const TopNavbar: React.FC<Props> = ({
           })()}
 
           {isNotificationOpen && (
-            <div 
-              className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 liquid-glass rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-amber-400/30 p-3.5 z-50 text-slate-800 dark:text-slate-100 animate-fade-in text-right"
+            <div
+              className="notification-panel absolute left-auto right-0 top-full mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-hidden flex flex-col rounded-2xl border border-slate-200 dark:border-white/12 bg-white dark:bg-slate-900 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.45)] z-[60] text-slate-800 dark:text-slate-100 animate-fade-in text-right"
               dir="rtl"
             >
               {/* Dropdown Header */}
-              <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-white/10 mb-2.5">
+              <div className="flex items-start justify-between gap-2 px-3.5 py-3 border-b border-slate-200 dark:border-white/10 shrink-0">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-500 border border-amber-500/30">
                     <BellRing className="w-4 h-4" />
@@ -417,14 +417,14 @@ export const TopNavbar: React.FC<Props> = ({
                   </div>
                 </div>
 
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0">
                   فحص تلقائي نشط
                 </span>
               </div>
 
               {/* Pending Approvals Section */}
               {pendingApprovals.length > 0 && (
-                <div className="mb-3 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
+                <div className="mx-3.5 mt-3 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2 shrink-0">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
                       <ClipboardCheck className="w-4 h-4" />
@@ -442,7 +442,7 @@ export const TopNavbar: React.FC<Props> = ({
                       </button>
                     )}
                   </div>
-                  <div className="max-h-36 overflow-y-auto space-y-1.5">
+                  <div className="max-h-40 overflow-y-auto overscroll-contain space-y-1.5">
                     {pendingApprovals.slice(0, 5).map((item) => (
                       <div
                         key={item.id}
@@ -453,7 +453,7 @@ export const TopNavbar: React.FC<Props> = ({
                         className="p-2 rounded-lg bg-white/75 dark:bg-white/[0.05] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 border border-slate-200 dark:border-white/10 transition cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                          <span className="font-bold text-slate-900 dark:text-slate-100 break-words leading-relaxed">
                             {item.summary}
                           </span>
                           <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">
@@ -477,7 +477,7 @@ export const TopNavbar: React.FC<Props> = ({
                     setIsNotificationOpen(false);
                     onSimulatePushNotification();
                   }}
-                  className="w-full flex items-center justify-center gap-2 py-2 px-3 mb-3 bg-gradient-to-r from-amber-500/20 via-amber-500/30 to-amber-600/20 hover:from-amber-500/30 hover:to-amber-600/30 text-amber-700 dark:text-amber-300 font-bold rounded-xl text-xs border border-amber-500/40 transition cursor-pointer shadow-sm"
+                  className="mx-3.5 mt-3 w-[calc(100%-1.75rem)] flex items-center justify-center gap-2 py-2 px-3 bg-gradient-to-r from-amber-500/20 via-amber-500/30 to-amber-600/20 hover:from-amber-500/30 hover:to-amber-600/30 text-amber-700 dark:text-amber-300 font-bold rounded-xl text-xs border border-amber-500/40 transition cursor-pointer shadow-sm"
                 >
                   <PlayCircle className="w-4 h-4 text-amber-500" />
                   <span>⚡ محاكاة إشعار فوري (جلسة خلال 24 ساعة)</span>
@@ -485,7 +485,7 @@ export const TopNavbar: React.FC<Props> = ({
               )}
 
               {/* Sessions List or Empty State */}
-              <div className="max-h-60 overflow-y-auto space-y-2 pr-0.5">
+              <div className="overflow-y-auto overscroll-contain px-3.5 py-3 space-y-2 min-h-0">
                 {approachingSessions.length > 0 ? (
                   approachingSessions.map((info) => (
                     <div
@@ -496,7 +496,7 @@ export const TopNavbar: React.FC<Props> = ({
                           onNavigateToSession(info.session.date, info.session.id);
                         }
                       }}
-                      className="p-2.5 rounded-xl bg-white/60 dark:bg-white/[0.04] hover:bg-amber-50 dark:hover:bg-amber-500/10 border border-slate-200 dark:border-white/5 hover:border-amber-400/40 transition cursor-pointer group"
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] hover:bg-amber-50 dark:hover:bg-amber-500/10 border border-slate-200 dark:border-white/10 hover:border-amber-400/40 transition cursor-pointer group"
                     >
                       <div className="flex items-center justify-between text-xs mb-1">
                         <span className="font-extrabold text-amber-600 dark:text-amber-400 font-mono">
@@ -506,10 +506,10 @@ export const TopNavbar: React.FC<Props> = ({
                           {info.isToday ? 'اليوم' : 'غداً'}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-700 dark:text-slate-300 truncate">
+                      <div className="text-[11px] text-slate-700 dark:text-slate-300 break-words">
                         الموكل: {info.session.client || 'غير محدد'}
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 flex items-center justify-between">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center justify-between gap-2 flex-wrap">
                         <span>{info.session.court}</span>
                         <span className="text-amber-600 dark:text-amber-400 font-medium group-hover:underline">
                           عرض الجلسة ←
