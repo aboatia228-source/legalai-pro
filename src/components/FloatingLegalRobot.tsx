@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Send, X, Trash2, Brain, Scale, BookMarked } from 'lucide-react';
+import { APP_MODULE_GUIDE } from '../lib/appKnowledge';
 import {
   CaseItem,
   Client,
@@ -173,6 +174,8 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
   const activeSessions = useMemo(() => (sessions || []).filter((s) => !s.isDeleted), [sessions]);
   const activeTx = useMemo(() => (financeTransactions || []).filter((t) => !t.isDeleted), [financeTransactions]);
   const activeDocs = useMemo(() => (documents || []).filter((d) => !d.isDeleted), [documents]);
+  const activeExecutions = useMemo(() => (executions || []).filter((e) => !e.isDeleted), [executions]);
+  const activeNotes = useMemo(() => (notes || []).filter((n) => !n.isDeleted), [notes]);
 
   const selectedCase = useMemo(
     () => (selectedCaseId ? activeCases.find((c) => c.id === selectedCaseId) || null : null),
@@ -364,6 +367,83 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
     return null;
   };
 
+  // إجابة محلية من بيانات المكتب نفسها — بدون أي خادم أو مفتاح.
+  // لو السؤال برّه اللي عندنا، بنقولها بصراحة بدل ما نخترع إجابة أو مرجع.
+  const buildLocalFallback = (raw: string): { text: string; actions?: StoredActionDescriptor[] } => {
+    const q = normalize(raw);
+    const income = activeTx.filter((t) => t.type === 'income').reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    const expense = activeTx.filter((t) => t.type === 'expense').reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    const upcoming = activeSessions
+      .filter((s) => s.date >= todayIso && !s.isArchived)
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    if (hasAny(q, ['كام موكل', 'عدد الموكلين', 'الموكلين'])) {
+      return {
+        text: `عندك ${activeClients.length} موكل مسجّل في المكتب.`,
+        actions: [{ kind: 'navigate', label: 'فتح الموكلين', tab: 'clients' }],
+      };
+    }
+    if (hasAny(q, ['كام قضيه', 'عدد القضايا', 'القضايا النشطه'])) {
+      return {
+        text: `عندك ${activeCases.length} قضية مسجّلة.`,
+        actions: [{ kind: 'navigate', label: 'فتح القضايا', tab: 'cases' }],
+      };
+    }
+    if (hasAny(q, ['المواعيد القادمه', 'الجلسات القادمه', 'اقرب جلسه'])) {
+      if (!upcoming.length) return { text: 'مفيش جلسات قادمة مسجّلة في الرول.' };
+      const lines = upcoming
+        .slice(0, 6)
+        .map((x, i) => `${i + 1}. ${x.date} — ${x.no || 'بدون رقم'} — ${x.client || 'موكل غير محدد'}${x.court ? ` (${x.court})` : ''}`);
+      return {
+        text: `أقرب ${Math.min(6, upcoming.length)} جلسة:\n${lines.join('\n')}`,
+        actions: [{ kind: 'navigate', label: 'فتح الرول', tab: 'calendar-sessions' }],
+      };
+    }
+    if (hasAny(q, ['مصروفات ميدانيه', 'المصروف الميداني', 'مصاريف ميدانيه'])) {
+      const field = activeTx.filter(
+        (t) => t.type === 'expense' && ((t as any).scope === 'field' || (t as any).device_type === 'mobile')
+      );
+      const total = field.reduce((a, t) => a + (Number(t.amount) || 0), 0);
+      return {
+        text: field.length
+          ? `المصروفات الميدانية: ${field.length} بند بإجمالي ${formatMoney(total)} — داخلة في مصروفات الخزينة وبتتخصم من صافي الرصيد مرة واحدة.`
+          : 'مفيش مصروفات ميدانية مسجّلة.',
+        actions: [{ kind: 'navigate', label: 'فتح المصروفات الميدانية', tab: 'field-expenses' }],
+      };
+    }
+    if (hasAny(q, ['الاعلانات', 'التنفيذ', 'الخبرا'])) {
+      return {
+        text: `عندك ${activeExecutions.length} بند إعلان/تنفيذ/خبراء مسجّل.`,
+        actions: [{ kind: 'navigate', label: 'فتح الإعلانات والتنفيذ', tab: 'execution-notices' }],
+      };
+    }
+    if (hasAny(q, ['الملاحظات', 'المفكره'])) {
+      return {
+        text: `عندك ${activeNotes.length} ملاحظة مسجّلة.`,
+        actions: [{ kind: 'navigate', label: 'فتح المفكرة', tab: 'notes' }],
+      };
+    }
+    // أسئلة عن البرنامج نفسه: من دليل وحدات التطبيق.
+    const guideHit = APP_MODULE_GUIDE.find((g) => {
+      const words = normalize(`${g.label} ${g.purpose}`).split(' ').filter((w) => w.length >= 4);
+      return hasAny(q, words.slice(0, 6));
+    });
+    if (guideHit) {
+      return {
+        text: `${guideHit.label}: ${guideHit.purpose}${guideHit.steps?.length ? `\nخطوات: ${guideHit.steps.join(' — ')}` : ''}`,
+        actions: [{ kind: 'navigate', label: `فتح ${guideHit.label}`, tab: guideHit.id as TabId }],
+      };
+    }
+    // مش عارف: بنقولها بصراحة.
+    return {
+      text:
+        'مش قادر أجاوب على السؤال ده من بيانات المكتب اللي عندي (الموكلين، القضايا، الجلسات، المالية، المصروفات الميدانية، الإعلانات، الملاحظات).\n' +
+        'أقدر أقولك: «جلسات اليوم»، «جلسات بكره»، «المواعيد القادمة»، «ملخص مالي»، «المصروفات الميدانية»، «كام موكل»، «كام قضية».\n' +
+        'ولو السؤال قانوني محتاج رأي أو صياغة، اكتبه في استوديو الصياغة أو راجع معايا وقائع القضية من الملف.',
+      actions: [{ kind: 'navigate', label: 'فتح القضايا', tab: 'cases' }],
+    };
+  };
+
   const send = async (textRaw?: string) => {
     const text = (textRaw ?? input).trim();
     if (!text || typing) return;
@@ -379,6 +459,24 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
         ...prev,
         { id: nextId(), from: 'bot', text: localMatch.text, actions: localMatch.actions },
       ]);
+      return;
+    }
+
+    // المودل المدمج فقط: مفيش خادم ولا مفتاح. أي موديل خارجي يتفعّل يدويًا من
+    // إعداد داخلي (مش في الواجهة) بعد ما يبقى موجود فعلاً.
+    let serverEnabled = false;
+    try {
+      serverEnabled = localStorage.getItem('legalai_ai_server_enabled') === '1';
+    } catch {
+      serverEnabled = false;
+    }
+    if (!serverEnabled) {
+      const local = buildLocalFallback(text);
+      setMessages((prev) => [
+        ...prev,
+        { id: nextId(), from: 'bot', text: local.text, actions: local.actions },
+      ]);
+      setTyping(false);
       return;
     }
 
@@ -495,16 +593,12 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           followUps: response.followUpPrompts,
         },
       ]);
-    } catch (err: any) {
+    } catch {
+      // مفيش خادم ولا مفتاح: بنجاوب من بيانات المكتب نفسها، ولو مش عارفين بنقولها.
+      const local = buildLocalFallback(text);
       setMessages((prev) => [
         ...prev,
-        {
-          id: nextId(),
-          from: 'bot',
-          text:
-            err?.message ||
-            'تعذر الوصول إلى خادم الذكاء القضائي حالياً. تأكد من تشغيل الخادم وإعداد مفتاح الخدمة.',
-        },
+        { id: nextId(), from: 'bot', text: local.text, actions: local.actions },
       ]);
     } finally {
       setTyping(false);
@@ -530,7 +624,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           onClick={() => setOpen(true)}
           aria-label="فتح المستشار القضائي الذكي"
           title="المستشار القضائي الذكي"
-          className="fixed left-4 bottom-20 md:bottom-6 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 shadow-xl shadow-amber-500/30 border border-amber-300/60 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          className="fixed left-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-6 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 shadow-xl shadow-amber-500/30 border border-amber-300/60 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
         >
           <Bot className="w-7 h-7" />
         </button>
@@ -542,7 +636,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           dir="rtl"
           role="dialog"
           aria-label="المستشار القضائي الذكي"
-          className="fixed left-3 right-3 sm:right-auto sm:left-4 bottom-20 md:bottom-6 z-40 sm:w-[410px] max-h-[80vh] flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-2xl"
+          className="fixed left-3 right-3 sm:right-auto sm:left-4 bottom-20 md:bottom-6 z-40 sm:w-[410px] w-auto max-w-[calc(100vw-1.5rem)] max-h-[80vh] flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-2xl"
         >
           {/* الرأس */}
           <div className="flex items-center justify-between gap-2 px-4 py-3 bg-gradient-to-l from-amber-500 to-amber-600 text-slate-950 shrink-0">
@@ -553,7 +647,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
               <div className="min-w-0">
                 <div className="text-sm font-extrabold truncate">المستشار القضائي الذكي</div>
                 <div className="text-[11px] opacity-85 truncate">
-                  متصل بسجلات المكتب وخادم Gemini القضائي
+                  يشتغل بالمودل المدمج في البرنامج — على بيانات المكتب والموسوعة
                 </div>
               </div>
             </div>
@@ -656,7 +750,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           </div>
 
           {/* الاقتراحات */}
-          <div className="flex gap-1.5 overflow-x-auto px-3 py-2 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 scrollbar-none">
+          <div className="flex gap-1.5 overflow-x-auto px-3 py-2 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 scrollbar-none min-w-0 w-full">
             {QUICK_CHIPS.map((c) => (
               <button
                 key={c}
@@ -675,7 +769,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
               e.preventDefault();
               send();
             }}
-            className="flex items-center gap-2 px-3 py-2.5 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0"
+            className="flex items-center gap-2 px-3 py-2.5 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 min-w-0 w-full"
           >
             <input
               ref={inputRef}
