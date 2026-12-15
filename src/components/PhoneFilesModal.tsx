@@ -81,8 +81,9 @@ export const PhoneFilesModal: React.FC<Props> = ({
   const phoneDocsCount = documents.filter((d) => d.device_type === 'mobile' || d.uploaded_by?.includes('هاتف')).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop-clean animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop-clean animate-in fade-in duration-150" onClick={onClose}>
       <div 
+        onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-3xl overflow-hidden modal-surface-clean border border-amber-400/25 shadow-2xl"
         dir="rtl"
       >

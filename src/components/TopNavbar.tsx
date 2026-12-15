@@ -13,7 +13,6 @@ import {
   MessageSquare,
   Sun,
   Moon,
-  Menu,
   StickyNote,
   Coins,
   Bell,
@@ -29,6 +28,7 @@ import {
 import { Client, CaseItem, Session, ExecutionItem, LawyerProfile, ThemeMode, PendingApprovalItem, DocumentItem } from '../types';
 import { ApproachingSessionInfo } from './PushNotificationSystem';
 import { SyncStatusMenu } from './SyncStatusMenu';
+import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
 
@@ -61,7 +61,6 @@ interface Props {
   onOpenNoteModal?: () => void;
   onOpenClientDossier: (client: Client) => void;
   onSendWhatsAppSummary: () => void;
-  onToggleMobileMenu?: () => void;
   onOpenTransactionModal?: () => void;
   approachingSessions?: ApproachingSessionInfo[];
   onSimulatePushNotification?: () => void;
@@ -95,7 +94,6 @@ export const TopNavbar: React.FC<Props> = ({
   onOpenTransactionModal,
   onOpenClientDossier,
   onSendWhatsAppSummary,
-  onToggleMobileMenu,
   approachingSessions = [],
   onSimulatePushNotification,
   onNavigateToSession,
@@ -131,6 +129,12 @@ export const TopNavbar: React.FC<Props> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [isQuickOpen, setIsQuickOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+
+  // شيت واحد بس: أي شيت تاني يتفتح يقفل شيتات الشريط العلوي.
+  useEffect(() => onOtherSheetOpen('topbar', () => {
+    setIsQuickOpen(false);
+    setIsNotificationOpen(false);
+  }), []);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationDropdownRef = useRef<HTMLDivElement>(null);
@@ -184,17 +188,6 @@ export const TopNavbar: React.FC<Props> = ({
 
   return (
     <header className="app-topbar liquid-glass border-b border-slate-200/70 dark:border-white/10 px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 select-none z-30 fast-gpu">
-      {/* Mobile Menu Hamburger (Visible on small screens) */}
-      {onToggleMobileMenu && (
-        <button
-          onClick={onToggleMobileMenu}
-          className="md:hidden p-2 rounded-xl liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-amber-400 border border-slate-200/70 dark:border-white/10 transition cursor-pointer"
-          title="القائمة الرئيسية"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-      )}
-
       {/* Search Input Box */}
       <div className="relative flex-1 max-w-md hidden md:block" ref={searchContainerRef}>
         <Search className="w-4 h-4 text-amber-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -376,7 +369,7 @@ export const TopNavbar: React.FC<Props> = ({
             const totalNotifications = androidNotices ? androidNotices.feed.items.length : approachingSessions.length + pendingApprovals.length;
             return (
               <button
-                onClick={() => { const next = !isNotificationOpen; setIsNotificationOpen(next); if (next) void androidNotices?.sync(true); }}
+                onClick={() => { const next = !isNotificationOpen; setIsNotificationOpen(next); setIsQuickOpen(false); if (next) { announceSheetOpen('notifications'); void androidNotices?.sync(true); } }}
                 className={`relative p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer ${
                   totalNotifications > 0
                     ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)] animate-pulse'

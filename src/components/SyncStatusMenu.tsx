@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, Wifi, WifiOff, RefreshCw, Smartphone, Monitor, FolderOpen, ShieldCheck, Clock } from 'lucide-react';
 import { isNativeShell } from '../lib/hubEndpoint';
+import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 
 /**
  * بديل زر «إجراءاتي» في الشريط العلوي.
@@ -56,6 +57,9 @@ export const SyncStatusMenu: React.FC<Props> = ({
   counts,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => onOtherSheetOpen('sync', () => setIsOpen(false)), []);
+  useEffect(() => { if (isOpen) announceSheetOpen('sync'); }, [isOpen]);
   const [online, setOnline] = useState<boolean>(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const [devices, setDevices] = useState<MeshDevice[] | null>(null);
   const [loadingDevices, setLoadingDevices] = useState(false);

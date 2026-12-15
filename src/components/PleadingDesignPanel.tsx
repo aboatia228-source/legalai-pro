@@ -72,8 +72,8 @@ export const PleadingDesignPanel: React.FC<PleadingDesignPanelProps> = ({
     onChange({ ...design, letterhead: { ...design.letterhead, ...partial } });
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/50 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
-      <div className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700">
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/50 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-2">
             <Ruler className="w-4 h-4 text-amber-600" />

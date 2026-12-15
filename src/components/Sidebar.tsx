@@ -33,8 +33,6 @@ interface Props {
   tomorrowSessionCount: number;
   reviewCasesCount?: number;
   pendingApprovalsCount?: number;
-  isOpenMobile?: boolean;
-  onCloseMobile?: () => void;
   themeMode?: ThemeMode;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
@@ -56,8 +54,6 @@ export const Sidebar: React.FC<Props> = ({
   tomorrowSessionCount,
   reviewCasesCount = 0,
   pendingApprovalsCount = 0,
-  isOpenMobile = false,
-  onCloseMobile,
   themeMode = 'light',
   isCollapsed = false,
   onToggleCollapse,
@@ -116,27 +112,13 @@ export const Sidebar: React.FC<Props> = ({
 
   return (
     <>
-      {/* Mobile Backdrop */}
-      {isOpenMobile && (
-        <div 
-          onClick={onCloseMobile}
-          className="fixed inset-0 bg-black/70 z-40 md:hidden animate-fadeIn"
-        />
-      )}
-
       <aside className={`flex flex-col shrink-0 select-none z-40 transition-all duration-300 ease-in-out ${
         isCollapsed ? 'md:w-16 w-64' : 'w-64'
       } ${
         isDark
           ? 'liquid-glass text-slate-100 border-l border-slate-200/70 dark:border-white/10 shadow-2xl'
           : 'liquid-glass text-slate-800 border-l border-[#f1fcfc]/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)]'
-      } ${
-        isOpenMobile 
-          ? `fixed inset-y-0 right-0 max-w-[80vw] shadow-2xl translate-x-0 z-50 ${
-              isDark ? 'mobile-drawer-solid' : 'mobile-drawer-solid-light'
-            }`
-          : 'max-md:hidden md:relative md:translate-x-0'
-      }`}>
+      } hidden md:flex md:relative md:translate-x-0`}>
         {/* Brand Header */}
         <div className={`relative flex items-center justify-between border-b transition-colors ${
           isCollapsed ? 'px-2 py-3 justify-center' : 'px-4 py-3.5'
@@ -207,19 +189,6 @@ export const Sidebar: React.FC<Props> = ({
             </div>
           )}
 
-          {/* Close button on mobile drawer */}
-          {isOpenMobile && onCloseMobile && (
-            <button
-              onClick={onCloseMobile}
-              className={`md:hidden p-1.5 rounded-lg transition-colors cursor-pointer ${
-                isDark 
-                  ? 'text-slate-500 dark:text-slate-400 hover:text-white hover:bg-white/10' 
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 hover:bg-slate-200/70'
-              }`}
-            >
-              ✕
-            </button>
-          )}
         </div>
 
         {/* Nav items list */}
@@ -236,7 +205,6 @@ export const Sidebar: React.FC<Props> = ({
                     type="button"
                     onClick={() => {
                       onSelectTab(item.id);
-                      if (onCloseMobile) onCloseMobile();
                     }}
                     className={`relative w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-150 ${
                       isActive
@@ -281,7 +249,6 @@ export const Sidebar: React.FC<Props> = ({
                 type="button"
                 onClick={() => {
                   onSelectTab(item.id);
-                  if (onCloseMobile) onCloseMobile();
                 }}
                 className={`w-full group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer text-right transition-all duration-150 ${
                   isActive
@@ -320,7 +287,6 @@ export const Sidebar: React.FC<Props> = ({
                 type="button"
                 onClick={() => {
                   onSelectTab(meshActionItem.id);
-                  if (onCloseMobile) onCloseMobile();
                 }}
                 className={`relative w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-150 ${
                   activeTab === meshActionItem.id
@@ -357,7 +323,6 @@ export const Sidebar: React.FC<Props> = ({
                 type="button"
                 onClick={() => {
                   onSelectTab(meshActionItem.id);
-                  if (onCloseMobile) onCloseMobile();
                 }}
                 className={`w-full group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer text-right transition-all duration-150 border ${
                   activeTab === meshActionItem.id

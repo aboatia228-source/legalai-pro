@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Users, CalendarDays, FolderTree, ClipboardList, Coins, Wallet, SlidersHorizontal } from 'lucide-react';
+import { Home, Users, CalendarDays, FolderTree, ClipboardList, Coins, Wallet, SlidersHorizontal, Menu } from 'lucide-react';
 import { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 
@@ -9,6 +9,9 @@ interface Props {
   tomorrowSessionCount: number;
   /** Signed-in role: the bar only renders modules the role may use. */
   profile?: RoleProfile | null;
+  /** يفتح لوحة «المزيد» اللي فيها باقي الأقسام. */
+  onOpenMore?: () => void;
+  isMoreOpen?: boolean;
 }
 
 interface BottomItem {
@@ -22,6 +25,8 @@ export const MobileBottomNav: React.FC<Props> = ({
   onSelectTab,
   tomorrowSessionCount,
   profile = null,
+  onOpenMore,
+  isMoreOpen = false,
 }) => {
   const candidates: BottomItem[] = [
     { id: 'dashboard', label: 'الرئيسية', icon: Home },
@@ -37,10 +42,11 @@ export const MobileBottomNav: React.FC<Props> = ({
   ];
 
   // Keep the assistant build free of finance: it falls through to field expenses.
+  // خمسة أقسام في الشريط + «المزيد» في الخانة السادسة. الباقي كله جوه «المزيد».
   const items = candidates
     .filter((item) => canAccessModule(profile, item.id))
     .filter((item) => !(item.id === 'field-expenses' && canAccessModule(profile, 'finance')))
-    .slice(0, 6);
+    .slice(0, 5);
 
   return (
     <nav
@@ -68,6 +74,15 @@ export const MobileBottomNav: React.FC<Props> = ({
           </button>
         );
       })}
+      <button
+        onClick={() => onOpenMore?.()}
+        className={`nav-item relative flex flex-col items-center justify-center flex-1 py-1 transition-colors cursor-pointer ${
+          isMoreOpen ? 'is-active text-amber-400 font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-200'
+        }`}
+      >
+        <Menu className="w-4 h-4" />
+        <span className="mt-0.5 max-w-full truncate px-0.5 text-[10px] leading-tight">المزيد</span>
+      </button>
     </nav>
   );
 };

@@ -724,8 +724,8 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       )}
 
       {confirmDelete && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" dir="rtl">
-          <div className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-[#0b1220] p-4 space-y-3 shadow-2xl">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" dir="rtl" onClick={() => setConfirmDelete(null)}>
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-[#0b1220] p-4 space-y-3 shadow-2xl">
             <div className="flex items-center gap-2 text-rose-300 text-xs font-bold">
               <Trash2 className="w-4 h-4" />
               <span>حذف الحساب نهائياً</span>

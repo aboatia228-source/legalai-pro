@@ -33,6 +33,7 @@ import { CaseDetailsModal } from './components/Modals/CaseDetailsModal';
 import { TransactionModal } from './components/Modals/TransactionModal';
 import { ClientStatementModal } from './components/Modals/ClientStatementModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { MoreMenuSheet } from './components/MoreMenuSheet';
 import { FloatingLegalRobot } from './components/FloatingLegalRobot';
 import { InputContextMenu } from './components/InputContextMenu';
 import { PhoneFilesModal } from './components/PhoneFilesModal';
@@ -63,6 +64,7 @@ export default function App() {
   const session = useSession();
   const roleProfile: RoleProfile | null = session.state.profile;
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [aiDraftSeed, setAiDraftSeed] = useState<JudicialDraftSeed | null>(null);
@@ -423,8 +425,6 @@ export default function App() {
           tomorrowSessionCount={store.tomorrowCount}
           reviewCasesCount={store.reviewCases.length}
           pendingApprovalsCount={sync.pendingMeshApprovalsCount}
-          isOpenMobile={modals.isMobileMenuOpen}
-          onCloseMobile={() => modals.setIsMobileMenuOpen(false)}
           themeMode={settings.themeMode}
           isCollapsed={settings.isSidebarCollapsed}
           onToggleCollapse={settings.handleToggleSidebar}
@@ -443,7 +443,6 @@ export default function App() {
             executions={visibleExecutions}
             profile={settings.profile}
             themeMode={settings.themeMode}
-            onToggleMobileMenu={() => modals.setIsMobileMenuOpen((prev) => !prev)}
             isSidebarCollapsed={settings.isSidebarCollapsed}
             onToggleSidebarCollapse={settings.handleToggleSidebar}
             onToggleTheme={settings.handleToggleTheme}
@@ -1086,8 +1085,21 @@ export default function App() {
       <MobileBottomNav
         profile={roleProfile}
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => { setActiveTab(tab); setIsMoreMenuOpen(false); }}
         tomorrowSessionCount={store.tomorrowCount}
+        onOpenMore={() => setIsMoreMenuOpen(true)}
+        isMoreOpen={isMoreMenuOpen}
+      />
+
+      {/* لوحة «المزيد»: كل الأقسام اللي مش في الشريط السفلي */}
+      <MoreMenuSheet
+        open={isMoreMenuOpen}
+        onClose={() => setIsMoreMenuOpen(false)}
+        onSelectTab={setActiveTab}
+        profile={roleProfile}
+        reviewCasesCount={store.reviewCases.length}
+        pendingApprovalsCount={sync.pendingMeshApprovalsCount}
+        hidePcOnly={isNativeShell()}
       />
 
       {/* Push Notification System */}
