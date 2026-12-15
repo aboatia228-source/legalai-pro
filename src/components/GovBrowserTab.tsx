@@ -1040,8 +1040,12 @@ export const GovBrowserTab: React.FC<{
                 </div>
                 <div className="space-y-1.5 max-w-lg">
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">المتصفح الحكومي</h3>
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 leading-relaxed">
+                    دي شاشة من داخل التطبيق، مش رسالة من الموقع.
+                  </p>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    الموقع بيتفتح في نافذة تصفح داخلية. لو ما اتفتحتش لوحدها، اضغط الزرار تحت.
+                    الموقع بيتفتح في نافذة تصفح داخلية لوحده. لو النافذة ما ظهرتش، الزرار اللي تحت بيفتحها،
+                    وزرار «متصفح الجهاز» بيفتح نفس الرابط في كروم على التليفون.
                   </p>
                   <p dir="ltr" className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
                     {currentUrl}
