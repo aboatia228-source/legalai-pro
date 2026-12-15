@@ -1,7 +1,13 @@
 import type { Express, Request, Response } from 'express';
 import { generateText as generateLocalAiText, resolveAiConfig } from '../src/server/aiService';
 import { runJudicialPipeline } from '../src/lib/judicial/pipeline';
-import { evidenceLines, searchLegalCorpus } from '../src/lib/judicial/assistantCorpus';
+import {
+  evidenceLines,
+  recordCitationUsage,
+  searchLegalCorpus,
+  topCitedArticles,
+} from '../src/lib/judicial/assistantCorpus';
+import { checkCitationCoverage, coverageWarning } from '../src/lib/judicial/citationCheck';
 
 /**
  * Local-model adapter.
@@ -595,6 +601,19 @@ export function registerJudicialAiRoutes(app: Express): void {
   });
 
   // 4) المساعد القانوني والإداري العائم الذكي
+  // طابور التحقق: أكثر المواد التي يستشهد بها المساعد أولاً.
+  app.get('/api/assistant/citation-queue', (req: Request, res: Response) => {
+    const limit = Math.max(1, Math.min(500, Number(req.query.limit) || 200));
+    const queue = topCitedArticles(limit);
+    return res.json({
+      success: true,
+      count: queue.length,
+      verified: queue.filter((item) => item.verified).length,
+      pending: queue.filter((item) => !item.verified).length,
+      queue,
+    });
+  });
+
   // بحث مباشر في المكتبة: يستخدمه الهاتف عبر جهاز المكتب، ويُعيد النصوص باستشهاداتها.
   app.post('/api/assistant/search', (req: Request, res: Response) => {
     const question = clampText(req.body?.question || req.body?.message, 4000);
@@ -640,6 +659,7 @@ export function registerJudicialAiRoutes(app: Express): void {
 
       // 1) الاسترجاع أولاً: السؤال يُقابل بمكتبته (6,444 تشريعاً + مكتبة الدفوع والمذكرات).
       const evidence = searchLegalCorpus(userMessage);
+      recordCitationUsage(userMessage, evidence);
       const citations = evidence.all.map((hit) => ({
         id: hit.id,
         kind: hit.kind,
@@ -802,8 +822,19 @@ export function registerJudicialAiRoutes(app: Express): void {
           .join('\n')}`;
       }
 
+      const coverage = checkCitationCoverage({
+        reply: replyText,
+        allowedNumbers: [
+          ...citations.map((citation) => citation.number),
+          ...evidence.deadlines.map((deadline) => deadline.article.number),
+        ].filter(Boolean),
+        allowedCitations: [...citations.map((citation) => citation.citation), ...evidence.deadlines.map((deadline) => deadline.citation)],
+      });
+      if (!coverage.ok) replyText += coverageWarning(coverage);
+
       res.json({
         success: true,
+        coverage,
         citations,
         retrieval: { terms: evidence.terms, tookMs: evidence.tookMs, found: evidence.found },
         result: {

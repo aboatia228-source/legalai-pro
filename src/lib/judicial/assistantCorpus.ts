@@ -10,10 +10,13 @@
  */
 
 import { gunzipSync } from 'node:zlib';
-import { readFileSync } from 'node:fs';
-import { normalise, tokenise, STOP } from './normalise';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { normalise, stripAl, tokenise, STOP } from './normalise';
 import { retrieve } from './retriever';
 import { ISSUE_BY_ID } from './lexicon';
+import { DEADLINE_FAMILIES } from './deadlines';
+import type { DeadlineFamily } from './deadlines';
 import { withinCode } from './corpus';
 
 export type DocumentKind = 'article' | 'defence' | 'memo' | 'pleading' | 'contract';
@@ -38,8 +41,15 @@ export interface CitedHit extends CorpusDocument {
   snippet: string;
 }
 
+export interface DeadlineHit extends DeadlineFamily {
+  citation: string;
+  articleText: string;
+  verified: boolean;
+}
+
 export interface AssistantSearchResult {
   found: boolean;
+  deadlines: DeadlineHit[];
   question: string;
   terms: string[];
   articles: CitedHit[];
@@ -62,8 +72,31 @@ interface IndexedCorpus {
 
 let cache: IndexedCorpus | null = null;
 
+/**
+ * Where the packaged corpus lives. It is a data file, not code: it is read at run time, never bundled.
+ * Order: the env override, then the two places a desktop build puts it, then next to the module (dev).
+ */
+export function corpusCandidates(): string[] {
+  const list: string[] = [];
+  if (process.env.LEGALAI_ASSISTANT_CORPUS) list.push(process.env.LEGALAI_ASSISTANT_CORPUS);
+  list.push(join(process.cwd(), 'data', 'assistant-corpus.json.gz'));
+  list.push(join(process.cwd(), 'dist', 'data', 'assistant-corpus.json.gz'));
+  try {
+    list.push(new URL('./data/assistant-corpus.json.gz', import.meta.url).pathname);
+  } catch {
+    /* a bundled server has no import.meta.url path to the data folder */
+  }
+  return list;
+}
+
 function corpusPath(): string {
-  return process.env.LEGALAI_ASSISTANT_CORPUS || new URL('./data/assistant-corpus.json.gz', import.meta.url).pathname;
+  for (const candidate of corpusCandidates()) {
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error(
+    `assistant corpus not found; looked in: ${corpusCandidates().join(' | ')}. ` +
+      'Copy assistant-corpus.json.gz into data/ beside the server or set LEGALAI_ASSISTANT_CORPUS.'
+  );
 }
 
 /** FNV-1a over the token: 32 bits keeps the postings small. */
@@ -125,9 +158,10 @@ export function questionTerms(question: string, limit = 12): string[] {
     const variants = [token];
     if (token.length > 4 && 'وفبلك'.includes(token[0])) variants.push(token.slice(1));
     for (const variant of variants) {
-      if (variant.length < 3 || seen.has(variant)) continue;
-      seen.add(variant);
-      out.push(variant);
+      const clean = stripAl(variant);
+      if (clean.length < 3 || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
     }
   }
   return out.sort((a, b) => b.length - a.length).slice(0, limit);
@@ -152,7 +186,7 @@ export function searchLegalCorpus(
 ): AssistantSearchResult {
   const started = Date.now();
   const terms = questionTerms(question);
-  const empty: AssistantSearchResult = { found: false, question, terms, articles: [], library: [], all: [], tookMs: 0 };
+  const empty: AssistantSearchResult = { found: false, deadlines: [], question, terms, articles: [], library: [], all: [], tookMs: 0 };
   if (!terms.length) return empty;
 
   const { documents, postings } = load();
@@ -249,15 +283,140 @@ export function searchLegalCorpus(
   const cap = options.limit ?? 12;
   const all = [...cleaned, ...library].slice(0, cap);
 
-  return { found: all.length > 0, question, terms, articles: cleaned, library, all, tookMs: Date.now() - started };
+  const deadlines = matchDeadlines(question);
+  return {
+    found: all.length > 0 || deadlines.length > 0,
+    deadlines,
+    question,
+    terms,
+    articles: cleaned,
+    library,
+    all,
+    tookMs: Date.now() - started,
+  };
+}
+
+/** Which deadline family a question is about, with the governing article read out of the corpus. */
+const BRANCH_WORDS: Record<string, string[]> = {
+  civil: ['مدني', 'مدنيه', 'مرافعات'],
+  criminal: ['جنائي', 'جنائيه', 'جنح', 'جنايه', 'نيابه'],
+  administrative: ['اداري', 'اداريه', 'الغاء', 'مجلس', 'دوله', 'قضاء'],
+  personal_status: ['احوال', 'شخصيه', 'طلاق', 'اسره', 'نفقه'],
+};
+
+/** Which deadline family a question is about, with the governing article read out of the corpus. */
+export function matchDeadlines(question: string): DeadlineHit[] {
+  const { documents } = load();
+  const asked = new Set(questionTerms(question, 24));
+  // The question is normalised, so the time words have to be normalised as well (مدة → مده).
+  const asksAboutTime = /ميعاد|مده|موعد|متي|يسقط|سقوط|تقادم|تنقضي|انقضاء|كم/.test(normalise(question));
+  const scored = DEADLINE_FAMILIES.map((family, index) => {
+    const familyTriggers = family.triggers.flatMap((trigger) => tokenise(trigger));
+    const matched = familyTriggers.filter((trigger) => asked.has(trigger));
+    const specific = matched.filter((trigger) => !['ميعاد', 'مده', 'طعن', 'حكم'].includes(trigger));
+    const branchHit = (BRANCH_WORDS[family.branch] || []).some((word) => asked.has(word));
+    return { family, index, matched, specific, score: specific.length + (branchHit ? 3 : 0) };
+  })
+    .filter((entry) => entry.specific.length > 0 && (asksAboutTime || entry.specific.length >= 2))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+
+  const hits: DeadlineHit[] = [];
+  for (const entry of scored) {
+    if (hits.length >= 2) break;
+    if (hits.length && hits[0].branch !== entry.family.branch && entry.score < 3) continue;
+    const doc = documents.find(
+      (item) =>
+        item.kind === 'article' && item.law === entry.family.article.code && item.number === entry.family.article.number
+    );
+    hits.push({
+      ...entry.family,
+      citation: doc?.citation || `المادة ${entry.family.article.number} من القانون ${entry.family.article.code}`,
+      articleText: doc?.text || entry.family.quote,
+      verified: Boolean(doc?.verified),
+    });
+  }
+  return hits;
 }
 
 /** The lines the model is given, each already carrying its citation. */
 export function evidenceLines(result: AssistantSearchResult, maxChars = 1200): string[] {
-  return result.all.map((hit, index) => {
+  const deadlineLines = result.deadlines.map(
+    (hit, index) =>
+      `[ميعاد ${index + 1}] ${hit.ar} — ${hit.citation}\n` +
+      `   يبدأ: ${hit.start}\n   المدة: ${hit.duration}\n   الانقطاع: ${hit.interruption}\n   النص: ${hit.quote}`
+  );
+  return [...deadlineLines, ...result.all.map((hit, index) => {
     const body = hit.text.length > maxChars ? `${hit.text.slice(0, maxChars)}…` : hit.text;
     const badge =
       hit.kind === 'article' ? (hit.verified ? ' [مطابقة للجريدة الرسمية]' : ' [غير مطابقة للجريدة الرسمية]') : '';
     return `${index + 1}) ${hit.citation}${badge}\n${body}`;
-  });
+  })];
+}
+
+/**
+ * Usage log: which articles the assistant actually cites, so verification can follow use instead of
+ * catalogue order. One JSON line per answered question; nothing about the client goes in it.
+ */
+export function usageLogPath(): string {
+  return process.env.LEGALAI_USAGE_LOG || join(process.cwd(), '.legalai', 'citations.jsonl');
+}
+
+export function recordCitationUsage(question: string, result: AssistantSearchResult): void {
+  try {
+    const path = usageLogPath();
+    mkdirSync(dirname(path), { recursive: true });
+    const entry = {
+      ts: new Date().toISOString(),
+      question: question.slice(0, 400),
+      ids: result.all.map((hit) => hit.id),
+      citations: result.all.map((hit) => hit.citation),
+      deadlines: result.deadlines.map((hit) => hit.citation),
+    };
+    appendFileSync(path, `${JSON.stringify(entry)}\n`, 'utf8');
+  } catch {
+    /* a full disk must not break an answer */
+  }
+}
+
+export interface CitationRank {
+  id: string;
+  citation: string;
+  law: string;
+  number: string;
+  times: number;
+  verified: boolean;
+  source: string;
+}
+
+/** The verification queue: most-cited articles first, each with its current verified flag. */
+export function topCitedArticles(limit = 200): CitationRank[] {
+  const path = usageLogPath();
+  if (!existsSync(path)) return [];
+  const { documents } = load();
+  const byId = new Map(documents.map((doc) => [doc.id, doc]));
+  const counts = new Map<string, number>();
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const entry = JSON.parse(line) as { ids?: string[] };
+      for (const id of entry.ids || []) counts.set(id, (counts.get(id) || 0) + 1);
+    } catch {
+      /* skip a torn line */
+    }
+  }
+  return Array.from(counts.entries())
+    .map(([id, times]) => {
+      const doc = byId.get(id);
+      return {
+        id,
+        citation: doc?.citation || id,
+        law: doc?.law || '',
+        number: doc?.number || '',
+        times,
+        verified: Boolean(doc?.verified),
+        source: doc?.source || '',
+      };
+    })
+    .sort((a, b) => b.times - a.times)
+    .slice(0, limit);
 }

@@ -30,15 +30,25 @@ def ar(n):
     return str(n).translate(str.maketrans('0123456789', ARABIC))
 
 
+def load_overrides():
+    path = os.path.join(ROOT, 'src/lib/judicial/data/branch-overrides.json')
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh).get('branches', {})
+
+
 def main(db='/downloads/corpus/engine/engine.sqlite', out=OUT):
     con = sqlite3.connect(db)
+    overrides = load_overrides()
     instruments = []
     titles = {}
     for iid, key, title, branch, number, year in con.execute(
         'select id,key,title,branch,number,year from instruments order by id'
     ):
         titles[iid] = (key, title or key)
-        instruments.append({'id': iid, 'key': key, 'title': title or key, 'branch': branch or 'unclassified',
+        branch = overrides.get(key, branch) or 'unclassified'
+        instruments.append({'id': iid, 'key': key, 'title': title or key, 'branch': branch,
                             'number': number or '', 'year': year or ''})
 
     documents = []
@@ -50,7 +60,7 @@ def main(db='/downloads/corpus/engine/engine.sqlite', out=OUT):
         key, title = titles.get(iid, ('', ''))
         documents.append({
             'id': f'a{aid}', 'kind': 'article', 'law': key, 'lawTitle': title,
-            'number': str(num or ''), 'branch': branch or '',
+            'number': str(num or ''), 'branch': overrides.get(key, branch) or '',
             'citation': f'المادة {ar(num)} من {title} (قانون {key})' if key else f'المادة {ar(num)}',
             'verified': bool(verified), 'source': url or '', 'text': tidy(text),
         })

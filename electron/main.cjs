@@ -1304,6 +1304,26 @@ async function openExternalUrlSmart(targetUrl) {
 
 // IPC: Open external URL / WhatsApp in OS default app or browser
 // ---------- النسخ الاحتياطي ----------
+// ملف الموسوعة بيتقرأ وقت التشغيل من resources/data (نسخة مثبتة) أو dist/data (تطوير).
+try {
+  const corpusCandidates = [
+    path.join(process.resourcesPath || '', 'data', 'assistant-corpus.json.gz'),
+    path.join(__dirname, '..', 'dist', 'data', 'assistant-corpus.json.gz'),
+    path.join(process.cwd(), 'dist', 'data', 'assistant-corpus.json.gz'),
+  ];
+  const found = corpusCandidates.find((candidate) => {
+    try {
+      return candidate && require('node:fs').existsSync(candidate);
+    } catch {
+      return false;
+    }
+  });
+  if (found) process.env.LEGALAI_ASSISTANT_CORPUS = found;
+  else console.warn('assistant corpus not found; assistant citations will be unavailable');
+} catch (error) {
+  console.warn('assistant corpus resolution failed:', error && error.message ? error.message : error);
+}
+
 const backup = require('./backup.cjs');
 const backupUserData = () => app.getPath('userData');
 

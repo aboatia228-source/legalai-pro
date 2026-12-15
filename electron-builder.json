@@ -59,5 +59,14 @@
   "portable": {
     "artifactName": "LegalAI-Pro-Portable-${version}.exe"
   },
-  "compression": "normal"
+  "compression": "normal",
+  "extraResources": [
+    {
+      "from": "dist/data",
+      "to": "data",
+      "filter": [
+        "**/*"
+      ]
+    }
+  ]
 }
