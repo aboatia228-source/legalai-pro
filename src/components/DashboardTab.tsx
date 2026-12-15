@@ -388,14 +388,21 @@ export const DashboardTab: React.FC<Props> = ({
         </div>
 
         <div className={isAgendaFullscreen ? 'overflow-x-auto overflow-y-auto rounded-xl border border-slate-200 dark:border-white/10 flex-1 min-h-0 flex flex-col' : 'overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10'}>
-          <table className={`w-full text-right text-[11.5px] ${upcomingSessions.length === 0 ? 'h-full' : ''}`} style={{ tableLayout: 'auto' }}>
+          <table className={`w-full table-fixed text-right text-[11.5px] ${upcomingSessions.length === 0 ? 'h-full' : ''}`}>
+            <colgroup>
+              <col style={{ width: '21%' }} />
+              <col style={{ width: '14%' }} />
+              <col style={{ width: '24%' }} />
+              <col style={{ width: '22%' }} />
+              <col style={{ width: '19%' }} />
+            </colgroup>
             <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
               <tr>
-                <th className="px-2.5 py-2 whitespace-nowrap">التاريخ</th>
-                <th className="px-2.5 py-2 whitespace-nowrap">رقم الدعوى</th>
-                <th className="px-2.5 py-2 whitespace-nowrap">اسم الموكل</th>
-                <th className="px-2.5 py-2 whitespace-nowrap">المحكمة / الجهة</th>
-                <th className="px-2.5 py-2 whitespace-nowrap">المطلوب / القرار</th>
+                <th className="px-2 py-2 whitespace-normal leading-snug text-[10.5px]">التاريخ</th>
+                <th className="px-2 py-2 whitespace-normal leading-snug text-[10.5px]">رقم الدعوى</th>
+                <th className="px-2 py-2 whitespace-normal leading-snug text-[10.5px]">اسم الموكل</th>
+                <th className="px-2 py-2 whitespace-normal leading-snug text-[10.5px]">المحكمة / الجهة</th>
+                <th className="px-2 py-2 whitespace-normal leading-snug text-[10.5px]">المطلوب / القرار</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
