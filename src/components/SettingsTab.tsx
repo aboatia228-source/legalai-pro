@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { readReminderSettings, writeReminderSettings, DEFAULT_REMINDER_SETTINGS } from '../lib/sessionReminders';
 import { OfficeNotices, type LocalAgendaStatus } from '../lib/nativeOfficeNotices';
 import { isNativeShell } from '../lib/hubEndpoint';
@@ -443,7 +444,9 @@ export const SettingsTab: React.FC<Props> = ({
             </div>
             {agendaStatus && agendaStatus.count === 0 && reminderSettings.enabled && (
               <p className="text-[10.5px] text-slate-600 dark:text-slate-400">
-                مفيش جلسات قادمة متسجلة على التليفون، أو إن الجلسات لسه ما نزلتش عليه. افتح البرنامج وهو متصل بالمكتب مرة عشان الجدول يتظبط.
+                {isOfficeHostEdition()
+                  ? 'مفيش جلسات قادمة مسجّلة في سجل المكتب، فالجدول فاضي. أول ما تضيف جلسة أو توصل جلسات من جهاز مربوط، هتظهر هنا.'
+                  : 'مفيش جلسات قادمة متسجلة على التليفون، أو إن الجلسات لسه ما نزلتش عليه. افتح البرنامج وهو متصل بالمكتب مرة عشان الجدول يتظبط.'}
               </p>
             )}
             {agendaStatus && !agendaStatus.notify && (

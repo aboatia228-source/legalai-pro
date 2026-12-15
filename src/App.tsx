@@ -1027,6 +1027,19 @@ export default function App() {
                 </div>
               );
             }
+            if (officeHost && problem) {
+              // المكتب الرئيسي بيفضل المكتب الرئيسي حتى لو آخر دورة مزامنة فشلت؛
+              // الغلط بيتقال كسبب، مش كإنه جهاز فقد الاتصال بمكتبه.
+              return (
+                <div
+                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 bg-rose-500/10 border-rose-500/30 text-rose-400"
+                  title={sync.syncErrorDetail || 'آخر دورة مزامنة داخلية فشلت. سجل المكتب على القرص سليم.'}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                  <span className="truncate">المكتب الرئيسي — {causeText}</span>
+                </div>
+              );
+            }
             const state = problem
               ? {
                   text: causeText,
