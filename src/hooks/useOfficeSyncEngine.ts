@@ -1245,9 +1245,14 @@ export function useOfficeSyncEngine({
         try {
           await refreshPendingApprovals({ throwOnError: true });
         } catch (approvalError: any) {
-          const why = describeSyncFailure(approvalError);
+          // رسالة جزئية واضحة: البيانات نزلت، والقائمة دي بس اللي ما جاتش.
           console.warn('Pending approvals failed:', approvalError);
-          approvalWarning = `قائمة طلبات الاعتماد ما نزلتش (${why}). البيانات نزلت عادي.`;
+          const reason = String((approvalError as any)?.message || approvalError || '').trim();
+          approvalWarning =
+            'قائمة طلبات الاعتماد ما نزلتش — باقي البيانات نزلت عادي، ومفيش حاجة مطلوبة منك.';
+          if (reason && /html|صفحة ويب/i.test(reason)) {
+            approvalWarning += ' (نسخة المكتب على الكمبيوتر قديمة — تحديثها هيحل الموضوع).';
+          }
         }
         markSyncStage('إنهاء المزامنة');
 

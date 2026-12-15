@@ -32,7 +32,15 @@ function meshFetch(input: string, init?: RequestInit): Promise<Response> {
  */
 async function readJsonSafe(resp: Response, path?: string): Promise<any> {
   const type = String(resp.headers.get('content-type') || '').toLowerCase();
-  if (type.includes('json')) return readJsonSafe(resp);
+  if (type.includes('json')) {
+    try {
+      return await resp.json();
+    } catch {
+      throw new Error(
+        `رد المكتب كبير أو متداخل أكثر من اللازم${path ? ` (${path})` : ''} — حدّث نسخة المكتب على الكمبيوتر ثم أعد المحاولة.`
+      );
+    }
+  }
   let text = '';
   try {
     text = await resp.text();
