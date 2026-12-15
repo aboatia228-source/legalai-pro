@@ -1338,25 +1338,33 @@ export function useOfficeDataStore({
     }
     clearOfficeVersions();
     void clearAllLocalPdfBlobs();
+    let desktopReport: any = null;
     try {
       const desktopApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
-      if (desktopApi?.saveAllData) {
-        await desktopApi.saveAllData({
-          clients: [],
-          sessions: [],
-          cases: [],
-          executions: [],
-          borrowings: [],
-          notes: [],
-          audioNotes: [],
-          documents: [],
-          reviewCases: [],
-          financeTransactions: [],
-          deletedIds: [],
-        });
+      if (desktopApi?.clearAllData) {
+        // saveAllData دمج مش استبدال: تمرير قوائم فاضية كان بيعدي من غير ما
+        // يمسح أي سجل، فأول تشغيل تاني كان بيرجّع كل حاجة من قاعدة بيانات
+        // سطح المكتب. clearAllData هي اللي بتفضّي فعلاً، وبتاخد نسخة الأول.
+        const res = await desktopApi.clearAllData();
+        if (!res || res.success !== true) {
+          showToast(
+            `⚠️ المكتب اتفضّى، لكن قاعدة بيانات سطح المكتب ما اتمسحتش (${res?.error || 'سبب غير معروف'}). ` +
+              'السجل هيرجع لما تقفل البرنامج وتفتحه. ابعتلي الرسالة دي.'
+          );
+          return;
+        }
+        desktopReport = res;
+      } else if (desktopApi?.saveAllData) {
+        showToast(
+          '⚠️ المكتب اتفضّى، لكن النسخة دي من برنامج الكمبيوتر ما بتعرفش تمسح قاعدة بياناته. ' +
+            'حدّث برنامج الكمبيوتر لآخر إصدار قبل ما تعتمد على التفريغ.'
+        );
+        return;
       }
-    } catch {
-      showToast('⚠️ السجل اتفضّى من المكتب، لكن نسخة سطح المكتب ما اتحدّثتش. اقفل البرنامج وافتحه.');
+    } catch (err: any) {
+      showToast(
+        `⚠️ المكتب اتفضّى، لكن قاعدة بيانات سطح المكتب ما اتمسحتش (${String(err?.message || err)}). السجل هيرجع بعد إعادة التشغيل.`
+      );
       return;
     }
     const parts: string[] = [];
@@ -1377,9 +1385,13 @@ export function useOfficeDataStore({
       const n = Number(report.cleared?.[key] || 0);
       if (n > 0) parts.push(`${n} ${label}`);
     }
+    const desktopNote = desktopReport
+      ? ` وقاعدة بيانات الكمبيوتر: ${Number(desktopReport.total || 0)} سجل.`
+      : ' (مفيش قاعدة بيانات سطح مكتب على الجهاز ده).';
+    const desktopSnapshot = desktopReport?.snapshotPath ? ` نسخة قاعدة البيانات: ${desktopReport.snapshotPath}.` : '';
     showToast(
-      `✅ تم تفريغ سجل المكتب: ${report.total} سجل${parts.length ? ` (${parts.join('، ')})` : ''}. ` +
-        `نسخة محفوظة قبل المسح: ${report.snapshotPath}`
+      `✅ تم تفريغ سجل المكتب: ${report.total} سجل${parts.length ? ` (${parts.join('، ')})` : ''}.${desktopNote} ` +
+        `نسخة المخزن قبل المسح: ${report.snapshotPath}.${desktopSnapshot}`
     );
   }, [onResetProfileAndWelcome, showToast]);
 

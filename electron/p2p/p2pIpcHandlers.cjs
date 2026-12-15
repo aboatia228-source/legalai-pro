@@ -165,6 +165,17 @@ function registerP2pIpcHandlers(ipcMain, getMainWindow, options = {}) {
     }
   });
 
+  ipcMain.handle('clear-all-data', async () => {
+    try {
+      if (typeof db.clearAllData !== 'function') {
+        return { success: false, error: 'CLEAR_NOT_SUPPORTED' };
+      }
+      return db.clearAllData();
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  });
+
   // ============================================================================
   // P2P IPC HANDLERS
   // ============================================================================

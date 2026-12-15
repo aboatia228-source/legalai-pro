@@ -893,6 +893,82 @@ class RealDatabaseEngine {
   // --------------------------------------------------------------------------
   // Executions / Borrowings / Notes / Audio notes (Android <-> Desktop parity)
   // --------------------------------------------------------------------------
+  /**
+   * تفريغ السجل بالكامل — وده مختلف عن saveAllData.
+   *
+   * saveAllData دمج (upsert) مش استبدال: تمرير قوائم فاضية بيعدي من غير ما
+   * يمسح أي سجل. عشان كده زر التفريغ في نسخة سطح المكتب كان بيقول «تم» وهو
+   * ما مسحش حاجة، وأول تشغيل تاني كان بيرجّع كل السجلات من قاعدة البيانات دي.
+   * هنا بناخد نسخة من الملف الأول، وبعدين بنصفّر كل مجموعة وآثار الحذف.
+   */
+  clearAllData() {
+    const collectionKeys = [
+      'cases',
+      'sessions',
+      'clients',
+      'archive',
+      'documents',
+      'poa_documents',
+      'finance_transactions',
+      'executions',
+      'borrowings',
+      'notes',
+      'audio_notes',
+      'review_cases',
+    ];
+    let snapshotPath = '';
+    try {
+      if (!fs.existsSync(this.storageDir)) {
+        fs.mkdirSync(this.storageDir, { recursive: true, mode: 0o700 });
+      }
+      const backupDir = path.join(this.storageDir, 'Backups');
+      if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      snapshotPath = path.join(backupDir, `desktop-db-before-reset-${stamp}.json`);
+      if (fs.existsSync(this.dbFilePath)) {
+        fs.copyFileSync(this.dbFilePath, snapshotPath);
+      } else {
+        fs.writeFileSync(snapshotPath, JSON.stringify(this.state, null, 2), 'utf-8');
+      }
+      if (!fs.existsSync(snapshotPath) || fs.statSync(snapshotPath).size < 2) {
+        return { success: false, error: 'SNAPSHOT_EMPTY', snapshotPath };
+      }
+    } catch (err) {
+      return {
+        success: false,
+        error: 'SNAPSHOT_FAILED',
+        details: String(err && err.message ? err.message : err),
+      };
+    }
+
+    const previous = this.state;
+    const cleared = {};
+    const nextState = { ...previous };
+    for (const key of collectionKeys) {
+      const col = previous[key];
+      cleared[key] = col && typeof col === 'object' ? Object.keys(col).length : 0;
+      nextState[key] = {};
+    }
+    cleared.tombstones = previous.tombstones && typeof previous.tombstones === 'object' ? Object.keys(previous.tombstones).length : 0;
+    nextState.tombstones = {};
+    cleared.pending_approvals = Array.isArray(previous.pending_approvals) ? previous.pending_approvals.length : 0;
+    nextState.pending_approvals = [];
+    nextState.settings = { ...(previous.settings || {}), last_sync: new Date().toISOString() };
+    this.state = nextState;
+
+    if (!this._atomicSaveToDisk()) {
+      this.state = previous;
+      return {
+        success: false,
+        error: 'DATABASE_WRITE_FAILED',
+        details: this.lastWriteError || '',
+        snapshotPath,
+      };
+    }
+    const total = Object.values(cleared).reduce((sum, n) => sum + Number(n || 0), 0);
+    return { success: true, cleared, total, snapshotPath, dbPath: this.dbFilePath };
+  }
+
   _saveExtra(entityType, rawData) {
     const normalizer = EXTRA_NORMALIZER_BY_TYPE[entityType];
     const table = EXTRA_TABLE_BY_TYPE[entityType];

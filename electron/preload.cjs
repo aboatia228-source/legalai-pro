@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   getAllData: () => ipcRenderer.invoke('get-all-data'),
   saveAllData: (data) => ipcRenderer.invoke('save-all-data', data),
+  clearAllData: () => ipcRenderer.invoke('clear-all-data'),
 
   // Desktop scanner (NAPS2 console or the built-in Windows WIA engine)
   scanner: {

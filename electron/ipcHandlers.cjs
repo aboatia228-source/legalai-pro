@@ -407,6 +407,18 @@ function registerIpcHandlers(customIpcMain, getMainWindow = null, options = {}) 
     }
   });
 
+  // تفريغ حقيقي: saveAllData دمج، فمحتاج مسح صريح للمجموعات كلها.
+  safeHandle(ipc, 'clear-all-data', async () => {
+    try {
+      if (typeof db.clearAllData !== 'function') {
+        return { success: false, error: 'CLEAR_NOT_SUPPORTED' };
+      }
+      return db.clearAllData();
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  });
+
   // Local payload sync (exposed by preload as p2p.syncPayload)
   safeHandle(ipc, 'p2p:sync-payload', async (_event, incomingPayload) => {
     try {
