@@ -4483,6 +4483,101 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
+  // ---------- تفريغ المكتب: مسح حقيقي للسجل، بنسخة محفوظة قبل المسح ----------
+  // الزر القديم كان بيفرّغ الشاشة والنسخ المحلية بس، والمخزن على القرص كان
+  // بيفضل زي ما هو، فأول سحب من المكتب كان بيرجّع كل حاجة ويقول «تمت المزامنة».
+  const OFFICE_RESET_SNAPSHOT_DIR = path.join(path.dirname(DATA_DIR), 'LegalAIPro-reset-snapshots');
+  app.post('/api/office/reset-all', (req, res) => {
+    const { profile } = hubActorOf(req);
+    if (profile?.role !== 'general_manager') {
+      return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    }
+    const body = (req.body || {}) as any;
+    if (String(body.confirm || '') !== 'RESET_ALL_OFFICE_DATA') {
+      return res.status(400).json({ success: false, error: 'CONFIRM_REQUIRED' });
+    }
+    const store = ensureStoreInitialized();
+    const failed: string[] = [];
+
+    // 1) نسخة كاملة قبل أي مسح — مفيش مسح من غير نسخة.
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const snapshotPath = path.join(OFFICE_RESET_SNAPSHOT_DIR, `office-store-before-reset-${stamp}.json`);
+    let snapshotBytes = 0;
+    try {
+      fs.mkdirSync(OFFICE_RESET_SNAPSHOT_DIR, { recursive: true });
+      fs.writeFileSync(snapshotPath, JSON.stringify(store, null, 2), 'utf-8');
+      snapshotBytes = fs.statSync(snapshotPath).size;
+      if (snapshotBytes < 10) failed.push('snapshot');
+    } catch (err) {
+      return res.status(500).json({ success: false, error: 'SNAPSHOT_FAILED', detail: String(err) });
+    }
+    if (failed.includes('snapshot')) {
+      return res.status(500).json({ success: false, error: 'SNAPSHOT_EMPTY', snapshotPath });
+    }
+
+    // 2) مسح كل مجموعة، مع عدّ اللي اتشال فعلاً.
+    const cleared: Record<string, number> = {};
+    for (const key of STORE_COLLECTION_KEYS) {
+      const list = Array.isArray((store as any)[key]) ? (store as any)[key] : [];
+      cleared[key] = list.length;
+      (store as any)[key] = [];
+      if (!Array.isArray((store as any)[key]) || (store as any)[key].length !== 0) failed.push(key);
+    }
+    for (const key of ['clientAgreedFees', 'clientSettlements']) {
+      const map = (store as any)[key];
+      cleared[key] = map && typeof map === 'object' ? Object.keys(map).length : 0;
+      (store as any)[key] = {};
+      const after = (store as any)[key];
+      if (!after || typeof after !== 'object' || Object.keys(after).length !== 0) failed.push(key);
+    }
+
+    // 3) دفتر المزامنة: التعارضات وآثار الحذف وأرقام النسخ المتوقعة.
+    // من غير المسح ده، أي سجل قديم كان بيتقارن بكتاب قديم ويرجع للمكتب.
+    const conflictsBefore = Array.isArray((store as any).pendingConflicts) ? (store as any).pendingConflicts.length : 0;
+    (store as any).pendingConflicts = [];
+    const tombstonesBefore = (store as any).tombstones && typeof (store as any).tombstones === 'object'
+      ? Object.keys((store as any).tombstones).length
+      : 0;
+    (store as any).tombstones = {};
+    const deletedIdsBefore = Array.isArray((store as any).deletedIds) ? (store as any).deletedIds.length : 0;
+    (store as any).deletedIds = [];
+    cleared.pendingConflicts = conflictsBefore;
+    cleared.tombstones = tombstonesBefore;
+    cleared.deletedIds = deletedIdsBefore;
+    (store as any).auditLog = [];
+    (store as any).resetAt = new Date().toISOString();
+
+    // 4) الحفظ، والتأكد إن الملف على القرص فعلاً فاضي.
+    persistOfficeDbStoreSync();
+    let persistedEmpty = false;
+    try {
+      const onDisk = JSON.parse(fs.readFileSync(DB_STORAGE_PATH, 'utf-8'));
+      persistedEmpty = STORE_COLLECTION_KEYS.every(
+        (k) => !Array.isArray(onDisk[k]) || onDisk[k].length === 0
+      );
+      if (!persistedEmpty) failed.push('store-file');
+    } catch {
+      failed.push('store-file');
+    }
+
+    const kept = {
+      devices: Array.isArray((store as any).lawyerDevices) ? (store as any).lawyerDevices.length : 0,
+      users: Array.isArray((store as any).users) ? (store as any).users.length : 0,
+    };
+    const total = Object.values(cleared).reduce((sum, n) => sum + Number(n || 0), 0);
+    console.log('[reset] office store cleared', JSON.stringify(cleared), 'snapshot', snapshotPath, 'failed', failed);
+    return res.json({
+      success: failed.length === 0,
+      cleared,
+      total,
+      snapshotPath,
+      snapshotBytes,
+      persistedEmpty,
+      kept,
+      failed,
+    });
+  });
+
   // ============================================================================
   // MESH VPN HUB-AND-SPOKE ROUTES (Config, Probe, Lawyer Tokens, Approvals, Backups)
   // ============================================================================

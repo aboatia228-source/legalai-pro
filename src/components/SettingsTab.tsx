@@ -869,14 +869,14 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
 
         <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
-          إذا كنت ترغب في بدء استخدام التطبيق لمكتبك بسجل نظيف خالٍ من أي موكلين أو جلسات أو قضايا أو أرقام تعريفية سابقة، يمكنك الضغط على الزر أدناه لإعادة تهيئة النظام فوراً للبدء في إضافة بياناتك الفعلية.
+          ده بيفرّغ سجل المكتب نفسه — المخزن اللي على القرص — وكل النسخ المحلية، ومعاها المالية ودفتر المزامنة (التعارضات وآثار الحذف وأرقام النسخ)، عشان السجل ما يرجعش تاني من نفسه. نسخة كاملة بتتحفظ قبل المسح، ومسارها بيظهر في الرسالة بعد التنفيذ. الأجهزة المربوطة تفضل مربوطة.
         </p>
 
         <div>
           {confirmReset ? (
             <div className="flex flex-wrap items-center gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs">
               <span className="text-rose-200 font-bold">
-                تأكيد نهائي: سيتم مسح كافة الموكلين والقضايا والجلسات والبيانات الحالية والبدء بسجل فارغ تماماً. هل تريد المتابعة؟
+                تأكيد نهائي: هيتشال كل الموكلين والقضايا والجلسات والسندات المالية من المكتب ومن الجهاز ده، والسجل يبدأ فاضي. نسخة كاملة بتتحفظ الأول. هل تريد المتابعة؟
               </span>
               <div className="flex items-center gap-2 shrink-0">
                 <button
@@ -905,7 +905,7 @@ export const SettingsTab: React.FC<Props> = ({
               className="flex items-center gap-2 px-4 py-2.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 hover:text-rose-200 border border-rose-500/40 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-[0_0_15px_rgba(244,63,94,0.15)] whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-4 h-4" />
-              <span>تفريغ وتصفير جميع البيانات والبدء بسجل فارغ</span>
+              <span>تفريغ السجل والبدء بسجل فارغ</span>
             </button>
           )}
         </div>

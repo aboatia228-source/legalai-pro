@@ -36,6 +36,9 @@ import {
 } from '../lib/folderUtils';
 import { getTomorrowDateStr } from '../lib/sessionUtils';
 import { recordLocalDeletion, getLocalTombstones, clearLocalTombstonesForIds } from '../renderer/core/syncCore';
+import { isDemoMode } from '../demo/demoMode';
+import { hubResetOfficeStore } from '../auth/hubClient';
+import { clearOfficeVersions } from '../lib/officeVersions';
 import {
   toEpochMs,
   normalizeCaseRecord,
@@ -127,9 +130,9 @@ export function useOfficeDataStore({
           return parsed.filter((c: any) => !c?.isDeleted && !c?.is_deleted && !tombstones[c.id]);
         }
       }
-      return DEFAULT_CLIENTS;
+      return isDemoMode() ? DEFAULT_CLIENTS : [];
     } catch {
-      return DEFAULT_CLIENTS;
+      return isDemoMode() ? DEFAULT_CLIENTS : [];
     }
   });
 
@@ -143,9 +146,9 @@ export function useOfficeDataStore({
           return parsed.filter((s: any) => !s?.isDeleted && !s?.is_deleted && !tombstones[s.id]);
         }
       }
-      return DEFAULT_SESSIONS;
+      return isDemoMode() ? DEFAULT_SESSIONS : [];
     } catch {
-      return DEFAULT_SESSIONS;
+      return isDemoMode() ? DEFAULT_SESSIONS : [];
     }
   });
 
@@ -159,9 +162,9 @@ export function useOfficeDataStore({
           return parsed.filter((c: any) => !c?.isDeleted && !c?.is_deleted && !tombstones[c.id]);
         }
       }
-      return DEFAULT_CASES;
+      return isDemoMode() ? DEFAULT_CASES : [];
     } catch {
-      return DEFAULT_CASES;
+      return isDemoMode() ? DEFAULT_CASES : [];
     }
   });
 
@@ -175,9 +178,9 @@ export function useOfficeDataStore({
           return parsed.filter((e: any) => !e?.isDeleted && !e?.is_deleted && !tombstones[e.id]);
         }
       }
-      return DEFAULT_EXECUTION;
+      return isDemoMode() ? DEFAULT_EXECUTION : [];
     } catch {
-      return DEFAULT_EXECUTION;
+      return isDemoMode() ? DEFAULT_EXECUTION : [];
     }
   });
 
@@ -191,9 +194,9 @@ export function useOfficeDataStore({
           return parsed.filter((b: any) => !b?.isDeleted && !b?.is_deleted && !tombstones[b.id]);
         }
       }
-      return DEFAULT_BORROWING;
+      return isDemoMode() ? DEFAULT_BORROWING : [];
     } catch {
-      return DEFAULT_BORROWING;
+      return isDemoMode() ? DEFAULT_BORROWING : [];
     }
   });
 
@@ -239,9 +242,9 @@ export function useOfficeDataStore({
           return parsed.filter((t: any) => !t?.isDeleted && !t?.is_deleted && !tombstones[t?.id]);
         }
       }
-      return DEFAULT_FINANCE_TRANSACTIONS;
+      return isDemoMode() ? DEFAULT_FINANCE_TRANSACTIONS : [];
     } catch {
-      return DEFAULT_FINANCE_TRANSACTIONS;
+      return isDemoMode() ? DEFAULT_FINANCE_TRANSACTIONS : [];
     }
   });
 
@@ -1271,7 +1274,22 @@ export function useOfficeDataStore({
     reader.readAsText(file);
   }, [collectSyncedDocumentsList, onApplyImportedSettings, onSnapshotPushRef, rendererSettingsRef, showToast]);
 
-  const handleResetAllData = useCallback(() => {
+  const handleResetAllData = useCallback(async () => {
+    // الترتيب مهم: المكتب الأول. لو المكتب ما اتفرّغش، ما نمسحش الشاشة —
+    // وإلا الشاشة تبقى فاضية والمخزن مليان، وأول سحب يرجّع كل حاجة.
+    const report = await hubResetOfficeStore();
+    if (!report) {
+      showToast('❌ متعذر الوصول للمكتب، فما اتشال أي سجل. اتأكد إن المكتب شغال وجرب تاني.');
+      return;
+    }
+    if (!report.success) {
+      const which = report.failed.length ? report.failed.join('، ') : 'غير معروف';
+      showToast(
+        `⚠️ المكتب اتمسح منه جزء وتعذر مسح: ${which}. النسخة المحفوظة قبل المسح: ${report.snapshotPath}`
+      );
+      return;
+    }
+
     clientsRef.current = [];
     sessionsRef.current = [];
     casesRef.current = [];
@@ -1282,6 +1300,7 @@ export function useOfficeDataStore({
     phoneDocumentsRef.current = [];
     scannedCaseDocumentsRef.current = [];
     reviewCasesRef.current = [];
+    financeRef.current = [];
     setClients([]);
     setSessions([]);
     setCases([]);
@@ -1292,21 +1311,76 @@ export function useOfficeDataStore({
     setPhoneDocuments([]);
     setScannedCaseDocuments([]);
     setReviewCases([]);
+    setFinanceTransactions([]);
     onResetProfileAndWelcome();
-    localStorage.removeItem('pro_clients');
-    localStorage.removeItem('pro_sessions');
-    localStorage.removeItem('pro_cases');
-    localStorage.removeItem('pro_execution');
-    localStorage.removeItem('pro_borrowing');
-    localStorage.removeItem('pro_notes');
-    localStorage.removeItem('pro_audio_notes');
-    localStorage.removeItem('pro_phone_documents');
-    localStorage.removeItem('legalai_scanned_case_documents');
-    localStorage.removeItem('pro_review_cases');
-    localStorage.removeItem('app_lawyer_profile');
-    localStorage.removeItem('app_welcome_user');
+    // كل نسخة محلية، ومعاها كتاب نسخ المكتب والمالية والاتفاقيات —
+    // اللي كان ناقص قبل كده، فالمالية كانت بتفضل موجودة.
+    for (const key of [
+      'pro_clients',
+      'pro_sessions',
+      'pro_cases',
+      'pro_execution',
+      'pro_borrowing',
+      'pro_notes',
+      'pro_audio_notes',
+      'pro_phone_documents',
+      'legalai_scanned_case_documents',
+      'pro_review_cases',
+      'pro_finance_transactions',
+      'pro_client_agreed_fees',
+      'pro_client_settlements',
+      'app_lawyer_profile',
+      'app_welcome_user',
+      'legalai_last_sync_time',
+      'legalai_last_sync_error',
+    ]) {
+      localStorage.removeItem(key);
+    }
+    clearOfficeVersions();
     void clearAllLocalPdfBlobs();
-    showToast('✅ تم تفريغ وتصفير كافة البيانات، التطبيق الآن جاهز بسجل فارغ تماماً لإدخال بياناتك.');
+    try {
+      const desktopApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+      if (desktopApi?.saveAllData) {
+        await desktopApi.saveAllData({
+          clients: [],
+          sessions: [],
+          cases: [],
+          executions: [],
+          borrowings: [],
+          notes: [],
+          audioNotes: [],
+          documents: [],
+          reviewCases: [],
+          financeTransactions: [],
+          deletedIds: [],
+        });
+      }
+    } catch {
+      showToast('⚠️ السجل اتفضّى من المكتب، لكن نسخة سطح المكتب ما اتحدّثتش. اقفل البرنامج وافتحه.');
+      return;
+    }
+    const parts: string[] = [];
+    const labels: Record<string, string> = {
+      clients: 'موكل',
+      cases: 'قضية',
+      sessions: 'جلسة',
+      financeTransactions: 'سند مالي',
+      documents: 'مستند',
+      notes: 'ملاحظة',
+      executions: 'تنفيذ',
+      borrowings: 'إعارة',
+      reviewCases: 'قيد الاطلاع',
+      audioNotes: 'ملاحظة صوتية',
+      archive: 'أرشيف',
+    };
+    for (const [key, label] of Object.entries(labels)) {
+      const n = Number(report.cleared?.[key] || 0);
+      if (n > 0) parts.push(`${n} ${label}`);
+    }
+    showToast(
+      `✅ تم تفريغ سجل المكتب: ${report.total} سجل${parts.length ? ` (${parts.join('، ')})` : ''}. ` +
+        `نسخة محفوظة قبل المسح: ${report.snapshotPath}`
+    );
   }, [onResetProfileAndWelcome, showToast]);
 
   const totalFinanceIncome = useMemo(() => {

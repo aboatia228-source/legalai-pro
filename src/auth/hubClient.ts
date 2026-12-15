@@ -358,6 +358,32 @@ export async function hubResolveConflict(
   return Boolean(body && body.success);
 }
 
+export interface OfficeResetReport {
+  success: boolean;
+  cleared: Record<string, number>;
+  total: number;
+  snapshotPath: string;
+  snapshotBytes: number;
+  persistedEmpty: boolean;
+  kept: { devices: number; users: number };
+  failed: string[];
+}
+
+/**
+ * تفريغ سجل المكتب فعلياً: الخادم بياخد نسخة كاملة الأول، وبعدين بيمسح
+ * المجموعات ودفتر المزامنة. بيرجّع عدّ اللي اتشال واللي فشل، عشان الرسالة
+ * تقول الحقيقة بدل «تم».
+ */
+export async function hubResetOfficeStore(): Promise<OfficeResetReport | null> {
+  const body = await request(
+    '/api/office/reset-all',
+    { method: 'POST', body: JSON.stringify({ confirm: 'RESET_ALL_OFFICE_DATA' }) },
+    30000
+  );
+  if (!body || body.__status || body.__html) return null;
+  return body as OfficeResetReport;
+}
+
 export interface BranchMigrationReport {
   at: string;
   targetBranch: string;

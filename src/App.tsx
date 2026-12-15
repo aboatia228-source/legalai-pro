@@ -999,7 +999,7 @@ export default function App() {
                     : 'جهاز المكتب غير متاح الآن. البرنامج يعمل من البيانات المحلية وسيزامن تلقائياً عند عودة الاتصال.',
                 }
               : {
-                  text: sync.syncStatus === 'syncing' ? 'جاري المزامنة…' : sync.syncStatus === 'synced' ? 'تمت المزامنة مع المكتب' : 'مستني أول اتصال بالمكتب',
+                  text: sync.syncStatus === 'syncing' ? 'جاري المزامنة…' : sync.syncStatus === 'synced' ? 'متصل بالمكتب' : 'مستني أول اتصال بالمكتب',
                   cls: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
                   dot: 'bg-emerald-500',
                   title: sync.lastSyncTime ? `آخر مزامنة: ${sync.lastSyncTime}` : 'لسه مفيش مزامنة مؤكدة',

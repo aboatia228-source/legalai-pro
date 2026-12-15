@@ -912,7 +912,7 @@ export function useOfficeSyncEngine({
         setLastSyncTime(nowStr);
         localStorage.setItem('legalai_last_sync_time', nowStr);
         if (options?.notifyOnNew) {
-          showToast(`📲 تم تحديث وفرز ${changedCount} سجل ومزامنة القوائم`);
+          showToast(`📲 تم تطبيق ${changedCount} تحديث من المكتب على القوائم`);
         }
       }
 
@@ -1505,7 +1505,7 @@ export function useOfficeSyncEngine({
           showToast(
             totalReceived > 0
               ? `📲 تم استقبال ${totalReceived} سجل${pulledSummaryText ? ` (${pulledSummaryText})` : ''}${approvalWarning ? ` — ${approvalWarning}` : ''}`
-              : approvalWarning || '🔗 تمت مزامنة المكتب بنجاح — مفيش جديد'
+              : approvalWarning || '🔗 اتصلنا بالمكتب — مفيش جديد نستقبله'
           );
         }
       } catch (err: any) {
