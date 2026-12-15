@@ -1303,6 +1303,53 @@ async function openExternalUrlSmart(targetUrl) {
 }
 
 // IPC: Open external URL / WhatsApp in OS default app or browser
+// ---------- النسخ الاحتياطي ----------
+const backup = require('./backup.cjs');
+const backupUserData = () => app.getPath('userData');
+
+ipcMain.handle('backup:status', async () => backup.getStatus(backupUserData()));
+
+ipcMain.handle('backup:config', async () => backup.getConfig(backupUserData()));
+
+ipcMain.handle('backup:set-config', async (_event, patch = {}) =>
+  backup.setConfig(backupUserData(), patch || {})
+);
+
+ipcMain.handle('backup:choose-folder', async (event, payload = {}) => {
+  const options = {
+    title: payload && payload.title ? String(payload.title) : 'اختر مجلد النسخ الاحتياطي',
+    properties: ['openDirectory', 'createDirectory'],
+  };
+  const parentWindow = BrowserWindow.fromWebContents(event.sender);
+  const result = parentWindow
+    ? await dialog.showOpenDialog(parentWindow, options)
+    : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths.length) return '';
+  return result.filePaths[0];
+});
+
+ipcMain.handle('backup:run-now', async (_event, liveCounts) =>
+  backup.runBackup(backupUserData(), liveCounts || null)
+);
+
+// نسخة يومية واحدة: أول ما التطبيق يفتح، ولو آخر نسخة ناجحة أقدم من ٢٠ ساعة.
+async function runDailyBackupIfDue() {
+  try {
+    const status = backup.getStatus(backupUserData());
+    const lastOk = status.local && status.local.lastOkAt ? new Date(status.local.lastOkAt).getTime() : 0;
+    if (lastOk && Date.now() - lastOk < 20 * 60 * 60 * 1000) return;
+    backup.runBackup(backupUserData(), null);
+  } catch (error) {
+    console.warn('Daily backup failed:', error && error.message ? error.message : error);
+  }
+}
+
+app.whenReady().then(() => {
+  setTimeout(() => {
+    void runDailyBackupIfDue();
+  }, 60 * 1000);
+});
+
 ipcMain.handle('open-external', async (_event, url) => {
   try {
     return await openExternalUrlSmart(url);
