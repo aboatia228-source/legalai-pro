@@ -30,6 +30,7 @@ import {
   type SyncDiagnostic,
 } from '../lib/syncDiagnostics';
 import { probeHubReachability, readHubReachability } from '../lib/hubReachability';
+import { recordOfficeVersions, filterPushable } from '../lib/officeVersions';
 import { classifySyncFailure, describeSyncFailure, OfficeSyncError, requestOfficeSync, type SyncFailureKind } from '../lib/officeSyncFailure';
 import {
   recordRemoteTombstones,
@@ -1049,6 +1050,20 @@ export function useOfficeSyncEngine({
       );
       const nowIso = new Date().toISOString();
 
+      // جهاز مربوط: مايدفعش نسخته كلها. اللي بيتدفع هو اللي اتغير على الجهاز
+      // فعلًا (سجل جديد، أو نسخة أحدث من اللي وصلت من المكتب).
+      const pairedDevice = isNativeShell();
+      const pushable = <T extends Record<string, any>>(collection: string, rows: T[]): T[] =>
+        pairedDevice ? filterPushable(collection, rows) : rows;
+      const nextCasesForPush = pushable('cases', nextCases as any[]) as any[];
+      const nextClientsForPush = pushable('clients', nextClients as any[]) as any[];
+      const nextSessionsForPush = pushable('sessions', nextSessions as any[]) as any[];
+      const nextExecutionsForPush = pushable('executions', nextExecutions as any[]) as any[];
+      const nextBorrowingsForPush = pushable('borrowings', nextBorrowings as any[]) as any[];
+      const nextNotesForPush = pushable('notes', nextNotes as any[]) as any[];
+      const nextAudioNotesForPush = pushable('audioNotes', nextAudioNotes as any[]) as any[];
+      const nextReviewCasesForPush = pushable('reviewCases', nextReviewCases as any[]) as any[];
+
       const electronApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
       if (electronApi?.saveAllData && desktopStorageHydratedRef.current) {
         try {
@@ -1121,17 +1136,17 @@ export function useOfficeSyncEngine({
           headers: syncAuthHeaders(),
           body: safeJsonStringify(
             scopedBody({
-              cases: nextCases,
-              sessions: nextSessions,
-              hearings: nextSessions,
-              clients: nextClients,
+              cases: nextCasesForPush,
+              sessions: nextSessionsForPush,
+              hearings: nextSessionsForPush,
+              clients: nextClientsForPush,
               documents: documentsForPush,
-              executions: nextExecutions,
-              borrowings: nextBorrowings,
-              notes: nextNotes,
-              audioNotes: nextAudioNotes,
-              audio_notes: nextAudioNotes,
-              reviewCases: nextReviewCases,
+              executions: nextExecutionsForPush,
+              borrowings: nextBorrowingsForPush,
+              notes: nextNotesForPush,
+              audioNotes: nextAudioNotesForPush,
+              audio_notes: nextAudioNotesForPush,
+              reviewCases: nextReviewCasesForPush,
               ...(financeForPush.length ? { financeTransactions: financeForPush } : {}),
               deletedIds: syncableTombstones,
               updated_at: nowIso,
@@ -1370,6 +1385,12 @@ export function useOfficeSyncEngine({
             }
           } catch (docsError) {
             console.warn('Document bytes pull failed:', docsError);
+          }
+          // بنسجّل نسخة المكتب اللي وصلت، عشان الدفع ما يبعتش إلا اللي اتغير هنا.
+          try {
+            recordOfficeVersions(pullJson);
+          } catch {
+            /* best effort */
           }
           // تقرير آخر مزامنة: بيتحفظ على الجهاز ويتعرض من شاشة الربط.
           try {
