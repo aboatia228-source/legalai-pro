@@ -1098,6 +1098,13 @@ export function useOfficeSyncEngine({
           role = cached?.profile?.role || null;
           uid = String(cached?.profile?.uid || '');
         } catch {}
+        // على جهاز مربوط (تليفون/فرع) المالية المكتبية للقراءة فقط: الجهاز
+        // مايدفعش سجل مكتبي تعدّله عنده. ده اللي منع قلب اتجاه سندات القبض
+        // في المكتب. المصروفات الميدانية اللي بتتعمل على الجهاز بتتدفع عادي.
+        const isPairedDevice = isNativeShell() || getHubBaseUrl() !== '';
+        if (isPairedDevice) {
+          return (nextFinance || []).filter((row: any) => String(row?.scope || '') !== 'office');
+        }
         if (role === 'general_manager') return nextFinance;
         return (nextFinance || []).filter((row: any) => {
           const scope = String(row?.scope || row?.type || '').toLowerCase();

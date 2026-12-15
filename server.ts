@@ -2759,9 +2759,11 @@ async function startServer() {
           const explicitType = String(raw?.type || raw?.transaction_type || '').toLowerCase();
           const storedRow = storedFinanceById.get(String(raw.id));
           const storedType = String(storedRow?.type || '').toLowerCase();
-          const keepStoredDirection =
-            (storedType === 'income' || storedType === 'expense') &&
-            String(raw?.scope || storedRow?.scope || '') !== 'field';
+          // اتجاه السجل المكتبي مايتغيرش من أي جهاز، ولا حتى لو الجهاز باعت
+          // السجل على إنه «مصروف ميداني»: ده كان الباب اللي التليفون دخل منه
+          // وقلب سندات القبض في المكتب. الميداني يتسجل كسجل جديد بمعرّفه،
+          // وأي سجل موجود على المكتب بيفضل باتجاهه ومجال عمله.
+          const keepStoredDirection = storedType === 'income' || storedType === 'expense';
           let normalized: any;
           if (sourceHint === 'mobile' || raw.type === 'expense') {
             normalized = normalizeFieldExpenseRecord(raw, sourceHint);
@@ -2777,7 +2779,9 @@ async function startServer() {
             };
           }
           if (!normalized) return null;
-          if (keepStoredDirection) return { ...normalized, type: storedType };
+          if (keepStoredDirection) {
+            return { ...normalized, type: storedType, scope: storedRow?.scope || normalized.scope };
+          }
           if (explicitType === 'income' || explicitType === 'expense') return { ...normalized, type: explicitType };
           return normalized;
         },
