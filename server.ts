@@ -1108,9 +1108,24 @@ async function startServer() {
       if (Date.parse(entry.expiresAt) < Date.now()) {
         return res.status(410).json({ success: false, error: 'PAIRING_EXPIRED', message: 'انتهت صلاحية رمز الربط. اطلب رمزاً جديداً من جهاز المكتب.' });
       }
-      if (hubDeviceRevoked(deviceId)) {
-        return res.status(403).json({ success: false, error: 'DEVICE_REVOKED', message: 'هذا الجهاز ملغى من المكتب. راجع المدير العام.' });
+      // جهاز ملغى (بعد «فصل الربط») يقدر يرجع بكود جديد من المكتب: الكود نفسه
+      // هو إذن المكتب، ومن غيره الجهاز ما يقدرش يعمل أي حاجة. الحظر المؤقت بس
+      // هو اللي بيفضل شغال لحد ما ينتهي.
+      const existingDeviceRow = hubDeviceRecord(deviceId);
+      if (
+        existingDeviceRow &&
+        existingDeviceRow.blockedUntil &&
+        Date.parse(existingDeviceRow.blockedUntil) > Date.now()
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: 'DEVICE_TEMPORARILY_BLOCKED',
+          message: `هذا الجهاز محظور مؤقتاً حتى ${new Date(existingDeviceRow.blockedUntil).toLocaleString('ar-EG')}.`,
+        });
       }
+      const wasRevoked = Boolean(
+        existingDeviceRow && (existingDeviceRow.status === 'revoked' || existingDeviceRow.isActive === false)
+      );
 
       const users = hubUsersStore();
       const email = String(entry.email || '').trim().toLowerCase();
@@ -1189,7 +1204,7 @@ async function startServer() {
       entry.usedAt = nowIso;
       entry.deviceId = deviceId;
       persistOfficeDbStoreSync();
-      appendAuditEntry('device_pairing', 'pair', deviceId, 'qr');
+      appendAuditEntry('device_pairing', wasRevoked ? 'repair_after_revoke' : 'pair', deviceId, 'qr');
 
       return res.json({
         success: true,
@@ -1206,7 +1221,11 @@ async function startServer() {
   app.delete('/api/access/devices/:deviceId', (req, res) => {
     const { profile } = hubActorOf(req);
     const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
-    if (!canPair) {
+    // الجهاز نفسه يقدر يفصل ربطه (المستخدم بيضغط «فصل الربط» على التليفون)،
+    // مش بس المدير العام ومدير الفرع.
+    const isSelfUnpair =
+      Boolean(profile) && reqDeviceId(req) === String(req.params.deviceId || '').trim();
+    if (!canPair && !isSelfUnpair) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إلغاء ربط الأجهزة للمدير العام أو مدير الفرع.' });
     }
     const store = ensureStoreInitialized();
