@@ -256,10 +256,17 @@ export const FinanceTab: React.FC<Props> = ({
     }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [activeTransactions, searchQuery, filterType]);
 
+  // المصروفات الميدانية الواردة من التليفون فقط: بنعتمد على علامة الجهاز
+  // (device_type = mobile) أو وجود رقم إيصال، مش على مجرد إن الحركة بدون موكل،
+  // وإلا أي مصروف مكتبي عام (إيجار/مرتبات) كان بيتحسب مصروف ميداني بالغلط.
   const incomingFieldExpenses = useMemo(() => {
-    return activeTransactions.filter(
-      (t) => t.type === 'expense' && (t.device_type === 'mobile' || (!t.clientId && !t.caseId && !t.clientName))
-    );
+    return activeTransactions.filter((t) => {
+      if (t.type !== 'expense') return false;
+      const isFieldScoped = (t as any).scope === 'field';
+      const isMobile = (t as any).device_type === 'mobile';
+      const hasReceipt = Boolean(String((t as any).receiptNo || (t as any).receipt_no || '').trim());
+      return isFieldScoped || isMobile || hasReceipt;
+    });
   }, [activeTransactions]);
 
   const totalIncomingFieldExpenses = useMemo(() => {
@@ -1006,10 +1013,22 @@ export const FinanceTab: React.FC<Props> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <ArrowUpRight className="w-4 h-4 text-rose-500" />
-                <span>المصروفات الميدانية الواردة والمصاريف الجانبية (مخصومة من الخزينة)</span>
+                <span>المصروفات الميدانية</span>
               </h3>
               <span className="px-3 py-1 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-500 dark:text-rose-300 font-mono font-black text-xs tabular-nums">
                 -{totalIncomingFieldExpenses.toLocaleString()} ج.م ({incomingFieldExpenses.length} بند)
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-rose-500/[0.06] border border-rose-500/20">
+              <div className="flex flex-col">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">بند «المصروفات الميدانية»</span>
+                <span className="text-[10.5px] text-slate-600 dark:text-slate-300">
+                  مُسجَّل داخل مصروفات الخزينة ويُخصم من صافي الرصيد مرة واحدة فقط
+                </span>
+              </div>
+              <span className="font-mono font-black text-sm text-rose-600 dark:text-rose-300 tabular-nums">
+                -{totalIncomingFieldExpenses.toLocaleString()} ج.م
               </span>
             </div>
 
