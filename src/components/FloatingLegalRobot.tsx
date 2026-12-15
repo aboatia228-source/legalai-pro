@@ -508,6 +508,25 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
       } finally {
         clearTimeout(timer);
       }
+      if (encyclopedia && encyclopedia.deadlines.length) {
+        const dl = encyclopedia.deadlines;
+        const body = dl
+          .map((d, i) => `${i + 1}. ${d.ar} — ${d.citation}\nالميعاد: ${d.duration}\nيبدأ: ${d.start}\nيقطعه: ${d.interruption}`)
+          .join('\n\n');
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextId(),
+            from: 'bot',
+            text: `المواعيد من الموسوعة:\n\n${body}`,
+            citations: dl.map((d) => ({ citation: d.citation, snippet: String(d.text || '').slice(0, 240) })),
+            sourceLabel: 'الموسوعة القانونية — بالمواد والمراجع',
+            actions: [{ kind: 'navigate', label: 'فتح الموسوعة', tab: 'encyclopedia' }],
+          },
+        ]);
+        setTyping(false);
+        return;
+      }
       if (encyclopedia && encyclopedia.found && encyclopedia.documents.length) {
         const docs = encyclopedia.documents.slice(0, 4);
         const lines = docs.map((doc, index) => `${index + 1}. ${doc.citation}\n«${String(doc.snippet || '').trim()}»`);

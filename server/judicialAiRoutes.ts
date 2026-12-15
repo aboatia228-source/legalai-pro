@@ -625,6 +625,10 @@ export function registerJudicialAiRoutes(app: Express): void {
       found: result.found,
       terms: result.terms,
       tookMs: result.tookMs,
+      deadlines: (result.deadlines || []).map((d) => ({
+        id: d.id, ar: d.ar, start: d.start, duration: d.duration, interruption: d.interruption,
+        citation: d.citation, text: d.articleText, verified: d.verified,
+      })),
       documents: result.all.map((hit) => ({
         id: hit.id,
         kind: hit.kind,
