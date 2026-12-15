@@ -456,15 +456,21 @@ const PhonePairingView: React.FC<{
               </button>
             )}
           </>
-        ) : (
-          <>
-            <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
-              امسح كود الربط اللي بيطلع من جهاز المكتب (المستخدمون والصلاحيات ← ربط جهاز). الكود نفسه فيه
-              عنوان المكتب والمنفذ والتوكن، فمفيش أي إعدادات شبكة على الهاتف.
-            </p>
-            <PairingScanner onPaired={() => onPaired()} />
-          </>
-        )}
+        ) : null}
+
+        {/* مدخل الربط لازم يكون موجود في كل حالة — مربوط أو غير مربوط أو مستني.
+            جهاز مربوط بصف قديم على المكتب كان بيخفي الخانة تماماً، فيبقى
+            الهاتف مستحيل يعاد ربطه من غير مسح بياناته. */}
+        <div className="pt-1 space-y-2 border-t border-slate-200/70 dark:border-white/10">
+          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-300 pt-3">
+            {paired ? 'ربط بكود جديد (بيستبدل الربط الحالي)' : 'ربط هذا الهاتف بكود من المكتب'}
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
+            امسح كود الربط اللي بيطلع من جهاز المكتب (المستخدمون والصلاحيات ← ربط جهاز)، أو اكتب الكود
+            وعنوان المكتب تحت. الكود فيه عنوان المكتب والمنفذ والتوكن.
+          </p>
+          <PairingScanner onPaired={() => onPaired()} />
+        </div>
       </div>
     </div>
   );

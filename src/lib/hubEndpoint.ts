@@ -85,6 +85,14 @@ export function setHubBaseUrl(value: string): void {
 export function isNativeShell(): boolean {
   if (typeof window === 'undefined') return false;
   const protocol = window.location.protocol;
+  // وضع العرض: ?demo=1&phone=1 بيرسم واجهة التليفون في المتصفح للقطات الشاشة
+  // ولاختبار شاشات الهاتف من غير جهاز. مش بيأثر على النسخة الحقيقية.
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') === '1' && params.get('phone') === '1') return true;
+  } catch {
+    /* ignore */
+  }
   return protocol === 'capacitor:' || protocol === 'ionic:' || window.location.hostname === 'localhost' && Boolean((window as any).Capacitor?.isNativePlatform?.());
 }
 

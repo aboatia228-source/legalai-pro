@@ -40,7 +40,9 @@ export const PairingScanner: React.FC<Props> = ({ onPaired, initialHubUrl }) => 
   const [phase, setPhase] = React.useState<Phase>('idle');
   const [message, setMessage] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const [showManual, setShowManual] = React.useState(false);
+  // الإدخال اليدوي مفتوح من الأول: الجهاز اللي مش لاقي مكان يكتب فيه الكود
+  // بيبقى مستحيل يعاد ربطه. الكاميرا فوقه زي ما هي.
+  const [showManual, setShowManual] = React.useState(true);
   const [manualHub, setManualHub] = React.useState(initialHubUrl || '');
   const [manualCode, setManualCode] = React.useState('');
   const [deviceId] = React.useState(() => ensureDeviceId());
