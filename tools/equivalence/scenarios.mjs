@@ -74,6 +74,16 @@ export const STEPS = [
       payload.clients = payload.clients.map((c) => (c.id === 'c5' ? { ...c, name: 'edited by phone 2', updated_at: T.t5 } : c));
       return payload;
     } },
+  { name: 'general-manager-sees-the-review', actor: 'pc_local', kind: 'reviews' },
+  { name: 'general-manager-approves-phone-2', actor: 'pc_local', kind: 'decide', collection: 'clients', id: 'c5', approveDeviceId: 'mob_2' },
+  { name: 'two-phones-edit-another-client', actor: 'both', kind: 'pushBoth', mutate: (payload) => {
+      payload.clients = payload.clients.map((c) => (c.id === 'c6' ? { ...c, name: 'phone 1 on c6', updated_at: T.t5 } : c));
+      return payload;
+    }, mutateSecond: (payload) => {
+      payload.clients = payload.clients.map((c) => (c.id === 'c6' ? { ...c, name: 'phone 2 on c6', updated_at: T.t5 } : c));
+      return payload;
+    } },
+  { name: 'general-manager-rejects-both', actor: 'pc_local', kind: 'decide', collection: 'clients', id: 'c6', rejectBoth: true },
   { name: 'phone-pulls-after-everything', actor: 'mob_1', kind: 'pull' },
   { name: 'office-repeats-its-cycle-twice', actor: 'pc_local', kind: 'pushTwice', fromStore: true },
 ];

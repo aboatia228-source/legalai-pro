@@ -103,6 +103,15 @@ try {
       ]);
       entry.responses.push({ actor: 'mob_1', status: r1.status, message: r1.body?.message ?? null });
       entry.responses.push({ actor: 'mob_2', status: r2.status, message: r2.body?.message ?? null });
+    } else if (step.kind === 'reviews') {
+      const r = await call(step.actor, 'GET', '/api/sync/reviews');
+      entry.responses.push({ actor: step.actor, status: r.status, open: Array.isArray(r.body?.reviews) ? r.body.reviews.length : null,
+        candidates: (r.body?.reviews || []).map((v) => ({ id: v.id, collection: v.collection, devices: (v.candidates || []).map((c) => c.deviceId) })) });
+    } else if (step.kind === 'decide') {
+      const body = step.rejectBoth ? { collection: step.collection, id: step.id, rejectBoth: true }
+        : { collection: step.collection, id: step.id, approveDeviceId: step.approveDeviceId };
+      const r = await call(step.actor, 'POST', '/api/sync/reviews/decide', body);
+      entry.responses.push({ actor: step.actor, status: r.status, reviewStatus: r.body?.status ?? null, decided: r.body?.decidedDeviceId ?? null });
     } else if (step.kind === 'pushTwice') {
       const payload = payloadFromStore();
       const r1 = await call(step.actor, 'POST', '/api/sync', { deviceId: step.actor, payload });

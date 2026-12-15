@@ -2528,7 +2528,10 @@ async function startServer() {
         });
       }
       const isOffice = isLoopbackRequest(req);
-      const deviceId = reqDeviceId(req) || String(callerAuth?.device?.deviceId || '');
+      const deviceId = reqDeviceId(req)
+        || String(callerAuth?.device?.deviceId || '')
+        || String((rawBody as any).deviceId || (rawBody as any).device_id || '')
+        || String(req.headers['x-legalai-device-id'] || req.headers['x-device-id'] || '');
       let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
       const pushed = accessControl.sanitizePush(req, data);
       if (pushed.dropped > 0) console.warn('[core] dropped', pushed.dropped, 'records from an unauthorized push');
@@ -2585,6 +2588,63 @@ async function startServer() {
       };
       // والسجلات اللي في المخزن نفسها بتتطبع بنفس الشكل قبل الدمج، وإلا الصف
       // القديم يفضل بشكله القديم والجديد بشكله الجديد في نفس الجدول.
+      // جهاز مش المكتب: كل تعديل بيوصل كطلب اعتماد، زي ما هو متبع في 1.2.14.
+      // ولو جهازين عدّلوا نفس السجل، الطلبين مايتعرضوش كاعتمادين — بيبقوا
+      // مراجعة واحدة فيها النسختين، والمدير العام يعتمد واحدة أو يرفض الاتنين.
+      if (!isOffice) {
+        const at = new Date().toISOString();
+        const collectionAlias: Record<string, string> = {
+          clients: 'client', cases: 'case', sessions: 'session', hearings: 'session', documents: 'document',
+          notes: 'note', executions: 'execution', borrowings: 'borrow', financeTransactions: 'expense',
+          archive: 'archive', reviewCases: 'review_case', audio_notes: 'audio_note',
+        };
+        if (!Array.isArray(store.pendingApprovals)) store.pendingApprovals = [];
+        const reviews: any[] = Array.isArray(store.reviews) ? store.reviews : [];
+        const queued: string[] = [];
+        const underReview: any[] = [];
+        for (const [collection, entityType] of Object.entries(collectionAlias)) {
+          const rows = (data as any)?.[collection];
+          if (!Array.isArray(rows)) continue;
+          for (const row of rows) {
+            if (!row || typeof row.id !== 'string') continue;
+            if (row.isDeleted === true || row.is_deleted === true) continue; // الحذف بيوصله الـdeletedIds
+            const existing = store.pendingApprovals.find((p: any) =>
+              p && p.status === 'pending_review' && p.recordId === row.id && p.entityType === entityType);
+            if (existing && String(existing.deviceId || '') && String(existing.deviceId) !== deviceId) {
+              let review = reviews.find((r: any) => r && r.status === 'open' && r.id === row.id && r.collection === collection);
+              const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r.id === row.id) || null;
+              if (!review) {
+                review = {
+                  collection, id: row.id, baseVersion: Number(currentRow?.version) || 1, baseRow: currentRow,
+                  candidates: [{ deviceId: String(existing.deviceId), row: existing.record }],
+                  status: 'open', openedAt: at,
+                };
+                reviews.push(review);
+              }
+              if (!review.candidates.some((c: any) => c.deviceId === deviceId)) review.candidates.push({ deviceId, row });
+              existing.status = 'in_review';
+              underReview.push({ collection, id: row.id, deviceId });
+            } else if (!existing) {
+              store.pendingApprovals.push({
+                id: `appr_${collection}_${row.id}_${Date.now()}`,
+                entityType, operation: 'upsert', recordId: row.id, record: row,
+                deviceId, lawyerId: callerAuth?.lawyerId || '', lawyerName: callerAuth?.device?.lawyerName || '',
+                status: 'pending_review', submittedAt: at, summary: '',
+              });
+              queued.push(row.id);
+            }
+          }
+        }
+        store.reviews = reviews;
+        officeDbStore = store;
+        persistOfficeDbStoreSync();
+        return res.json({
+          success: true, core: 'authority', queued: queued.length, underReview,
+          reviews: reviews.filter((r: any) => r.status === 'open'),
+          server_time: officeDbStore.updated_at || at,
+          message: underReview.length > 0 ? 'في تعديلين على نفس السجل مستنيين قرار المدير العام' : 'تم استلام التعديلات وهي مستنية اعتماد المكتب',
+        });
+      }
       const shapedCases = shapedList(store.cases, (r) => normalizeCaseRecord(r, 'desktop'));
       const shapedStore = {
         ...store,
@@ -6333,6 +6393,29 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
 
     const item = store.pendingApprovals[idx];
+    if (AUTHORITY_CORE_ENABLED) {
+      // الاعتماد بيمر من نفس النواة: اتجاه السجل وحذفه وقراره بيتطبقوا وقت
+      // الاعتماد، مش بس وقت الاستلام.
+      const at = new Date().toISOString();
+      const collectionByType: Record<string, string> = {
+        client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes',
+        execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', finance: 'financeTransactions',
+        archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes',
+      };
+      const collection = collectionByType[String(item.entityType || '')] || '';
+      if (item.operation === 'delete') {
+        const { store: afterDelete } = authorityMergeStore(store, { deletedIds: { [item.recordId]: item.entityType } }, { deviceId: 'pc_local', isOffice: true, at });
+        officeDbStore = afterDelete;
+      } else if (collection && item.record) {
+        const { store: afterApprove } = authorityMergeStore(store, { [collection]: [item.record] }, { deviceId: 'pc_local', isOffice: true, at });
+        officeDbStore = afterApprove;
+      }
+      const targetIdx = officeDbStore.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
+      if (targetIdx >= 0) officeDbStore.pendingApprovals[targetIdx] = { ...officeDbStore.pendingApprovals[targetIdx], status: 'approved', reviewedAt: at };
+      appendAuditEntry(item.entityType, 'approve_upsert', item.recordId, 'web');
+      persistOfficeDbStoreSync();
+      return res.json({ success: true, item: officeDbStore.pendingApprovals[targetIdx] });
+    }
     const itemRecMs = toEpochMs(item.record?.updatedAt ?? item.record?.updated_at ?? item.record?.deletedAt, 0);
     const nowMs = Math.max(Date.now(), itemRecMs);
     const now = new Date(nowMs).toISOString();
