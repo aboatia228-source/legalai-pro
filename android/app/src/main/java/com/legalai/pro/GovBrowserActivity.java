@@ -83,6 +83,10 @@ public class GovBrowserActivity extends android.app.Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setSupportMultipleWindows(false);
+        // بوابات حكومية بتقدّم صفحة «اختار البوابة» بدل الموقع لما تشوف UA
+        // الويب فيو (فيه "; wv"). بنقدّم نفسنا ككروم عادي على أندرويد.
+        settings.setUserAgentString(
+                "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36");
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return request != null && !isWebUrl(request.getUrl().toString());

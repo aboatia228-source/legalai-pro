@@ -194,6 +194,16 @@ export const GovBrowserTab: React.FC<{
   const [iframeErrorReason, setIframeErrorReason] = useState<string>('');
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(false);
 
+  // على التليفون: الموقع يتفتح لوحده في نافذة التصفح الداخلية بدل ما المستخدم
+  // يدوس زرار. مرة واحدة لكل رابط، واللوحة بتفضل كاحتياطي لو ما اتفتحتش.
+  const autoOpenedNativeRef = useRef<string>('');
+  React.useEffect(() => {
+    if (!isNativeShell || isElectron || !currentUrl) return;
+    if (autoOpenedNativeRef.current === currentUrl) return;
+    autoOpenedNativeRef.current = currentUrl;
+    void openNativeWebView(currentUrl);
+  }, [isNativeShell, isElectron, currentUrl]);
+
   const webHistoryRef = useRef<{ stack: string[]; index: number }>({
     stack: [initialPortal.url],
     index: 0,
@@ -1031,7 +1041,7 @@ export const GovBrowserTab: React.FC<{
                 <div className="space-y-1.5 max-w-lg">
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">المتصفح الحكومي</h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    دي شاشة اختيار البوابة، مش صفحة الموقع. افتحها في نافذة أندرويد الداخلية أو متصفح التليفون.
+                    الموقع بيتفتح في نافذة تصفح داخلية. لو ما اتفتحتش لوحدها، اضغط الزرار تحت.
                   </p>
                   <p dir="ltr" className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
                     {currentUrl}
