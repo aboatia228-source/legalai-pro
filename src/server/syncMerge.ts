@@ -151,6 +151,9 @@ export function classifyChange(
   // Records created by the app do not always carry a version number. Falling
   // back to the timestamps keeps a device that re-sends its own record from
   // opening a conflict on every sync cycle.
+  // سجل المكتب بقى له رقم نسخة، والجهاز بعت نسخة من غير رقم: ده مش تعديل
+  // مقصود، ده نسخة قديمة أو مقلوبة. بتتحفظ للمراجعة بدل ما تغلب المكتب.
+  if (previousVersion > 0 && recordVersion(incoming) === 0) return 'conflict';
   const hasVersion = typeof (incoming as any).version === 'number';
   if (!hasVersion) {
     if (!incomingTime || !previousTime) return 'conflict';

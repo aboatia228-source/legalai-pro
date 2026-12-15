@@ -4583,7 +4583,51 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         console.warn('[cleanup] purge failed:', String(err));
       }
     }
+    try {
+      const stamped = stampMissingVersions(officeDbStore);
+      if (stamped > 0) {
+        persistOfficeDbStoreSync();
+        console.log('[versions] stamped', stamped, 'office records with a version number');
+      }
+    } catch (err) {
+      console.warn('[versions] stamping failed:', String(err));
+    }
     return officeDbStore;
+  }
+
+  /**
+   * كل سجل مكتبي لازم يكون له رقم نسخة. من غيره المقارنة بتقع على وقت
+   * التحديث، وأي نسخة أحدث من جهاز بتغلب المكتب في صمت — وده اللي حصل.
+   * التختيم مرة واحدة عند التحميل، والأجهزة اللي بتبعت نسخة من غير رقم
+   * بتتحفظ للمراجعة بدل ما تتطبق.
+   */
+  const VERSIONED_COLLECTIONS = [
+    'clients',
+    'cases',
+    'sessions',
+    'hearings',
+    'documents',
+    'notes',
+    'executions',
+    'borrowings',
+    'archive',
+    'financeTransactions',
+    'reviewCases',
+  ];
+  function stampMissingVersions(target: any): number {
+    if (!target || typeof target !== 'object') return 0;
+    let stamped = 0;
+    for (const key of VERSIONED_COLLECTIONS) {
+      const list = target[key];
+      if (!Array.isArray(list)) continue;
+      target[key] = list.map((row: any) => {
+        if (!row || typeof row !== 'object') return row;
+        if (Number(row.version) > 0) return row;
+        stamped += 1;
+        return { ...row, version: 1 };
+      });
+    }
+    return stamped;
   }
 
   function appendAuditEntry(entityType: string, action: string, recordId: string, source = 'web') {
