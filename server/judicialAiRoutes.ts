@@ -5,6 +5,7 @@ import {
   evidenceLines,
   recordCitationUsage,
   searchLegalCorpus,
+  unverifiedNotes,
   topCitedArticles,
 } from '../src/lib/judicial/assistantCorpus';
 import { checkCitationCoverage, coverageWarning } from '../src/lib/judicial/citationCheck';
@@ -625,9 +626,18 @@ export function registerJudicialAiRoutes(app: Express): void {
       found: result.found,
       terms: result.terms,
       tookMs: result.tookMs,
-      deadlines: (result.deadlines || []).map((d) => ({
-        id: d.id, ar: d.ar, start: d.start, duration: d.duration, interruption: d.interruption,
-        citation: d.citation, text: d.articleText, verified: d.verified,
+      notes: result.notes,
+      // The governing article for a period question travels with the answer, so a caller that reads
+      // only this endpoint still gets «م 227 مرافعات: أربعون يوماً» instead of a keyword guess.
+      deadlines: result.deadlines.map((deadline) => ({
+        id: deadline.id,
+        ar: deadline.ar,
+        branch: deadline.branch,
+        citation: deadline.citation,
+        start: deadline.start,
+        duration: deadline.duration,
+        interruption: deadline.interruption,
+        verified: deadline.verified,
       })),
       documents: result.all.map((hit) => ({
         id: hit.id,
@@ -663,6 +673,7 @@ export function registerJudicialAiRoutes(app: Express): void {
 
       // 1) الاسترجاع أولاً: السؤال يُقابل بمكتبته (6,444 تشريعاً + مكتبة الدفوع والمذكرات).
       const evidence = searchLegalCorpus(userMessage);
+      const searchedNotFound = evidence.notes;
       recordCitationUsage(userMessage, evidence);
       const citations = evidence.all.map((hit) => ({
         id: hit.id,
@@ -683,7 +694,8 @@ export function registerJudicialAiRoutes(app: Express): void {
           result: {
             reply:
               'لم أجد في مكتبتكم نصاً يسند الإجابة على هذا السؤال. جرّب صياغة السؤال باسم المسألة القانونية أو رقم المادة، ' +
-              'أو أضف النص إلى المكتبة ثم أعد السؤال.',
+              'أو أضف النص إلى المكتبة ثم أعد السؤال.' +
+              (searchedNotFound.length ? `\n\nما تم البحث فيه ولم يوجد:\n- ${searchedNotFound.join('\n- ')}` : ''),
             suggestedTab: 'encyclopedia',
             draftIntent: { hasDraft: false, category: 'civil', title: '', facts: '', requests: '' },
             noteDraft: { hasNote: false, title: '', content: '' },
@@ -755,6 +767,11 @@ export function registerJudicialAiRoutes(app: Express): void {
         activeCaseContext ? `\nالقضية المختارة حالياً:\n${activeCaseContext}` : '',
         conversationHistoryText ? `\nسجل المحادثة السابق:\n${conversationHistoryText}` : '',
         `\nالنصوص المسترجعة من مكتبتكم (استشهد بها ولا تخرج عنها):\n${evidenceLines(evidence).join('\n\n')}`,
+        ...(searchedNotFound.length
+          ? [
+              `\nمسائل بحثت عنها في المكتبة ولم أجد لها نصاً (قل ذلك صريحاً ولا تخترع ميعاداً):\n- ${searchedNotFound.join('\n- ')}`,
+            ]
+          : []),
         `\nطلب المحامي الحالي:\n${userMessage}`,
       ]
         .filter(Boolean)

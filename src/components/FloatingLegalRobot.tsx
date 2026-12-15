@@ -518,9 +518,27 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           {
             id: nextId(),
             from: 'bot',
-            text: `المواعيد من الموسوعة:\n\n${body}`,
+            text:
+              `المواعيد من الموسوعة:\n\n${body}` +
+              (dl.some((d) => !d.verified)
+                ? '\n\nتنبيه التحقق: نص المادة المذكورة لم يُطابَق بعد بمصدرين مستقلين، راجعه قبل الاعتماد عليه.'
+                : ''),
             citations: dl.map((d) => ({ citation: d.citation, snippet: String(d.text || '').slice(0, 240) })),
             sourceLabel: 'الموسوعة القانونية — بالمواد والمراجع',
+            actions: [{ kind: 'navigate', label: 'فتح الموسوعة', tab: 'encyclopedia' }],
+          },
+        ]);
+        setTyping(false);
+        return;
+      }
+      if (encyclopedia && !encyclopedia.deadlines.length && encyclopedia.notes.length) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextId(),
+            from: 'bot',
+            text: `بحثت في الموسوعة ولم أجد ميعاداً مؤكداً لسؤالك:\n\n${encyclopedia!.notes.map((n, i) => `${i + 1}. ${n}`).join('\n\n')}\n\nتنبيه التحقق: لا أذكر ميعاداً من مجرد تطابق كلمات.`,
+            sourceLabel: 'الموسوعة القانونية — بحثت ولم أجد',
             actions: [{ kind: 'navigate', label: 'فتح الموسوعة', tab: 'encyclopedia' }],
           },
         ]);

@@ -603,16 +603,18 @@ export async function searchLegalEncyclopedia(
   signal?: AbortSignal
 ): Promise<{
   found: boolean;
-  deadlines: Array<{ id: string; ar: string; start: string; duration: string; interruption: string; citation: string; text: string }>;
+  notes: string[];
+  deadlines: Array<{ id: string; ar: string; start: string; duration: string; interruption: string; citation: string; text?: string; verified?: boolean }>;
   documents: Array<{ id: string; citation: string; lawTitle?: string; number?: string; snippet: string; source?: string; kind?: string }>;
 }> {
-  const data = await postAiEndpoint<{ success?: boolean; found?: boolean; deadlines?: any[]; documents?: any[] }>(
+  const data = await postAiEndpoint<{ success?: boolean; found?: boolean; notes?: string[]; deadlines?: any[]; documents?: any[] }>(
     '/api/assistant/search',
     { question, limit },
     signal
   );
   return {
     found: Boolean(data?.found),
+    notes: Array.isArray(data?.notes) ? data.notes : [],
     deadlines: Array.isArray(data?.deadlines) ? data.deadlines : [],
     documents: Array.isArray(data?.documents) ? data.documents : [],
   };
