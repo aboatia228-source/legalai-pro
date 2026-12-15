@@ -231,14 +231,20 @@ export async function listPendingApprovals(statusFilter = 'pending_review'): Pro
   const items = Array.isArray(json?.items) ? json.items : [];
   // المكتب بيبعت مرجع مسطّح + معاينة. لو نسخة مكتب قديمة بعتت السجل الكامل،
   // بنشيله هنا برضه عشان ما نمرّش على شجرة علاقات على الجهاز.
-  return items.map((item: any) => {
-    const { record, ...rest } = item || {};
-    return {
-      ...rest,
-      record: undefined,
-      recordPreview: item?.recordPreview || (record && typeof record === 'object' ? record : null),
-    } as any;
-  });
+  const normalized: any[] = [];
+  for (const item of items) {
+    try {
+      const { record, ...rest } = item || {};
+      normalized.push({
+        ...rest,
+        record: undefined,
+        recordPreview: item?.recordPreview || null,
+      });
+    } catch {
+      // سجل مش قابل للقراءة: نتخطاه بدل ما نفشّل القائمة كلها.
+    }
+  }
+  return normalized;
 }
 
 export async function approvePendingSubmission(

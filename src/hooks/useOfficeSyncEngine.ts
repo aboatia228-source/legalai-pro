@@ -88,6 +88,7 @@ function advanceSyncCursor(): void {
 let currentSyncStage = 'بدء المزامنة';
 function markSyncStage(stage: string): void {
   currentSyncStage = stage;
+  currentSyncRecordId = '';
 }
 function readSyncStage(): string {
   return currentSyncStage;
@@ -1161,6 +1162,7 @@ export function useOfficeSyncEngine({
       // إيه اللي وصل فعلاً من المكتب في السحبة دي — بيظهر في الرسالة النهائية
       // عشان المزامنة الجزئية تقول الحقيقة بدل رسالة عامة.
       let pulledSummaryText = '';
+      let approvalWarning = '';
       const syncErrors: string[] = [];
 
       const isElectronDesktop =
@@ -1239,7 +1241,14 @@ export function useOfficeSyncEngine({
         }
 
         markSyncStage('طلبات الاعتماد — سحب');
-        await refreshPendingApprovals({ throwOnError: true });
+        // قائمة الاعتمادات مش بتوقف المزامنة: البيانات نفسها نزلت خلاص.
+        try {
+          await refreshPendingApprovals({ throwOnError: true });
+        } catch (approvalError: any) {
+          const why = describeSyncFailure(approvalError);
+          console.warn('Pending approvals failed:', approvalError);
+          approvalWarning = `قائمة طلبات الاعتماد ما نزلتش (${why}). البيانات نزلت عادي.`;
+        }
         markSyncStage('إنهاء المزامنة');
 
         if (syncErrors.length) {
@@ -1260,8 +1269,8 @@ export function useOfficeSyncEngine({
         if (isManual) {
           showToast(
             totalReceived > 0
-              ? `📲 تم استقبال ${totalReceived} سجل${pulledSummaryText ? ` (${pulledSummaryText})` : ''}`
-              : '🔗 تمت مزامنة المكتب بنجاح — مفيش جديد'
+              ? `📲 تم استقبال ${totalReceived} سجل${pulledSummaryText ? ` (${pulledSummaryText})` : ''}${approvalWarning ? ` — ${approvalWarning}` : ''}`
+              : approvalWarning || '🔗 تمت مزامنة المكتب بنجاح — مفيش جديد'
           );
         }
       } catch (err: any) {

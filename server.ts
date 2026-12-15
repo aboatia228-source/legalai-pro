@@ -5616,6 +5616,22 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       }
       return preview;
     };
+    const wireItemSafe = (i: any) => {
+      try {
+        return wireItem(i);
+      } catch {
+        // سجل مش قابل للتحويل: بنبعت مرجع أدنى بدل ما نفشّل القائمة كلها.
+        return {
+          id: String(i?.id || ''),
+          entityType: i?.entityType || 'record',
+          recordId: String(i?.recordId || ''),
+          summary: String(i?.summary || ''),
+          status: i?.status || 'pending_review',
+          recordPreview: null,
+          unreadable: true,
+        };
+      }
+    };
     const wireItem = (i: any) => ({
       id: String(i?.id || ''),
       entityType: i?.entityType || 'record',
@@ -5631,7 +5647,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       rejectionReason: i?.rejectionReason || null,
       recordPreview: previewOf(i?.record),
     });
-    return res.json({ success: true, items: items.map(wireItem), flattened: true });
+    return res.json({ success: true, items: items.map(wireItemSafe), flattened: true });
   });
 
   app.post('/api/mesh/approvals/:id/approve', (req, res) => {
