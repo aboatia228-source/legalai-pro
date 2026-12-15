@@ -6522,7 +6522,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           }
 
           const existingPending = store.pendingApprovals.find(
-            (x: any) => x.status === 'pending_review' && x.entityType === entityType && x.recordId === recId && (x.operation || 'upsert') === 'upsert'
+            // نفس الجهاز بيعيد إرسال نفس السجل → نفس الطلب (idempotent).
+            // جهاز تاني عدّل نفس السجل → طلب مستقل، لأن المكتب هو اللي يختار
+            // ومش من حق جهاز يمسح طلب جهاز تاني بمجرد إنه بعت.
+            (x: any) =>
+              x.status === 'pending_review' &&
+              x.entityType === entityType &&
+              x.recordId === recId &&
+              (x.operation || 'upsert') === 'upsert' &&
+              String(x.deviceId || '') === String(auth.device.deviceId || '')
           );
 
           const entry = {
@@ -6551,7 +6559,14 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           store.pendingApprovals = [
             entry,
             ...store.pendingApprovals.filter(
-              (x: any) => !(x.status === 'pending_review' && x.entityType === entityType && x.recordId === recId && (x.operation || 'upsert') === 'upsert')
+              (x: any) =>
+                !(
+                  x.status === 'pending_review' &&
+                  x.entityType === entityType &&
+                  x.recordId === recId &&
+                  (x.operation || 'upsert') === 'upsert' &&
+                  String(x.deviceId || '') === String(auth.device.deviceId || '')
+                )
             ),
           ];
           queuedItems.push(entry);
