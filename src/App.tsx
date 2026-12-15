@@ -908,15 +908,15 @@ export default function App() {
             const causeText = (() => {
               switch (sync.syncErrorKind) {
                 case 'offline':
-                  return 'لا يوجد اتصال إنترنت — البيانات المحلية شغالة';
+                  return 'لا يوجد إنترنت — شغّال محلي';
                 case 'unreachable':
-                  return 'جهاز المكتب غير متاح — هيعيد المحاولة لما يرجع';
+                  return 'المكتب غير متاح — بمحاولة تلقائية';
                 case 'auth':
-                  return 'الربط مرفوض — من الإعدادات ← الربط والمزامنة';
+                  return 'الربط مرفوض — أعد الربط';
                 case 'server':
-                  return 'خطأ في جهاز المكتب — إعادة المحاولة تلقائي';
+                  return 'خطأ في المكتب — بمحاولة تلقائية';
                 default:
-                  return 'مشكلة في المزامنة — تعذر تحديث بيانات المكتب';
+                  return 'مشكلة في المزامنة';
               }
             })();
             const state = problem
@@ -958,7 +958,7 @@ export default function App() {
                 <span className="relative flex h-2 w-2">
                   <span className={`relative inline-flex rounded-full h-2 w-2 ${state.dot} shadow-[0_0_8px_rgba(16,185,129,0.6)] ${offline || problem ? '' : 'animate-pulse'}`}></span>
                 </span>
-                <span className="font-bold text-[11px] truncate max-w-[46vw] sm:max-w-none">{state.text}</span>
+                <span className="font-bold text-[11px] truncate max-w-[54vw] sm:max-w-none">{state.text}</span>
                 {problem && (
                   <button
                     onClick={(event) => {
