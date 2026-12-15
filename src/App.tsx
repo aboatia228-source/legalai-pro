@@ -33,6 +33,7 @@ import { CaseDetailsModal } from './components/Modals/CaseDetailsModal';
 import { TransactionModal } from './components/Modals/TransactionModal';
 import { ClientStatementModal } from './components/Modals/ClientStatementModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { isDemoMode } from './demo/demoMode';
 import { MoreMenuSheet } from './components/MoreMenuSheet';
 import { FloatingLegalRobot } from './components/FloatingLegalRobot';
 import { InputContextMenu } from './components/InputContextMenu';
@@ -63,16 +64,25 @@ export default function App() {
   // Role & permission session: nothing renders until a role is known.
   const session = useSession();
   const roleProfile: RoleProfile | null = session.state.profile;
-  const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    if (isDemoMode()) {
+      const wanted = new URLSearchParams(window.location.search).get('tab');
+      if (wanted) return wanted as TabId;
+    }
+    return 'dashboard';
+  });
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [aiDraftSeed, setAiDraftSeed] = useState<JudicialDraftSeed | null>(null);
 
+  const demoMode = isDemoMode();
   const showToast = React.useCallback((msg: string) => {
+    // وضع العرض: مفيش تنبيهات مزامنة في اللقطات.
+    if (demoMode) return;
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
-  }, []);
+  }, [demoMode]);
 
   const settings = useThemeAndSettings(showToast);
 
@@ -920,7 +930,7 @@ export default function App() {
       </div>
 
       {/* Desktop Workstation Bottom Status Bar */}
-      <footer className="h-9 shrink-0 liquid-glass border-t border-slate-200/70 dark:border-white/10 px-2 sm:px-4 flex items-center justify-between gap-2 text-[11px] select-none z-20 overflow-hidden whitespace-nowrap max-md:mb-14">
+      <footer className={`h-9 shrink-0 liquid-glass border-t border-slate-200/70 dark:border-white/10 px-2 sm:px-4 flex items-center justify-between gap-2 text-[11px] select-none z-20 overflow-hidden whitespace-nowrap max-md:mb-14 ${demoMode ? 'hidden' : ''}`}>
         <div className="flex items-center gap-2 sm:gap-3">
           {/* سطر حالة واحد بدل مؤشرين: محلي/غير متصل، متصل، أو مشكلة مزامنة */}
           {(() => {
@@ -1103,7 +1113,7 @@ export default function App() {
       />
 
       {/* Push Notification System */}
-      {!androidNotices && <PushNotificationSystem
+      {!demoMode && !androidNotices && <PushNotificationSystem
         sessions={visibleSessions}
         onNavigateToSession={modals.handleNavigateToSession}
         onNotifyToast={showToast}

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
 import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
 import { isNativeShell } from '../lib/hubEndpoint';
+import { isDemoMode, demoProfile } from '../demo/demoMode';
 
 export type SessionStatus =
   | 'loading'
@@ -149,6 +150,18 @@ export function useSession(): SessionController {
   // Offline-first: a paired device opens from its cached profile right away and
   // only asks the hub in the background. The gate never blocks a paired device.
   const [state, setState] = useState<SessionState>(() => {
+    if (isDemoMode()) {
+      const profile = demoProfile();
+      return {
+        ...EMPTY_STATE,
+        status: 'ready',
+        profile,
+        authUser: { uid: profile.uid, email: profile.email, displayName: profile.displayName, photoURL: null },
+        hubAvailable: false,
+        hubClaimed: true,
+        offline: true,
+      };
+    }
     const cached = readCachedProfile();
     if (cached && !cached.disabled) {
       return {
@@ -181,6 +194,8 @@ export function useSession(): SessionController {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
+    // وضع العرض: مفيش مكتب ومفيش ربط، الحالة التجريبية بتفضل زي ما هي.
+    if (isDemoMode()) return;
     const cachedBefore = readCachedProfile();
     const health = await hubHealth();
     const who = await hubWhoami();

@@ -3,6 +3,7 @@ import { BookOpen, ChevronRight, Library, Search, Sparkles, AlertTriangle, Exter
 import { CaseItem, ExecutionItem, LawyerProfile } from '../types';
 import { JudicialCategory } from './JudicialAIStudio';
 import { getDocument, listDocuments, searchInLibrary, libraryCounts } from '../lib/judicial/libraryCorpus';
+import { isDemoMode } from '../demo/demoMode';
 import type { LibraryDoc } from '../lib/judicial/libraryCorpus';
 
 interface Props {
@@ -72,6 +73,12 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio }) => {
 
   useEffect(() => {
     libraryCounts().then(setCounts).catch(() => setError('ملف المكتبة مش متاح على الجهاز.'));
+    if (isDemoMode()) {
+      const wanted = new URLSearchParams(window.location.search).get('library');
+      const lib = wanted ? LIBRARIES.find((l) => l.id === wanted) : undefined;
+      if (lib) void openLibrary(lib);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const countFor = useMemo(() => (lib: LibraryDef) => {
