@@ -27,6 +27,7 @@ import { NoteModal } from './components/Modals/NoteModal';
 import { ClientDossierModal } from './components/Modals/ClientDossierModal';
 import { readLiveProfile } from './auth/session';
 import { syncSessionReminders } from './lib/sessionReminders';
+import { useOfficeNotices, clearNativeNoticeIdentity } from './lib/officeNotices';
 import { validateStoredHubAddress } from './lib/hubEndpoint';
 import { CaseDetailsModal } from './components/Modals/CaseDetailsModal';
 import { TransactionModal } from './components/Modals/TransactionModal';
@@ -170,6 +171,17 @@ export default function App() {
     scannedCaseDocuments: store.scannedCaseDocuments,
     showToast,
   });
+
+  const androidNotices = useOfficeNotices(isActiveProfile(roleProfile), (target) => {
+    if (target.kind === 'session' && canAccessModule(roleProfile, 'calendar-sessions')) {
+      modals.handleNavigateToSession(target.date, target.sessionId);
+    } else if (target.kind === 'approvals' && roleProfile?.role === 'general_manager' && canAccessModule(roleProfile, 'mesh-sync')) {
+      sync.handleNavigateToApprovals();
+    }
+  });
+  useEffect(() => {
+    if (session.state.revoked || session.state.localOnly) void clearNativeNoticeIdentity();
+  }, [session.state.revoked, session.state.localOnly]);
 
   onCaseUpdatedRef.current = (updatedCase: CaseItem) => {
     modals.setSelectedCaseForDetails((prev) =>
@@ -319,8 +331,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, permissionSignature, syncOnOpen]);
 
-  // عنوان المكتب المتخزّن بيتأكد عند التشغيل: لو مش بيرد بيتشال فوراً
-  // والجهاز يرجع للـsame-origin بدل ما يفضل «غير متصل» بعنوان ميت.
+  // تحقق العنوان لا يلغي الربط لو جهاز المكتب مش متاح مؤقتاً.
   React.useEffect(() => {
     let cancelled = false;
     void validateStoredHubAddress().then((result) => {
@@ -465,7 +476,8 @@ export default function App() {
               modals.setIsTransactionModalOpen(true);
             }}
             approachingSessions={store.approachingSessions}
-            onSimulatePushNotification={() => modals.triggerSimulationRef.current?.()}
+            androidNotices={androidNotices}
+            onSimulatePushNotification={androidNotices ? undefined : () => modals.triggerSimulationRef.current?.()}
             onNavigateToSession={modals.handleNavigateToSession}
             syncStatus={sync.syncStatus}
             lastSyncTime={sync.lastSyncTime}
@@ -873,6 +885,7 @@ export default function App() {
                   recentSync: recentSyncItems,
                   onUnpair: () => {
                     clearDeviceToken();
+                    void clearNativeNoticeIdentity();
                     try {
                       localStorage.removeItem('app_role_profile_cache');
                     } catch {
@@ -1065,7 +1078,7 @@ export default function App() {
       />
 
       {/* Push Notification System */}
-      <PushNotificationSystem
+      {!androidNotices && <PushNotificationSystem
         sessions={visibleSessions}
         onNavigateToSession={modals.handleNavigateToSession}
         onNotifyToast={showToast}
@@ -1074,7 +1087,7 @@ export default function App() {
         onNavigateToApprovals={sync.handleNavigateToApprovals}
         onQuickApprove={sync.handleQuickApproveApproval}
         onQuickReject={sync.handleQuickRejectApproval}
-      />
+      />}
 
       {/* Toast Notification */}
       {toastMessage && (

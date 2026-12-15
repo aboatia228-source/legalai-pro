@@ -1,8 +1,8 @@
 /**
  * تنبيهات الجلسات — بتوصل والتطبيق مقفول.
  *
- * التليفون: تنبيهات محلية مجدولة على الجهاز نفسه (@capacitor/local-notifications)،
- * فبتضرب من غير إنترنت ومن غير ما التطبيق يكون شغال.
+ * التليفون: قناة إشعارات المكتب وWorkManager؛ هنا بنشيل الجدولة القديمة في أول تشغيل.
+ * الإشعارات الجديدة مش بتتجاب من جهاز المكتب من غير اتصال.
  * الكمبيوتر: تنبيه نظام من التطبيق (Electron/المتصفح) — بيحتاج التطبيق شغال.
  *
  * الإلغاء دائم: أي تنبيه المستخدم قفله بيتسجل بـid ثابت (الجلسة + نوع التذكير)،
@@ -187,6 +187,7 @@ async function localNotifications(): Promise<{ LN: any } | null> {
 }
 
 let tapHandlerAttached = false;
+let legacyScheduleCleaned = false;
 
 /** الضغط على التنبيه = قفل دائم + إلغاء الجدولة. */
 export async function attachReminderTapHandler(onDismissed?: (reminderId: string) => void): Promise<void> {
@@ -231,47 +232,20 @@ export async function syncSessionReminders(
   const skippedDismissed = Math.max(0, totalUpcoming * 2 - reminders.length);
 
   if (platform === 'android') {
-    const resolved = await localNotifications();
-    if (!resolved) return { platform, scheduled: 0, skippedDismissed, reminders };
-    const { LN } = resolved;
-    try {
-      const perm = await LN.checkPermissions();
-      if (perm?.display !== 'granted') await LN.requestPermissions();
-    } catch {
-      /* لو رفض الإذن: مفيش جدولة */
-    }
-    // نلغي كل تنبيهات الجلسات القديمة قبل ما نجدول من جديد
-    try {
-      const pending = await LN.getPending();
-      const ours = (pending?.notifications || [])
-        .filter((n: any) => n?.extra?.reminderId)
-        .map((n: any) => ({ id: n.id }));
-      if (ours.length) await LN.cancel({ notifications: ours });
-    } catch {
-      /* ignore */
-    }
-    if (!reminders.length) return { platform, scheduled: 0, skippedDismissed, reminders };
-    try {
-      await LN.schedule({
-        notifications: reminders.map((r) => ({
-          id: numericId(r.reminderId),
-          title: r.title,
-          body: r.body,
-          schedule: { at: r.at, allowWhileIdle: true },
-          channelId: CHANNEL_ID,
-          smallIcon: 'ic_stat_icon_config_sample',
-          extra: { reminderId: r.reminderId, sessionId: r.sessionId, kind: r.kind },
-        })),
-      });
-      try {
-        await attachReminderTapHandler(options?.onDismissed);
-      } catch {
-        /* ignore */
+    // The Android hub feed and WorkManager own system notifications. Remove only the old
+    // cached reminder schedule so replacing the APK cannot produce duplicate or stale alerts.
+    if (!legacyScheduleCleaned) {
+      const resolved = await localNotifications();
+      if (resolved) {
+        try {
+          const pending = await resolved.LN.getPending();
+          const ids = (pending?.notifications || []).filter((n: any) => n?.extra?.reminderId).map((n: any) => ({ id: n.id }));
+          if (ids.length) await resolved.LN.cancel({ notifications: ids });
+          legacyScheduleCleaned = true;
+        } catch { /* retry next foreground pass */ }
       }
-      return { platform, scheduled: reminders.length, skippedDismissed, reminders };
-    } catch {
-      return { platform, scheduled: 0, skippedDismissed, reminders };
     }
+    return { platform, scheduled: 0, skippedDismissed, reminders };
   }
 
   // الكمبيوتر: تنبيه نظام من التطبيق نفسه (بيحتاج التطبيق شغال).

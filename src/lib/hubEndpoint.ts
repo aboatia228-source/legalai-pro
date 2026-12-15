@@ -65,8 +65,9 @@ export async function validateStoredHubAddress(timeoutMs = 4000): Promise<{ ok: 
   } catch {
     /* العنوان مش بيرد */
   }
-  try { localStorage.removeItem(HUB_URL_KEY); } catch { /* ignore */ }
-  return { ok: false, cleared: true, base: '' };
+  // Outages are not an unpairing. Keep the explicitly configured endpoint for the next
+  // connected check; background notifications can recover once the office comes back.
+  return { ok: false, cleared: false, base };
 }
 
 export function setHubBaseUrl(value: string): void {
@@ -74,6 +75,7 @@ export function setHubBaseUrl(value: string): void {
     const normalized = normalizeHubUrl(value);
     if (normalized) localStorage.setItem(HUB_URL_KEY, normalized);
     else localStorage.removeItem(HUB_URL_KEY);
+    window.dispatchEvent(new Event('legalai-notice-identity-changed'));
   } catch {
     /* storage unavailable */
   }

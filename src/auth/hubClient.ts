@@ -387,6 +387,7 @@ export function saveDeviceToken(token: string): void {
   try {
     const previous = storage.getItem(DEVICE_TOKEN_KEYS[0]) || '';
     storage.setItem(DEVICE_TOKEN_KEYS[0], token);
+    window.dispatchEvent(new Event('legalai-notice-identity-changed'));
     // ربط جديد = سحبة كاملة: مؤشر المزامنة القديم يتمسح عشان الجهاز ما يبدأش
     // بـ«فرق» على بيانات مش موجودة عنده.
     if (previous !== token) {
@@ -407,6 +408,7 @@ export function clearDeviceToken(): void {
       /* ignore */
     }
   });
+  window.dispatchEvent(new Event('legalai-notice-identity-changed'));
 }
 
 export interface ModuleOverrideResult {

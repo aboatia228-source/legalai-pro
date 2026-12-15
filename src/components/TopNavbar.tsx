@@ -1,3 +1,5 @@
+import { AndroidNoticeDrawer } from './AndroidNoticeDrawer';
+import type { OfficeNoticesUI } from '../lib/officeNotices';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Search,
@@ -73,6 +75,7 @@ interface Props {
   onOpenAIAssistant?: () => void;
   roleProfile?: RoleProfile | null;
   pendingApprovals?: PendingApprovalItem[];
+  androidNotices?: OfficeNoticesUI;
   onNavigateToApprovals?: () => void;
 }
 
@@ -104,6 +107,7 @@ export const TopNavbar: React.FC<Props> = ({
   roleProfile = null,
   pendingApprovals = [],
   onNavigateToApprovals,
+  androidNotices,
 }) => {
   // سحب زر المزامنة لأسفل = تحديث فوري (pull to refresh)، في النسختين.
   const [pullStartY, setPullStartY] = React.useState<number | null>(null);
@@ -369,10 +373,10 @@ export const TopNavbar: React.FC<Props> = ({
         {/* Push Notification System Bell & Drawer */}
         <div className="relative" ref={notificationDropdownRef}>
           {(() => {
-            const totalNotifications = approachingSessions.length + pendingApprovals.length;
+            const totalNotifications = androidNotices ? androidNotices.feed.items.length : approachingSessions.length + pendingApprovals.length;
             return (
               <button
-                onClick={() => setIsNotificationOpen(!isNotificationOpen)}
+                onClick={() => { const next = !isNotificationOpen; setIsNotificationOpen(next); if (next) void androidNotices?.sync(true); }}
                 className={`relative p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer ${
                   totalNotifications > 0
                     ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)] animate-pulse'
@@ -401,6 +405,7 @@ export const TopNavbar: React.FC<Props> = ({
               className="notification-panel absolute left-auto right-0 top-full mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-hidden flex flex-col rounded-2xl border border-slate-200 dark:border-white/12 bg-white dark:bg-slate-900 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.45)] z-[70] text-slate-800 dark:text-slate-100 animate-fade-in text-right max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[72vh] max-sm:z-[90]"
               dir="rtl"
             >
+              {androidNotices ? <AndroidNoticeDrawer notices={androidNotices} close={() => setIsNotificationOpen(false)} /> : <>
               {/* Dropdown Header */}
               <div className="flex items-start justify-between gap-2 px-3.5 py-3 border-b border-slate-200 dark:border-white/10 shrink-0">
                 <div className="flex items-center gap-2">
@@ -529,6 +534,7 @@ export const TopNavbar: React.FC<Props> = ({
                   </div>
                 ) : null}
               </div>
+              </>}
             </div>
           )}
         </div>

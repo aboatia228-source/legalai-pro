@@ -56,7 +56,8 @@ import {
   type AiConfig,
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
-import { canAccessModule, roleDefaultModules } from './src/auth/roles';
+import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
+import { makeNoticeFeed } from './src/server/noticeFeed';
 
 dotenv.config();
 
@@ -5590,6 +5591,17 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       }
       return res.destroy(err);
     }
+  });
+
+  app.get('/api/notifications/feed', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const auth = authenticateMeshReq(req);
+    const actor: any = (req as any).legalaiActor;
+    if (!auth.valid || !actor?.profile || !isActiveProfile(actor.profile) || actor.source !== 'device' || actor.deviceId !== auth.device?.deviceId) {
+      return res.status(auth.statusCode || 401).json({ success: false, error: auth.error || 'UNAUTHENTICATED' });
+    }
+    const now = new Date();
+    return res.json({ success: true, version: 1, checkedAt: now.toISOString(), items: makeNoticeFeed(ensureStoreInitialized(), actor.profile, now) });
   });
 
   app.get('/api/mesh/approvals', (req, res) => {
