@@ -49,13 +49,12 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // الأربعة إلزامية: مين صرف (الحساب الحالي)، على أي قضية، في إيه، وبكام.
-    // من غيرهم المصروف مايتسجلش، والرسالة بتقول الناقص بالاسم.
+    // الإلزامي: المبلغ، و«اتصرفت في إيه» بكلام المحامي نفسه. القضية اختيارية —
+    // ركن عربية أو أكل وشرب مالهمش قضية، وبيتسجلوا عادي وينزلوا من الخزنة.
     const missing: string[] = [];
     const value = Number(amount);
     if (!value || value <= 0) missing.push('المبلغ');
-    if (!caseId) missing.push('القضية');
-    if (!description.trim()) missing.push('المصروف اتصرف في إيه');
+    if (!description.trim()) missing.push('اتصرفت في إيه');
     if (missing.length > 0) {
       onNotify(`⚠️ المصروف ما اتسجلش — ناقص: ${missing.join('، ')}.`);
       return;
@@ -154,16 +153,30 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
             </select>
           </label>
 
-          <label className="text-[10px] text-slate-500 dark:text-slate-400 space-y-1 block">
-            <span>البيان</span>
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 space-y-1">
+            <span>اتصرفت في إيه؟ (مطلوب)</span>
+            {/* اختصارات سريعة، والكتابة الحرة مفتوحة زي ما هي — كلام المحامي بيتسجل
+                زي ما هو، مش بيتحوّل لقايمة. */}
+            <div className="flex flex-wrap gap-1.5 pb-1">
+              {['ركن عربية', 'مواصلات', 'أكل وشرب', 'رسوم محكمة', 'خبراء ومحضرين'].map((quick) => (
+                <button
+                  key={quick}
+                  type="button"
+                  onClick={() => setDescription(quick)}
+                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[10.5px] text-slate-200 transition cursor-pointer"
+                >
+                  {quick}
+                </button>
+              ))}
+            </div>
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className={inputClass}
-              placeholder="انتقال لمحكمة…"
+              placeholder="اكتبها بكلامك: ركن عربية، مواصلات، أكل وشرب…"
             />
-          </label>
+          </div>
 
           <button
             type="submit"
