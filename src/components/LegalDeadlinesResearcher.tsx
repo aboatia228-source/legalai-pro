@@ -122,7 +122,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
 
   return (
     <div
-      className="bg-white/95 dark:bg-slate-900/95 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100 overflow-hidden"
+      className="sheet-surface bg-white/95 dark:bg-slate-900/95 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100 overflow-hidden"
       dir="rtl"
     >
       {/* Header */}

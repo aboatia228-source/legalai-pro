@@ -1345,3 +1345,36 @@ html.native-shell .mobile-bottomnav .nav-item svg {
 
 /* خلايا الجداول: الكلام الطويل يلتف بدل ما يتقص من نص الكلمة */
 table td, table th { overflow-wrap: anywhere; word-break: break-word; }
+
+/* شيت الإشعارات: خلفية صلبة في الوضعين، مش زجاج ولا شفافية.
+   قاعدة .bg-white في الوضع الليلي بتحوّله زجاج شفاف، وده كان بيخلي الصفحة تبان من ورا الشيت. */
+.notice-sheet,
+.notice-sheet :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]):not([class*="text-slate-500"]) {
+  color: #0f172a !important;
+}
+.theme-dark .notice-sheet,
+.theme-dark .notice-sheet :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]) {
+  color: #f1f5f9 !important;
+}
+.notification-panel.notice-sheet {
+  background-color: #ffffff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  opacity: 1 !important;
+}
+.theme-dark .notification-panel.notice-sheet {
+  background-color: #0f172a !important;
+}
+
+/* كل الشيتات والمودالات: طبقة خلفية صلبة تحت تدرّج الزجاج، فالنص دايمًا على سطح مقروء
+   حتى لو «درجة شفافية الزجاج السائل» على أقصى شفافية. */
+.sheet-surface {
+  background-color: #ffffff !important;
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, var(--glass-alpha, 0.29)) 0%, rgba(241, 245, 249, var(--glass-alpha-secondary, 0.21)) 100%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.theme-dark .sheet-surface {
+  background-color: #0f172a !important;
+  background-image: linear-gradient(135deg, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.75) 100%) !important;
+}

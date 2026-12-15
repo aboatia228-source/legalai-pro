@@ -384,7 +384,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
   return (
     <div className="fixed inset-0 z-[120] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
       <div 
-        className="relative w-full max-w-4xl liquid-glass liquid-glass-card rounded-2xl shadow-2xl border border-slate-200/80 dark:border-white/15 overflow-hidden flex flex-col max-h-[92vh] bg-slate-50/98 dark:bg-slate-900/95"
+        className="relative w-full max-w-4xl liquid-glass sheet-surface liquid-glass-card rounded-2xl shadow-2xl border border-slate-200/80 dark:border-white/15 overflow-hidden flex flex-col max-h-[92vh] bg-slate-50/98 dark:bg-slate-900/95"
         dir="rtl"
       >
         {/* Top Accent Header Bar */}

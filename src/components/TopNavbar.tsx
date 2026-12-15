@@ -402,7 +402,7 @@ export const TopNavbar: React.FC<Props> = ({
 
           {isNotificationOpen && (
             <div
-              className="notification-panel absolute left-auto right-0 top-full mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-hidden flex flex-col rounded-2xl border border-slate-200 dark:border-white/12 bg-white dark:bg-slate-900 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.45)] z-[70] text-slate-800 dark:text-slate-100 animate-fade-in text-right max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[72vh] max-sm:z-[90]"
+              className="notification-panel notice-sheet absolute left-auto right-0 top-full mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-hidden flex flex-col rounded-2xl border border-slate-200 dark:border-white/12 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.45)] z-[70] text-slate-800 dark:text-slate-100 animate-fade-in text-right max-sm:fixed max-sm:inset-x-2 max-sm:top-[4.75rem] max-sm:w-auto max-sm:max-w-none max-sm:max-h-[72vh] max-sm:z-[90]"
               dir="rtl"
             >
               {androidNotices ? <AndroidNoticeDrawer notices={androidNotices} close={() => setIsNotificationOpen(false)} /> : <>
