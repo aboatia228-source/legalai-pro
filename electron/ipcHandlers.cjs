@@ -616,6 +616,24 @@ function registerIpcHandlers(customIpcMain, getMainWindow = null, options = {}) 
         }
       }
 
+      // A scan belongs to desktop backup even when the user disables Android sync. The working
+      // PDF still stays in the selected case/client folder; this app-owned copy survives restore.
+      const scannerSource = filePayload.scannerSource;
+      if (['client-scanner', 'case-scanner'].includes(scannerSource) && filePayload.contentBase64 &&
+          !safeName.toLowerCase().endsWith('.pdf')) {
+        throw new Error('اسم ملف المسح غير صالح للحفظ.');
+      }
+      if (['client-scanner', 'case-scanner'].includes(scannerSource) && filePayload.contentBase64 && safeName.toLowerCase().endsWith('.pdf')) {
+        const managed = path.join(db.storageDir, 'ScannerBackupFiles');
+        fs.mkdirSync(managed, { recursive: true, mode: 0o700 });
+        const copy = path.join(managed, `${stableId}.pdf`);
+        const temp = `${copy}.tmp-${process.pid}-${Date.now()}`;
+        try {
+          fs.copyFileSync(filePath, temp, fs.constants.COPYFILE_EXCL);
+          fs.renameSync(temp, copy);
+        } finally { fs.rmSync(temp, { force: true }); }
+      }
+
       const syncWithMobile = filePayload.syncWithMobile !== false;
       const docId = String(filePayload.id || `doc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
       const docRecord = {

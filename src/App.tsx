@@ -16,6 +16,7 @@ import { AIAssistantTab } from './components/AIAssistantTab';
 import { GovBrowserTab } from './components/GovBrowserTab';
 import { EncyclopediaTab } from './components/EncyclopediaTab';
 import { SettingsTab } from './components/SettingsTab';
+import { BackupBanner, useBackupState } from './components/FullBackupPanel';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
 import { ClientModal } from './components/Modals/ClientModal';
 import { SessionModal } from './components/Modals/SessionModal';
@@ -61,6 +62,7 @@ export default function App() {
   const session = useSession();
   const roleProfile: RoleProfile | null = session.state.profile;
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [aiDraftSeed, setAiDraftSeed] = useState<JudicialDraftSeed | null>(null);
 
@@ -474,6 +476,8 @@ export default function App() {
             onNavigateToApprovals={sync.handleNavigateToApprovals}
             roleProfile={roleProfile}
           />
+
+          <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />
 
           {/* Tab Views Container */}
           <main

@@ -1,3 +1,5 @@
+import type { FullBackupAPI } from './components/FullBackupPanel';
+
 export interface Client {
   branchId?: string;
   created_by_uid?: string;
@@ -610,6 +612,7 @@ export interface P2pPairingResult {
 }
 
 export interface ElectronAPI {
+  backup?: FullBackupAPI;
   isElectron: boolean;
   platform?: string;
   openFolder?: (path: string) => Promise<{ success: boolean; error?: string }>;

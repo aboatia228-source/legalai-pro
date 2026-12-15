@@ -1,0 +1,275 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { MASTER, MANIFEST_NAME, RECOVERY_NAME, KEY_NAME, assertOutsideProfiles, fileDigest, inventory, snapshot, verifySnapshot, rebaseScannerAssets } = require('./backupSnapshot.cjs');
+const { getRootKey, writeEncrypted, readEncrypted, manifestMac, wrapRecovery, unwrapRecovery } = require('./backupCrypto.cjs');
+const { ensureStateRoot, tryLock, queueRestore, applyPendingRestore, statusResult, writeAtomic } = require('./backupRestore.cjs');
+const winZip = require('./backupZipWin.cjs');
+
+const KEEP_LOCAL = 3;
+const KEEP_OFFSITE = 7;
+const HOUR = 3600000;
+const ZIP_NAME = /^LegalAI-Pro-\d{4}-\d{2}-\d{2}\.zip$/;
+const ENCRYPTED_NAME = /^LegalAI-Pro-\d{4}-\d{2}-\d{2}\.zip\.enc$/;
+const blank = () => ({ lastRunAt: '', lastOkAt: '', localDay: '', sizeBytes: 0, file: '', counts: null, error: '' });
+const defaults = () => ({ localFolder: '', offsiteFolder: '', offsiteEnabled: false, passphraseWarningSeen: false });
+const errorText = (e, fallback) => e && typeof e.message === 'string' && /[\u0600-\u06ff]/.test(e.message) && !/[\r\n]/.test(e.message) ? e.message : fallback;
+const read = (name, fallback) => {
+  try { return JSON.parse(fs.readFileSync(name, 'utf8')); } catch { return fallback; }
+};
+const dateKey = (d = new Date()) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+const folderAvailable = (name) => { try { return name && fs.statSync(name).isDirectory(); } catch { return false; } };
+
+function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp = false }) {
+  const root = ensureStateRoot(appData);
+  const configPath = path.join(root, 'config.json');
+  const statusPath = path.join(root, 'status.json');
+  const secretPath = path.join(root, 'passphrase.dpapi');
+  const systemKeyPath = path.join(root, 'archive-key.dpapi');
+  const selected = new Map();
+  let busy = false;
+  const cfg = () => ({ ...defaults(), ...read(configPath, {}) });
+  const rawStatus = () => {
+    const value = read(statusPath, {});
+    return { local: { ...blank(), ...value.local }, offsite: { ...blank(), ...value.offsite } };
+  };
+  const unseal = (sealed) => storage.decryptString(sealed);
+  const makeKey = () => getRootKey(systemKeyPath, storage, true);
+  const readKey = () => getRootKey(systemKeyPath, storage);
+  const signed = (body, expected) => manifestMac(expected === undefined ? makeKey : readKey, body, expected);
+  const autoPassphrase = () => fs.existsSync(secretPath) ? unseal(fs.readFileSync(secretPath)) : undefined;
+
+  function driveCandidates() {
+    const bases = [path.join(home, 'Google Drive', 'My Drive'), path.join(home, 'Google Drive')];
+    // The virtual Drive volume can be assigned a different letter in Drive for desktop.
+    if (process.platform === 'win32' && !isolatedApp) {
+      for (const letter of 'GHIJKLMNOPQRSTUVWXYZDEF') bases.push(`${letter}:\\My Drive`);
+    }
+    return [...new Set(bases)].filter(folderAvailable);
+  }
+  function state() {
+    const config = cfg();
+    const status = rawStatus();
+    const last = Date.parse(status.local.lastOkAt);
+    const offsiteLast = Date.parse(status.offsite.lastOkAt);
+    const sameVolume = config.localFolder && path.parse(path.resolve(config.localFolder)).root.toLowerCase() === path.parse(path.resolve(appData)).root.toLowerCase();
+    return {
+      config: { ...config, passphraseSet: fs.existsSync(secretPath) }, status, busy,
+      driveSuggestion: driveCandidates()[0] || '', sameVolume: Boolean(sameVolume),
+      localUnavailable: Boolean(config.localFolder && !folderAvailable(config.localFolder)),
+      offsiteUnavailable: Boolean(config.offsiteEnabled && !folderAvailable(config.offsiteFolder)),
+      oldLocalCopy: !Number.isFinite(last) || Date.now() - last >= 48 * HOUR,
+      oldExternalCopy: Boolean(config.offsiteEnabled && (!Number.isFinite(offsiteLast) || Date.now() - offsiteLast >= 48 * HOUR)),
+      restore: statusResult(appData),
+    };
+  }
+  function chooseFolder(kind, folder, allowOnlyKnownDrive = false) {
+    if (!['local', 'offsite'].includes(kind)) throw new Error('وجهة النسخة غير معروفة.');
+    if (typeof folder !== 'string' || !folderAvailable(folder)) throw new Error('المجلد اللي اخترته مش متاح.');
+    if (allowOnlyKnownDrive && !driveCandidates().includes(folder)) throw new Error('مجلد Google Drive المقترح مش متاح.');
+    const resolved = assertOutsideProfiles(appData, folder);
+    const control = path.relative(fs.realpathSync(root), resolved);
+    if (!control || (!control.startsWith(`..${path.sep}`) && control !== '..' && !path.isAbsolute(control))) throw new Error('اختار مجلد خارج ملفات تشغيل النسخ الاحتياطي.');
+    const current = cfg();
+    const next = { ...current, [kind === 'local' ? 'localFolder' : 'offsiteFolder']: resolved };
+    if (kind === 'offsite') next.offsiteEnabled = true;
+    writeAtomic(configPath, next);
+    if (current[kind === 'local' ? 'localFolder' : 'offsiteFolder'] !== resolved) {
+      const status = rawStatus();
+      status[kind] = blank();
+      writeAtomic(statusPath, status);
+    }
+    return state();
+  }
+  function setOffsiteEnabled(enabled) {
+    writeAtomic(configPath, { ...cfg(), offsiteEnabled: enabled === true });
+    return state();
+  }
+  function setPassphrase({ passphrase, acknowledge } = {}) {
+    const config = cfg();
+    if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 512) throw new Error('عبارة المرور لازم تكون من ١٢ حرف على الأقل.');
+    if (!config.passphraseWarningSeen && acknowledge !== true) throw new Error('اقرأ تنبيه فقدان عبارة المرور الأول.');
+    if (!storage?.isEncryptionAvailable()) throw new Error('حماية مفاتيح ويندوز مش متاحة.');
+    const temp = path.join(root, `passphrase-${crypto.randomUUID()}.tmp`);
+    try {
+      fs.writeFileSync(temp, storage.encryptString(passphrase), { flag: 'wx', mode: 0o600 });
+      fs.renameSync(temp, secretPath);
+    } finally { fs.rmSync(temp, { force: true }); }
+    writeAtomic(configPath, { ...config, passphraseWarningSeen: true });
+    return state();
+  }
+  function validateDestination(folder) {
+    if (!folderAvailable(folder)) throw new Error('مجلد النسخة مش متاح. وصّله أو اختار مكان تاني.');
+    return assertOutsideProfiles(appData, folder);
+  }
+  function prune(folder, keep, pattern) {
+    const files = fs.readdirSync(folder, { withFileTypes: true }).filter((e) => e.isFile() && pattern.test(e.name)).map((e) => e.name).sort().reverse();
+    for (const name of files.slice(keep)) fs.unlinkSync(path.join(folder, name));
+  }
+  async function verifyArchive(archive, work) {
+    const verify = fs.mkdtempSync(path.join(work, 'verify-'));
+    await zip.expandZipSafely(archive, verify);
+    return verifySnapshot(verify, unseal, signed);
+  }
+  function createRecovery(stage, manifest, passphrase) {
+    const rootKey = readKey();
+    try {
+      const databaseKeys = {};
+      for (const edition of manifest.editions) {
+        const rel = edition.name === MASTER ? KEY_NAME : `LegalAIPro_MasterStorage/${KEY_NAME}`;
+        if (!edition.inventory.files.some((file) => file.path === rel)) continue;
+        const keyPath = path.join(stage, edition.name, ...rel.split('/'));
+        const sealed = read(keyPath, {}).enc;
+        if (typeof sealed !== 'string') throw new Error('مفتاح قاعدة البيانات مش قابل للنسخ للاستعادة.');
+        const unwrapped = unseal(Buffer.from(sealed, 'base64'));
+        if (!/^[a-fA-F0-9]{64}$/.test(unwrapped)) throw new Error('مفتاح قاعدة البيانات غير صالح.');
+        databaseKeys[`${edition.name}/${rel}`] = { sealed, key: unwrapped };
+      }
+      const recovery = wrapRecovery(passphrase, { archiveRoot: rootKey.toString('hex'), databaseKeys });
+      fs.writeFileSync(path.join(stage, RECOVERY_NAME), JSON.stringify(recovery), { flag: 'wx', mode: 0o600 });
+    } finally { rootKey.fill(0); }
+  }
+  function rekeyPortableStage(stage, passphrase) {
+    const escrow = unwrapRecovery(passphrase, read(path.join(stage, RECOVERY_NAME), {}));
+    if (!/^[a-fA-F0-9]{64}$/.test(escrow.archiveRoot) || !escrow.databaseKeys || typeof escrow.databaseKeys !== 'object') {
+      throw new Error('مفاتيح استعادة النسخة غير صالحة.');
+    }
+    const unsealEscrow = (sealed) => {
+      const entry = Object.values(escrow.databaseKeys).find((row) => row && row.sealed === sealed.toString('base64'));
+      if (entry && /^[a-fA-F0-9]{64}$/.test(entry.key)) return entry.key;
+      return unseal(sealed);
+    };
+    const authenticateEscrow = (body, expected) => manifestMac(() => Buffer.from(escrow.archiveRoot, 'hex'), body, expected);
+    const manifest = verifySnapshot(stage, unsealEscrow, authenticateEscrow, { recovery: true });
+    for (const edition of manifest.editions) {
+      const rel = edition.name === MASTER ? KEY_NAME : `LegalAIPro_MasterStorage/${KEY_NAME}`;
+      if (!edition.inventory.files.some((f) => f.path === rel)) continue;
+      const file = path.join(stage, edition.name, ...rel.split('/'));
+      const original = read(file, {});
+      const recovered = unsealEscrow(Buffer.from(original.enc || '', 'base64'));
+      writeAtomic(file, { ...original, enc: storage.encryptString(recovered).toString('base64') });
+      edition.inventory = inventory(path.join(stage, edition.name));
+    }
+    fs.rmSync(path.join(stage, RECOVERY_NAME));
+    writeAtomic(path.join(stage, MANIFEST_NAME), { ...manifest, mac: signed(JSON.stringify(manifest)) });
+    return verifySnapshot(stage, unseal, signed);
+  }
+  async function run({ force = false, expectedCounts = {} } = {}) {
+    if (busy) return state();
+    const config = cfg();
+    if (!config.localFolder) return state();
+    const status = rawStatus();
+    const today = dateKey();
+    if (!force && status.local.localDay === today && (!config.offsiteEnabled || status.offsite.localDay === today)) return state();
+    const unlock = tryLock(root);
+    if (!unlock) return state();
+    busy = true;
+    const stamp = new Date().toISOString();
+    let work;
+    try { work = fs.mkdtempSync(path.join(root, 'work-')); }
+    catch (e) { busy = false; unlock(); throw e; }
+    const name = `LegalAI-Pro-${today}.zip`;
+    let localPath;
+    let localTemporary;
+    let offsiteTemporary;
+    try {
+      status.local.lastRunAt = stamp;
+      const folder = validateDestination(config.localFolder);
+      localPath = path.join(folder, name);
+      if (force || status.local.localDay !== today || !fs.existsSync(localPath)) {
+        const stage = fs.mkdtempSync(path.join(work, 'stage-'));
+        // Compare the verified primary store separately from browser profile mirrors; do not double-count sync copies.
+        snapshot(appData, stage, unseal, expectedCounts, signed);
+        localTemporary = path.join(folder, `${name}.pending-${crypto.randomUUID()}`);
+        const bytes = await zip.zipFromDirectory(stage, localTemporary);
+        const verification = await verifyArchive(localTemporary, work);
+        fs.renameSync(localTemporary, localPath);
+        localTemporary = undefined;
+        status.local = { ...status.local, lastOkAt: stamp, localDay: today, sizeBytes: bytes, file: name,
+          counts: verification.editions.find((f) => f.name === MASTER)?.counts ?? verification.editions.find((f) => f.counts)?.counts ?? null, error: '' };
+        try { prune(folder, KEEP_LOCAL, ZIP_NAME); } catch { status.local.error = 'النسخة سليمة، لكن حذف النسخ القديمة ما كملش.'; }
+      }
+    } catch (e) { status.local.error = errorText(e, 'النسخ أو التحقق ما كملش. آخر نسخة سليمة لسه موجودة.'); localPath = undefined; }
+    try {
+      if (config.offsiteEnabled && localPath) {
+        status.offsite.lastRunAt = stamp;
+        const folder = validateDestination(config.offsiteFolder);
+        const encryptedName = `${name}.enc`;
+        offsiteTemporary = path.join(folder, `${encryptedName}.pending-${crypto.randomUUID()}`);
+        const passphrase = autoPassphrase();
+        let archiveForEncryption = localPath;
+        if (passphrase) {
+          const portable = fs.mkdtempSync(path.join(work, 'portable-'));
+          await zip.expandZipSafely(localPath, portable);
+          createRecovery(portable, verifySnapshot(portable, unseal, signed), passphrase);
+          archiveForEncryption = path.join(work, 'portable.zip');
+          await zip.zipFromDirectory(portable, archiveForEncryption);
+        }
+        const bytes = await writeEncrypted(archiveForEncryption, offsiteTemporary, { makeRootKey: makeKey, passphrase });
+        const check = path.join(work, 'offsite-check.zip');
+        await readEncrypted(offsiteTemporary, check, { readRootKey: readKey, passphrase });
+        if (fileDigest(archiveForEncryption).sha256 !== fileDigest(check).sha256) throw new Error('النسخة المشفرة مش مطابقة للنسخة المراجعة.');
+        fs.renameSync(offsiteTemporary, path.join(folder, encryptedName));
+        offsiteTemporary = undefined;
+        status.offsite = { ...status.offsite, lastOkAt: stamp, localDay: today, sizeBytes: bytes, file: encryptedName, error: '' };
+        try { prune(folder, KEEP_OFFSITE, ENCRYPTED_NAME); } catch { status.offsite.error = 'الملف المشفر سليم، لكن حذف النسخ الخارجية القديمة ما كملش.'; }
+      }
+    } catch (e) { status.offsite.error = errorText(e, 'النسخة المشفرة ما اتحفظتش في المجلد المختار.'); }
+    finally {
+      busy = false;
+      for (const file of [localTemporary, offsiteTemporary, work]) if (file) try { fs.rmSync(file, { recursive: true, force: true }); } catch {}
+      try { writeAtomic(statusPath, status); } finally { unlock(); }
+    }
+    return state();
+  }
+  async function inspect(archive, { passphrase } = {}) {
+    if (busy) throw new Error('استنى لحد ما النسخة الحالية تخلص.');
+    if (!archive || !fs.lstatSync(archive).isFile()) throw new Error('ملف النسخة مش متاح.');
+    const stage = fs.mkdtempSync(path.join(root, 'incoming-'));
+    const work = fs.mkdtempSync(path.join(root, 'inspect-'));
+    try {
+      let source = archive;
+      let unlockPhrase;
+      if (source.toLowerCase().endsWith('.zip.enc')) {
+        source = path.join(work, 'recovered.zip');
+        unlockPhrase = passphrase || autoPassphrase();
+        await readEncrypted(archive, source, { readRootKey: readKey, passphrase: unlockPhrase });
+      }
+      await zip.expandZipSafely(source, stage);
+      const m = source !== archive && fs.existsSync(path.join(stage, RECOVERY_NAME))
+        ? rekeyPortableStage(stage, unlockPhrase)
+        : verifySnapshot(stage, unseal, signed);
+      for (const prior of selected.values()) fs.rmSync(prior, { recursive: true, force: true });
+      selected.clear();
+      const ticket = crypto.randomUUID();
+      selected.set(ticket, stage);
+      return { ticket, createdAt: m.createdAt, editions: m.editions.map(({ name, counts }) => ({ name, counts })), file: path.basename(archive) };
+    } catch (e) {
+      fs.rmSync(stage, { recursive: true, force: true });
+      throw e;
+    } finally { fs.rmSync(work, { recursive: true, force: true }); }
+  }
+  function authorizeRestore(ticket) {
+    const stage = selected.get(ticket);
+    if (!stage) throw new Error('اختار نسخة وافتح بياناتها الأول.');
+    const unlock = tryLock(root);
+    if (!unlock) throw new Error('استنى لحد ما النسخة الحالية تخلص.');
+    try {
+      const manifest = verifySnapshot(stage, unseal, signed);
+      rebaseScannerAssets(stage, appData, manifest, unseal, signed);
+      const result = queueRestore(appData, stage, unseal, signed);
+      selected.delete(ticket);
+      return result;
+    } finally { unlock(); }
+  }
+  return { state, chooseFolder, setOffsiteEnabled, setPassphrase, run, inspect, authorizeRestore,
+    apply: (beforeSwap) => {
+      const unlock = tryLock(root);
+      if (!unlock) throw new Error('فيه نسخ أو استعادة تانية شغالة.');
+      try { return applyPendingRestore(appData, unseal, signed, beforeSwap); } finally { unlock(); }
+    }, dateKey };
+}
+
+module.exports = { makeBackupService, KEEP_LOCAL, KEEP_OFFSITE, dateKey };

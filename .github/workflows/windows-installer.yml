@@ -45,6 +45,9 @@ jobs:
       - name: تثبيت الحزم
         run: npm ci
 
+      - name: اختبار النسخ والاستعادة على بيانات تجريبية
+        run: node --test electron/test/fullBackup.test.cjs
+
       - name: بناء واجهة التطبيق
         run: npm run build
         env:

@@ -1,10 +1,10 @@
-const { app, BrowserWindow, ipcMain, shell, Menu, session, dialog, Tray, Notification, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, session, dialog, Tray, Notification, nativeImage, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
 const os = require('os');
-const { execFile } = require('child_process');
+const { execFile, execFileSync } = require('child_process');
 const aiRuntime = require('./aiRuntime.cjs');
 const QRCode = require('qrcode');
 
@@ -1328,51 +1328,100 @@ try {
   console.warn('assistant corpus resolution failed:', error && error.message ? error.message : error);
 }
 
-const backup = require('./backup.cjs');
-const backupUserData = () => app.getPath('userData');
-
-ipcMain.handle('backup:status', async () => backup.getStatus(backupUserData()));
-
-ipcMain.handle('backup:config', async () => backup.getConfig(backupUserData()));
-
-ipcMain.handle('backup:set-config', async (_event, patch = {}) =>
-  backup.setConfig(backupUserData(), patch || {})
-);
-
-ipcMain.handle('backup:choose-folder', async (event, payload = {}) => {
-  const options = {
-    title: payload && payload.title ? String(payload.title) : 'اختر مجلد النسخ الاحتياطي',
-    properties: ['openDirectory', 'createDirectory'],
-  };
-  const parentWindow = BrowserWindow.fromWebContents(event.sender);
-  const result = parentWindow
-    ? await dialog.showOpenDialog(parentWindow, options)
-    : await dialog.showOpenDialog(options);
-  if (result.canceled || !result.filePaths.length) return '';
-  return result.filePaths[0];
-});
-
-ipcMain.handle('backup:run-now', async (_event, liveCounts) =>
-  backup.runBackup(backupUserData(), liveCounts || null)
-);
-
-// نسخة يومية واحدة: أول ما التطبيق يفتح، ولو آخر نسخة ناجحة أقدم من ٢٠ ساعة.
-async function runDailyBackupIfDue() {
-  try {
-    const status = backup.getStatus(backupUserData());
-    const lastOk = status.local && status.local.lastOkAt ? new Date(status.local.lastOkAt).getTime() : 0;
-    if (lastOk && Date.now() - lastOk < 20 * 60 * 60 * 1000) return;
-    backup.runBackup(backupUserData(), null);
-  } catch (error) {
-    console.warn('Daily backup failed:', error && error.message ? error.message : error);
+const { makeBackupService } = require('./backupService.cjs');
+const { STATE_DIR: backupStateDir, PENDING: backupPending, JOURNAL: backupJournal } = require('./backupRestore.cjs');
+let backupService;
+function getBackupService() {
+  if (process.platform !== 'win32') throw new Error('النسخ الاحتياطي الكامل متاح على تطبيق ويندوز.');
+  return backupService ||= makeBackupService({ appData: app.getPath('appData'), home: app.getPath('home'), storage: safeStorage });
+}
+function backupHandler(channel, operation) {
+  ipcMain.handle(`backup:${channel}`, async (event, payload) => {
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents !== event.sender) throw new Error('الطلب مش من شاشة إعدادات البرنامج.');
+    return operation(getBackupService(), payload);
+  });
+}
+function backupTaskList() {
+  if (!app.isPackaged) throw new Error('الاستعادة محتاجة نسخة ويندوز المثبتة.');
+  const out = execFileSync('tasklist.exe', ['/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
+  return out.split(/\r?\n/).map((line) => line.match(/^"([^"\r\n]+)","(\d+)"/)).filter(Boolean)
+    .filter((match) => /^Legal AI Pro(?: Assistant)?[.]exe$/i.test(match[1]) || match[1].toLowerCase() === path.basename(process.execPath).toLowerCase())
+    .map((match) => Number(match[2]));
+}
+function assertOtherEditionClosed() {
+  // During an ordinary running session this edition may have renderer, utility and hub processes.
+  // Require the other edition's executable to be absent; during early startup require all other
+  // app processes to be gone, including child processes from the just-closed edition.
+  const ownName = path.basename(process.execPath).toLowerCase();
+  if (!app.isPackaged) throw new Error('الاستعادة محتاجة نسخة ويندوز المثبتة.');
+  const out = execFileSync('tasklist.exe', ['/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
+  const counterpart = ownName === 'legal ai pro.exe' ? 'legal ai pro assistant.exe' : 'legal ai pro.exe';
+  if (out.split(/\r?\n/).some((line) => line.toLowerCase().startsWith(`"${counterpart}",`))) {
+    throw new Error('اقفل النسخة التانية من البرنامج قبل الاستعادة.');
   }
 }
-
-app.whenReady().then(() => {
-  setTimeout(() => {
-    void runDailyBackupIfDue();
-  }, 60 * 1000);
+backupHandler('state', (backup) => backup.state());
+backupHandler('choose-folder', async (backup, { kind, suggested = false } = {}) => {
+  if (!['local', 'offsite'].includes(kind)) throw new Error('وجهة النسخة غير معروفة.');
+  if (suggested) return backup.chooseFolder(kind, backup.state().driveSuggestion, true);
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: kind === 'local' ? 'اختار مجلد النسخ المحلية' : 'اختار مجلد Google Drive',
+    properties: ['openDirectory', 'createDirectory'],
+    ...(kind === 'offsite' && backup.state().driveSuggestion ? { defaultPath: backup.state().driveSuggestion } : {}),
+  });
+  return result.canceled ? backup.state() : backup.chooseFolder(kind, result.filePaths[0]);
 });
+backupHandler('external-enabled', (backup, enabled) => backup.setOffsiteEnabled(enabled));
+backupHandler('passphrase', (backup, settings) => backup.setPassphrase(settings));
+backupHandler('run-now', (backup) => backup.run({ force: true }));
+let backupChosenRestorePath = '';
+backupHandler('inspect', async (backup, { passphrase, retry = false } = {}) => {
+  if (!retry || !backupChosenRestorePath) {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'اختار ملف النسخة للاستعادة', properties: ['openFile'],
+      filters: [{ name: 'Legal AI Pro Backup', extensions: ['zip', 'enc'] }],
+      ...(backup.state().config.localFolder ? { defaultPath: backup.state().config.localFolder } : {}),
+    });
+    if (result.canceled) return null;
+    backupChosenRestorePath = result.filePaths[0];
+  }
+  return backup.inspect(backupChosenRestorePath, { passphrase });
+});
+backupHandler('restore', async (backup, { ticket } = {}) => {
+  assertOtherEditionClosed();
+  const result = await dialog.showMessageBox(mainWindow, {
+    type: 'warning', title: 'استعادة النسخة', message: 'تستعيد النسخة دي وتعيد تشغيل البرنامج؟',
+    detail: 'البرنامج هينحّي البيانات الحالية الأول ومش هيمسحها. اقفل النسخة التانية، واحفظ أي شغل مفتوح قبل المتابعة.',
+    buttons: ['إلغاء', 'استعادة وإعادة التشغيل'], defaultId: 0, cancelId: 0, noLink: true,
+  });
+  if (result.response !== 1) return { queued: false };
+  backup.authorizeRestore(ticket);
+  setTimeout(() => { app.relaunch(); app.quit(); }, 250);
+  return { queued: true };
+});
+function applyBackupRestoreAtStartup() {
+  if (process.platform !== 'win32') return true;
+  const root = path.join(app.getPath('appData'), backupStateDir);
+  if (![backupPending, backupJournal].some((name) => fs.existsSync(path.join(root, name)))) return true;
+  try {
+    if (backupTaskList().some((pid) => pid !== process.pid)) throw new Error('اقفل نسختَي البرنامج وأي تشغيل سابق، وبعدها افتح نسخة واحدة لاستكمال الاستعادة.');
+    getBackupService().apply(() => {
+      if (backupTaskList().some((pid) => pid !== process.pid)) throw new Error('اتفتح تشغيل تاني للبرنامج. الاستعادة ما بدأتش.');
+    });
+    return true;
+  } catch (e) {
+    dialog.showErrorBox('استعادة Legal AI Pro متوقفة', `${e?.message || 'تعذر التحقق من الاستعادة.'}\nبيانات النسخة مش هتتبدل قبل إتمام الفحص.`);
+    app.quit();
+    return false;
+  }
+}
+function startAutomaticBackup() {
+  if (process.platform !== 'win32') return;
+  const run = () => void Promise.resolve().then(() => getBackupService().run()).catch((e) => console.warn('Backup service could not start:', e?.code || 'backup-failed'));
+  setTimeout(run, 60 * 1000);
+  // The daily key follows local calendar dates. Retry unavailable destinations while the app runs.
+  setInterval(run, 60 * 60 * 1000).unref?.();
+}
 
 ipcMain.handle('open-external', async (_event, url) => {
   try {
@@ -1787,7 +1836,9 @@ app.on('web-contents-created', (event, contents) => {
 });
 
 app.whenReady().then(async () => {
+  if (!applyBackupRestoreAtStartup()) return;
   initMeshSubsystem();
+  startAutomaticBackup();
   registerAutoStart();
   // Must match build.appId so the Windows taskbar/shortcut use this app's icon, not Electron's.
   if (process.platform === 'win32') app.setAppUserModelId('com.legalai.lawyerpro');

@@ -41,6 +41,7 @@ import { PALETTE_CONFIGS, THEME_ORDER } from '../config/themePalettes';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { PairingScanner } from './PairingScanner';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
+import { FullBackupPanel } from './FullBackupPanel';
 
 interface Props {
   themeMode: ThemeMode;
@@ -103,6 +104,7 @@ export const SettingsTab: React.FC<Props> = ({
   onResetAllData,
 }) => {
   const phoneNoPaths = isNativeShell();
+  const backupApi = window.electronAPI?.platform === 'win32' ? window.electronAPI.backup : undefined;
   const [reminderSettings, setReminderSettings] = useState(() => readReminderSettings());
   const applyReminderSettings = (patch: { enabled?: boolean; nightBefore?: string; sameDay?: string }) => {
     const next = writeReminderSettings(patch);
@@ -183,6 +185,7 @@ export const SettingsTab: React.FC<Props> = ({
         multiple
       />
 
+      {backupApi && <FullBackupPanel api={backupApi} />}
       {/* 1. Appearance & Customization */}
       <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
