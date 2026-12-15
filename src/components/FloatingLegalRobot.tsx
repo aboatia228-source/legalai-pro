@@ -198,9 +198,9 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
   })();
   const engineLabel =
     platform === 'desktop'
-      ? 'مودل جهاز المكتب المدمج — بيانات المكتب والموسوعة'
+      ? 'مودل جهاز المكتب — بياناتك والموسوعة'
       : hubModelReachable
-        ? 'بيسأل مودل جهاز المكتب — ولو الشبكة قطعت بيجاوب محليًا'
+        ? 'بيسأل مودل المكتب — ومحلي لو قطعت'
         : 'محرك المكتب على بياناتك — بدون إنترنت';
 
   const selectedCase = useMemo(
