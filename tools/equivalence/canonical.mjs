@@ -5,6 +5,9 @@ const DROP_KEYS = new Set([
   'auditLog', 'lastSyncAt', 'lastPullAt', 'lastPushAt', 'serverTime', 'hubStartedAt',
   'startedAt', 'authToken', 'sessionToken', 'pairingToken', 'hubVersion', 'apiVersion',
   'processedAt', 'attemptedAt', 'now',
+  // بصمة السجل مشهورة من محتواه، والمحتوى نفسه بيتقارن — فمقارنة البصمة
+  // بتضاعف نفس الفرق. ومعرّف طلب الاعتماد عشوائي بطبيعته.
+  'fingerprint',
 ]);
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?$/;
 const isVolatileNum = (v) => typeof v === 'number' && v > 1e12;

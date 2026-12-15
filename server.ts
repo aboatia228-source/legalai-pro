@@ -2597,90 +2597,22 @@ async function startServer() {
       };
       // والسجلات اللي في المخزن نفسها بتتطبع بنفس الشكل قبل الدمج، وإلا الصف
       // القديم يفضل بشكله القديم والجديد بشكله الجديد في نفس الجدول.
-      // جهاز مش المكتب: كل تعديل بيوصل كطلب اعتماد، زي ما هو متبع في 1.2.14.
-      // ولو جهازين عدّلوا نفس السجل، الطلبين مايتعرضوش كاعتمادين — بيبقوا
-      // مراجعة واحدة فيها النسختين، والمدير العام يعتمد واحدة أو يرفض الاتنين.
+      // جهاز مش المكتب: طلب الاعتماد بيتعمل بالكود اللي بيعمله من 1.2.14 (نفس
+      // الشكل اللي شاشة الاعتماد بتقراه)، وبعد ما يتحط في الطابور بنمر عليه
+      // بقاعدة النواة: طلبين من جهازين على نفس السجل = مراجعة واحدة عند المدير.
       if (!isOffice) {
-        const at = new Date().toISOString();
-        const collectionAlias: Record<string, string> = {
-          clients: 'client', cases: 'case', sessions: 'session', hearings: 'session', documents: 'document',
-          notes: 'note', executions: 'execution', borrowings: 'borrow', financeTransactions: 'expense',
-          archive: 'archive', reviewCases: 'review_case', audio_notes: 'audio_note',
-        };
-        if (!Array.isArray(store.pendingApprovals)) store.pendingApprovals = [];
-        const reviews: any[] = Array.isArray(store.reviews) ? store.reviews : [];
-        const queued: string[] = [];
-        const appliedNow: string[] = [];
-        const underReview: any[] = [];
-        for (const [collection, entityType] of Object.entries(collectionAlias)) {
-          const rows = (data as any)?.[collection];
-          if (!Array.isArray(rows)) continue;
-          for (const row of rows) {
-            if (!row || typeof row.id !== 'string') continue;
-            if (row.isDeleted === true || row.is_deleted === true) continue; // الحذف بيوصله الـdeletedIds
-            // المصروف الميداني هو الاستثناء الوحيد: بيتطبق على خزنة المكتب فورًا
-            // (باتجاه مصروف مهما كان اللي جاي)، مش بيستنى اعتماد.
-            if (collection === 'financeTransactions' && String(row.scope || '') === 'field') {
-              const normalised = normalizeFieldExpenseRecord(
-                {
-                  ...row,
-                  device_name: row?.device_name || callerAuth?.device?.lawyerName || callerAuth?.device?.deviceName || 'محامٍ ميداني',
-                  created_by: row?.created_by || callerAuth?.device?.lawyerName || callerAuth?.device?.deviceName || 'محامٍ ميداني',
-                  lawyer_id: row?.lawyer_id || callerAuth?.lawyerId || hubActorOf(req).profile?.uid || '',
-                  device_id: row?.device_id || deviceId,
-                },
-                'mobile',
-              );
-              if (!normalised) continue;
-              // السجل الميداني بيتطبع بالمُطبِّن بتاعه بس (زي المسار القديم):
-              // ختم النسخ/التاريخ بتاع الوارد المكتبي بيضيف حقول مش موجودة
-              // عند المكتب وبيكرّر سطر التاريخ.
-              const { store: applied } = authorityMergeStore(
-                store, { financeTransactions: [normalised] }, { deviceId, isOffice: false, at });
-              officeDbStore = applied;
-              store.financeTransactions = applied.financeTransactions;
-              store.reviews = applied.reviews || store.reviews;
-              store.editBases = applied.editBases || store.editBases;
-              appliedNow.push(row.id);
-              continue;
-            }
-            const existing = store.pendingApprovals.find((p: any) =>
-              p && p.status === 'pending_review' && p.recordId === row.id && p.entityType === entityType);
-            if (existing && String(existing.deviceId || '') && String(existing.deviceId) !== deviceId) {
-              let review = reviews.find((r: any) => r && r.status === 'open' && r.id === row.id && r.collection === collection);
-              const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r.id === row.id) || null;
-              if (!review) {
-                review = {
-                  collection, id: row.id, baseVersion: Number(currentRow?.version) || 1, baseRow: currentRow,
-                  candidates: [{ deviceId: String(existing.deviceId), row: existing.record }],
-                  status: 'open', openedAt: at,
-                };
-                reviews.push(review);
-              }
-              if (!review.candidates.some((c: any) => c.deviceId === deviceId)) review.candidates.push({ deviceId, row });
-              existing.status = 'in_review';
-              underReview.push({ collection, id: row.id, deviceId });
-            } else if (!existing) {
-              store.pendingApprovals.push({
-                id: `appr_${collection}_${row.id}_${Date.now()}`,
-                entityType, operation: 'upsert', recordId: row.id, record: row,
-                deviceId, lawyerId: callerAuth?.lawyerId || '', lawyerName: callerAuth?.device?.lawyerName || '',
-                status: 'pending_review', submittedAt: at, summary: '',
-              });
-              queued.push(row.id);
-            }
+        const originalJson = res.json.bind(res);
+        (res as any).json = (body: any) => {
+          try {
+            const store = ensureStoreInitialized();
+            const opened = promoteCompetingProposalsToReview(store);
+            if (opened > 0) persistOfficeDbStoreSync();
+          } catch (err) {
+            console.warn('[core] review promotion failed:', String(err));
           }
-        }
-        store.reviews = reviews;
-        officeDbStore = store;
-        persistOfficeDbStoreSync();
-        return res.json({
-          success: true, core: 'authority', queued: queued.length, applied: appliedNow.length, underReview,
-          rejected: rejectedRecords.length, rejectedReasons: rejectedRecords.slice(0, 10),
-          reviews: reviews.filter((r: any) => r.status === 'open'),
-          server_time: officeDbStore.updated_at || at,
-          message: underReview.length > 0 ? 'في تعديلين على نفس السجل مستنيين قرار المدير العام' : 'تم استلام التعديلات وهي مستنية اعتماد المكتب',
-        });
+          return originalJson(body);
+        };
+        return handleDeviceProposalPush(req, res);
       }
       const shapedCases = shapedList(store.cases, (r) => normalizeCaseRecord(r, 'desktop'));
       const shapedStore = {
@@ -6681,10 +6613,50 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * كل تعديل جاي من جهاز مربوط بيتحوّل طلب للمكتب، والمكتب هو اللي يعتمده.
    * دي القاعدة الوحيدة: الجهاز نسخة، والمكتب هو الأصل.
    */
-  const handleDeviceProposalPush = (req: express.Request, res: express.Response) => {
-    if (AUTHORITY_CORE_ENABLED) {
-      return handleSyncViaAuthorityCore(req, res);
+  /**
+   * جهازين قدّموا تعديل على نفس السجل: الطلبين مايتعرضوش كاعتمادين منفصلين،
+   * بيبقوا بند مراجعة واحد فيه النسختين، والمدير العام يعتمد واحدة أو يرفض
+   * الاتنين. بيتنادى بعد ما الطابور يتكتب، فشكل الطلب نفسه مايتغيّرش.
+   */
+  const promoteCompetingProposalsToReview = (store: any): number => {
+    if (!store || !Array.isArray(store.pendingApprovals)) return 0;
+    if (!Array.isArray(store.reviews)) store.reviews = [];
+    const byRecord = new Map<string, any[]>();
+    for (const item of store.pendingApprovals) {
+      if (!item || item.status !== 'pending_review' || (item.operation || 'upsert') !== 'upsert') continue;
+      const key = `${item.entityType}::${item.recordId}`;
+      if (!byRecord.has(key)) byRecord.set(key, []);
+      byRecord.get(key)!.push(item);
     }
+    let opened = 0;
+    for (const [key, items] of byRecord) {
+      const devices = new Set(items.map((i) => String(i.deviceId || '')).filter(Boolean));
+      if (devices.size < 2) continue;
+      const [entityType, recordId] = key.split('::');
+      const collection = ({ client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes', execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes' } as Record<string, string>)[entityType] || '';
+      if (!collection) continue;
+      const existing = store.reviews.find((r: any) => r && r.status === 'open' && r.id === recordId && r.collection === collection);
+      const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
+      const candidates = items.slice(0, 2).map((i) => ({ deviceId: String(i.deviceId || ''), row: i.record }));
+      if (existing) {
+        for (const c of candidates) if (!existing.candidates.some((x: any) => x.deviceId === c.deviceId)) existing.candidates.push(c);
+      } else {
+        store.reviews.push({
+          collection, id: recordId,
+          baseVersion: Number(currentRow?.version) || 1,
+          baseRow: currentRow,
+          candidates,
+          status: 'open',
+          openedAt: new Date().toISOString(),
+        });
+        opened += 1;
+      }
+      for (const item of items) item.status = 'in_review';
+    }
+    return opened;
+  };
+
+  const handleDeviceProposalPush = (req: express.Request, res: express.Response) => {
     try {
       const auth = authenticateMeshReq(req);
       if (!auth.valid) {
