@@ -647,7 +647,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
               <div className="min-w-0">
                 <div className="text-sm font-extrabold truncate">المستشار القضائي الذكي</div>
                 <div className="text-[11px] opacity-85 truncate">
-                  يشتغل بالمودل المدمج في البرنامج — على بيانات المكتب والموسوعة
+                  المودل المدمج — بيانات المكتب والموسوعة
                 </div>
               </div>
             </div>
@@ -750,7 +750,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           </div>
 
           {/* الاقتراحات */}
-          <div className="flex gap-1.5 overflow-x-auto px-3 py-2 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 scrollbar-none min-w-0 w-full">
+          <div className="flex flex-wrap gap-1.5 px-3 py-2 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 min-w-0 w-full">
             {QUICK_CHIPS.map((c) => (
               <button
                 key={c}
