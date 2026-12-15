@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatDateAr } from '../lib/dateFormat';
 import { 
   Users, 
   CalendarClock, 
@@ -160,14 +161,14 @@ export const DashboardTab: React.FC<Props> = ({
 
       {/* Welcome Hero Banner with Liquid Glass Refraction */}
       <div className="shrink-0 p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xl fast-gpu border border-white/15">
-        <div>
+        <div className="min-w-0">
           <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider block mb-1">
             نظام إدارة مكاتب المحاماة الرقمي • Liquid Glass
           </span>
           <h2 className="text-lg sm:text-xl font-extrabold text-slate-100 drop-shadow-sm">
             {welcomeUser || profile.name ? `مرحباً بك، ${welcomeUser || profile.name}` : 'مرحباً بك في نظام إدارة المكتب الرقمي'}
           </h2>
-          <p className="text-xs text-slate-800 dark:text-slate-300/80 font-medium mt-1 max-w-2xl leading-relaxed">
+          <p className="text-xs text-slate-800 dark:text-slate-300/80 font-medium mt-1 max-w-2xl leading-relaxed break-words [overflow-wrap:anywhere]">
             {welcomeRole || 'محطة التحكم المركزية للمكتب — متابعة الموكلين، الجلسات، الإعلانات، الخبراء، والتوكيلات.'}
           </p>
         </div>
@@ -387,7 +388,7 @@ export const DashboardTab: React.FC<Props> = ({
         </div>
 
         <div className={isAgendaFullscreen ? 'overflow-x-auto overflow-y-auto rounded-xl border border-slate-200 dark:border-white/10 flex-1 min-h-0 flex flex-col' : 'overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10'}>
-          <table className={`w-full text-right text-[11.5px] ${upcomingSessions.length === 0 ? 'h-full' : ''}`}>
+          <table className={`w-full text-right text-[11.5px] ${upcomingSessions.length === 0 ? 'h-full' : ''}`} style={{ tableLayout: 'auto' }}>
             <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
               <tr>
                 <th className="px-2.5 py-2 whitespace-nowrap">التاريخ</th>
@@ -412,7 +413,7 @@ export const DashboardTab: React.FC<Props> = ({
                   <tr key={s.id} className="hover:bg-white/[0.05] transition-colors">
                     <td className="px-2.5 py-1.5 font-semibold text-amber-400 whitespace-nowrap tabular-nums">
                       <div className="flex items-center gap-1">
-                        <span>{s.date}</span>
+                        <span>{formatDateAr(s.date)}</span>
                         {s.date === todayStr && (
                           <span className="px-1 py-0.2 rounded bg-amber-400 text-slate-950 text-[9px] font-extrabold">
                             اليوم
@@ -426,19 +427,25 @@ export const DashboardTab: React.FC<Props> = ({
                       </div>
                     </td>
                     <td className="px-2.5 py-1.5 font-semibold text-slate-200 tabular-nums whitespace-nowrap">{s.no}</td>
-                    <td className="px-2.5 py-1.5 max-w-[160px] truncate">
-                      <span 
-                        onClick={() => {
-                          const cl = clients.find(c => c.name === s.client);
-                          if (cl) onOpenClientDossier(cl);
-                        }}
-                        className="text-slate-500 dark:text-slate-300 hover:text-amber-400 cursor-pointer underline underline-offset-2"
-                      >
-                        {s.client}
-                      </span>
+                    <td className="px-2.5 py-1.5 align-top">
+                      <div className="max-w-[12rem] whitespace-normal break-words leading-snug" title={s.client}>
+                        <span 
+                          onClick={() => {
+                            const cl = clients.find(c => c.name === s.client);
+                            if (cl) onOpenClientDossier(cl);
+                          }}
+                          className="text-slate-500 dark:text-slate-300 hover:text-amber-400 cursor-pointer underline underline-offset-2"
+                        >
+                          {s.client}
+                        </span>
+                      </div>
                     </td>
-                    <td className="px-2.5 py-1.5 text-slate-500 dark:text-slate-400 max-w-[160px] truncate" title={s.court}>{s.court}</td>
-                    <td className="px-2.5 py-1.5 text-slate-500 dark:text-slate-300 truncate max-w-[200px]" title={s.action}>{s.action}</td>
+                    <td className="px-2.5 py-1.5 align-top">
+                      <div className="max-w-[12rem] whitespace-normal break-words leading-snug text-slate-500 dark:text-slate-400" title={s.court}>{s.court}</div>
+                    </td>
+                    <td className="px-2.5 py-1.5 align-top">
+                      <div className="max-w-[14rem] whitespace-normal break-words leading-snug text-slate-500 dark:text-slate-300" title={s.action}>{s.action}</div>
+                    </td>
                   </tr>
                 ))
               )}

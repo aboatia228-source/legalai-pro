@@ -209,6 +209,17 @@ function isUnpairedNativeDevice(): boolean {
   return !readHubIdentity()?.token;
 }
 
+function classifySyncFailure(err: any): 'offline' | 'unreachable' | 'auth' | 'server' | 'unknown' {
+  const message = String((err as any)?.message || err || '');
+  const status = Number((err as any)?.status || 0);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  if (/DEVICE_NOT_PAIRED|DEVICE_REVOKED|\b401\b|UNAUTHORIZED/i.test(message) || status === 401) return 'auth';
+  if (status >= 500 || /\b5\d\d\b/.test(message) || /<!doctype|<html/i.test(message)) return 'server';
+  if (/failed to fetch|networkerror|err_network|load failed|timeout|aborted|offline|fetch failed/i.test(message))
+    return 'unreachable';
+  return 'unknown';
+}
+
 export function useOfficeSyncEngine({
   applyRendererSettings,
   desktopStorageHydratedRef,
@@ -259,6 +270,11 @@ export function useOfficeSyncEngine({
       return '';
     }
   });
+  // نوع العطل: عشان الرسالة تقول السبب الحقيقي (نت مقطوع/المكتب مقفول/ربط مرفوض/خطأ سيرفر)
+  // بدل بار أحمر عام واقف من غير تفسير.
+  const [syncErrorKind, setSyncErrorKind] = useState<
+    'offline' | 'unreachable' | 'auth' | 'server' | 'unknown' | null
+  >(null);
   const rememberSyncError = React.useCallback((message: string) => {
     const text = String(message || '').trim();
     setSyncErrorDetail(text);
@@ -1259,6 +1275,7 @@ export function useOfficeSyncEngine({
         if (syncErrors.length) {
           const message = syncErrors.map((e) => describeSyncFailure(e)).join('؛ ');
           setSyncStatus('error');
+          setSyncErrorKind(classifySyncFailure(syncErrors[0]));
           rememberSyncError(message);
           if (isManual) showToast(`تعذرت بعض خطوات المزامنة: ${message}`);
           console.warn('Partial sync failure:', syncErrors);
@@ -1267,6 +1284,8 @@ export function useOfficeSyncEngine({
 
         setSyncStatus('synced');
         syncFailureStreakRef.current = 0;
+        syncPausedUntilRef.current = 0;
+        setSyncErrorKind(null);
         rememberSyncError('');
         setLastSyncTime(nowStr);
         localStorage.setItem('legalai_last_sync_time', nowStr);
@@ -1281,12 +1300,14 @@ export function useOfficeSyncEngine({
       } catch (err: any) {
         console.warn('Sync notice:', err);
         setSyncStatus('error');
+        setSyncErrorKind(classifySyncFailure(err));
         const rawMessage = String((err as any)?.message || err || '');
         // المكتب رفض الجهاز: التوكن قديم/ملغي. بنمسحه فورًا عشان الواجهة ترجّع
         // المستخدم لشاشة الربط بدل ما تفضل تحاول في حلقة.
         if (/DEVICE_NOT_PAIRED|DEVICE_REVOKED|\b401\b/.test(rawMessage)) {
           clearHubIdentityToken();
           setSyncStatus('offline');
+          setSyncErrorKind('auth');
           rememberSyncError('الجهاز مش مربوط بالمكتب. امسح رمز الربط من شاشة المكتب (الإعدادات ← الربط والمزامنة) ثم أعد المحاولة.');
           isSyncInFlightRef.current = false;
           setIsPullingNow(false);
@@ -1294,10 +1315,10 @@ export function useOfficeSyncEngine({
         }
         const friendly = describeSyncFailure(err);
         syncFailureStreakRef.current += 1;
-        if (syncFailureStreakRef.current >= 3) {
-          syncPausedUntilRef.current = Date.now() + 5 * 60 * 1000;
-          syncFailureStreakRef.current = 0;
-        }
+        // محاولة تلقائية مستمرة: ٣٠ ثانية، دقيقة، دقيقتين، ثم كل ٥ دقايق كحد أقصى.
+        // أول ما المكتب يرجع أو النت يرجع بنحاول فورًا (شوف online تحت).
+        const backoffMs = Math.min(30000 * Math.pow(2, Math.min(syncFailureStreakRef.current - 1, 4)), 5 * 60 * 1000);
+        syncPausedUntilRef.current = Date.now() + backoffMs;
         const stage = readSyncStage();
         const recordId = readSyncRecord();
         rememberSyncError(
@@ -1511,7 +1532,10 @@ export function useOfficeSyncEngine({
     }, 10000);
 
     const handleVisibilityOrOnline = () => {
-      if (document.visibilityState === 'visible') {
+      // رجوع الشبكة أو رجوع التطبيق للواجهة = فرصة جديدة: نلغي أي انتظار ونجرب فورًا.
+      syncPausedUntilRef.current = 0;
+      syncFailureStreakRef.current = 0;
+      if (document.visibilityState === 'visible' || navigator.onLine) {
         void runSyncCycle({ isManual: false });
       }
     };
@@ -1546,6 +1570,7 @@ export function useOfficeSyncEngine({
   return {
     syncStatus,
     syncErrorDetail,
+    syncErrorKind,
     lastSyncTime,
     autoPullSecondsLeft,
     isPullingNow,

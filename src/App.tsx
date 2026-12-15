@@ -904,9 +904,24 @@ export default function App() {
             const localOnly = Boolean(session.state.localOnly);
             const problem = sync.syncStatus === 'error';
             const offline = !problem && (localOnly || Boolean(session.state.offline) || sync.syncStatus === 'offline');
+            // السبب الحقيقي للعطل في نص قصير يبان على التليفون كمان (مفيش hover هناك).
+            const causeText = (() => {
+              switch (sync.syncErrorKind) {
+                case 'offline':
+                  return 'لا يوجد اتصال إنترنت — البيانات المحلية شغالة';
+                case 'unreachable':
+                  return 'جهاز المكتب غير متاح — هيعيد المحاولة لما يرجع';
+                case 'auth':
+                  return 'الربط مرفوض — من الإعدادات ← الربط والمزامنة';
+                case 'server':
+                  return 'خطأ في جهاز المكتب — إعادة المحاولة تلقائي';
+                default:
+                  return 'مشكلة في المزامنة — تعذر تحديث بيانات المكتب';
+              }
+            })();
             const state = problem
               ? {
-                  text: 'مشكلة في المزامنة — تعذر تحديث بيانات المكتب',
+                  text: causeText,
                   cls: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
                   dot: 'bg-rose-500',
                   // السبب الحقيقي بدل رسالة عامة: يبان في التلميح، وبضغطة يظهر كتنبيه.
@@ -931,7 +946,7 @@ export default function App() {
                 };
             return (
               <div
-                className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border ${state.cls} ${problem ? 'cursor-pointer' : ''}`}
+                className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 ${state.cls} ${problem ? 'cursor-pointer' : ''}`}
                 title={state.title}
                 dir="rtl"
                 onClick={
@@ -943,7 +958,19 @@ export default function App() {
                 <span className="relative flex h-2 w-2">
                   <span className={`relative inline-flex rounded-full h-2 w-2 ${state.dot} shadow-[0_0_8px_rgba(16,185,129,0.6)] ${offline || problem ? '' : 'animate-pulse'}`}></span>
                 </span>
-                <span className="font-bold text-[11px]">{state.text}</span>
+                <span className="font-bold text-[11px] truncate max-w-[46vw] sm:max-w-none">{state.text}</span>
+                {problem && (
+                  <button
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void sync.handleManualSync();
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-[10px] font-bold cursor-pointer transition-colors"
+                    title="إعادة المحاولة الآن"
+                  >
+                    ↻ حاول تاني
+                  </button>
+                )}
               </div>
             );
           })()}
