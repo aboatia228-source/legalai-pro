@@ -2277,7 +2277,9 @@ async function startServer() {
       });
     }
     const store = ensureStoreInitialized();
-    const isMobileCaller = Boolean(callerAuth);
+    // خطاف اختبار فقط: بيسمح بقياس مسار التليفون من نفس الجهاز (الطلبات
+    // المحلية بتتعامل كجهاز مكتب). مش متفعّل في أي نسخة بتتبعت للمستخدم.
+    const isMobileCaller = Boolean(callerAuth) || String(process.env.LEGALAI_FORCE_MOBILE || '') === '1';
     const sinceRaw = req.query?.since || req.query?.sinceTimestamp || req.query?.last_sync_at;
     const sinceTimestamp = toEpochMs(sinceRaw, 0);
     const scanSinceTimestamp = sinceTimestamp > 0 ? Math.max(0, sinceTimestamp - SYNC_CURSOR_OVERLAP_MS) : 0;
@@ -2372,10 +2374,31 @@ async function startServer() {
       sortByUpdatedDesc((Array.isArray(store.reviewCases) ? store.reviewCases : []).filter((r: any) => isAllowed(r, 'review_case')).map((r: any) => normalizeReviewCaseRecord(r)).filter(Boolean) as any[])
     );
 
-    const wire = (entity: string, list: any[]) =>
-      list.map((r) =>
-        toAndroidWire(entity, ['archive', 'document', 'audio_note'].includes(entity) ? withInlineWebFilePayload(r) : r)
-      );
+    // بايتات المستندات مش بتروح مع كل مزامنة: ملف واحد ممسوح بيخلي الرد
+    // مئات الميجابايت والتليفون بيفصل. المزامنة بتبقى ميتاداتا (كيلوبايتات)،
+    // والجهاز بيطلب الملفات اللي ناقصاه في طلب منفصل (?docs=1) بعدها.
+    const wantsDocBytes = String(req.query?.docs || '') === '1';
+    const requestedDocIds = String(req.query?.doc_ids || '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const docIdSet = requestedDocIds.length ? new Set(requestedDocIds) : null;
+    const stripFileBytes = (record: any) => {
+      if (!record || typeof record !== 'object') return record;
+      const hasPayload = Boolean(record.compressed_base64 || record.compressedBase64 || record.file_url);
+      if (!hasPayload) return record;
+      const { compressed_base64, compressedBase64, file_url, ...rest } = record;
+      return { ...rest, has_file: true };
+    };
+    const wire = (entity: string, list: any[]) => {
+      const withBytes = ['archive', 'document', 'audio_note'].includes(entity);
+      return list.map((r) => {
+        if (withBytes && (!wantsDocBytes || (docIdSet && !docIdSet.has(String(r?.id || r?.uuid || ''))))) {
+          return toAndroidWire(entity, stripFileBytes(r));
+        }
+        return toAndroidWire(entity, withBytes ? withInlineWebFilePayload(r) : r);
+      });
+    };
 
     const outCases = isMobileCaller ? wire('case', casesList) : casesList;
     const outClients = isMobileCaller ? wire('client', clientsList) : clientsList;
@@ -2433,15 +2456,33 @@ async function startServer() {
       await attachOutboundWebFileTransfers(deltaPayload, callerAuth.device.deviceId);
     }
 
+    // إجمالي اللي على المكتب من كل نوع (مش الدلتا): الجهاز بيقارنه باللي معاه
+    // ولو ناقصه حاجة بيسحب سحبة كاملة في نفس الدورة بدل ما يستنى reconnect.
+    const countActive = (rows: any, type: string) =>
+      Array.isArray(rows) ? rows.filter((r: any) => isAllowed(r, type)).length : 0;
+    const payloadCounts = {
+      clients: countActive(store.clients, 'client'),
+      cases: countActive(store.cases, 'case'),
+      sessions: countActive(store.sessions || store.hearings, 'session'),
+      documents: countActive(
+        (Array.isArray(store.documents) ? store.documents : []).filter((d: any) => d && d.syncWithMobile !== false),
+        'document'
+      ),
+      notes: countActive(store.notes, 'note'),
+      financeTransactions: readerIsGeneralManager ? countActive(store.financeTransactions, 'expense') : 0,
+    };
+
     // المكتب هو السلطة: لا يخرج من الخادم إلا ما يخص فرع الطالب ودوره.
     const visiblePayload = accessControl.filterSnapshot(req, deltaPayload) as Record<string, any>;
 
+    // الحجم كان بيتضاعف أربع مرات: نفس المجموعات كانت بتتبعت مرة في الجذر
+    // وثلاث مرات كمان تحت payload/serverData/data، فمكتب فيه مستندات ممسوحة
+    // كان بيرجّع مئات الميجابايت والتليفون بيفصل قبل ما يوصل له أي حاجة.
+    // الرد بقى نسخة واحدة، ومعاه counts عشان الجهاز يعرف إذا كان ناقصه حاجة.
     return res.json({
       success: true,
       ...visiblePayload,
-      payload: visiblePayload,
-      serverData: visiblePayload,
-      data: visiblePayload,
+      counts: payloadCounts,
       server_time: visiblePayload.updated_at,
       last_sync_at: visiblePayload.updated_at,
       serverTimestamp: Date.now(),

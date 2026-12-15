@@ -659,6 +659,8 @@ export function useOfficeSyncEngine({
       // 4. Synced Documents & Archive
       if (phoneDocumentsRef && setPhoneDocuments) {
         markSyncStage('دمج المستندات');
+      // حارس: مستند واحد بايظ مايوقفش المزامنة كلها ولا يمنع باقي الأنواع.
+      try {
       const normalizedIncomingDocs = [
           ...filterAllowed(rawDocumentsArr || [], 'document')
             .map((raw) => normalizeDocumentRecord(raw, sourceHint))
@@ -682,6 +684,9 @@ export function useOfficeSyncEngine({
             changedCount += Math.max(1, Math.abs(sortedDocs.length - prevLen));
           }
         }
+      } catch (docError) {
+        console.warn('Document merge failed, continuing with the rest:', docError);
+      }
       }
       if (scannedCaseDocumentsRef && setScannedCaseDocuments && tombRes.addedOrUpdatedCount > 0) {
         const prunedScanned = scannedCaseDocumentsRef.current.filter((item) => !isShadowedByTombstone(item, 'document'));
@@ -848,6 +853,8 @@ export function useOfficeSyncEngine({
               return { ...local, type: officeType };
             });
       if (mergedIncomingFinance.length > 0 || tombRes.addedOrUpdatedCount > 0) {
+        // حارس: صف مالي واحد بايظ مايوقفش باقي المزامنة.
+        try {
         const resFin = mergeWithOptimisticLocking(
           localFinanceBeforeMerge,
           mergedIncomingFinance.length > 0 ? mergedIncomingFinance : undefined,
@@ -859,6 +866,9 @@ export function useOfficeSyncEngine({
           setFinanceTransactions(resFin.merged);
           localStorage.setItem('pro_finance_transactions', safeJsonStringify(resFin.merged));
           changedCount += 1;
+        }
+        } catch (financeError) {
+          console.warn('Finance merge failed, continuing:', financeError);
         }
       }
 
@@ -980,6 +990,21 @@ export function useOfficeSyncEngine({
       const nextNotes = override?.notes ?? notesRef.current;
       const nextAudioNotes = override?.audioNotes ?? audioNotesRef?.current ?? [];
       const nextDocuments = collectSyncedDocsForSnapshot(override?.documents);
+      // الدفع للجهاز المربوط مش بيشيل بايتات كل المستندات: المكتب بيرفض أي
+      // جسم أكبر من 50 ميجا، وساعتها المزامنة كلها بتفشل حتى لو السحب نجح.
+      // بنشيل بايتات أحدث المستندات لحد ميزانية معينة، والباقي ميتاداتا.
+      const PUSH_DOC_BUDGET_BYTES = 8 * 1024 * 1024;
+      let pushDocBytes = 0;
+      const documentsForPush = nextDocuments.map((doc: any) => {
+        const payload = String(doc?.compressed_base64 || doc?.compressedBase64 || '');
+        const size = Math.floor((payload.length * 3) / 4);
+        if (!size) return doc;
+        if (pushDocBytes + size <= PUSH_DOC_BUDGET_BYTES) {
+          pushDocBytes += size;
+          return doc;
+        }
+        return { ...doc, compressed_base64: '', compressedBase64: '' };
+      });
       const nextReviewCases = override?.reviewCases ?? reviewCasesRef.current;
       const nextFinance = override?.financeTransactions ?? financeRef.current;
       const tombstones = getLocalTombstones();
@@ -1059,7 +1084,7 @@ export function useOfficeSyncEngine({
               sessions: nextSessions,
               hearings: nextSessions,
               clients: nextClients,
-              documents: nextDocuments,
+              documents: documentsForPush,
               executions: nextExecutions,
               borrowings: nextBorrowings,
               notes: nextNotes,
@@ -1240,6 +1265,55 @@ export function useOfficeSyncEngine({
           pulledSummaryText = summarizePayload(pullJson).text;
           markSyncStage('دمج بيانات المكتب');
           totalReceived += ingestIncomingOfficeData(pullJson, { notifyOnNew: !isManual, sourceHint: 'mobile' });
+          // المكتب بيبعت عدده مع كل رد. لو الجهاز ناقصه أي نوع (سحبة جزئية،
+          // أو مقارنة خسرت بسبب نفس الوقت) بنسحب سحبة كاملة في نفس الدورة،
+          // بدل ما نستنى المستخدم يعيد الربط كذا مرة.
+          const hubCounts = (pullJson as any)?.counts;
+          if (hubCounts && typeof hubCounts === 'object') {
+            const localCounts: Record<string, number> = {
+              clients: clientsRef.current?.length || 0,
+              cases: casesRef.current?.length || 0,
+              sessions: sessionsRef.current?.length || 0,
+              documents: (collectSyncedDocsForSnapshot() || []).length,
+              notes: notesRef.current?.length || 0,
+              financeTransactions: financeRef.current?.length || 0,
+            };
+            const short = Object.keys(localCounts).filter(
+              (key) => Number(hubCounts[key]) > localCounts[key]
+            );
+            if (short.length) {
+              markSyncStage('سحب كامل (ناقص: ' + short.join(', ') + ')');
+              const fullJson = await requestOfficeSync('/api/sync', { headers: syncAuthHeaders() });
+              totalReceived += ingestIncomingOfficeData(fullJson, { notifyOnNew: false, sourceHint: 'mobile' });
+            }
+          }
+          // بايتات المستندات بتيجي في طلب منفصل: المزامنة نفسها ميتاداتا صغيرة،
+          // وبعدها بنسحب ملفات المستندات اللي لسه من غير بايتات على الجهاز،
+          // دفعة كل مرة، عشان جسم واحد كبير ما يفصلش المزامنة.
+          try {
+            const docsNeedingBytes = (collectSyncedDocsForSnapshot() || [])
+              .filter(
+                (doc: any) =>
+                  doc &&
+                  doc.id &&
+                  doc.has_file &&
+                  !doc.compressed_base64 &&
+                  !doc.compressedBase64 &&
+                  !String(doc.file_url || '').startsWith('data:')
+              )
+              .slice(0, 6)
+              .map((doc: any) => String(doc.id));
+            if (docsNeedingBytes.length) {
+              markSyncStage('سحب ملفات المستندات');
+              const docsJson = await requestOfficeSync(
+                `/api/sync?docs=1&doc_ids=${encodeURIComponent(docsNeedingBytes.join(','))}`,
+                { headers: syncAuthHeaders() }
+              );
+              totalReceived += ingestIncomingOfficeData(docsJson, { notifyOnNew: false, sourceHint: 'mobile' });
+            }
+          } catch (docsError) {
+            console.warn('Document bytes pull failed:', docsError);
+          }
           advanceSyncCursor();
           markSyncStage('دفع التغييرات للمكتب');
           await pushSnapshotToLocalApi(undefined, { strict: true });
