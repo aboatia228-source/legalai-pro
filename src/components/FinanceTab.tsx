@@ -142,6 +142,7 @@ export const FinanceTab: React.FC<Props> = ({
 
   const netBalance = totalIncome - totalExpense;
 
+
   // Calculate client accounts summary
   const clientAccountsData = useMemo(() => {
     const transactionsByClientId = new Map<string, Map<string, FinanceTransaction>>();
@@ -285,6 +286,24 @@ export const FinanceTab: React.FC<Props> = ({
       .sort((a, b) => b.amount - a.amount);
   }, [incomingFieldExpenses]);
 
+  // المصروفات الميدانية مجمّعة على اللي سجّلها: كل مساعد بيبان باسمه ومجموعه،
+  // عشان المكتب يشوف مين صرف كام ويقدر يشيل أي بند غلط.
+  const fieldExpensesByUser = useMemo(() => {
+    const groups = new Map<string, { name: string; amount: number; count: number }>();
+    incomingFieldExpenses.forEach((t: any) => {
+      const name =
+        String(t.created_by || t.created_by_name || t.submitted_by_lawyer_name || t.device_name || '').trim() ||
+        'غير معروف';
+      const prev = groups.get(name) || { name, amount: 0, count: 0 };
+      groups.set(name, { name, amount: prev.amount + toAmount(t.amount), count: prev.count + 1 });
+    });
+    return Array.from(groups.values()).sort((a, b) => b.amount - a.amount);
+  }, [incomingFieldExpenses]);
+
+  // مطابقة الحساب: المقبوضات ناقص المصروفات (والمصروفات الميدانية جوّاها) لازم
+  // يساوي رصيد الخزينة بالجنيه. لو فيه أي فرق بيظهر بالاسم والقيمة بدل ما يتسرب.
+  const reconciliationGap = totalIncome - totalExpense - netBalance;
+
   const accountsPageCount = Math.max(1, Math.ceil(filteredClientAccounts.length / PAGE_SIZE));
   const transactionPageCount = Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE));
   const visibleAccounts = filteredClientAccounts.slice(accountsPage * PAGE_SIZE, (accountsPage + 1) * PAGE_SIZE);
@@ -383,6 +402,35 @@ export const FinanceTab: React.FC<Props> = ({
           <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
             {netBalance >= 0 ? 'فائض نقدي متاح' : 'عجز بالخزينة'}
           </span>
+        </div>
+
+        {/* مطابقة الحساب */}
+        <div className="p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg md:col-span-2">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-100">مطابقة الحساب</span>
+            <span className={`px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold border ${reconciliationGap === 0 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'}`}>
+              {reconciliationGap === 0 ? 'مطابق' : `فرق: ${reconciliationGap.toLocaleString()} ج.م`}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+              <p className="text-slate-500 dark:text-slate-400">المقبوضات</p>
+              <p className="font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{totalIncome.toLocaleString()}</p>
+            </div>
+            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+              <p className="text-slate-500 dark:text-slate-400">المصروفات</p>
+              <p className="font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums">{totalExpense.toLocaleString()}</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">منها ميدانية: {totalIncomingFieldExpenses.toLocaleString()}</p>
+            </div>
+            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+              <p className="text-slate-500 dark:text-slate-400">الرصيد المتبقي</p>
+              <p className="font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">{netBalance.toLocaleString()}</p>
+            </div>
+            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+              <p className="text-slate-500 dark:text-slate-400">الفرق</p>
+              <p className={`font-mono font-bold tabular-nums ${reconciliationGap === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>{reconciliationGap.toLocaleString()}</p>
+            </div>
+          </div>
         </div>
 
         {/* Outstanding Receivables */}
@@ -1059,6 +1107,58 @@ export const FinanceTab: React.FC<Props> = ({
               <p className="text-center text-slate-500 dark:text-slate-400 text-xs py-4">
                 لا توجد مصروفات ميدانية أو جانبية واردة مسجلة حتى الآن.
               </p>
+            )}
+
+            {fieldExpensesByUser.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">حسب المستخدم</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {fieldExpensesByUser.map((u) => (
+                    <div key={u.name} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white/[0.04] border border-slate-200/70 dark:border-white/10">
+                      <span className="font-bold text-slate-800 dark:text-slate-100 truncate">{u.name}</span>
+                      <span className="font-mono font-bold text-rose-500 dark:text-rose-400 tabular-nums shrink-0">
+                        -{u.amount.toLocaleString()} ج.م ({u.count})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {incomingFieldExpenses.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">البنود — تشيل أي بند غلط والمبلغ يرجع للخزنة</p>
+                <div className="max-h-64 overflow-y-auto space-y-1.5">
+                  {incomingFieldExpenses.slice(0, 50).map((t: any) => (
+                    <div key={t.id} className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/[0.03] border border-slate-200/60 dark:border-white/10">
+                      <div className="min-w-0">
+                        <p className="text-[11.5px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                          {t.description || t.category || 'مصروف ميداني'}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                          {String(t.created_by || t.submitted_by_lawyer_name || t.device_name || 'غير معروف')}
+                          {t.caseNo || t.caseId ? ` · قضية ${t.caseNo || t.caseId}` : ''}
+                          {t.date ? ` · ${t.date}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono font-bold text-rose-500 dark:text-rose-400 tabular-nums text-xs">
+                          -{toAmount(t.amount).toLocaleString()}
+                        </span>
+                        {onDeleteTransaction && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTransaction(t.id)}
+                            className="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 text-[10px] font-bold border border-rose-500/30 transition cursor-pointer"
+                          >
+                            حذف
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </div>

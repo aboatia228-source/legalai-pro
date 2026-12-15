@@ -2556,6 +2556,31 @@ async function startServer() {
       );
       data = versioned.data;
       const store = ensureStoreInitialized();
+      // الحذف الوارد بيتسجل كـtombstone قبل الدمج: السجل اللي لسه حي في المخزن
+      // كان بيتجاهل الحذف ويرجع في أول سحب، فيفضل فرق بين المصروفات والرصيد.
+      const incomingDeleteMap: Record<string, any> = {};
+      const deleteTypeByKey: Record<string, string> = {
+        clients: 'client', cases: 'case', sessions: 'session', hearings: 'session',
+        documents: 'document', notes: 'note', executions: 'execution',
+        borrowings: 'borrow', financeTransactions: 'expense', archive: 'archive',
+        reviewCases: 'review_case',
+      };
+      for (const [key, entityType] of Object.entries(deleteTypeByKey)) {
+        const list = (data as any)?.[key];
+        if (!Array.isArray(list)) continue;
+        for (const row of list) {
+          if (row && row.id && (row.isDeleted === true || row.is_deleted === true)) {
+            incomingDeleteMap[String(row.id)] = {
+              id: String(row.id),
+              type: entityType,
+              deletedAt: row.deletedAt || row.deleted_at || row.updated_at || row.updatedAt || new Date().toISOString(),
+            };
+          }
+        }
+      }
+      if (Object.keys(incomingDeleteMap).length > 0) {
+        applyDeletedIdsToStore(store, incomingDeleteMap);
+      }
       if (callerAuth?.device?.deviceId) {
         data = resolveIncomingWebFileTransfers(data, callerAuth.device.deviceId);
       }
@@ -2838,7 +2863,34 @@ async function startServer() {
         for (const source of [...previousRaw, ...incomingRaw]) {
           if (!source || !source.id) continue;
           const sid = String(source.id);
-          if (resultMap.has(sid)) continue;
+          if (resultMap.has(sid)) {
+            // السجل موجود وحي في المخزن، والنسخة الواردة بتقول إنه محذوف:
+            // الحذف بيتطبق لو وقت الحذف أحدث من آخر تحديث للسجل. من غير ده
+            // كان الحذف بيضيع والسجل بيرجع في أول سحب — وده اللي كان بيسيب
+            // فرق بين المصروفات والرصيد.
+            if (source.isDeleted === true || source.is_deleted === true) {
+              const srcTime = toEpochMs(source.updatedAt ?? source.updated_at ?? source.deletedAt, 0);
+              const current = resultMap.get(sid);
+              const currentTime = toEpochMs(current?.updatedAt ?? current?.updated_at, 0);
+              if (srcTime >= currentTime) {
+                const finalMs = Math.max(srcTime, Date.now());
+                const finalIso = toIsoTimestamp(finalMs);
+                mergedDeletedIds[sid] = finalIso;
+                mergedTombstones[sid] = { id: sid, type: entityType, deletedAt: finalIso, updatedAt: finalMs };
+                resultMap.set(sid, {
+                  ...current,
+                  ...source,
+                  id: sid,
+                  isDeleted: true,
+                  is_deleted: true,
+                  deletedAt: finalIso,
+                  updatedAt: finalMs,
+                  updated_at: finalIso,
+                });
+              }
+            }
+            continue;
+          }
           const delTime = tombstoneAffectsEntity(sid, entityType) && mergedDeletedIds[sid] ? toEpochMs(mergedDeletedIds[sid], 0) : 0;
           if (delTime > 0 || source.isDeleted === true || source.is_deleted === true) {
             const srcTime = toEpochMs(source.updatedAt ?? source.updated_at, 0);
@@ -4857,7 +4909,11 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   function persistOfficeDbStoreSyncInner() {
     if (!officeDbStore) return;
     officeDbStore.updated_at = new Date().toISOString();
-    fs.writeFileSync(DB_STORAGE_PATH, JSON.stringify(officeDbStore, null, 2), 'utf-8');
+    // كتابة على ملف مؤقت وبعدين استبدال: لو العملية اتقطعت في النص، المخزن
+    // القديم بيفضل سليم بدل ما يبقى نص ملف — مفيش حالة نصف مكتوبة.
+    const tmpPath = `${DB_STORAGE_PATH}.tmp-${process.pid}`;
+    fs.writeFileSync(tmpPath, JSON.stringify(officeDbStore, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, DB_STORAGE_PATH);
   }
 
   function extractBearerTokenFromReq(req: express.Request): string {
@@ -6339,6 +6395,40 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         ...(Array.isArray(data.financeTransactions) ? data.financeTransactions : []),
         ...(Array.isArray(data.finance_transactions) ? data.finance_transactions : []),
       ];
+      // المصروف الميداني (scope=field) فلوس خرجت من الخزنة فعلاً: بيدخل مالية
+      // المكتب فوراً كيخصم من الإجمالي، مش طلب مستني موافقة. أي مالية تانية من
+      // جهاز تفضل طلب اعتماد.
+      const isFieldScoped = (row: any) => String(row?.scope || '') === 'field';
+      const directFieldExpenses = rawDeviceFinance.filter(isFieldScoped);
+      const proposalFinance = rawDeviceFinance.filter((row) => !isFieldScoped(row));
+      if (!Array.isArray(store.financeTransactions)) store.financeTransactions = [];
+      for (const raw of directFieldExpenses) {
+        const norm = normalizeFieldExpenseRecord(
+          {
+            ...raw,
+            device_name: (raw as any)?.device_name || lawyerName,
+            created_by: (raw as any)?.created_by || lawyerName,
+            lawyer_id: (raw as any)?.lawyer_id || lawyerId,
+            device_id: (raw as any)?.device_id || auth.device.deviceId,
+            approval_status: 'approved',
+          },
+          'mobile'
+        );
+        if (!norm || !norm.id) continue;
+        if (norm.isDeleted) {
+          applyDeletedIdsToStore(store, {
+            [norm.id]: { id: norm.id, type: 'expense', deletedAt: norm.updated_at || now },
+          });
+          continue;
+        }
+        const existingField = store.financeTransactions.find((x: any) => x && x.id === norm.id);
+        if (existingField) {
+          const existingMs = toEpochMs(existingField.updatedAt ?? existingField.updated_at, 0);
+          const incomingMs = toEpochMs(norm.updatedAt ?? norm.updated_at, 0);
+          if (existingMs >= incomingMs) continue; // نفس المصروف اتبعت تاني — مايتكررش
+        }
+        store.financeTransactions = [norm, ...store.financeTransactions.filter((x: any) => x && x.id !== norm.id)];
+      }
       // الملاحظات الصوتية بتدخل مباشرة (مش مالية)؛ المصروفات بتتشال من هنا.
       const directIngest = ingestWebDirectAudioAndExpenses(
         store,
@@ -6469,7 +6559,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
         // كل سند مالي جاي من جهاز بيتحوّل طلب اعتماد، والاتجاه مقفول على مصروف
         // للمصروفات الميدانية (normalizeFieldExpenseRecord بيفرضه).
-        for (const rawFinance of rawDeviceFinance) {
+        for (const rawFinance of proposalFinance) {
           const normFinance = normalizeFieldExpenseRecord(
             {
               ...rawFinance,

@@ -49,9 +49,15 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // الأربعة إلزامية: مين صرف (الحساب الحالي)، على أي قضية، في إيه، وبكام.
+    // من غيرهم المصروف مايتسجلش، والرسالة بتقول الناقص بالاسم.
+    const missing: string[] = [];
     const value = Number(amount);
-    if (!value || value <= 0) {
-      onNotify('⚠️ اكتب مبلغاً صحيحاً للمصروف.');
+    if (!value || value <= 0) missing.push('المبلغ');
+    if (!caseId) missing.push('القضية');
+    if (!description.trim()) missing.push('المصروف اتصرف في إيه');
+    if (missing.length > 0) {
+      onNotify(`⚠️ المصروف ما اتسجلش — ناقص: ${missing.join('، ')}.`);
       return;
     }
     const linkedCase = cases.find((c) => c.id === caseId);
@@ -67,7 +73,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
       clientName: linkedCase?.client,
       scope: 'field',
       created_by_uid: actor.uid,
-      created_by: actor.email,
+      created_by: actor.displayName || actor.email || actor.uid,
       branchId: actor.branchId,
       created_at: new Date().toISOString(),
     };
