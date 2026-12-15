@@ -1341,3 +1341,7 @@ html.native-shell .mobile-bottomnav .nav-item svg {
 *::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
 *::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
 .scrollbar-none::-webkit-scrollbar { display: none; }
+
+
+/* خلايا الجداول: الكلام الطويل يلتف بدل ما يتقص من نص الكلمة */
+table td, table th { overflow-wrap: anywhere; word-break: break-word; }

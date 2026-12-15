@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // شريط الحالة والتنقل بيتلوّنوا من الواجهة (شوف AppBarsPlugin).
         registerPlugin(AppBarsPlugin.class);
+        registerPlugin(GovBrowserPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

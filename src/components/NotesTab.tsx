@@ -283,7 +283,7 @@ export const NotesTab: React.FC<Props> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5 pb-0.5 scrollbar-none">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap ml-1 flex items-center gap-1 shrink-0">
               <Tag className="w-3 h-3" />
               التصنيف:

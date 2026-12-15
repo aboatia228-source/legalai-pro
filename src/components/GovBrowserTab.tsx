@@ -155,6 +155,21 @@ export const GovBrowserTab: React.FC<{
 
   // Environment check
   const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron || (window as any).nativeAPI?.isElectron);
+  // على التليفون مفيش iframe: بنفتح الموقع في نافذة تصفح حقيقية جوه التطبيق
+  // (GovBrowserPlugin). مواقع الحكومة بترفض الإطارات، لكن بيفتحوا عادي كصفحة كاملة.
+  const isNativeShell =
+    typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform?.());
+  const openNativeWebView = (url: string): boolean => {
+    if (!url) return false;
+    const plugin = (window as any).Capacitor?.Plugins?.GovBrowser;
+    if (!plugin?.open) return false;
+    try {
+      plugin.open({ url });
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const isLocalHost =
     typeof window !== 'undefined' &&
     ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -999,7 +1014,42 @@ export const GovBrowserTab: React.FC<{
               style: { display: 'inline-flex', width: '100%', height: '100%' },
             })
           ) : (
-            /* Web View with Full Reverse Proxy for seamless embedding */
+            /* على التليفون: نافذة تصفح حقيقية بدل الإطار */
+            isNativeShell ? (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-4 p-6 bg-white dark:bg-slate-900 text-center">
+                <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center border border-amber-200 dark:border-amber-400/30">
+                  <Landmark className="w-7 h-7" />
+                </div>
+                <div className="space-y-1.5 max-w-lg">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">المتصفح الحكومي</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    المواقع بتفتح في نافذة تصفح كاملة جوه التطبيق (مش جوه إطار)، عشان المواقع اللي بترفض
+                    العرض داخل إطار تشتغل عادي.
+                  </p>
+                  <p dir="ltr" className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
+                    {currentUrl}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!openNativeWebView(currentUrl)) openExternally(currentUrl);
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                  >
+                    فتح الموقع في المتصفح الداخلي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openExternally(currentUrl)}
+                    className="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-xs border border-slate-200 dark:border-white/10 cursor-pointer"
+                  >
+                    متصفح الجهاز
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="w-full h-full relative overflow-auto bg-white">
               <iframe
                 key={`${iframeKey}-${useProxy ? 'proxied' : 'direct'}`}
@@ -1035,6 +1085,7 @@ export const GovBrowserTab: React.FC<{
                 })()}
               />
             </div>
+            )
           )}
 
           {hasIframeError && (
