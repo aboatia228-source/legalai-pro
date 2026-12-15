@@ -56,7 +56,7 @@ import {
 } from './auth/roles';
 import { SessionGate } from './components/SessionGate';
 import { getHubBaseUrl, isNativeShell } from './lib/hubEndpoint';
-import { clearDeviceToken } from './auth/hubClient';
+import { clearDeviceToken, hubUnbindDevice, readHubIdentity } from './auth/hubClient';
 import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
 
@@ -900,14 +900,33 @@ export default function App() {
                   lastSyncLabel: sync.lastSyncTime || '',
                   recentSync: recentSyncItems,
                   onUnpair: () => {
-                    clearDeviceToken();
-                    void clearNativeNoticeIdentity();
-                    try {
-                      localStorage.removeItem('app_role_profile_cache');
-                    } catch {
-                      /* ignore */
-                    }
-                    void session.refresh();
+                    // فصل الربط لازم يشيل الجهاز من المكتب كمان، ويقول الحقيقة
+                    // لو المكتب مش متاح أو رفض، بدل ما يبان كأنه نجح.
+                    void (async () => {
+                      const deviceId = readHubIdentity()?.deviceId || '';
+                      let hubNote = '';
+                      if (deviceId) {
+                        try {
+                          const ok = await hubUnbindDevice(deviceId);
+                          if (!ok) {
+                            hubNote =
+                              'الفصل تم على التليفون بس. المكتب ما أكدش الفصل — امسح الجهاز من شاشة «المستخدمون والصلاحيات» على جهاز المكتب كمان.';
+                          }
+                        } catch {
+                          hubNote =
+                            'المكتب مش متاح دلوقتي، فالفصل تم على التليفون بس. امسح الجهاز من شاشة «المستخدمون والصلاحيات» على المكتب أول ما يرجع.';
+                        }
+                      }
+                      clearDeviceToken();
+                      void clearNativeNoticeIdentity();
+                      try {
+                        localStorage.removeItem('app_role_profile_cache');
+                      } catch {
+                        /* ignore */
+                      }
+                      void session.refresh();
+                      if (hubNote) showToast(hubNote);
+                    })();
                   },
                 }}
                 viewerRole={roleProfile?.role || 'general_manager'}

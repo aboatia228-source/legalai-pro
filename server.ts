@@ -1173,7 +1173,18 @@ async function startServer() {
         blockReason: null,
         pairedVia: 'qr',
       };
-      store.lawyerDevices = [device, ...(Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).filter((d: any) => d.deviceId !== deviceId)];
+      // ربط جديد لنفس الحساب: الصفوف القديمة اللي ما سجلتش ولا مزامنة ناجحة
+      // ولسه غير مفعّلة هي بقايا محاولات فاشلة، بتتشال عشان المكتب ما يتكومش
+      // بصفوف ميتة لنفس الهاتف. الصفوف الملغاة أو المحظورة بتفضل زي ما هي.
+      const previousRows = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).filter((d: any) => {
+        if (!d || d.deviceId === deviceId) return false;
+        const sameAccount = String(d.uid || d.lawyerId || '') === String(user.uid || '');
+        const neverSynced = !d.lastSyncAt;
+        const dead = d.isActive === false || d.status === 'inactive' || d.status === 'pending' || !d.status;
+        const revoked = d.revokedAt || d.status === 'revoked' || d.status === 'blocked';
+        return !(sameAccount && neverSynced && dead && !revoked);
+      });
+      store.lawyerDevices = [device, ...previousRows];
 
       entry.usedAt = nowIso;
       entry.deviceId = deviceId;
@@ -4404,6 +4415,39 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (!Array.isArray(officeDbStore.lawyerDevices)) {
       officeDbStore.lawyerDevices = [];
     }
+    // صف جهاز مربوط من غير حساب: الربط القديم كان بيكتب صف الجهاز بلا uid،
+    // فيفضل التوكن صالح والجهاز «مربوط» في نظر الهاتف، لكن /whoami بيرجع
+    // غير مربوط والمزامنة تمر كأن الجهاز مجهول. بنربط الصفوف دي بحساب
+    // المدير العام مرة واحدة (من غير ما نرجّع جهازاً ملغى أو محظوراً).
+    try {
+      if (Array.isArray(officeDbStore.users) && officeDbStore.users.length > 0) {
+        const owner =
+          officeDbStore.users.find((u: any) => u && u.role === 'general_manager' && !u.disabled) ||
+          officeDbStore.users.find((u: any) => u && !u.disabled);
+        if (owner) {
+          officeDbStore.lawyerDevices = officeDbStore.lawyerDevices.map((d: any) => {
+            if (!d || typeof d !== 'object') return d;
+            if (d.revokedAt || d.status === 'revoked' || d.status === 'blocked') return d;
+            const linked = officeDbStore.users.some(
+              (u: any) => u && (u.uid === d.uid || (Array.isArray(u.deviceIds) && u.deviceIds.includes(d.deviceId)))
+            );
+            if (linked) return d;
+            return {
+              ...d,
+              uid: owner.uid,
+              lawyerId: owner.uid,
+              role: d.role || owner.role,
+              branchId: d.branchId || owner.branchId || 'main',
+              isActive: true,
+              status: 'active',
+              linkedAt: d.linkedAt || new Date().toISOString(),
+            };
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('[store] device account link migration skipped:', String(err));
+    }
     if (!Array.isArray(officeDbStore.pendingApprovals)) {
       officeDbStore.pendingApprovals = [];
     }
@@ -4648,6 +4692,32 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         error: 'INVALID_OR_REVOKED_TOKEN',
         accessStatus: 'revoked',
         message: 'رمز التحقق غير صالح أو تم إيقافه من لوحة المكتب.',
+      };
+    }
+
+    // التوكن صالح لكن الجهاز مش مربوط بحساب مستخدم: لا مزامنة باسم مجهول.
+    const linkedAccount = (() => {
+      try {
+        const users = hubUsersStore();
+        return users.some(
+          (u: any) =>
+            u &&
+            !u.disabled &&
+            (u.uid === match.uid || (Array.isArray(u.deviceIds) && u.deviceIds.includes(match.deviceId)))
+        );
+      } catch {
+        return false;
+      }
+    })();
+    if (!linkedAccount) {
+      return {
+        valid: false,
+        statusCode: 403,
+        error: 'DEVICE_NOT_LINKED',
+        accessStatus: 'unlinked',
+        device: match,
+        message:
+          'الجهاز مربوط بالمكتب لكنه مش مربوط بحساب مستخدم. اربطه من جديد من شاشة «المستخدمون والصلاحيات» على جهاز المكتب، وبعدها المزامنة هتشتغل.',
       };
     }
 
