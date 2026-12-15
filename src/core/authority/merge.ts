@@ -22,6 +22,38 @@ export interface MergeReport {
   applied: Array<{ collection: Collection | 'deletions'; id: string; change: 'added' | 'updated' | 'deleted' }>;
   unchanged: number;
   conflicts: Conflict[];
+  /** edits that are waiting for the general manager, per device, so a device is never left believing it saved */
+  underReview: Array<{ collection: Collection; id: string; deviceId: string }>;
+}
+
+export interface ReviewCandidate {
+  deviceId: string;
+  row: Row;
+}
+
+/**
+ * Two devices editing the same record from the same base is not a tie to break.
+ * Neither edit is applied; both are shown to the general manager against the office's
+ * own record, and he approves one or rejects both. Nothing is resolved automatically.
+ */
+export interface ReviewItem {
+  collection: Collection;
+  id: string;
+  baseVersion: number;
+  baseRow: Row | null;
+  candidates: ReviewCandidate[];
+  status: 'open' | 'approved' | 'rejected' | 'superseded-by-office';
+  decidedDeviceId?: string;
+  openedAt: string;
+}
+
+export interface MergeOptions {
+  /** who is writing: a device id, or 'office' for the office itself */
+  deviceId?: string;
+  /** the office's own edits never conflict with itself */
+  isOffice?: boolean;
+  /** the clock is passed in, never read here */
+  at?: string;
 }
 
 const INCOME_CATEGORIES = new Set(['اتعاب محصلة', 'أتعاب محصلة', 'اتعاب', 'أتعاب']);
@@ -115,19 +147,119 @@ export function applyDeletions(
 export function mergeStore(
   previous: Record<string, any>,
   incoming: Record<string, any>,
+  options: MergeOptions = {},
 ): { store: Record<string, any>; report: MergeReport } {
-  const report: MergeReport = { applied: [], unchanged: 0, conflicts: [] };
+  const report: MergeReport = { applied: [], unchanged: 0, conflicts: [], underReview: [] };
+  const at = options.at || '1970-01-01T00:00:00.000Z';
+  const reviews: ReviewItem[] = Array.isArray(previous?.reviews) ? previous.reviews.map((r: ReviewItem) => ({ ...r, candidates: [...(r.candidates || [])] })) : [];
+  const editBases: Record<string, { version: number; row: Row | null; deviceId: string }> =
+    previous?.editBases && typeof previous.editBases === 'object' ? { ...previous.editBases } : {};
   const tombstones = applyDeletions(previous?.tombstones || {}, incoming?.deletedIds || incoming?.tombstones, report);
   const store: Record<string, any> = { ...previous };
   const collections: Collection[] = ['clients', 'cases', 'sessions', 'financeTransactions', 'notes', 'documents', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases', 'hearings'];
   for (const collection of collections) {
     const prevRows = Array.isArray(previous?.[collection]) ? previous[collection] : [];
     const incomingRows = Array.isArray(incoming?.[collection]) ? incoming[collection] : [];
-    const merged = mergeCollection(collection, prevRows, incomingRows, report);
+    const openReviewFor = (id: string) => reviews.find((r) => r.collection === collection && r.id === id && r.status === 'open');
+    const device = String(options.deviceId || '');
+    const fromDevice = Boolean(device) && !options.isOffice;
+
+    // a device editing a record that already has an open review joins that review; it is not applied
+    const deferred: Row[] = [];
+    const passable: Row[] = [];
+    for (const raw of incomingRows) {
+      if (!raw || typeof raw.id !== 'string') continue;
+      const open = openReviewFor(raw.id);
+      if (open && fromDevice) {
+        const candidate = decideDirection(raw, open.baseRow);
+        if (!open.candidates.some((c) => c.deviceId === device)) {
+          open.candidates.push({ deviceId: device, row: candidate });
+        }
+        report.underReview.push({ collection, id: raw.id, deviceId: device });
+        deferred.push(raw);
+        continue;
+      }
+      if (!open && fromDevice) {
+        // is this a competing edit of a row another device already changed from the same base?
+        const base = editBases[`${collection}:${raw.id}`];
+        const current = prevRows.find((r) => r.id === raw.id);
+        const incomingVersion = versionOf(raw);
+        if (base && current && base.deviceId !== device && incomingVersion === base.version && versionOf(current) > base.version) {
+          const currentCandidate = current;
+          const candidate = decideDirection(raw, base.row);
+          reviews.push({
+            collection, id: raw.id, baseVersion: base.version, baseRow: base.row,
+            candidates: [{ deviceId: base.deviceId, row: currentCandidate }, { deviceId: device, row: candidate }],
+            status: 'open', openedAt: at,
+          });
+          // neither edit stands: the office record goes back to the base it had
+          if (base.row) {
+            const idx = prevRows.findIndex((r) => r.id === raw.id);
+            if (idx >= 0) prevRows[idx] = base.row; else prevRows.push(base.row);
+          }
+          report.underReview.push({ collection, id: raw.id, deviceId: base.deviceId });
+          report.underReview.push({ collection, id: raw.id, deviceId: device });
+          deferred.push(raw);
+          continue;
+        }
+      }
+      passable.push(raw);
+    }
+
+    const merged = mergeCollection(collection, prevRows, passable, report);
     // a tombstoned row is gone, whatever a stale device still holds
     store[collection] = merged.filter((row) => !tombstones[row.id]);
+
+    // remember the base each device edit started from, so a competing edit can be put back
+    if (fromDevice) {
+      for (const raw of passable) {
+        if (!raw || typeof raw.id !== 'string') continue;
+        const before = (previous?.[collection] || []).find((r: Row) => r.id === raw.id) || null;
+        if (before) editBases[`${collection}:${raw.id}`] = { version: versionOf(before), row: before, deviceId: device };
+      }
+    }
+    // the office's own edit is not a conflict with itself: it settles any open review
+    if (options.isOffice) {
+      for (const raw of incomingRows) {
+        if (!raw || typeof raw.id !== 'string') continue;
+        const open = openReviewFor(raw.id);
+        if (open) open.status = 'superseded-by-office';
+      }
+    }
+    void deferred;
   }
   store.tombstones = tombstones;
   store.deletedIds = tombstones;
+  store.reviews = reviews;
+  store.editBases = editBases;
   return { store, report };
+}
+
+/** The general manager's decision. One of the candidates is applied exactly as it was, or neither is. */
+export function decideReview(
+  store: Record<string, any>,
+  collection: Collection,
+  id: string,
+  decision: { approveDeviceId: string } | { rejectBoth: true },
+): { store: Record<string, any>; item: ReviewItem | null } {
+  const next = { ...store, reviews: (store.reviews || []).map((r: ReviewItem) => ({ ...r, candidates: [...(r.candidates || [])] })) };
+  const item: ReviewItem | undefined = next.reviews.find((r: ReviewItem) => r.collection === collection && r.id === id && r.status === 'open');
+  if (!item) return { store, item: null };
+  const rows: Row[] = Array.isArray(next[collection]) ? [...next[collection]] : [];
+  const idx = rows.findIndex((r) => r.id === id);
+  if ('approveDeviceId' in decision) {
+    const chosen = item.candidates.find((c) => c.deviceId === decision.approveDeviceId);
+    if (!chosen) return { store, item: null };
+    const applied = { ...chosen.row, version: item.baseVersion + 1 };
+    if (idx >= 0) rows[idx] = applied; else rows.push(applied);
+    item.status = 'approved';
+    item.decidedDeviceId = decision.approveDeviceId;
+  } else {
+    if (idx >= 0) {
+      if (item.baseRow) rows[idx] = item.baseRow; else rows.splice(idx, 1);
+    }
+    item.status = 'rejected';
+  }
+  next[collection] = rows;
+  return { store: next, item };
 }

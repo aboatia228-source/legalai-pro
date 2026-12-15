@@ -1,4 +1,4 @@
-import { decideDirection, mergeStore } from '../../src/core/authority/merge';
+import { decideDirection, mergeStore, decideReview } from '../../src/core/authority/merge';
 import { buildSeed } from './scenarios.mjs';
 
 let failures = 0;
@@ -27,15 +27,40 @@ const second = mergeStore(first.store, { ...first.store });
 check('repeat is a no-change', second.report.applied.length === 0 && second.report.conflicts.length === 0, second.report);
 check('repeat leaves the store identical', JSON.stringify(second.store.clients) === JSON.stringify(first.store.clients));
 
-// 4. two edits from the same base: one lands, the other is reported, not lost
-const editedA = { ...seed.clients[5], name: 'edited by phone 1', updated_at: T.t1 };
-const editedB = { ...seed.clients[5], name: 'edited by phone 2', updated_at: T.t1 };
-const a = mergeStore(seed, { clients: [editedA] });
-const b = mergeStore(a.store, { clients: [editedB] });
-const keptName = b.store.clients.find((c: any) => c.id === seed.clients[5].id)?.name;
-const reported = b.report.conflicts.find((c) => c.id === seed.clients[5].id);
-check('the first edit lands', keptName === 'edited by phone 1', keptName);
-check('the second edit is reported, not silently dropped', Boolean(reported) && reported?.rejected?.name === 'edited by phone 2', reported);
+// 4. two devices editing the same record: neither edit is applied, both go to review
+const base5 = seed.clients[5];
+const editedA = { ...base5, name: 'edited by phone 1', updated_at: T.t1 };
+const editedB = { ...base5, name: 'edited by phone 2', updated_at: T.t1 };
+const a = mergeStore(seed, { clients: [editedA] }, { deviceId: 'mob_1', at: T.t1 });
+check('a lone device edit is applied', a.store.clients.find((c: any) => c.id === base5.id)?.name === 'edited by phone 1');
+const b = mergeStore(a.store, { clients: [editedB] }, { deviceId: 'mob_2', at: T.t1 });
+const afterBoth = b.store.clients.find((c: any) => c.id === base5.id)?.name;
+const openReviews = (b.store.reviews || []).filter((r: any) => r.status === 'open');
+check('neither competing edit is applied', afterBoth === base5.name, afterBoth);
+check('exactly one review item is opened', openReviews.length === 1, openReviews.length);
+check('the review carries both versions', openReviews[0]?.candidates?.length === 2 && openReviews[0].candidates.map((c: any) => c.row.name).sort().join('|') === 'edited by phone 1|edited by phone 2', openReviews[0]?.candidates);
+check('the review carries the office record it started from', openReviews[0]?.baseRow?.name === base5.name);
+check('both devices are told their edit is under review', b.report.underReview.filter((u) => u.id === base5.id).map((u) => u.deviceId).sort().join(',') === 'mob_1,mob_2', b.report.underReview);
+
+// 4a. approving one applies exactly that one
+const approved = decideReview(b.store, 'clients', base5.id, { approveDeviceId: 'mob_2' });
+check('approving the second device applies its version', approved.store.clients.find((c: any) => c.id === base5.id)?.name === 'edited by phone 2');
+check('the review closes as approved for that device', approved.item?.status === 'approved' && approved.item?.decidedDeviceId === 'mob_2');
+
+// 4b. rejecting both leaves the office record exactly as it was
+const rejected = decideReview(b.store, 'clients', base5.id, { rejectBoth: true });
+check('rejecting both restores the office record', rejected.store.clients.find((c: any) => c.id === base5.id)?.name === base5.name);
+check('the review closes as rejected', rejected.item?.status === 'rejected');
+check('nothing else about the record moved', JSON.stringify(rejected.store.clients.find((c: any) => c.id === base5.id)) === JSON.stringify(base5));
+
+// 4c. the office's own edit is not a conflict with itself
+const officeEdit = mergeStore(b.store, { clients: [{ ...base5, name: 'edited at the office', updated_at: T.t1 }] }, { deviceId: 'pc_local', isOffice: true, at: T.t1 });
+check('an office edit applies while a review is open', officeEdit.store.clients.find((c: any) => c.id === base5.id)?.name === 'edited at the office');
+check('and settles the review instead of opening another', (officeEdit.store.reviews || []).every((r: any) => r.status !== 'open'));
+
+// 4d. a device editing again while under review joins the same review
+const again = mergeStore(b.store, { clients: [{ ...base5, name: 'phone 1 tries again', updated_at: T.t1 }] }, { deviceId: 'mob_1', at: T.t1 });
+check('a repeat edit from the same device does not open a second review', (again.store.reviews || []).filter((r: any) => r.status === 'open').length === 1);
 
 // 5. a deletion wins over a stale row from a device
 const deleted = mergeStore(seed, { deletedIds: { [seed.clients[0].id]: T.t1 } });
