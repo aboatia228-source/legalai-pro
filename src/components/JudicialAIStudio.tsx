@@ -1407,7 +1407,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
           <button
             type="button"
             onClick={() => setShowAiDraftPanel((v) => !v)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
               showAiDraftPanel
                 ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold'
                 : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -1420,7 +1420,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
           <button
             type="button"
             onClick={() => setShowDesignPanel(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer whitespace-nowrap"
             title="مقاس الورق والهوامش وصندوق الهامش والعلامة المائية وخط المتن — يُحفظ مرة واحدة"
           >
             <Ruler className="w-3.5 h-3.5" />
@@ -1430,7 +1430,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
           <button
             type="button"
             onClick={() => setShowLetterheadDrawer((v) => !v)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
               showLetterheadDrawer
                 ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400'
                 : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -1589,7 +1589,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
       )}
 
       {/* Quick Presets Bar */}
-      <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none">
+      <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center gap-1.5 shrink-0">
         <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 shrink-0 pl-1.5">
           إعلانات وصحف سريعة:
         </span>
@@ -1610,7 +1610,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
       </div>
 
       {/* Categories Strip */}
-      <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none">
+      <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-wrap items-center gap-1.5 shrink-0">
         {[
           { id: 'notices', label: 'إعلانات المحضرين والتجديد وتصحيح الشكل', icon: Stamp },
           { id: 'civil', label: 'دعاوى مدنية وتجارية', icon: Scale },
@@ -2258,7 +2258,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsDirectSheetEdit((v) => !v)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
                     isDirectSheetEdit
                       ? 'bg-amber-500 text-slate-950 border-amber-500'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700'
@@ -2271,7 +2271,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 <button
                   type="button"
                   onClick={handleToggleWordMode}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
                     isWordMode
                       ? 'bg-amber-500 text-slate-950 border-amber-500'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700'

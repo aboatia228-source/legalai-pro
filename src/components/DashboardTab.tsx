@@ -433,7 +433,7 @@ export const DashboardTab: React.FC<Props> = ({
                         )}
                       </div>
                     </td>
-                    <td className="px-2.5 py-1.5 font-semibold text-slate-200 tabular-nums whitespace-nowrap">{s.no}</td>
+                    <td className="px-2 py-1.5 font-semibold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">{s.no}</td>
                     <td className="px-2.5 py-1.5 align-top">
                       <div className="max-w-[12rem] whitespace-normal break-words leading-snug" title={s.client}>
                         <span 

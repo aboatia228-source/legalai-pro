@@ -477,7 +477,7 @@ export default function App() {
 
           {/* Tab Views Container */}
           <main
-            className={`flex-1 min-h-0 w-full max-w-full p-2 sm:p-3 md:p-4 bg-slate-50 dark:bg-[#030712] ${
+            className={`flex-1 min-h-0 w-full max-w-full p-2 sm:p-3 md:p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-4 bg-slate-50 dark:bg-[#030712] ${
               activeTab === 'gov-browser'
                 ? 'flex flex-col overflow-hidden'
                 : 'overflow-y-auto overflow-x-hidden max-md:pb-0'

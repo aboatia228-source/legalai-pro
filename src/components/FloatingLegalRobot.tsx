@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Send, X, Trash2, Brain, Scale, BookMarked } from 'lucide-react';
 import { APP_MODULE_GUIDE } from '../lib/appKnowledge';
+import { getHubBaseUrl } from '../lib/hubEndpoint';
 import {
   CaseItem,
   Client,
@@ -53,6 +54,8 @@ interface ChatMessage {
   text: string;
   actions?: StoredActionDescriptor[];
   followUps?: string[];
+  /** مين اللي رد فعلاً: مودل جهاز المكتب ولا محرك المكتب المحلي */
+  sourceLabel?: string;
 }
 
 const CHAT_STORAGE_KEY = 'legalai_floating_assistant_history_v1';
@@ -176,6 +179,29 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
   const activeDocs = useMemo(() => (documents || []).filter((d) => !d.isDeleted), [documents]);
   const activeExecutions = useMemo(() => (executions || []).filter((e) => !e.isDeleted), [executions]);
   const activeNotes = useMemo(() => (notes || []).filter((n) => !n.isDeleted), [notes]);
+
+  // مين بيشتغل فعلاً على الجهاز ده: مودل جهاز المكتب (لو الجهاز هو المكتب أو
+  // المكتب متاح على الشبكة) ولا محرك المكتب المحلي على بيانات المكتب.
+  const platform: 'desktop' | 'phone' = (() => {
+    if (typeof window === 'undefined') return 'desktop';
+    const cap = (window as any).Capacitor;
+    if (cap?.isNativePlatform?.()) return 'phone';
+    return 'desktop';
+  })();
+  const hubModelReachable = (() => {
+    if (platform === 'desktop') return true;
+    try {
+      return Boolean(getHubBaseUrl());
+    } catch {
+      return false;
+    }
+  })();
+  const engineLabel =
+    platform === 'desktop'
+      ? 'مودل جهاز المكتب المدمج — بيانات المكتب والموسوعة'
+      : hubModelReachable
+        ? 'بيسأل مودل جهاز المكتب — ولو الشبكة قطعت بيجاوب محليًا'
+        : 'محرك المكتب على بياناتك — بدون إنترنت';
 
   const selectedCase = useMemo(
     () => (selectedCaseId ? activeCases.find((c) => c.id === selectedCaseId) || null : null),
@@ -464,17 +490,11 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
 
     // المودل المدمج فقط: مفيش خادم ولا مفتاح. أي موديل خارجي يتفعّل يدويًا من
     // إعداد داخلي (مش في الواجهة) بعد ما يبقى موجود فعلاً.
-    let serverEnabled = false;
-    try {
-      serverEnabled = localStorage.getItem('legalai_ai_server_enabled') === '1';
-    } catch {
-      serverEnabled = false;
-    }
-    if (!serverEnabled) {
+    if (!hubModelReachable) {
       const local = buildLocalFallback(text);
       setMessages((prev) => [
         ...prev,
-        { id: nextId(), from: 'bot', text: local.text, actions: local.actions },
+        { id: nextId(), from: 'bot', text: local.text, actions: local.actions, sourceLabel: 'محرك المكتب المحلي' },
       ]);
       setTyping(false);
       return;
@@ -512,7 +532,11 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           })
         : null;
 
-      const response = await requestAssistantChat({
+      const controller = new AbortController();
+      const hubTimer = setTimeout(() => controller.abort(), 8000);
+      let response: Awaited<ReturnType<typeof requestAssistantChat>>;
+      try {
+        response = await requestAssistantChat({
         message: text,
         messages: nextHistory.slice(-12).map((m) => ({ from: m.from, text: m.text })),
         officeSummary: {
@@ -544,7 +568,10 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           })),
         },
         activeCaseContext: caseCtx,
-      });
+        }, controller.signal);
+      } finally {
+        clearTimeout(hubTimer);
+      }
 
       const actions: StoredActionDescriptor[] = [];
       if (response.draftIntent?.hasDraft) {
@@ -591,6 +618,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           text: response.reply,
           actions,
           followUps: response.followUpPrompts,
+          sourceLabel: 'مودل جهاز المكتب',
         },
       ]);
     } catch {
@@ -598,7 +626,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
       const local = buildLocalFallback(text);
       setMessages((prev) => [
         ...prev,
-        { id: nextId(), from: 'bot', text: local.text, actions: local.actions },
+        { id: nextId(), from: 'bot', text: local.text, actions: local.actions, sourceLabel: 'محرك المكتب المحلي' },
       ]);
     } finally {
       setTyping(false);
@@ -646,8 +674,8 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-extrabold truncate">المستشار القضائي الذكي</div>
-                <div className="text-[11px] opacity-85 truncate">
-                  المودل المدمج — بيانات المكتب والموسوعة
+                <div className="text-[11px] opacity-85 truncate" title={engineLabel}>
+                  {engineLabel}
                 </div>
               </div>
             </div>
@@ -704,6 +732,11 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                   }`}
                 >
                   {m.text}
+                  {m.sourceLabel && (
+                    <div className="mt-1.5 text-[9.5px] font-semibold text-slate-500 dark:text-slate-400">
+                      {m.sourceLabel}
+                    </div>
+                  )}
 
                   {m.actions && m.actions.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-slate-100 dark:border-white/10">

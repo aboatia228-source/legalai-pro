@@ -1333,3 +1333,11 @@ html.native-shell .mobile-bottomnav .nav-item svg {
   --app-muted: #94A3B8;
   --app-border: #22303F;
 }
+
+
+/* شريط التمرير ما يبانش كأنه شريط تقدّم: رفيع وشفاف */
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+*::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+.scrollbar-none::-webkit-scrollbar { display: none; }

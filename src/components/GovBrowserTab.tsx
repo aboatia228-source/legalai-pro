@@ -174,12 +174,30 @@ export const GovBrowserTab: React.FC<{
   const [canGoForward, setCanGoForward] = useState<boolean>(false);
   const [useProxy, setUseProxy] = useState<boolean>(true);
   const [hasIframeError, setHasIframeError] = useState<boolean>(false);
+  const [iframeErrorReason, setIframeErrorReason] = useState<string>('');
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(false);
 
   const webHistoryRef = useRef<{ stack: string[]; index: number }>({
     stack: [initialPortal.url],
     index: 0,
   });
+
+  // لا شاشة بيضا أبدًا: لو الإطار ما حمّلش خلال ١٠ ثوانٍ (موقع بيرفض العرض
+  // جوه إطار، أو DNS/DNS/شهادة/مهلة) بنقول السبب والرابط ونعرض إعادة محاولة.
+  useEffect(() => {
+    if (isElectron) return;
+    if (!currentUrl) return;
+    setHasIframeError(false);
+    setIframeErrorReason('');
+    const timer = setTimeout(() => {
+      setHasIframeError(true);
+      setIframeErrorReason(
+        'الموقع ما رجعش خلال ١٠ ثوانٍ. غالبًا بيرفض يفتح جوه إطار داخل التطبيق، أو الشبكة بطيئة/مقطوعة.'
+      );
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [currentUrl, iframeKey, isElectron]);
+
 
   const webviewRef = useRef<any>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -408,6 +426,19 @@ export const GovBrowserTab: React.FC<{
       setHasIframeError(false);
       setIframeKey((prev) => prev + 1);
     }
+  };
+
+  // على التليفون: الفتح الخارجي هو الطريق المضمون لمواقع بترفض الإطارات.
+  const openExternally = (url: string) => {
+    if (!url) return;
+    const cap = (window as any).Capacitor;
+    const browser = cap?.Plugins?.Browser;
+    if (browser?.open) {
+      browser.open({ url }).catch(() => window.open(url, '_blank', 'noopener'));
+      return;
+    }
+    const opened = window.open(url, '_blank', 'noopener');
+    if (!opened) window.location.href = url;
   };
 
   const handleReload = () => {
@@ -975,10 +1006,15 @@ export const GovBrowserTab: React.FC<{
                 ref={iframeRef}
                 src={getIframeSource(currentUrl)}
                 title={pageTitle || selectedPortal.title}
-                onLoad={() => setIsLoading(false)}
+                onLoad={() => {
+                  setIsLoading(false);
+                  setHasIframeError(false);
+                  setIframeErrorReason('');
+                }}
                 onError={() => {
                   setIsLoading(false);
                   setHasIframeError(true);
+                  setIframeErrorReason('المتصفح الداخلي ما قدرش يجيب الصفحة (DNS أو شهادة أو حجب).');
                 }}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
                 referrerPolicy="no-referrer"
@@ -1007,11 +1043,14 @@ export const GovBrowserTab: React.FC<{
                 <AlertCircle className="w-8 h-8" />
               </div>
               <div className="space-y-1.5 max-w-lg">
-                <h3 className="text-base font-bold text-slate-900">
-                  تعذر تحميل الصفحة داخل الإطار الحالي
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  تعذر تحميل الصفحة داخل التطبيق
                 </h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  يمكنك إعادة المحاولة عبر الوسيط أو فتح البوابة مباشرة من متصفح جهازك.
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {iframeErrorReason || 'الموقع رفض العرض داخل إطار، أو الشبكة غير متاحة.'}
+                </p>
+                <p dir="ltr" className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
+                  {currentUrl}
                 </p>
               </div>
 
@@ -1025,15 +1064,14 @@ export const GovBrowserTab: React.FC<{
                     <span>فتح في نافذة مستقلة (حفظ الجلسة)</span>
                   </button>
                 ) : (
-                  <a
-                    href={currentUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] font-bold text-xs shadow-sm transition flex items-center gap-2"
+                  <button
+                    type="button"
+                    onClick={() => openExternally(currentUrl)}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
                   >
                     <ExternalLink className="w-4 h-4 text-slate-700" />
-                    <span>فتح البوابة مباشرة في المتصفح</span>
-                  </a>
+                    <span>فتح البوابة في متصفح الجهاز</span>
+                  </button>
                 )}
 
                 <button
