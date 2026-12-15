@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { registerPlugin } from '@capacitor/core';
 import { 
   Landmark, 
   ExternalLink, 
@@ -30,6 +31,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { DEFAULT_UI_ZOOM } from '../types';
+
+const AndroidGovBrowser = registerPlugin<{ open(options: { url: string }): Promise<void>; openExternal(options: { url: string }): Promise<void> }>('GovBrowser');
 
 interface PortalItem {
   id: string;
@@ -159,16 +162,15 @@ export const GovBrowserTab: React.FC<{
   // (GovBrowserPlugin). مواقع الحكومة بترفض الإطارات، لكن بيفتحوا عادي كصفحة كاملة.
   const isNativeShell =
     typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform?.());
-  const openNativeWebView = (url: string): boolean => {
-    if (!url) return false;
-    const plugin = (window as any).Capacitor?.Plugins?.GovBrowser;
-    if (!plugin?.open) return false;
-    try {
-      plugin.open({ url });
-      return true;
-    } catch {
-      return false;
-    }
+  const [nativeOpenMessage, setNativeOpenMessage] = useState('');
+  const [nativeStarting, setNativeStarting] = useState(false);
+  const openNativeWebView = async (url: string) => {
+    if (!url || nativeStarting) return;
+    setNativeOpenMessage('');
+    setNativeStarting(true);
+    try { await AndroidGovBrowser.open({ url }); }
+    catch { setNativeOpenMessage('نافذة التصفح الداخلية ما اتفتحتش. جرّب «متصفح الجهاز» لفتح الرابط مباشرة.'); }
+    finally { setNativeStarting(false); }
   };
   const isLocalHost =
     typeof window !== 'undefined' &&
@@ -446,6 +448,10 @@ export const GovBrowserTab: React.FC<{
   // على التليفون: الفتح الخارجي هو الطريق المضمون لمواقع بترفض الإطارات.
   const openExternally = (url: string) => {
     if (!url) return;
+    if (isNativeShell) {
+      void AndroidGovBrowser.openExternal({ url }).catch(() => setNativeOpenMessage('متصفح الجهاز ما اتفتحش. انسخ الرابط وافتحه في متصفح التليفون.'));
+      return;
+    }
     const cap = (window as any).Capacitor;
     const browser = cap?.Plugins?.Browser;
     if (browser?.open) {
@@ -572,7 +578,7 @@ export const GovBrowserTab: React.FC<{
                 <span className="text-[11px] text-slate-600 truncate hidden md:inline">{selectedPortal.category}</span>
                 <span aria-hidden="true" className="text-slate-500 dark:text-slate-400 hidden lg:inline">·</span>
                 <span className="text-[11px] font-semibold text-emerald-700 hidden lg:inline whitespace-nowrap">
-                  {isElectron ? 'Chromium مدمج' : 'وسيط التخطي نشط'}
+                  {isElectron ? 'Chromium مدمج' : isNativeShell ? 'نافذة أندرويد مباشرة' : 'معاينة داخل الصفحة'}
                 </span>
               </div>
             </div>
@@ -654,7 +660,7 @@ export const GovBrowserTab: React.FC<{
                       ) : (
                         <>
                           <Laptop className="w-3 h-3 text-emerald-600" />
-                          <span>وسيط التخطي نشط</span>
+                          <span>{isNativeShell ? 'نافذة أندرويد مباشرة' : 'معاينة داخل الصفحة'}</span>
                         </>
                       )}
                     </span>
@@ -958,7 +964,7 @@ export const GovBrowserTab: React.FC<{
           <div className="flex items-center gap-2 min-w-0">
             <ShieldCheck className="w-4 h-4 text-sky-600 shrink-0" />
             <span className="truncate">
-              أنت تتصفح حالياً: <strong className="text-slate-900">{pageTitle || selectedPortal.title}</strong>
+              {isNativeShell ? 'البوابة المختارة: ' : 'أنت تتصفح حالياً: '}<strong className="text-slate-900">{pageTitle || selectedPortal.title}</strong>
             </span>
           </div>
 
@@ -966,8 +972,10 @@ export const GovBrowserTab: React.FC<{
             {isElectron ? (
               <span className="text-emerald-700 flex items-center gap-1 font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                محرك متصفح Chromium المدمج نشط بدون قيود حظر
+                نافذة Chromium مباشرة
               </span>
+            ) : isNativeShell ? (
+              <span className="font-semibold text-slate-700">اتصال مباشر من التليفون • من غير وسيط المكتب</span>
             ) : (
               <div className="flex items-center gap-2">
                 <button
@@ -983,7 +991,7 @@ export const GovBrowserTab: React.FC<{
                   }`}
                   title="التبديل بين وسيط التخطي الداخلي للروابط والاتصال المباشر"
                 >
-                  {useProxy ? '🛡️ وسيط التخطي نشط (Reverse Proxy)' : '🌐 اتصال مباشر'}
+                  {useProxy ? 'اتصال عن طريق وسيط المكتب' : '🌐 اتصال مباشر'}
                 </button>
 
                 <a
@@ -1016,15 +1024,14 @@ export const GovBrowserTab: React.FC<{
           ) : (
             /* على التليفون: نافذة تصفح حقيقية بدل الإطار */
             isNativeShell ? (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-4 p-6 bg-white dark:bg-slate-900 text-center">
+              <div className="w-full min-h-0 flex flex-col items-center gap-3 p-5 pt-7 bg-white dark:bg-slate-900 text-center">
                 <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center border border-amber-200 dark:border-amber-400/30">
                   <Landmark className="w-7 h-7" />
                 </div>
                 <div className="space-y-1.5 max-w-lg">
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">المتصفح الحكومي</h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    المواقع بتفتح في نافذة تصفح كاملة جوه التطبيق (مش جوه إطار)، عشان المواقع اللي بترفض
-                    العرض داخل إطار تشتغل عادي.
+                    دي شاشة اختيار البوابة، مش صفحة الموقع. افتحها في نافذة أندرويد الداخلية أو متصفح التليفون.
                   </p>
                   <p dir="ltr" className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
                     {currentUrl}
@@ -1033,12 +1040,11 @@ export const GovBrowserTab: React.FC<{
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!openNativeWebView(currentUrl)) openExternally(currentUrl);
-                    }}
+                    disabled={nativeStarting}
+                    onClick={() => void openNativeWebView(currentUrl)}
                     className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
                   >
-                    فتح الموقع في المتصفح الداخلي
+                    {nativeStarting ? 'جاري فتح النافذة…' : 'فتح الموقع في المتصفح الداخلي'}
                   </button>
                   <button
                     type="button"
@@ -1048,6 +1054,7 @@ export const GovBrowserTab: React.FC<{
                     متصفح الجهاز
                   </button>
                 </div>
+                {nativeOpenMessage && <p role="status" className="text-xs text-rose-700 dark:text-rose-300">{nativeOpenMessage}</p>}
               </div>
             ) : (
             <div className="w-full h-full relative overflow-auto bg-white">

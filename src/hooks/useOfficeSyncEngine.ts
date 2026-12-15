@@ -22,7 +22,8 @@ import {
   rejectPendingSubmission,
 } from '../lib/meshLinkClient';
 import { clearHubIdentityToken, hubHeaders, readHubIdentity } from '../auth/hubClient';
-import { isNativeShell } from '../lib/hubEndpoint';
+import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';
+import { classifySyncFailure, describeSyncFailure, OfficeSyncError, requestOfficeSync, type SyncFailureKind } from '../lib/officeSyncFailure';
 import {
   recordRemoteTombstones,
   replaceLocalTombstones,
@@ -209,17 +210,6 @@ function isUnpairedNativeDevice(): boolean {
   return !readHubIdentity()?.token;
 }
 
-function classifySyncFailure(err: any): 'offline' | 'unreachable' | 'auth' | 'server' | 'unknown' {
-  const message = String((err as any)?.message || err || '');
-  const status = Number((err as any)?.status || 0);
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
-  if (/DEVICE_NOT_PAIRED|DEVICE_REVOKED|\b401\b|UNAUTHORIZED/i.test(message) || status === 401) return 'auth';
-  if (status >= 500 || /\b5\d\d\b/.test(message) || /<!doctype|<html/i.test(message)) return 'server';
-  if (/failed to fetch|networkerror|err_network|load failed|timeout|aborted|offline|fetch failed/i.test(message))
-    return 'unreachable';
-  return 'unknown';
-}
-
 export function useOfficeSyncEngine({
   applyRendererSettings,
   desktopStorageHydratedRef,
@@ -250,18 +240,11 @@ export function useOfficeSyncEngine({
   onSnapshotPushRef,
   showToast,
 }: UseOfficeSyncEngineOptions) {
-  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('synced');
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('idle');
   // حارس ضد تكرار الفشل: بعد ٣ محاولات فاشلة متتالية بنوقف المحاولة التلقائية
   // ٥ دقايق بدل ما نلف في حلقة، والرسالة بتقول السبب الحقيقي.
   const syncFailureStreakRef = React.useRef(0);
   const syncPausedUntilRef = React.useRef(0);
-  const describeSyncFailure = React.useCallback((raw: unknown): string => {
-    const message = String((raw as any)?.message || raw || '').trim();
-    if (/call stack|stack size/i.test(message)) {
-      return 'خطأ داخلي في المزامنة (تعمّق زائد). البيانات المحلية سليمة — اقفل التطبيق وافتحه تاني، ولو تكرر ابعت لنا الرسالة دي.';
-    }
-    return message || 'تعذر الاتصال بالخدمة';
-  }, []);
   // سبب آخر فشل مزامنة — بيظهر للمستخدم بدل ما يشوف «مشكلة في المزامنة» وبس.
   const [syncErrorDetail, setSyncErrorDetail] = useState<string>(() => {
     try {
@@ -272,9 +255,7 @@ export function useOfficeSyncEngine({
   });
   // نوع العطل: عشان الرسالة تقول السبب الحقيقي (نت مقطوع/المكتب مقفول/ربط مرفوض/خطأ سيرفر)
   // بدل بار أحمر عام واقف من غير تفسير.
-  const [syncErrorKind, setSyncErrorKind] = useState<
-    'offline' | 'unreachable' | 'auth' | 'server' | 'unknown' | null
-  >(null);
+  const [syncErrorKind, setSyncErrorKind] = useState<SyncFailureKind | null>(null);
   const rememberSyncError = React.useCallback((message: string) => {
     const text = String(message || '').trim();
     setSyncErrorDetail(text);
@@ -1047,7 +1028,7 @@ export function useOfficeSyncEngine({
       // المكتب هو مصدر الحقيقة: جهاز المكتب نفسه يدفع نسخته للمكتب كذلك.
       if (isUnpairedNativeDevice()) return;
       try {
-        const response = await fetch('/api/sync', {
+        const init: RequestInit = {
           method: 'POST',
           headers: syncAuthHeaders(),
           body: safeJsonStringify(
@@ -1068,8 +1049,12 @@ export function useOfficeSyncEngine({
               updated_at: nowIso,
             })
           ),
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        };
+        if (options?.strict) await requestOfficeSync('/api/sync', init);
+        else {
+          const response = await fetch('/api/sync', init);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        }
       } catch (error) {
         console.warn('Local sync push failed:', error);
         if (options?.strict) throw error;
@@ -1159,9 +1144,9 @@ export function useOfficeSyncEngine({
   const runSyncCycle = useCallback(
     async (options?: { isManual?: boolean }) => {
       if (isSyncInFlightRef.current) return;
-      if (Date.now() < syncPausedUntilRef.current) return;
-      isSyncInFlightRef.current = true;
       const isManual = Boolean(options?.isManual);
+      if (!isManual && Date.now() < syncPausedUntilRef.current) return;
+      isSyncInFlightRef.current = true;
 
       if (isUnpairedNativeDevice()) {
         // جهاز محلي بلا ربط: لا مزامنة ولا رسائل خطأ.
@@ -1225,35 +1210,17 @@ export function useOfficeSyncEngine({
             }
           }
         } else if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
-          try {
-            markSyncStage('سحب بيانات المكتب');
-            // جهاز لسه متفكّش أو بياناته فاضية: سحبة كاملة، مش فرق.
-            const localRecordCount =
-              (casesRef.current?.length || 0) +
-              (clientsRef.current?.length || 0) +
-              (sessionsRef.current?.length || 0) +
-              (notesRef.current?.length || 0) +
-              (financeRef.current?.length || 0);
-            const pullRes = await fetch(syncPullUrl(localRecordCount === 0), { headers: syncAuthHeaders() });
-            if (!pullRes.ok) throw new Error(`HTTP ${pullRes.status}`);
-            const contentType = pullRes.headers.get('content-type') || '';
-            if (!contentType.toLowerCase().includes('application/json')) {
-              throw new Error('استجابة غير صالحة من خادم المزامنة');
-            }
-            markSyncStage('قراءة رد المكتب');
-            const pullJson = await pullRes.json();
-            pulledSummaryText = summarizePayload(pullJson).text;
-            markSyncStage('دمج بيانات المكتب');
-            totalReceived += ingestIncomingOfficeData(pullJson, {
-              notifyOnNew: !isManual,
-              sourceHint: 'mobile',
-            });
-            advanceSyncCursor();
-            markSyncStage('دفع التغييرات للمكتب');
-            await pushSnapshotToLocalApi(undefined, { strict: true });
-          } catch (error: any) {
-            syncErrors.push(`المزامنة المحلية: ${error?.message || error}`);
-          }
+          markSyncStage('سحب بيانات المكتب');
+          if (isNativeShell() && !getHubBaseUrl()) throw new OfficeSyncError('endpoint');
+          const localRecordCount = (casesRef.current?.length || 0) + (clientsRef.current?.length || 0) +
+            (sessionsRef.current?.length || 0) + (notesRef.current?.length || 0) + (financeRef.current?.length || 0);
+          const pullJson = await requestOfficeSync(syncPullUrl(localRecordCount === 0), { headers: syncAuthHeaders() });
+          pulledSummaryText = summarizePayload(pullJson).text;
+          markSyncStage('دمج بيانات المكتب');
+          totalReceived += ingestIncomingOfficeData(pullJson, { notifyOnNew: !isManual, sourceHint: 'mobile' });
+          advanceSyncCursor();
+          markSyncStage('دفع التغييرات للمكتب');
+          await pushSnapshotToLocalApi(undefined, { strict: true });
         }
 
         markSyncStage('طلبات الاعتماد — سحب');
@@ -1301,16 +1268,14 @@ export function useOfficeSyncEngine({
         console.warn('Sync notice:', err);
         setSyncStatus('error');
         setSyncErrorKind(classifySyncFailure(err));
-        const rawMessage = String((err as any)?.message || err || '');
-        // المكتب رفض الجهاز: التوكن قديم/ملغي. بنمسحه فورًا عشان الواجهة ترجّع
-        // المستخدم لشاشة الربط بدل ما تفضل تحاول في حلقة.
-        if (/DEVICE_NOT_PAIRED|DEVICE_REVOKED|\b401\b/.test(rawMessage)) {
+        // Only clear a credential on an explicit response about this device, not an arbitrary
+        // 401 page (which could be a wrong address). Never erase locally stored records.
+        if (err instanceof OfficeSyncError && ['DEVICE_NOT_PAIRED', 'DEVICE_REVOKED', 'INVALID_OR_REVOKED_TOKEN'].includes(err.replyCode)) {
           clearHubIdentityToken();
           setSyncStatus('offline');
           setSyncErrorKind('auth');
-          rememberSyncError('الجهاز مش مربوط بالمكتب. امسح رمز الربط من شاشة المكتب (الإعدادات ← الربط والمزامنة) ثم أعد المحاولة.');
-          isSyncInFlightRef.current = false;
-          setIsPullingNow(false);
+          rememberSyncError(describeSyncFailure(err));
+          if (isManual) showToast(describeSyncFailure(err));
           return;
         }
         const friendly = describeSyncFailure(err);
@@ -1320,19 +1285,8 @@ export function useOfficeSyncEngine({
         const backoffMs = Math.min(30000 * Math.pow(2, Math.min(syncFailureStreakRef.current - 1, 4)), 5 * 60 * 1000);
         syncPausedUntilRef.current = Date.now() + backoffMs;
         const stage = readSyncStage();
-        const recordId = readSyncRecord();
-        rememberSyncError(
-          `فشل عند «${stage}»${recordId ? ` — السجل ${recordId}` : ''}: ${friendly}${
-            pulledSummaryText ? ` — اللي وصل قبل الفشل: ${pulledSummaryText}` : ''
-          }`
-        );
-        if (isManual) {
-          showToast(
-            totalReceived > 0
-              ? `📲 تم استقبال وفرز ${totalReceived} سجل محلياً`
-              : `فشلت المزامنة: ${err?.message || 'تعذر الاتصال بالخدمة'}`
-          );
-        }
+        rememberSyncError(`عند «${stage}»: ${friendly}`);
+        if (isManual) showToast(`${totalReceived > 0 ? 'السحب تم، الدفع ما كملش. ' : ''}${friendly}`);
       } finally {
         setIsPullingNow(false);
         isSyncInFlightRef.current = false;

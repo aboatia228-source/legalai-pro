@@ -931,9 +931,15 @@ export default function App() {
                 case 'auth':
                   return 'الربط مرفوض — أعد الربط';
                 case 'server':
-                  return 'خطأ في المكتب — بمحاولة تلقائية';
+                  return 'المكتب رد بخطأ';
+                case 'endpoint':
+                  return 'راجع عنوان المكتب والمنفذ';
+                case 'permissions':
+                  return 'المكتب رفض الصلاحية';
+                case 'payload':
+                  return 'طلب المزامنة كبير';
                 default:
-                  return 'مشكلة في المزامنة';
+                  return 'المزامنة ما كملتش';
               }
             })();
             const state = problem
@@ -948,18 +954,18 @@ export default function App() {
                 }
               : offline
               ? {
-                  text: localOnly ? 'بيانات محلية — غير متصل بالمكتب' : 'بيانات محلية — غير متصل بالمكتب',
+                  text: sync.syncErrorKind === 'auth' ? causeText : 'بيانات محلية — غير متصل بالمكتب',
                   cls: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
                   dot: 'bg-rose-500',
-                  title: localOnly
+                  title: sync.syncErrorKind === 'auth' ? causeText : localOnly
                     ? 'هذا الجهاز غير مربوط بالمكتب بعد. الربط من الإعدادات ← الربط والمزامنة.'
                     : 'جهاز المكتب غير متاح الآن. البرنامج يعمل من البيانات المحلية وسيزامن تلقائياً عند عودة الاتصال.',
                 }
               : {
-                  text: 'متصل ببيانات المكتب — جاري المزامنة',
+                  text: sync.syncStatus === 'syncing' ? 'جاري المزامنة…' : sync.syncStatus === 'synced' ? 'تمت المزامنة مع المكتب' : 'مستني أول اتصال بالمكتب',
                   cls: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
                   dot: 'bg-emerald-500',
-                  title: sync.lastSyncTime ? `آخر مزامنة: ${sync.lastSyncTime}` : 'متصل بالمكتب',
+                  title: sync.lastSyncTime ? `آخر مزامنة: ${sync.lastSyncTime}` : 'لسه مفيش مزامنة مؤكدة',
                 };
             return (
               <div
