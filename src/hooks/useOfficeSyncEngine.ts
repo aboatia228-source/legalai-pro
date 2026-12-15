@@ -30,7 +30,7 @@ import {
   type SyncDiagnostic,
 } from '../lib/syncDiagnostics';
 import { probeHubReachability, readHubReachability } from '../lib/hubReachability';
-import { recordOfficeVersions, filterPushable } from '../lib/officeVersions';
+import { recordOfficeVersions, withBumpedVersion } from '../lib/officeVersions';
 import { classifySyncFailure, describeSyncFailure, OfficeSyncError, requestOfficeSync, type SyncFailureKind } from '../lib/officeSyncFailure';
 import {
   recordRemoteTombstones,
@@ -1054,7 +1054,7 @@ export function useOfficeSyncEngine({
       // فعلًا (سجل جديد، أو نسخة أحدث من اللي وصلت من المكتب).
       const pairedDevice = isNativeShell();
       const pushable = <T extends Record<string, any>>(collection: string, rows: T[]): T[] =>
-        pairedDevice ? filterPushable(collection, rows) : rows;
+        pairedDevice ? withBumpedVersion(collection, rows) : rows;
       const nextCasesForPush = pushable('cases', nextCases as any[]) as any[];
       const nextClientsForPush = pushable('clients', nextClients as any[]) as any[];
       const nextSessionsForPush = pushable('sessions', nextSessions as any[]) as any[];

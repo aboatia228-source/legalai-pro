@@ -7,7 +7,14 @@
  * عدّله على الجهاز فعلًا (وقت تحديثه بقى مختلف عن اللي وصل من المكتب).
  */
 
-export type OfficeVersions = Record<string, Record<string, string>>;
+export interface OfficeVersionEntry {
+  /** وقت تحديث السجل كما وصل من المكتب. */
+  at: string;
+  /** رقم نسخة السجل على المكتب. */
+  v: number;
+}
+
+export type OfficeVersions = Record<string, Record<string, OfficeVersionEntry>>;
 
 const STORAGE_KEY = 'legalai_office_versions';
 
@@ -64,7 +71,7 @@ export function recordOfficeVersions(payload: any): void {
     for (const row of list) {
       const id = String(row?.id || row?.uuid || '').trim();
       if (!id) continue;
-      bucket[id] = rowTime(row);
+      bucket[id] = { at: rowTime(row), v: Number(row?.version) > 0 ? Math.floor(Number(row.version)) : 0 };
     }
     versions[key] = bucket;
   }
@@ -84,7 +91,24 @@ export function filterPushable<T extends Record<string, any>>(collection: string
     if (!id) return true;
     const officeVersion = versions[id];
     if (officeVersion === undefined) return true; // سجل جديد على المكتب
-    return rowTime(row) !== officeVersion;
+    return rowTime(row) !== officeVersion.at;
+  });
+}
+
+/**
+ * السجلات اللي هتتدفع، ومعاها رقم نسخة أعلى من نسخة المكتب.
+ *
+ * ده اللي بيفرّق بين تعديل حقيقي على الجهاز ونسخة قديمة: التعديل بياخد
+ * نسخة أحدث فيتقبل، والنسخة القديمة اللي معندهاش نسخة أحدث بتتحفظ للمراجعة.
+ */
+export function withBumpedVersion<T extends Record<string, any>>(collection: string, rows: T[]): T[] {
+  const pushable = filterPushable(collection, rows);
+  const versions = readAll()[collection] || {};
+  return pushable.map((row) => {
+    const id = String(row?.id || row?.uuid || '').trim();
+    const officeVersion = id ? versions[id] : undefined;
+    const base = officeVersion?.v || 0;
+    return { ...row, version: base + 1 };
   });
 }
 
