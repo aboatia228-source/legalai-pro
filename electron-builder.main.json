@@ -12,9 +12,10 @@
   "npmRebuild": false,
   "asar": true,
   "files": [
-    "dist/**/*",
     "electron/**/*",
-    "package.json"
+    "package.json",
+    "dist/**/*",
+    "!dist/data/**/*"
   ],
   "win": {
     "target": [
@@ -62,6 +63,10 @@
     {
       "from": "build/ai-runtime",
       "to": "ai-runtime"
+    },
+    {
+      "from": "dist/data",
+      "to": "data"
     }
   ]
 }

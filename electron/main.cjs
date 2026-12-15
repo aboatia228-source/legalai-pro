@@ -228,6 +228,10 @@ async function startEmbeddedHub() {
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
         ...(databaseKeyForHub ? { LEGALAI_DB_KEY: databaseKeyForHub } : {}),
+        // ملف الموسوعة بيتقرأ من resources/data (نسخة مثبتة) — الـhub بيشتغل كعملية منفصلة.
+        ...(process.env.LEGALAI_ASSISTANT_CORPUS
+          ? { LEGALAI_ASSISTANT_CORPUS: process.env.LEGALAI_ASSISTANT_CORPUS }
+          : {}),
         // محرك الذكاء المدمج: إعداداته ثابتة ومكتوبة في الكود، مش في شاشة إعدادات.
         ...aiRuntime.hubEnv(),
       },
