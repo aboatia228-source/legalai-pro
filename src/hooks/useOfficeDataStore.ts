@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import {
   Client,
   Session,
@@ -122,7 +123,7 @@ export function useOfficeDataStore({
 
   const [clients, setClients] = useState<Client[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_clients');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_clients');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -138,7 +139,7 @@ export function useOfficeDataStore({
 
   const [sessions, setSessions] = useState<Session[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_sessions');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_sessions');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -154,7 +155,7 @@ export function useOfficeDataStore({
 
   const [cases, setCases] = useState<CaseItem[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_cases');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_cases');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -170,7 +171,7 @@ export function useOfficeDataStore({
 
   const [executions, setExecutions] = useState<ExecutionItem[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_execution');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_execution');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -186,7 +187,7 @@ export function useOfficeDataStore({
 
   const [borrowings, setBorrowings] = useState<BorrowItem[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_borrowing');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_borrowing');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -202,7 +203,7 @@ export function useOfficeDataStore({
 
   const [notes, setNotes] = useState<NoteItem[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_notes');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_notes');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -218,7 +219,7 @@ export function useOfficeDataStore({
 
   const [reviewCases, setReviewCases] = useState<ReviewCaseItem[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_review_cases');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_review_cases');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -234,7 +235,7 @@ export function useOfficeDataStore({
 
   const [financeTransactions, setFinanceTransactions] = useState<FinanceTransaction[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_finance_transactions');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_finance_transactions');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -250,7 +251,7 @@ export function useOfficeDataStore({
 
   const [audioNotes, setAudioNotes] = useState<AudioNoteItem[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_audio_notes');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_audio_notes');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -266,7 +267,7 @@ export function useOfficeDataStore({
 
   const [phoneDocuments, setPhoneDocuments] = useState<DocumentItem[]>(() => {
     try {
-      const saved = localStorage.getItem('pro_phone_documents');
+      const saved = isOfficeHostEdition() ? null : localStorage.getItem('pro_phone_documents');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -326,7 +327,12 @@ export function useOfficeDataStore({
   useEffect(() => { localStorage.setItem('pro_phone_documents', JSON.stringify(phoneDocuments)); }, [phoneDocuments]);
   useEffect(() => { localStorage.setItem('legalai_scanned_case_documents', JSON.stringify(scannedCaseDocuments)); }, [scannedCaseDocuments]);
   useEffect(() => { localStorage.setItem('pro_review_cases', JSON.stringify(reviewCases)); }, [reviewCases]);
-  useEffect(() => { localStorage.setItem('pro_finance_transactions', JSON.stringify(financeTransactions)); }, [financeTransactions]);
+  // المكتب مابيكتبش نسخة كاش من ماليته في المتصفح: مخزنه هو الأصل، والكاش
+  // ده كان بيلفّ ويرجّع أرقام قديمة قبل ما المخزن يتقرأ.
+  useEffect(() => {
+    if (isOfficeHostEdition()) return;
+    localStorage.setItem('pro_finance_transactions', JSON.stringify(financeTransactions));
+  }, [financeTransactions]);
 
   const currentDeviceType: 'desktop' | 'mobile' = 'desktop';
   const currentDeviceName: string = welcomeUser || 'كمبيوتر المكتب الرئيسي';
