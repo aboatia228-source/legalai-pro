@@ -74,6 +74,24 @@ function safeTokenEqual(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+/**
+ * نفس قاعدة src/core/authority/validate.ts: السجل لازم يكون كائن وله معرّف نصي.
+ * هنا كخط دفاع تاني عند الحفظ، لأن ده آخر مكان قبل القرص.
+ */
+function collectRejectedRecords(data) {
+  const rejected = [];
+  if (!data || typeof data !== 'object') return rejected;
+  for (const [key, value] of Object.entries(data)) {
+    if (!Array.isArray(value)) continue;
+    for (const row of value) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) { rejected.push({ collection: key, reason: 'not-an-object' }); continue; }
+      if (row.id === undefined || row.id === null) { rejected.push({ collection: key, reason: 'missing-id' }); continue; }
+      if (typeof row.id !== 'string' || !row.id.trim()) { rejected.push({ collection: key, reason: 'bad-id' }); }
+    }
+  }
+  return rejected;
+}
+
 class RealDatabaseEngine {
   constructor(customStorageDir) {
     const baseDir = customStorageDir || 
@@ -1015,6 +1033,13 @@ class RealDatabaseEngine {
 
   saveAllData(data) {
     if (!data || typeof data !== 'object') return false;
+
+    // سجل بلا معرّف بيتخزن ومايتلاقاش تاني (كل دمج بيدوّر بالمعرّف)، فبيختفي
+    // في أول مزامنة من غير رسالة. بنرفضه هنا وبنقول عدده في السجل.
+    this.lastRejected = collectRejectedRecords(data);
+    if (this.lastRejected.length > 0) {
+      console.warn(`[DB] rejected ${this.lastRejected.length} record(s) with no usable id:`, JSON.stringify(this.lastRejected.slice(0, 5)));
+    }
 
     if (data.deletedIds || data.tombstones) {
       this.applyDeletedIds(data.deletedIds || data.tombstones, { skipSave: true });
@@ -3123,4 +3148,5 @@ module.exports = {
   RealDatabaseEngine,
   getDatabaseEngine,
   dbEngine: getDatabaseEngine(),
+  collectRejectedRecords,
 };

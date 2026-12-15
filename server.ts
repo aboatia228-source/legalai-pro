@@ -57,6 +57,7 @@ import {
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
+import { partitionRecords } from './src/core/authority/validate';
 import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
 import { makeNoticeFeed } from './src/server/noticeFeed';
 
@@ -2537,6 +2538,14 @@ async function startServer() {
       if (pushed.dropped > 0) console.warn('[core] dropped', pushed.dropped, 'records from an unauthorized push');
       data = stampBranchOnPush(req, pushed.data);
 
+      // سجل بلا معرّف بيترفض هنا باسمه، وبيرجع في الرد — مش بيتخزن ويختفي.
+      const rejectedRecords: any[] = [];
+      for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases', 'audio_notes']) {
+        if (!Array.isArray((data as any)?.[key])) continue;
+        const { accepted, rejected } = partitionRecords(key, (data as any)[key]);
+        (data as any)[key] = accepted;
+        rejectedRecords.push(...rejected);
+      }
       const store = ensureStoreInitialized();
       // الحذف بيوصل في نفس الطلب؛ بيتحول لخريطة id → وقت.
       const deleteMap: Record<string, string> = {};
@@ -2668,6 +2677,7 @@ async function startServer() {
         persistOfficeDbStoreSync();
         return res.json({
           success: true, core: 'authority', queued: queued.length, applied: appliedNow.length, underReview,
+          rejected: rejectedRecords.length, rejectedReasons: rejectedRecords.slice(0, 10),
           reviews: reviews.filter((r: any) => r.status === 'open'),
           server_time: officeDbStore.updated_at || at,
           message: underReview.length > 0 ? 'في تعديلين على نفس السجل مستنيين قرار المدير العام' : 'تم استلام التعديلات وهي مستنية اعتماد المكتب',
@@ -2733,6 +2743,8 @@ async function startServer() {
       return res.json({
         success: true,
         core: 'authority',
+        rejected: rejectedRecords.length,
+        rejectedReasons: rejectedRecords.slice(0, 10),
         applied: report.applied.length,
         unchanged: report.unchanged,
         conflicts: report.conflicts.length,
