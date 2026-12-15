@@ -426,7 +426,7 @@ export const TopNavbar: React.FC<Props> = ({
               {pendingApprovals.length > 0 && (
                 <div className="mx-3.5 mt-3 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2 shrink-0">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-emerald-700 dark:text-emerald-200">
                       <ClipboardCheck className="w-4 h-4" />
                       <span>بيانات تحتاج إلى اعتماد ({pendingApprovals.length})</span>
                     </div>
@@ -460,7 +460,7 @@ export const TopNavbar: React.FC<Props> = ({
                             {ENTITY_LABELS[item.entityType] || item.entityType}
                           </span>
                         </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center justify-between">
+                        <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5 flex items-center justify-between">
                           <span>المرسل: {item.lawyerName || 'أحد المحامين'}</span>
                           <span className="text-emerald-600 dark:text-emerald-400 font-semibold">اعتماد ←</span>
                         </div>
@@ -499,19 +499,19 @@ export const TopNavbar: React.FC<Props> = ({
                       className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] hover:bg-amber-50 dark:hover:bg-amber-500/10 border border-slate-200 dark:border-white/10 hover:border-amber-400/40 transition cursor-pointer group"
                     >
                       <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-extrabold text-amber-600 dark:text-amber-400 font-mono">
+                        <span className="font-extrabold text-amber-700 dark:text-amber-200 font-mono">
                           {info.session.no}
                         </span>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/20">
-                          {info.isToday ? 'اليوم' : 'غداً'}
+                        <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/20">
+                          {info.isToday ? 'اليوم' : 'غدا'}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-700 dark:text-slate-300 break-words">
+                      <div className="text-[11px] text-slate-700 dark:text-slate-200 break-words">
                         الموكل: {info.session.client || 'غير محدد'}
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5 flex items-center justify-between gap-2 flex-wrap">
                         <span>{info.session.court}</span>
-                        <span className="text-amber-600 dark:text-amber-400 font-medium group-hover:underline">
+                        <span className="text-amber-700 dark:text-amber-200 font-medium group-hover:underline">
                           عرض الجلسة ←
                         </span>
                       </div>
