@@ -1,8 +1,9 @@
+import { OfficeNotices, type LocalAgendaRow } from './nativeOfficeNotices';
+
 /**
  * تنبيهات الجلسات — بتوصل والتطبيق مقفول.
  *
- * التليفون: قناة إشعارات المكتب وWorkManager؛ هنا بنشيل الجدولة القديمة في أول تشغيل.
- * الإشعارات الجديدة مش بتتجاب من جهاز المكتب من غير اتصال.
+ * التليفون: جدول أندرويد من الجلسات المحفوظة، مستقل عن إشعارات المكتب الحية.
  * الكمبيوتر: تنبيه نظام من التطبيق (Electron/المتصفح) — بيحتاج التطبيق شغال.
  *
  * الإلغاء دائم: أي تنبيه المستخدم قفله بيتسجل بـid ثابت (الجلسة + نوع التذكير)،
@@ -46,10 +47,10 @@ export function readReminderSettings(): ReminderSettings {
     const parsed = JSON.parse(raw);
     return {
       enabled: parsed?.enabled !== false,
-      nightBefore: typeof parsed?.nightBefore === 'string' && /^\d{2}:\d{2}$/.test(parsed.nightBefore)
+      nightBefore: typeof parsed?.nightBefore === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(parsed.nightBefore)
         ? parsed.nightBefore
         : DEFAULT_REMINDER_SETTINGS.nightBefore,
-      sameDay: typeof parsed?.sameDay === 'string' && /^\d{2}:\d{2}$/.test(parsed.sameDay)
+      sameDay: typeof parsed?.sameDay === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(parsed.sameDay)
         ? parsed.sameDay
         : DEFAULT_REMINDER_SETTINGS.sameDay,
     };
@@ -165,6 +166,31 @@ export function buildSessionReminders(
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+const localClock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+export function buildLocalAgendaPlan(sessions: any[], settings: ReminderSettings, dismissed: DismissedMap = {}): LocalAgendaRow[] {
+  if (!settings.enabled || !localClock.test(settings.sameDay) || !localClock.test(settings.nightBefore)) return [];
+  const rows: LocalAgendaRow[] = [];
+  const seen = new Set<string>();
+  for (const s of sessions || []) {
+    if (!s || s.isDeleted || s.is_deleted || s.isArchived || s.is_archived || s.deleted ||
+        ['ملغاة', 'مُلغاة', 'تمت', 'منتهية', 'canceled', 'cancelled', 'completed'].includes(String(s.status || ''))) continue;
+    const sessionId = String(s.id || '');
+    const date = String(s.date || '').slice(0, 10);
+    if (!/^[A-Za-z0-9_:.-]{1,128}$/.test(sessionId) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const stamp = Date.parse(`${date}T00:00:00Z`);
+    if (!Number.isFinite(stamp) || new Date(stamp).toISOString().slice(0, 10) !== date) continue;
+    for (const morning of [false, true]) {
+      const kind = morning ? 'same_day' : 'night_before';
+      const key = `sess-${sessionId}-${date}-${kind}`;
+      if (seen.has(key) || dismissed[key] || dismissed[`sess-${sessionId}-${kind}`]) continue;
+      seen.add(key);
+      rows.push({ sessionId, date, clock: morning ? settings.sameDay : settings.nightBefore, morning });
+    }
+  }
+  return rows.sort((a, b) => a.date.localeCompare(b.date) || Number(a.morning) - Number(b.morning));
+}
+export const clearLocalAgenda = () => OfficeNotices.scheduleLocalAgenda({ rows: [] });
+
 type Platform = 'android' | 'desktop' | 'web';
 
 function currentPlatform(): Platform {
@@ -232,8 +258,7 @@ export async function syncSessionReminders(
   const skippedDismissed = Math.max(0, totalUpcoming * 2 - reminders.length);
 
   if (platform === 'android') {
-    // The Android hub feed and WorkManager own system notifications. Remove only the old
-    // cached reminder schedule so replacing the APK cannot produce duplicate or stale alerts.
+    // Remove the older Capacitor schedules. The native agenda alarm is now authoritative.
     if (!legacyScheduleCleaned) {
       const resolved = await localNotifications();
       if (resolved) {
@@ -245,7 +270,8 @@ export async function syncSessionReminders(
         } catch { /* retry next foreground pass */ }
       }
     }
-    return { platform, scheduled: 0, skippedDismissed, reminders };
+    const result = await OfficeNotices.scheduleLocalAgenda({ rows: buildLocalAgendaPlan(sessions, settings, dismissed) });
+    return { platform, scheduled: result.count, skippedDismissed, reminders };
   }
 
   // الكمبيوتر: تنبيه نظام من التطبيق نفسه (بيحتاج التطبيق شغال).

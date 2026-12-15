@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { readReminderSettings, writeReminderSettings, DEFAULT_REMINDER_SETTINGS } from '../lib/sessionReminders';
+import { OfficeNotices, type LocalAgendaStatus } from '../lib/nativeOfficeNotices';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
   Palette as PaletteIcon,
@@ -111,6 +112,34 @@ export const SettingsTab: React.FC<Props> = ({
     setReminderSettings(next);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('legalai-reminders-updated'));
   };
+  const [agendaStatus, setAgendaStatus] = useState<(LocalAgendaStatus & { notify: boolean }) | null>(null);
+  const [agendaStatusTick, setAgendaStatusTick] = useState(0);
+  useEffect(() => {
+    if (!isNativeShell()) return;
+    let cancelled = false;
+    const read = async () => {
+      try {
+        const [status, permission] = await Promise.all([
+          OfficeNotices.localAgendaStatus(),
+          OfficeNotices.permissionStatus().catch(() => ({ allowed: false })),
+        ]);
+        if (!cancelled) setAgendaStatus({ ...status, notify: Boolean(permission?.allowed) });
+      } catch {
+        if (!cancelled) setAgendaStatus(null);
+      }
+    };
+    const timer = setTimeout(read, 400);
+    const bump = () => setAgendaStatusTick((v) => v + 1);
+    const onVisible = () => { if (!document.hidden) void read(); };
+    window.addEventListener('legalai-reminders-updated', bump);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener('legalai-reminders-updated', bump);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [agendaStatusTick, reminderSettings.enabled, reminderSettings.nightBefore, reminderSettings.sameDay]);
   const [wUser, setWUser] = useState(welcomeUser);
   const [wRole, setWRole] = useState(welcomeRole);
   const [bPath, setBPath] = useState(basePath);
@@ -362,8 +391,9 @@ export const SettingsTab: React.FC<Props> = ({
           <span>تنبيهات الجلسات (تشتغل والتطبيق مقفول)</span>
         </h3>
         <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-          التنبيه بيضرب على الجهاز نفسه في الوقتين اللي تحت. على التليفون بيشتغل من غير إنترنت ومن غير ما التطبيق يكون مفتوح.
-          لو قفلت التطبيق من إعدادات الأندرويد (Force stop) التنبيهات بتتوقف لحد ما تفتحه تاني.
+          {phoneNoPaths
+            ? 'التنبيه بيتحسب من الجلسات المحفوظة على التليفون نفسه، وبيضرب والتطبيق مقفول ومن غير إنترنت. ساعة التنبيه هي ساعة التليفون، مش ساعة جهاز المكتب.'
+            : 'التنبيه بيضرب على الجهاز نفسه في الوقتين اللي تحت، وبيحتاج البرنامج شغال على الكمبيوتر.'}
         </p>
         <label className="flex items-center gap-2 text-xs text-slate-200">
           <input
@@ -397,6 +427,41 @@ export const SettingsTab: React.FC<Props> = ({
         <p className="text-[10.5px] text-slate-600 dark:text-slate-400">
           الافتراضي: {DEFAULT_REMINDER_SETTINGS.nightBefore} الليلة اللي قبل الجلسة، و{DEFAULT_REMINDER_SETTINGS.sameDay} صباح يوم الجلسة. أي تعديل بيتطبق فوراً على الجدول.
         </p>
+        {phoneNoPaths && (
+          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 px-3 py-2 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-700 dark:text-slate-200">
+              <span>
+                <span className="text-slate-500 dark:text-slate-400">المجدول على التليفون: </span>
+                <span className="font-bold tabular-nums">{agendaStatus ? agendaStatus.count : '…'}</span> تنبيه
+              </span>
+              <span className={agendaStatus?.notify ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                {agendaStatus ? (agendaStatus.notify ? 'إشعارات النظام: مسموح' : 'إشعارات النظام: مقفولة') : 'إشعارات النظام: …'}
+              </span>
+              <span className={agendaStatus?.exact ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                {agendaStatus ? (agendaStatus.exact ? 'دقة المواعيد: دقيقة' : 'دقة المواعيد: تقريبية') : 'دقة المواعيد: …'}
+              </span>
+            </div>
+            {agendaStatus && agendaStatus.count === 0 && reminderSettings.enabled && (
+              <p className="text-[10.5px] text-slate-600 dark:text-slate-400">
+                مفيش جلسات قادمة متسجلة على التليفون، أو إن الجلسات لسه ما نزلتش عليه. افتح البرنامج وهو متصل بالمكتب مرة عشان الجدول يتظبط.
+              </p>
+            )}
+            {agendaStatus && !agendaStatus.notify && (
+              <button type="button" onClick={() => { void OfficeNotices.askPermission().catch(() => {}); }} className="text-[11px] font-bold text-amber-700 dark:text-amber-400 underline underline-offset-2">
+                السماح بالإشعارات
+              </button>
+            )}
+            {agendaStatus && !agendaStatus.exact && (
+              <button type="button" onClick={() => { void OfficeNotices.openExactAlarmSettings().catch(() => {}); }} className="block text-[11px] font-bold text-amber-700 dark:text-amber-400 underline underline-offset-2 text-start">
+                فتح إعدادات دقة المواعيد (Alarms &amp; reminders)
+              </button>
+            )}
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              التنبيه بيظهر بعد ما تفتح البرنامج مرة بعد التثبيت أو التحديث عشان الجدول يتظبط، وبيفضل شغال بعد كده لوحده.
+              النظام ممكن يأخر التنبيه دقايق لو التليفون في وضع توفير الطاقة، ولو قفلت البرنامج من إعدادات أندرويد (Force stop) التنبيهات بتقف لحد ما تفتحه تاني.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* 2. Welcome Banner Customization */}

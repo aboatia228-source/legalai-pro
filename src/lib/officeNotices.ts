@@ -1,22 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { getHubBaseUrl, isNativeShell } from './hubEndpoint';
 import { readHubIdentity } from '../auth/hubClient';
 import { readReminderSettings } from './sessionReminders';
 
-export type NoticeTarget = { kind: 'session'; sessionId: string; date: string } | { kind: 'approvals' };
-export type OfficeNoticeItem = NoticeTarget & { id: string; title: string; count?: number };
-type FeedResult = { state: string; items: OfficeNoticeItem[]; checkedAt: number; allowed: boolean };
-type NoticePlugin = {
-  configure(input: { hub: string; token: string; deviceId: string; reminders?: boolean; nightBefore?: string; sameDay?: string }): Promise<{ state: string }>;
-  refresh(input: { post: boolean }): Promise<FeedResult>;
-  permissionStatus(): Promise<{ allowed: boolean }>;
-  askPermission(): Promise<{ allowed: boolean }>;
-  openSettings(): Promise<void>;
-  takeLaunchTarget(): Promise<NoticeTarget | Record<string, never>>;
-  addListener(event: string, callback: () => void): Promise<PluginListenerHandle>;
-};
-const OfficeNotices = registerPlugin<NoticePlugin>('OfficeNotices');
+import { OfficeNotices, type FeedResult, type NoticeTarget } from './nativeOfficeNotices';
+export type { NoticeTarget, OfficeNoticeItem } from './nativeOfficeNotices';
 const PROMPT = 'إشعارات أندرويد بتنبهك بالجلسات والاعتمادات اللي وصلت من المكتب، حتى لو التطبيق مش مفتوح.';
 export const noticeStates: Record<string, string> = {
   connected: 'اتراجع من جهاز المكتب', checking: 'بنفحص جهاز المكتب…',
@@ -86,7 +75,7 @@ export function useOfficeNotices(ready: boolean, onTarget: (target: NoticeTarget
       const granted = await OfficeNotices.askPermission();
       setPermissionAnswered(true);
       setFeed((prior) => ({ ...prior, allowed: Boolean(granted.allowed) }));
-      if (granted.allowed) await sync(true);
+      if (granted.allowed) { window.dispatchEvent(new Event('legalai-reminders-updated')); await sync(true); }
     } catch { setPermissionAnswered(true); }
   };
   return enabled ? { feed, sync, permissionExplainer, setPermissionExplainer, permissionAnswered, ask,

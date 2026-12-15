@@ -136,7 +136,7 @@ final class OfficeNoticeFeed {
         try { out.put("state", state).put("checkedAt", prefs(c).getLong("checkedAt", 0)).put("items", items).put("allowed", allowed(c)); } catch (Exception ignored) {}
         return out;
     }
-    static synchronized JSONObject fetch(Context c, boolean post) {
+    static JSONObject fetch(Context c, boolean post) {
         channel(c);
         JSONObject cfg = config(c);
         if (cfg == null) return outcome(c, "not-paired", new JSONArray());
@@ -150,7 +150,10 @@ final class OfficeNoticeFeed {
             link.setRequestProperty("Authorization", "Bearer " + cfg.getString("token"));
             link.setRequestProperty("x-legalai-device-id", cfg.getString("deviceId"));
             int code = link.getResponseCode();
-            if (code == 401 || code == 403) { clear(c); return outcome(c, "unauthorized", new JSONArray()); }
+            if (code == 401 || code == 403) {
+                synchronized (OfficeNoticeFeed.class) { JSONObject current = config(c); if (current != null && current.toString().equals(cfg.toString())) clear(c); }
+                return outcome(c, "unauthorized", new JSONArray());
+            }
             if (code == 404 || (code == 200 && (link.getContentType() == null || !link.getContentType().contains("application/json")))) return outcome(c, "upgrade-hub", new JSONArray());
             if (code != 200) return outcome(c, "unreachable", new JSONArray());
             ByteArrayOutputStream result = new ByteArrayOutputStream();
@@ -207,7 +210,27 @@ final class OfficeNoticeFeed {
             return elapsed >= 0 && elapsed < TimeUnit.HOURS.toMillis(today ? 10 : 5);
         } catch (Exception e) { return false; }
     }
-    private static void postItems(Context c, JSONObject cfg, JSONArray items) {
+    static boolean hubPosted(Context c, String id) {
+        return prefs(c).getStringSet("posted", new HashSet<>()).contains(id);
+    }
+    static boolean postSession(Context c, String tag, String id, String session, String date, String title, String text) {
+        return postNotice(c, tag, id, "session", session, date, title, text);
+    }
+    private static boolean postNotice(Context c, String tag, String id, String kind, String session, String date, String title, String text) {
+        if (!allowed(c)) return false;
+        Intent click = new Intent(c, MainActivity.class).setAction(TAP_ACTION).setData(android.net.Uri.parse("legalai://notice/" + android.net.Uri.encode(id)))
+            .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("noticeKind", kind)
+            .putExtra("noticeSession", session).putExtra("noticeDate", date);
+        PendingIntent tap = PendingIntent.getActivity(c, id.hashCode(), click, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification notification = new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_office_notice)
+            .setContentTitle(title).setContentText(text).setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setContentIntent(tap).setAutoCancel(true).build();
+        try { NotificationManagerCompat.from(c).notify(tag + id, 1, notification); return true; }
+        catch (SecurityException ignored) { return false; }
+    }
+    private static synchronized void postItems(Context c, JSONObject cfg, JSONArray items) {
+        JSONObject currentConfig = config(c);
+        if (currentConfig == null || !currentConfig.toString().equals(cfg.toString())) return;
         SharedPreferences state = prefs(c);
         Set<String> old = new HashSet<>(state.getStringSet("posted", new HashSet<>()));
         Set<String> current = new HashSet<>();
@@ -217,17 +240,9 @@ final class OfficeNoticeFeed {
             if (old.contains(id)) { current.add(id); continue; }
             if (!due(cfg, row)) continue;
             String kind = row.optString("kind");
-            Intent click = new Intent(c, MainActivity.class).setAction(TAP_ACTION).setData(android.net.Uri.parse("legalai://notice/" + android.net.Uri.encode(id))).setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("noticeKind", kind).putExtra("noticeSession", row.optString("sessionId")).putExtra("noticeDate", row.optString("date"));
-            PendingIntent tap = PendingIntent.getActivity(c, id.hashCode(), click, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification n = new NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_office_notice)
-                .setContentTitle(row.optString("title")).setContentText("افتح البرنامج للتفاصيل.")
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setContentIntent(tap).setAutoCancel(true).build();
-            try {
-                NotificationManagerCompat.from(c).notify(TAG + id, 1, n);
-                current.add(id);
-            } catch (SecurityException ignored) { return; }
+            // Active or already-delivered local alarms cover the same session/date/phase.
+            if (kind.equals("session") && AgendaAlarmReceiver.handles(c, id)) continue;
+            if (postNotice(c, TAG, id, kind, row.optString("sessionId"), row.optString("date"), row.optString("title"), "افتح البرنامج للتفاصيل.")) current.add(id);
         }
         for (String oldId : old) if (!current.contains(oldId)) NotificationManagerCompat.from(c).cancel(TAG + oldId, 1);
         state.edit().putStringSet("posted", current).apply();

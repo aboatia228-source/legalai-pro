@@ -388,23 +388,26 @@ export const DashboardTab: React.FC<Props> = ({
         </div>
 
         <div className={isAgendaFullscreen ? 'overflow-x-auto overflow-y-auto rounded-xl border border-slate-200 dark:border-white/10 flex-1 min-h-0 flex flex-col' : 'overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10'}>
-          <ul className="sm:hidden p-2 space-y-2 text-slate-800 dark:text-slate-100" aria-label="الجلسات القادمة">
+          <ul className="sm:hidden p-1.5 space-y-1.5 text-slate-800 dark:text-slate-100" aria-label="الجلسات القادمة">
             {upcomingSessions.length === 0 ? (
               <li className="p-4 text-center text-xs text-slate-600 dark:text-slate-300">لا توجد جلسات قادمة في الرول الحالي.</li>
             ) : upcomingSessions.map((s) => {
               const client = clients.find((item) => item.name === s.client);
-              return <li key={s.id} className="space-y-2 rounded-lg border border-slate-200/90 bg-white/70 p-2.5 text-xs leading-relaxed dark:border-white/10 dark:bg-slate-900/70">
-                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-slate-200 pb-1.5 dark:border-white/10">
-                  <span className="font-semibold text-slate-600 dark:text-slate-300">{formatDateAr(s.date)}</span>
-                  {s.date === todayStr && <span className="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-950">اليوم</span>}
-                  {s.date === tomorrowStr && <span className="rounded bg-sky-100 px-1.5 text-[10px] font-bold text-sky-900">غداً</span>}
+              const linkedCase = s.caseId ? cases.find((item) => item.id === s.caseId) : undefined;
+              const caseType = s.caseType?.trim() || linkedCase?.sub?.trim() || 'غير مسجّل';
+              return <li key={s.id} className="space-y-0.5 rounded-lg border border-slate-200/90 bg-white/70 px-2 py-1 text-[11px] leading-[1.35] dark:border-white/10 dark:bg-slate-900/70">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-b border-slate-200 pb-0.5 dark:border-white/10">
+                  <span className="font-bold text-slate-700 dark:text-slate-200 tabular-nums">{formatDateAr(s.date)}</span>
+                  {s.date === todayStr && <span className="rounded bg-amber-100 px-1 text-[9.5px] font-bold text-amber-950">اليوم</span>}
+                  {s.date === tomorrowStr && <span className="rounded bg-sky-100 px-1 text-[9.5px] font-bold text-sky-900">غداً</span>}
+                  <span className="ms-auto min-w-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10.5px] font-bold text-indigo-900 dark:bg-indigo-500/15 dark:text-indigo-200 [overflow-wrap:anywhere]">
+                    <span className="font-normal text-indigo-700/80 dark:text-indigo-300/80">نوع القضية: </span>{caseType}
+                  </span>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 min-w-0 [overflow-wrap:anywhere]">
-                  <div className="col-span-2 min-w-0"><dt className="text-[10px] text-slate-600 dark:text-slate-300">رقم الدعوى</dt><dd className="font-semibold">{s.no || '—'}</dd></div>
-                  <div className="min-w-0"><dt className="text-[10px] text-slate-600 dark:text-slate-300">الموكل</dt><dd>{client ? <button className="text-start underline underline-offset-2" type="button" onClick={() => onOpenClientDossier(client)}>{s.client}</button> : (s.client || '—')}</dd></div>
-                  <div className="min-w-0"><dt className="text-[10px] text-slate-600 dark:text-slate-300">المحكمة / الجهة</dt><dd>{s.court || '—'}</dd></div>
-                  <div className="col-span-2 min-w-0"><dt className="text-[10px] text-slate-600 dark:text-slate-300">المطلوب / القرار</dt><dd>{s.action || '—'}</dd></div>
-                </dl>
+                <div className="min-w-0 [overflow-wrap:anywhere]"><span className="me-1 text-[9.5px] text-slate-500 dark:text-slate-400">رقم الدعوى:</span><span className="font-bold">{s.no || '—'}</span></div>
+                <div className="min-w-0 [overflow-wrap:anywhere]"><span className="me-1 text-[9.5px] text-slate-500 dark:text-slate-400">الموكل:</span>{client ? <button className="text-start underline underline-offset-2" type="button" onClick={() => onOpenClientDossier(client)}>{s.client}</button> : (s.client || '—')}</div>
+                <div className="min-w-0 [overflow-wrap:anywhere]"><span className="me-1 text-[9.5px] text-slate-500 dark:text-slate-400">المحكمة:</span>{s.court || '—'}</div>
+                <div className="min-w-0 [overflow-wrap:anywhere]"><span className="me-1 text-[9.5px] text-slate-500 dark:text-slate-400">المطلوب / القرار:</span>{s.action || '—'}</div>
               </li>;
             })}
           </ul>

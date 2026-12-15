@@ -74,6 +74,27 @@ public final class OfficeNoticesPlugin extends Plugin {
             catch (Exception e) { call.resolve(new JSObject().put("state", "unreachable")); }
         });
     }
+    @PluginMethod public void scheduleLocalAgenda(PluginCall call) {
+        Context c = getContext().getApplicationContext();
+        executor.execute(() -> {
+            try { call.resolve(new JSObject(AgendaAlarmReceiver.replace(c, call.getArray("rows", new com.getcapacitor.JSArray())).toString())); }
+            catch (Exception e) { call.reject("تعذر ترتيب تنبيهات الجلسات على الجهاز."); }
+        });
+    }
+    @PluginMethod public void localAgendaStatus(PluginCall call) {
+        Context c = getContext().getApplicationContext();
+        executor.execute(() -> {
+            try { call.resolve(new JSObject(AgendaAlarmReceiver.status(c).toString())); }
+            catch (Exception e) { call.reject("حالة تنبيهات الجلسات مش متاحة."); }
+        });
+    }
+    @PluginMethod public void openExactAlarmSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 31) { call.resolve(); return; }
+        try {
+            getActivity().startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getContext().getPackageName())));
+            call.resolve();
+        } catch (Exception e) { call.reject("إعدادات دقة المواعيد مش متاحة."); }
+    }
     @PluginMethod public void permissionStatus(PluginCall call) { call.resolve(permission()); }
     @PluginMethod public void askPermission(PluginCall call) {
         if (Build.VERSION.SDK_INT < 33 || OfficeNoticeFeed.allowed(getContext())) { call.resolve(permission()); return; }

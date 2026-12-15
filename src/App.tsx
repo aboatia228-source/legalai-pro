@@ -26,7 +26,7 @@ import { BorrowModal } from './components/Modals/BorrowModal';
 import { NoteModal } from './components/Modals/NoteModal';
 import { ClientDossierModal } from './components/Modals/ClientDossierModal';
 import { readLiveProfile } from './auth/session';
-import { syncSessionReminders } from './lib/sessionReminders';
+import { clearLocalAgenda, syncSessionReminders } from './lib/sessionReminders';
 import { useOfficeNotices, clearNativeNoticeIdentity } from './lib/officeNotices';
 import { validateStoredHubAddress } from './lib/hubEndpoint';
 import { CaseDetailsModal } from './components/Modals/CaseDetailsModal';
@@ -359,14 +359,21 @@ export default function App() {
   }, []);
   React.useEffect(() => {
     const run = () => {
-      void syncSessionReminders(store.sessions || []).catch(() => {
-        /* التنبيهات اختيارية: أي فشل ما يوقفش التطبيق */
+      if (isNativeShell() && (session.state.revoked || session.state.status === 'disabled')) {
+        void clearLocalAgenda().catch(() => {});
+        return;
+      }
+      if (isNativeShell() && !isActiveProfile(roleProfile)) return;
+      void syncSessionReminders((isNativeShell() ? visibleSessions : store.sessions) || []).catch(() => {
+        /* Unlike the live feed, scheduled local reminders do not need a hub. */
       });
     };
     run();
-    const t = setTimeout(run, 4000);
-    return () => clearTimeout(t);
-  }, [store.sessions, reminderSettingsVersion]);
+    const onVisible = () => { if (!document.hidden) run(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => { document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible); };
+  }, [store.sessions, visibleSessions, roleProfile, reminderSettingsVersion, session.state.revoked, session.state.status]);
 
   React.useEffect(() => {
     if (!modals.selectedDossierClient && !modals.selectedCaseForDetails) return;
