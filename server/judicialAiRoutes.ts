@@ -6,7 +6,7 @@ import { buildAssistantAppGuide } from '../src/lib/appKnowledge';
 /**
  * Local-model adapter.
  *
- * The drafting routes were written against the Gemini SDK shape
+ * The drafting routes keep the original request shape so old callers do not break
  * (`ai.models.generateContent({ model, contents, config })`). This adapter keeps
  * that shape but sends the prompt to the office hub's local model (Ollama by
  * default). Structured-output hints are ignored: the prompt already asks for
@@ -47,7 +47,7 @@ const VALID_TABS = new Set([
   'settings',
 ]);
 
-function createGeminiClient(): LocalModelClient | null {
+function createLocalModelClient(): LocalModelClient | null {
   // Always available: the model lives on the office hub, not behind an API key.
   return {
     models: {
@@ -67,8 +67,8 @@ function createGeminiClient(): LocalModelClient | null {
 }
 
 function resolveModel(): string {
-  const configured = (process.env.GEMINI_MODEL || '').trim();
-  return configured || 'gemini-4-hydrogen';
+  const configured = (process.env.LOCAL_MODEL_NAME || '').trim();
+  return configured || 'local-embedded';
 }
 
 function clampText(value: unknown, maxLength = 12000): string {
@@ -117,7 +117,7 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
   throw lastError;
 }
 
-function mapGeminiError(error: any): { status: number; message: string } {
+function mapModelError(error: any): { status: number; message: string } {
   const rawMessage = String(error?.message || '');
   const status = Number(error?.status || error?.code || 0);
 
@@ -142,7 +142,7 @@ function mapGeminiError(error: any): { status: number; message: string } {
     return {
       status: 404,
       message:
-        'النموذج المطلوب غير متاح حالياً. تأكد من استخدام نموذج مدعوم مثل gemini-4-hydrogen في إعدادات الخادم.',
+        'النموذج المطلوب غير متاح حالياً. تأكد من إعدادات النموذج المدمج في البرنامج.',
     };
   }
   return {
@@ -240,7 +240,7 @@ export function registerJudicialAiRoutes(app: Express): void {
   // 1) صياغة العرائض والمذكرات والدفوع وتنقيحها لاستوديو A4
   app.post('/api/ai/judicial-draft', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createGeminiClient();
+    const ai = createLocalModelClient();
     if (!ai) {
       return res.status(503).json({
         error: 'خدمة الذكاء القضائي غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
@@ -315,7 +315,7 @@ export function registerJudicialAiRoutes(app: Express): void {
       return res.json({ success: true, result, trace });
     } catch (error: any) {
       console.error('Judicial AI draft error:', error);
-      const mapped = mapGeminiError(error);
+      const mapped = mapModelError(error);
       res.status(mapped.status).json({ error: mapped.message });
     }
   });
@@ -323,7 +323,7 @@ export function registerJudicialAiRoutes(app: Express): void {
   // 2) تحليل ملف القضية والمستندات المحلية الممسوحة واستخراج الدفوع والثغرات
   app.post('/api/ai/analyze-case-dossier', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createGeminiClient();
+    const ai = createLocalModelClient();
     if (!ai) {
       return res.status(503).json({
         error: 'خدمة التحليل الذكي غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
@@ -469,7 +469,7 @@ export function registerJudicialAiRoutes(app: Express): void {
       });
     } catch (error: any) {
       console.error('Case dossier analysis error:', error);
-      const mapped = mapGeminiError(error);
+      const mapped = mapModelError(error);
       res.status(mapped.status).json({ error: mapped.message });
     }
   });
@@ -477,7 +477,7 @@ export function registerJudicialAiRoutes(app: Express): void {
   // 3) مستشار مواعيد الطعن والسوابق القضائية والإجراءات المصرية
   app.post('/api/ai/deadlines-research', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createGeminiClient();
+    const ai = createLocalModelClient();
     if (!ai) {
       return res.status(503).json({
         error: 'خدمة الاستعلام القانوني غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
@@ -589,7 +589,7 @@ export function registerJudicialAiRoutes(app: Express): void {
       res.json({ success: true, result: parsed });
     } catch (error: any) {
       console.error('Deadlines & research AI error:', error);
-      const mapped = mapGeminiError(error);
+      const mapped = mapModelError(error);
       res.status(mapped.status).json({ error: mapped.message });
     }
   });
@@ -597,7 +597,7 @@ export function registerJudicialAiRoutes(app: Express): void {
   // 4) المساعد القانوني والإداري العائم الذكي
   app.post('/api/ai/assistant-chat', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createGeminiClient();
+    const ai = createLocalModelClient();
     if (!ai) {
       return res.status(503).json({
         error: 'المساعد الذكي يحتاج تشغيل النموذج المحلي على جهاز المكتب.',
@@ -771,7 +771,7 @@ export function registerJudicialAiRoutes(app: Express): void {
       });
     } catch (error: any) {
       console.error('Assistant AI chat error:', error);
-      const mapped = mapGeminiError(error);
+      const mapped = mapModelError(error);
       res.status(mapped.status).json({ error: mapped.message });
     }
   });

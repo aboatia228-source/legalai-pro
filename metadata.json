@@ -2,7 +2,5 @@
   "name": " Lagal Pro  0.0.1",
   "description": "نظام رقمي متكامل فائق السرعة والأداء لإدارة مكاتب المحاماة، الموكلين، رول الجلسات، القضايا، ",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": []
 }

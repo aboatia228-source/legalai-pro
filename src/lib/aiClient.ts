@@ -113,7 +113,7 @@ export interface LawsuitDraftInput {
 export async function aiDraftLawsuit(
   input: LawsuitDraftInput
 ): Promise<{ text: string; source: string; notice?: string }> {
-  const data = await postJson('/api/gemini/generate-lawsuit', input);
+  const data = await postJson('/api/ai/judicial-draft', input);
   if (!data || !data.text) {
     throw new Error(data?.error || 'تعذر توليد العريضة من النموذج المحلي.');
   }
@@ -126,7 +126,7 @@ export async function aiDraftMemo(input: {
   caseType?: string;
   systemPrompt?: string;
 }): Promise<{ text: string; source: string; notice?: string }> {
-  const data = await postJson('/api/gemini/generate', input);
+  const data = await postJson('/api/ai/judicial-draft', input);
   if (!data || !data.text) {
     throw new Error(data?.error || 'تعذر توليد المذكرة من النموذج المحلي.');
   }
@@ -144,7 +144,7 @@ export async function aiChat(input: {
   actionRecommendation?: { type: string; target: string; label: string } | null;
   notice?: string;
 }> {
-  const data = await postJson('/api/gemini/chat', input);
+  const data = await postJson('/api/ai/assistant-chat', input);
   if (!data || !data.text) {
     throw new Error(data?.error || 'تعذر توليد الرد من النموذج المحلي.');
   }

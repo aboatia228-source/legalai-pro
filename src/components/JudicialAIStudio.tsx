@@ -287,7 +287,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   const sheetHeightPx = ptToPx(paperPt.h);
   const marginColumnPx = Math.max(70, ptToPx((design.marginBox.widthPt || 68) + 16));
 
-  // الصياغة الذكية عبر Gemini على الخادم
+  // الصياغة الذكية عبر النموذج المدمج على الخادم
   const [aiMode, setAiMode] = useState<AiDraftMode>('full_draft');
   const [aiPrompt, setAiPrompt] = useState<string>('');
   const [aiOpponentArgs, setAiOpponentArgs] = useState<string>('');

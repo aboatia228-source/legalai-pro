@@ -417,50 +417,13 @@ async function analyzeScannedDocument(req, res) {
   });
   req.on('end', async () => {
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-        res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: 'أضف GEMINI_API_KEY إلى ملف إعدادات LegalAI Pro لتفعيل التحليل الذكي.' }));
-        return;
-      }
-      const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
-      if (!imageBase64) {
-        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: 'لم يتم إرسال صورة المستند.' }));
-        return;
-      }
-      const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
-      const mimeType = typeof body.mimeType === 'string' && body.mimeType.startsWith('image/') ? body.mimeType : 'image/jpeg';
-      const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [
-            { inlineData: { mimeType, data: cleanBase64 } },
-            { text: 'حلل صورة المستند وأعد JSON فقط. corners بإحداثيات من 0 إلى 1000 ونقاط topLeft,topRight,bottomRight,bottomLeft؛ edgeMidpoints للجهات top,right,bottom,left؛ hasFoldOrCurvature قيمة منطقية؛ suggestedTitle بالعربية؛ suggestedCategory واحدة من invoices,contracts,ids,notes,general؛ recommendedFilter واحدة من magic,bw,grayscale,original؛ hasHeavyShadow قيمة منطقية؛ extractedText للنص المقروء.' },
-          ] }],
-          generationConfig: { responseMimeType: 'application/json' },
-        }),
-      });
-      const responseText = await response.text();
-      let payload;
-      try {
-        payload = JSON.parse(responseText);
-      } catch {
-        const contentType = response.headers.get('content-type') || '';
-        const htmlResponse = contentType.includes('text/html') || /^\s*<!doctype html|^\s*<html/i.test(responseText);
-        const detail = htmlResponse
-          ? 'أعادت خدمة التحليل صفحة HTML بدلاً من JSON؛ تحقق من اتصال الإنترنت أو إعدادات الشبكة.'
-          : 'أعادت خدمة التحليل استجابة غير مفهومة.';
-        throw new Error(`${detail} (HTTP ${response.status})`);
-      }
-      if (!response.ok) throw new Error(payload?.error?.message || `تعذر الوصول إلى Gemini (HTTP ${response.status}).`);
-      const text = payload?.candidates?.[0]?.content?.parts?.find((part) => part.text)?.text || '{}';
-      let parsed;
-      try { parsed = JSON.parse(text); }
-      catch { throw new Error('أعادت خدمة التحليل نتيجة غير صالحة؛ أعد المحاولة أو تابع ضبط المستند يدوياً.'); }
+      // تحليل صور المستندات محتاج موديل رؤية محلي، وده مش مربوط لحد الآن.
+      // بنقولها بصراحة بدل ما نطلب مفتاح خارجي أو نوهم المستخدم بتحليل شغّال.
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        error: 'التحليل الذكي لصورة المستند غير متاح على هذا الجهاز — اضبط حدود المستند يدويًا.',
+      }));
+      return;
       const point = (value, fallback) => ({
         x: Math.max(0, Math.min(1000, Number(value?.x) || fallback.x)) / 1000,
         y: Math.max(0, Math.min(1000, Number(value?.y) || fallback.y)) / 1000,
