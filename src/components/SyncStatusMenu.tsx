@@ -118,7 +118,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
       {isOpen && (
         <div className="absolute left-0 top-full mt-2 w-72 dropdown-surface-clean rounded-2xl shadow-2xl p-3 space-y-2.5 z-50 text-xs fast-gpu" dir="rtl">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-bold text-slate-200">
+            <span className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-200">
               <Activity className="w-4 h-4 text-sky-400" />
               {isPhone ? 'حالة الاتصال والمزامنة' : 'الأجهزة والمزامنة'}
             </span>
@@ -134,24 +134,24 @@ export const SyncStatusMenu: React.FC<Props> = ({
             </button>
           </div>
 
-          <div className="rounded-xl bg-black/20 border border-white/5 p-2 space-y-1.5">
+          <div className="rounded-xl bg-slate-100 dark:bg-black/20 border border-slate-200 dark:border-white/5 p-2 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-slate-400">الاتصال</span>
+              <span className="text-slate-600 dark:text-slate-400">الاتصال</span>
               <span className={online ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
                 {online ? 'متصل' : 'غير متصل'}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-400">المزامنة</span>
+              <span className="text-slate-600 dark:text-slate-400">المزامنة</span>
               <span className={`font-bold ${statusColor}`}>{statusLabel[syncStatus] || syncStatus}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-400">آخر مزامنة</span>
-              <span className="text-slate-200 font-mono">{lastSyncTime || formatTime(null)}</span>
+              <span className="text-slate-600 dark:text-slate-400">آخر مزامنة</span>
+              <span className="text-slate-900 dark:text-slate-200 font-mono">{lastSyncTime || formatTime(null)}</span>
             </div>
             {pendingApprovalsCount > 0 && (
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">بانتظار الاعتماد</span>
+                <span className="text-slate-600 dark:text-slate-400">بانتظار الاعتماد</span>
                 <span className="text-amber-300 font-bold">{pendingApprovalsCount}</span>
               </div>
             )}
@@ -164,36 +164,36 @@ export const SyncStatusMenu: React.FC<Props> = ({
               { label: 'جلسات', value: counts.sessions },
               { label: 'مستندات', value: counts.documents },
             ].map((item) => (
-              <div key={item.label} className="rounded-lg bg-white/5 border border-white/5 px-2 py-1.5 flex items-center justify-between">
-                <span className="text-slate-400">{item.label}</span>
-                <span className="font-bold text-slate-100">{item.value}</span>
+              <div key={item.label} className="rounded-lg bg-white dark:bg-white/5 border border-slate-200 dark:border-white/5 px-2 py-1.5 flex items-center justify-between">
+                <span className="text-slate-600 dark:text-slate-400">{item.label}</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100">{item.value}</span>
               </div>
             ))}
           </div>
 
           {!isPhone && (
-            <div className="rounded-xl bg-black/20 border border-white/5 p-2 space-y-1.5">
+            <div className="rounded-xl bg-slate-100 dark:bg-black/20 border border-slate-200 dark:border-white/5 p-2 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-300 font-bold">
+                <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-300 font-bold">
                   <Monitor className="w-3.5 h-3.5 text-sky-400" /> أجهزة المكتب
                 </span>
-                <span className="text-slate-100 font-bold">{devices ? devices.length : '—'}</span>
+                <span className="text-slate-900 dark:text-slate-100 font-bold">{devices ? devices.length : '—'}</span>
               </div>
-              {loadingDevices && <p className="text-slate-400">جارٍ قراءة الأجهزة…</p>}
-              {!loadingDevices && devices && devices.length === 0 && <p className="text-slate-400">لا توجد أجهزة مربوطة.</p>}
+              {loadingDevices && <p className="text-slate-600 dark:text-slate-400">جارٍ قراءة الأجهزة…</p>}
+              {!loadingDevices && devices && devices.length === 0 && <p className="text-slate-600 dark:text-slate-400">لا توجد أجهزة مربوطة.</p>}
               {!loadingDevices &&
                 devices?.map((device) => (
                   <div key={device.deviceId || device.deviceName} className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-slate-300 truncate">
+                    <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-300 truncate">
                       <Smartphone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                       <span className="truncate">{device.deviceName || device.lawyerName || device.deviceId}</span>
                       {(device as any).platform && (
-                        <span className="shrink-0 rounded bg-white/10 px-1 text-[9px] text-slate-400">
+                        <span className="shrink-0 rounded bg-slate-200 dark:bg-white/10 px-1 text-[9px] text-slate-700 dark:text-slate-400">
                           {(device as any).platform}
                         </span>
                       )}
                     </span>
-                    <span className="flex items-center gap-1 text-[10px] text-slate-400 font-mono shrink-0">
+                    <span className="flex items-center gap-1 text-[10px] text-slate-600 dark:text-slate-400 font-mono shrink-0">
                       <Clock className="w-3 h-3" />
                       {formatTime(device.lastSyncAt)}
                     </span>

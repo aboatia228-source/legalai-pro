@@ -1258,3 +1258,78 @@ html.native-shell .mobile-bottomnav .nav-item svg {
 }
 
 /* النصوص جوّه الأسطح الملوّنة بتاخد لون النص المخصص للوحة (شوف قاعدة العناوين فوق). */
+
+/* ===== ألوان اللوحات كـCSS خام =====
+   الهدف: أول ما الصفحة ترسم (قبل ما جافاسكريبت يشتغل) تكون اللوحة والثيم
+   مطبّقين بالفعل، فما يحصلش «فلاش» بلوحة تانية ثانية واحدة. */
+.palette-rgold {
+  --accent-primary: #E6B325;
+  --accent-primary-hover: #F5CF58;
+  --accent-glow: rgba(230, 179, 37, 0.38);
+  --accent-border: rgba(230, 179, 37, 0.55);
+  --accent-bg-subtle: rgba(230, 179, 37, 0.16);
+  --accent-text: #8A6408;
+  --accent-rgb: 230, 179, 37;
+  --app-on-primary: #2A1D00;
+  --accent-gradient: linear-gradient(135deg, #F8DC7A 0%, #E6B325 42%, #C08A00 100%);
+}
+.palette-elight {
+  --accent-primary: #B8860B;
+  --accent-primary-hover: #96690A;
+  --accent-glow: rgba(184, 134, 11, 0.22);
+  --accent-border: rgba(184, 134, 11, 0.40);
+  --accent-bg-subtle: rgba(184, 134, 11, 0.10);
+  --accent-text: #8A6408;
+  --accent-rgb: 184, 134, 11;
+  --app-on-primary: #FFFFFF;
+  --accent-gradient: none;
+}
+.palette-lgreen {
+  --accent-primary: #1F5136;
+  --accent-primary-hover: #17402A;
+  --accent-glow: rgba(31, 81, 54, 0.20);
+  --accent-border: rgba(31, 81, 54, 0.38);
+  --accent-bg-subtle: rgba(31, 81, 54, 0.09);
+  --accent-text: #1F5136;
+  --accent-rgb: 31, 81, 54;
+  --app-on-primary: #FFFFFF;
+  --accent-gradient: none;
+}
+.palette-cblue {
+  --accent-primary: #1E3A5F;
+  --accent-primary-hover: #162C49;
+  --accent-glow: rgba(30, 58, 95, 0.20);
+  --accent-border: rgba(30, 58, 95, 0.38);
+  --accent-bg-subtle: rgba(30, 58, 95, 0.09);
+  --accent-text: #1E3A5F;
+  --accent-rgb: 30, 58, 95;
+  --app-on-primary: #FFFFFF;
+  --accent-gradient: none;
+}
+.palette-rburgundy {
+  --accent-primary: #7E1F2E;
+  --accent-primary-hover: #631824;
+  --accent-glow: rgba(126, 31, 46, 0.22);
+  --accent-border: rgba(126, 31, 46, 0.40);
+  --accent-bg-subtle: rgba(126, 31, 46, 0.10);
+  --accent-text: #7E1F2E;
+  --accent-rgb: 126, 31, 46;
+  --app-on-primary: #FFFFFF;
+  --accent-gradient: none;
+}
+
+/* أسطح عامة حسب الوضع: فاتح = فاتح، غامق = غامق (نفس قاعدة useThemeAndSettings) */
+.theme-light {
+  --app-bg: #F7F7F4;
+  --app-surface: #FFFFFF;
+  --app-text: #101828;
+  --app-muted: #5C6472;
+  --app-border: #E6E6E0;
+}
+.theme-dark {
+  --app-bg: #080D16;
+  --app-surface: #111A27;
+  --app-text: #F5F7FA;
+  --app-muted: #94A3B8;
+  --app-border: #22303F;
+}

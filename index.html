@@ -1,6 +1,35 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-  <head>
+  <head><script>
+    // ثيم ولوحة قبل أول رسم: نفس القيم اللي useThemeAndSettings بيحطها بعد كده.
+    (function () {
+      try {
+        var PALETTES = {"rgold": {"primary": "#E6B325", "hover": "#F5CF58", "text": "#8A6408", "onPrimary": "#2A1D00", "gradient": "linear-gradient(135deg, #F8DC7A 0%, #E6B325 42%, #C08A00 100%)", "primaryDark": "#B8860B", "hoverDark": "#D4A017", "textDark": "#F0D264", "onPrimaryDark": "#FFF8E1", "gradientDark": "linear-gradient(135deg, #D4A017 0%, #B8860B 55%, #8A6408 100%)"}, "elight": {"primary": "#B8860B", "hover": "#96690A", "text": "#8A6408", "onPrimary": "#FFFFFF", "gradient": "none", "primaryDark": "", "hoverDark": "", "textDark": "", "onPrimaryDark": "", "gradientDark": ""}, "lgreen": {"primary": "#1F5136", "hover": "#17402A", "text": "#1F5136", "onPrimary": "#FFFFFF", "gradient": "none", "primaryDark": "", "hoverDark": "", "textDark": "", "onPrimaryDark": "", "gradientDark": ""}, "cblue": {"primary": "#1E3A5F", "hover": "#162C49", "text": "#1E3A5F", "onPrimary": "#FFFFFF", "gradient": "none", "primaryDark": "", "hoverDark": "", "textDark": "", "onPrimaryDark": "", "gradientDark": ""}, "rburgundy": {"primary": "#7E1F2E", "hover": "#631824", "text": "#7E1F2E", "onPrimary": "#FFFFFF", "gradient": "none", "primaryDark": "", "hoverDark": "", "textDark": "", "onPrimaryDark": "", "gradientDark": ""}};
+        var theme = localStorage.getItem('app_active_theme') === 'dark' ? 'dark' : 'light';
+        var key = localStorage.getItem('app_system_palette') || 'cblue';
+        if (!PALETTES[key]) key = 'cblue';
+        var p = PALETTES[key];
+        var dark = theme === 'dark';
+        var root = document.documentElement;
+        root.classList.remove('theme-light', 'theme-dark');
+        root.classList.add('theme-' + theme);
+        for (var k in PALETTES) root.classList.remove('palette-' + k);
+        root.classList.add('palette-' + key);
+        var accent = dark && p.primaryDark ? p.primaryDark : p.primary;
+        var hover = dark && p.hoverDark ? p.hoverDark : p.hover;
+        var text = dark && p.textDark ? p.textDark : p.text;
+        var onPrimary = dark && p.onPrimaryDark ? p.onPrimaryDark : p.onPrimary;
+        var gradient = dark && p.gradientDark ? p.gradientDark : p.gradient;
+        root.style.setProperty('--accent-primary', accent);
+        root.style.setProperty('--accent-primary-hover', hover);
+        root.style.setProperty('--accent-text', text);
+        root.style.setProperty('--app-on-primary', onPrimary);
+        root.style.setProperty('--accent-gradient', gradient || 'none');
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        document.documentElement.style.backgroundColor = dark ? '#080D16' : '#F7F7F4';
+      } catch (e) {}
+    })();
+</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>إدارة مكاتب المحاماة الرقمي</title>
