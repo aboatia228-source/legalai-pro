@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatTime } from '../lib/format';
 import {
   FileText,
   Smartphone,
@@ -256,7 +257,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                       <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                         <div className="flex items-center gap-1">
                           <Clock className="w-3 h-3 text-slate-600 dark:text-slate-400" />
-                          <span>{doc.created_at ? new Date(doc.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : 'مسحوب تلقائياً'}</span>
+                          <span>{doc.created_at ? formatTime(doc.created_at) : 'مسحوب تلقائياً'}</span>
                         </div>
 
                         <div className="flex items-center gap-1.5">

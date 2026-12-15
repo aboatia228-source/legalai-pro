@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { formatDate } from '../lib/format';
 import {
   Download,
   Eye,
@@ -465,7 +466,7 @@ export function CaseDocumentScanner({
                             </span>
                           )}
                           <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                            {item.created_at ? new Date(item.created_at).toLocaleDateString('ar-EG') : ''}
+                            {item.created_at ? formatDate(new Date(item.created_at)) : ''}
                           </span>
                         </div>
                       </div>

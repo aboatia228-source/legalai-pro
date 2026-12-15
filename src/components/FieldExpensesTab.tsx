@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
 import { Wallet, Plus, Trash2, Calendar, Briefcase, Receipt, Info } from 'lucide-react';
 import type { CaseItem, FinanceTransaction, TransactionCategory } from '../types';
@@ -194,7 +195,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
               <Receipt className="w-4 h-4 text-amber-400" />
               <span>مصروفاتي ({mine.length})</span>
             </div>
-            <span className="text-xs font-black text-amber-300">{total.toLocaleString('ar-EG')} ج.م</span>
+            <span className="text-xs font-black text-amber-300">{formatNumber(total)} ج.م</span>
           </div>
 
           {mine.length === 0 ? (
@@ -221,7 +222,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[11px] font-bold text-rose-300">
-                      {(Number(tx.amount) || 0).toLocaleString('ar-EG')} ج.م
+                      {formatNumber((Number(tx.amount) || 0))} ج.م
                     </span>
                     <button
                       type="button"

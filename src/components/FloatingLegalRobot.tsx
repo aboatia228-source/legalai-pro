@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
 import { Bot, Send, X, Trash2, Brain, Scale, BookMarked } from 'lucide-react';
 import { APP_MODULE_GUIDE } from '../lib/appKnowledge';
@@ -90,7 +91,7 @@ const toLocalIso = (d: Date): string => {
   return `${y}-${m}-${day}`;
 };
 
-const formatMoney = (n: number): string => `${Math.round(n).toLocaleString('ar-EG')} ج.م`;
+const formatMoney = (n: number): string => `${formatNumber(Math.round(n))} ج.م`;
 
 const TAB_LABELS: Record<string, string> = {
   dashboard: 'الرئيسية',

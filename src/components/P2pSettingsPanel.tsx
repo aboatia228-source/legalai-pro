@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatTime } from '../lib/format';
+import { formatNumber } from '../lib/format';
 import { safeJsonStringify } from '../lib/safeJson';
 import {
   ShieldCheck,
@@ -298,7 +300,7 @@ const MeshLimitedView: React.FC<{
             {pairing.qrDataUrl && (
               <img src={pairing.qrDataUrl} alt="QR" className="mx-auto w-44 h-44 rounded-xl bg-white p-2" />
             )}
-            <p className="text-[10px] text-slate-600 dark:text-slate-400 text-center" dir="ltr">expires {new Date(pairing.expiresAt).toLocaleTimeString('ar-EG')}</p>
+            <p className="text-[10px] text-slate-600 dark:text-slate-400 text-center" dir="ltr">expires {formatTime(pairing.expiresAt)}</p>
             <button
               type="button"
               onClick={() => {
@@ -1232,7 +1234,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     const summary = [
       `الملف: ${inspection.fileName}`,
       `النوع: نسخة احتياطية كاملة${inspection.hasUiSettings ? ' (شاملة لإعدادات المكتب والواجهة)' : ''}`,
-      `التاريخ: ${inspection.createdAt ? new Date(inspection.createdAt).toLocaleString('ar-EG') : 'غير متاح'}`,
+      `التاريخ: ${inspection.createdAt ? formatNumber(new Date(inspection.createdAt)) : 'غير متاح'}`,
       `الحجم: ${formatBytes(inspection.sizeBytes || 0)}`,
       `الحالة: ${integrityText}`,
       `المحتوى: ${counts.clients} موكل • ${counts.cases} قضية • ${counts.sessions} جلسة • ${counts.documents} مستند • ${counts.financeTransactions} حركة مالية`,
@@ -1722,7 +1724,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums flex flex-wrap gap-3" dir="ltr">
                         <span>device: {dev.deviceId}</span>
                         {dev.meshIp && <span>ip: {dev.meshIp}</span>}
-                        {dev.lastSyncAt && <span>lastSync: {new Date(dev.lastSyncAt).toLocaleString('ar-EG')}</span>}
+                        {dev.lastSyncAt && <span>lastSync: {formatNumber(new Date(dev.lastSyncAt))}</span>}
                       </div>
                     </div>
 
@@ -1866,7 +1868,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-3 tabular-nums">
                         <span>المرسل: {item.lawyerName} ({item.lawyerId})</span>
-                        <span>الوقت: {new Date(item.submittedAt).toLocaleString('ar-EG')}</span>
+                        <span>الوقت: {formatNumber(new Date(item.submittedAt))}</span>
                         <span className="font-mono text-[10px]">UUID: {item.recordId}</span>
                       </div>
                     </div>
@@ -1972,7 +1974,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                 <div className="mt-1 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">
                   {config.backupDirectory || 'المسار الداخلي الافتراضي للتطبيق (يمكنك اختيار مجلد دائم خارج التثبيت)'}
                 </div>
-                {config.lastExternalBackupAt && <div className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">آخر نسخة في المسار المحدد: {new Date(config.lastExternalBackupAt).toLocaleString('ar-EG')}</div>}
+                {config.lastExternalBackupAt && <div className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">آخر نسخة في المسار المحدد: {formatNumber(new Date(config.lastExternalBackupAt))}</div>}
                 {config.lastBackupError && <div className="mt-1 text-[11px] text-rose-300">فشل آخر نسخ تلقائي: {config.lastBackupError}</div>}
               </div>
               <button type="button" onClick={handleChooseBackupDirectory} disabled={choosingBackupDir} className="rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 cursor-pointer disabled:opacity-50">{choosingBackupDir ? 'جارِ حفظ المسار...' : 'اختيار مجلد الحفظ'}</button>
@@ -2095,7 +2097,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                           {b.fileName}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums flex flex-wrap gap-3">
-                          <span>التاريخ: {new Date(b.createdAt).toLocaleString('ar-EG')}</span>
+                          <span>التاريخ: {formatNumber(new Date(b.createdAt))}</span>
                           <span>الحجم: {formatBytes(b.sizeBytes)}</span>
                           <span className="text-sky-300">{b.hasUiSettings ? 'ذاكرة كاملة (مع إعدادات الواجهة)' : 'نسخة كاملة'}</span>
                           <span className={b.integrityStatus === 'invalid' ? 'text-rose-300' : b.integrityStatus === 'verified' ? 'text-emerald-300' : 'text-amber-300'}>
@@ -2303,7 +2305,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       : 'سجل'}
                   </span>
                   <span className="font-mono text-slate-500 dark:text-slate-400" dir="ltr">{entry.recordId}</span>
-                  <time className="text-slate-600 dark:text-slate-400 tabular-nums">{new Date(entry.at).toLocaleString('ar-EG')}</time>
+                  <time className="text-slate-600 dark:text-slate-400 tabular-nums">{formatNumber(new Date(entry.at))}</time>
                 </div>
               ))}
             </div>

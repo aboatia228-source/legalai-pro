@@ -1,25 +1,21 @@
-// تنسيق موحّد للتواريخ في كل الشاشات بنفس صيغة الواجهة (ar-EG).
-// بياخد ISO كامل أو تاريخ يوم فقط (YYYY-MM-DD) ويرجّع ١٦‏/١٢‏/٢٠٢٦.
+// تنسيق موحّد للتواريخ في كل الشاشات. الشكل واحد في البرنامج كله: يوم/شهر/سنة
+// بأرقام غربية (16/12/2026)، زي ما المستخدم قرر — والورقة زي الشاشة.
+import { formatDate as fmtDate, formatDateTime as fmtDateTime } from './format';
+
+const EMPTY = '—';
+
 export function formatDateAr(value?: string | number | Date | null): string {
-  if (value === undefined || value === null || value === '') return '—';
+  if (value === undefined || value === null || value === '') return EMPTY;
   const raw = typeof value === 'string' ? value.trim() : value;
-  const date =
-    typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)
-      ? new Date(`${raw}T00:00:00`)
-      : new Date(raw as any);
-  if (Number.isNaN(date.getTime())) return String(raw);
-  return date.toLocaleDateString('ar-EG', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  if (raw === '') return EMPTY;
+  const date = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00`) : new Date(raw as any);
+  if (Number.isNaN(date.getTime())) return fmtDate(String(raw)) || String(raw);
+  return fmtDate(date);
 }
 
 export function formatDateTimeAr(value?: string | number | Date | null): string {
-  if (value === undefined || value === null || value === '') return '—';
+  if (value === undefined || value === null || value === '') return EMPTY;
   const date = new Date(value as any);
   if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString('ar-EG', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return fmtDateTime(date);
 }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { formatDate } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import {
@@ -1462,7 +1463,7 @@ export function useOfficeDataStore({
     return Array.from(map.entries()).map(([name, val]) => ({
       name,
       type: val.type,
-      lastActivity: val.last ? new Date(val.last).toLocaleDateString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : 'الآن',
+      lastActivity: val.last ? formatDate(new Date(val.last)) : 'الآن',
       count: val.count,
     }));
   }, [sessions, cases, executions, borrowings]);

@@ -6,6 +6,7 @@
  * التليفون بعد الدمج، وأرقام المالية بالتفصيل. من غير تخمين.
  */
 import { APP_VERSION, APP_VERSION_CODE } from './appVersion';
+import { formatNumber as fmtNumber, formatDateTime as fmtDateTime } from './format';
 
 export interface SyncDiagnosticCollection {
   /** العدد اللي المكتب قال إنه عنده. */
@@ -133,28 +134,24 @@ const COLLECTION_LABELS: Record<string, string> = {
   financeTransactions: 'حركات مالية',
 };
 
-function formatNumber(value: number): string {
-  return Number(value || 0).toLocaleString('en-US');
-}
-
 /** نص عربي واضح للنسخ أو القراءة من الشاشة. */
 export function formatSyncDiagnostic(report: SyncDiagnostic | null): string {
   if (!report) return 'لسه مفيش مزامنة اتسجلت على الجهاز.';
   const lines: string[] = [];
   lines.push('تقرير آخر مزامنة');
-  lines.push(`الوقت: ${new Date(report.at).toLocaleString('ar-EG')}`);
+  lines.push(`الوقت: ${fmtDateTime(report.at)}`);
   lines.push(`نسخة التطبيق على التليفون: ${APP_VERSION} (${APP_VERSION_CODE})`);
   lines.push(`دور الحساب على الجهاز: ${report.role || 'غير معروف'}`);
   lines.push(
     `نسخة المكتب: ${report.hubVersion || 'غير معروفة'} — API ${report.hubApiVersion || '؟'} — اشتغل من: ${
-      report.hubStartedAt ? new Date(report.hubStartedAt).toLocaleString('ar-EG') : 'غير معروف'
+      report.hubStartedAt ? fmtDateTime(report.hubStartedAt) : 'غير معروف'
     }`
   );
   lines.push('');
   lines.push(`الطلب: ${report.url}`);
   lines.push(`النوع: ${report.kind === 'full' ? 'سحبة كاملة' : 'سحبة تغييرات (دلتا)'}`);
   lines.push(
-    `الرد: حالة ${report.status || 'بدون'} — الحجم ${formatNumber(report.bytes)} حرف — الزمن ${formatNumber(
+    `الرد: حالة ${report.status || 'بدون'} — الحجم ${fmtNumber(report.bytes)} حرف — الزمن ${fmtNumber(
       report.ms
     )} مللي ثانية${report.aborted ? ' — اتقطع (timeout)' : ''}`
   );
@@ -163,7 +160,7 @@ export function formatSyncDiagnostic(report: SyncDiagnostic | null): string {
   lines.push('كل نوع: المكتب / التليفون');
   Object.keys(report.collections || {}).forEach((key) => {
     const row = report.collections[key];
-    lines.push(`- ${COLLECTION_LABELS[key] || key}: ${formatNumber(row.hub)} / ${formatNumber(row.local)}`);
+    lines.push(`- ${COLLECTION_LABELS[key] || key}: ${fmtNumber(row.hub)} / ${fmtNumber(row.local)}`);
   });
   lines.push('');
   lines.push(
@@ -174,8 +171,8 @@ export function formatSyncDiagnostic(report: SyncDiagnostic | null): string {
     const f = report.finance;
     lines.push('');
     lines.push('المالية:');
-    lines.push(`- على التليفون: قبض ${f.localIncome} (${formatNumber(f.localIncomeTotal)}) — صرف ${f.localExpense} (${formatNumber(f.localExpenseTotal)})`);
-    lines.push(`- في رد المكتب: قبض ${f.payloadIncome} (${formatNumber(f.payloadIncomeTotal)}) — صرف ${f.payloadExpense} (${formatNumber(f.payloadExpenseTotal)})`);
+    lines.push(`- على التليفون: قبض ${f.localIncome} (${fmtNumber(f.localIncomeTotal)}) — صرف ${f.localExpense} (${fmtNumber(f.localExpenseTotal)})`);
+    lines.push(`- في رد المكتب: قبض ${f.payloadIncome} (${fmtNumber(f.payloadIncomeTotal)}) — صرف ${f.payloadExpense} (${fmtNumber(f.payloadExpenseTotal)})`);
     lines.push(`- أحدث تحديث عند التليفون لسند قبض: ${f.localNewestIncome || 'مفيش'}`);
     lines.push(`- أحدث تحديث في رد المكتب لسند قبض: ${f.payloadNewestIncome || 'مفيش'}`);
   }
@@ -184,8 +181,8 @@ export function formatSyncDiagnostic(report: SyncDiagnostic | null): string {
     lines.push('');
     lines.push('مسار تطبيق المالية:');
     lines.push(`- صلاحية المالية على الجهاز: ${t.canUseFinance ? 'مفتوحة' : 'مقفولة (البند اتخطى)'}`);
-    lines.push(`- صفوف المالية في الرد: ${formatNumber(t.payloadCount)} — بعد الدمج: ${formatNumber(t.mergedCount)}`);
-    lines.push(`- إصلاح الاتجاه اشتغل: ${t.repairRan ? 'أيوه' : 'لأ'} — عدد الصفوف اللي اتصلحت: ${formatNumber(t.repairedCount)}`);
+    lines.push(`- صفوف المالية في الرد: ${fmtNumber(t.payloadCount)} — بعد الدمج: ${fmtNumber(t.mergedCount)}`);
+    lines.push(`- إصلاح الاتجاه اشتغل: ${t.repairRan ? 'أيوه' : 'لأ'} — عدد الصفوف اللي اتصلحت: ${fmtNumber(t.repairedCount)}`);
     if (t.sampleId) {
       lines.push(
         `- نموذج ${t.sampleId}: النوع في الرد «${t.samplePayloadType || '؟'}» — على التليفون «${t.sampleLocalType || '؟'}»`
@@ -193,9 +190,9 @@ export function formatSyncDiagnostic(report: SyncDiagnostic | null): string {
       lines.push(`  تحديث الرد: ${t.samplePayloadUpdatedAt || '؟'} — تحديث التليفون: ${t.sampleLocalUpdatedAt || '؟'}`);
     }
     lines.push(
-      `- اللي الشاشة بتقراه من التخزين: ${formatNumber(t.screenStoreCount)} صف — قبض ${formatNumber(
+      `- اللي الشاشة بتقراه من التخزين: ${fmtNumber(t.screenStoreCount)} صف — قبض ${fmtNumber(
         t.screenStoreIncome
-      )} / صرف ${formatNumber(t.screenStoreExpense)}`
+      )} / صرف ${fmtNumber(t.screenStoreExpense)}`
     );
   }
   if (report.reachability) {

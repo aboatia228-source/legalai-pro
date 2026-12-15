@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { formatNumber } from '../../lib/format';
 import { computeFinanceTotals } from '../../lib/financeTotals';
 import {
   X,
@@ -1325,7 +1326,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                     <span>مصروفات القضية ({caseTransactions.length})</span>
                   </h4>
                   <span className="text-[11px] font-mono font-bold tabular-nums text-slate-600 dark:text-slate-300">
-                    مصروف {caseExpense.toLocaleString()} · مقبوض {caseIncome.toLocaleString()}
+                    مصروف {formatNumber(caseExpense)} · مقبوض {formatNumber(caseIncome)}
                   </span>
                 </div>
                 <div className="space-y-1.5 max-h-56 overflow-y-auto">
@@ -1342,7 +1343,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                         </p>
                       </div>
                       <span className={`font-mono font-bold tabular-nums text-xs shrink-0 ${t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                        {t.type === 'income' ? '+' : '-'}{Number(t.amount || 0).toLocaleString()}
+                        {t.type === 'income' ? '+' : '-'}{formatNumber(Number(t.amount || 0))}
                       </span>
                     </div>
                   ))}

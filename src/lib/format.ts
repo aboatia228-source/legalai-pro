@@ -59,6 +59,15 @@ export function formatDate(value: unknown): string {
   return raw;
 }
 
+/** وقت فقط: "14:05" */
+export function formatTime(value: unknown): string {
+  if (!value) return '';
+  const d = new Date(westernDigits(String(value)));
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 /** تاريخ ووقت: "16/12/2026 14:05" */
 export function formatDateTime(value: unknown): string {
   if (!value) return '';

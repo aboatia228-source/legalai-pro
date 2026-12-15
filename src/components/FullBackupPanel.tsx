@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatNumber } from '../lib/format';
 import { Archive, FolderOpen, HardDriveDownload, ShieldAlert } from 'lucide-react';
 
 export type BackupCounts = { clients: number; cases: number; sessions: number; finance: number };
@@ -27,15 +28,15 @@ const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text
 const detail = 'text-xs text-slate-600 dark:text-slate-300';
 function when(iso: string) {
   const time = Date.parse(iso);
-  return Number.isFinite(time) ? new Date(time).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : 'لسه مفيش';
+  return Number.isFinite(time) ? formatNumber(new Date(time)) : 'لسه مفيش';
 }
 function size(bytes: number) {
   if (!bytes) return '';
-  return `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 }).format(bytes / 1048576)} ميجابايت (${bytes.toLocaleString('ar-EG')} بايت)`;
+  return `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 }).format(bytes / 1048576)} ميجابايت (${formatNumber(bytes)} بايت)`;
 }
 function Counts({ counts }: { counts: BackupCounts }) {
   const items = [['الموكلين', counts.clients], ['القضايا', counts.cases], ['الجلسات', counts.sessions], ['الحركات المالية', counts.finance]] as const;
-  return <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{items.map(([label, count]) => <div key={label} className="rounded-md bg-slate-100 p-2 text-xs dark:bg-slate-800"><dt>{label}</dt><dd className="mt-1 font-semibold">{count.toLocaleString('ar-EG')}</dd></div>)}</dl>;
+  return <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{items.map(([label, count]) => <div key={label} className="rounded-md bg-slate-100 p-2 text-xs dark:bg-slate-800"><dt>{label}</dt><dd className="mt-1 font-semibold">{formatNumber(count)}</dd></div>)}</dl>;
 }
 export function useBackupState(api?: FullBackupAPI) {
   const [state, setState] = useState<BackupState | null>(null);

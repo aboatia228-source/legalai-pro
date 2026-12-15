@@ -12,7 +12,7 @@ import {
   Session,
 } from '../types';
 import { computeFinanceTotals } from './financeTotals';
-import { formatNumber } from './format';
+import { formatNumber, formatDate } from './format';
 import {
   doesCaseBelongToClient,
   formatPartiesSummary,
@@ -59,7 +59,7 @@ function getLetterheadHtml(profile?: LawyerProfile, docTitle?: string, metaRight
       <div class="lh-left">
         <div class="lh-left-meta">
           <div class="lh-doc-title">${escapeHtml(docTitle || 'مستند رسمي')}</div>
-          <div class="lh-date">تاريخ الإصدار: ${escapeHtml(metaRight || new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }))}</div>
+          <div class="lh-date">تاريخ الإصدار: ${escapeHtml(metaRight || formatDate(new Date()))}</div>
         </div>
         <div class="lh-logo-box">
           <img class="lh-logo" src="${APP_LOGO_PRINT_DATA_URI}" alt="شعار التطبيق" />
@@ -425,9 +425,7 @@ export async function printClientsRegisterPdf({
     return false;
   }
 
-  const today = new Date().toLocaleDateString('ar-EG', {
-    year: 'numeric', month: 'long', day: 'numeric',
-  });
+  const today = formatDate(new Date());
   const activeCases = (cases || []).filter((caseItem) => caseItem && !caseItem.isDeleted);
   const casesByClient = new Map<string, CaseItem[]>();
   for (const caseItem of activeCases) {
@@ -491,9 +489,7 @@ export async function printCasesRegisterPdf({
     return false;
   }
 
-  const today = new Date().toLocaleDateString('ar-EG', {
-    year: 'numeric', month: 'long', day: 'numeric',
-  });
+  const today = formatDate(new Date());
   const rows = activeCases.map((item, index) => {
     const clients = formatPartiesSummary(getCaseClientsList(item), item.client || '—');
     const opponents = formatPartiesSummary(getCaseOpponentsList(item), item.opp || '—');
@@ -680,7 +676,7 @@ export async function printClientInfoPdf({
   const documentRows = clientDocuments.map((doc, index) => `<tr>
     <td>${index + 1}</td><td>${escapeHtml(doc.title || 'مستند')}</td>
     <td>${escapeHtml(doc.case_no || 'مستند خاص بالموكل')}</td>
-    <td>${escapeHtml(doc.created_at ? new Date(doc.created_at).toLocaleDateString('ar-EG') : '-')}</td>
+    <td>${escapeHtml(doc.created_at ? formatDate(new Date(doc.created_at)) : '-')}</td>
   </tr>`).join('');
 
   const html = wrapA4RtlDocument(
@@ -840,7 +836,7 @@ export async function printCaseSummaryPdf({
   const documentRows = caseDocuments.map((doc, index) => `<tr>
     <td>${index + 1}</td><td>${escapeHtml(doc.title || 'مستند')}</td>
     <td>${escapeHtml(doc.document_category || doc.file_type || 'مستند قضية')}</td>
-    <td>${escapeHtml(doc.created_at ? new Date(doc.created_at).toLocaleDateString('ar-EG') : '-')}</td>
+    <td>${escapeHtml(doc.created_at ? formatDate(new Date(doc.created_at)) : '-')}</td>
   </tr>`).join('');
   const executionRows = caseExecutions.map((item, index) => `<tr>
     <td>${index + 1}</td><td>${escapeHtml(item.type || 'إجراء')}</td><td>${escapeHtml(item.date || '-')}</td>
@@ -1070,7 +1066,7 @@ export async function printNotePdf({
       ${note.caseNo ? `<div class="info-row"><span class="info-label">رقم القضية:</span><span class="info-value">${escapeHtml(note.caseNo)}</span></div>` : ''}
       ${note.clientName ? `<div class="info-row"><span class="info-label">اسم الموكل:</span><span class="info-value">${escapeHtml(note.clientName)}</span></div>` : ''}
       ${note.court ? `<div class="info-row"><span class="info-label">المحكمة:</span><span class="info-value">${escapeHtml(note.court)}</span></div>` : ''}
-      <div class="info-row"><span class="info-label">تاريخ التدوين:</span><span class="info-value">${escapeHtml(note.created_at ? new Date(note.created_at).toLocaleDateString('ar-EG') : '')}</span></div>
+      <div class="info-row"><span class="info-label">تاريخ التدوين:</span><span class="info-value">${escapeHtml(note.created_at ? formatDate(new Date(note.created_at)) : '')}</span></div>
     </div>
 
     <div class="section-title">نص الملاحظة والمضمون</div>
@@ -1255,11 +1251,7 @@ export async function printReviewCasesReportPdf({
     return false;
   }
 
-  const todayDisplay = new Date().toLocaleDateString('ar-EG', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const todayDisplay = formatDate(new Date());
 
   const rows = items
     .map(
@@ -1340,11 +1332,7 @@ export async function printLawyerProfilePdf({
     return false;
   }
 
-  const todayDisplay = new Date().toLocaleDateString('ar-EG', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const todayDisplay = formatDate(new Date());
 
   const html = wrapA4RtlDocument(
     `بطاقة بيانات المحامي - ${profile.name || 'المكتب'}`,

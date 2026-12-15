@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatNumber } from '../lib/format';
 import { Activity, Wifi, WifiOff, RefreshCw, Smartphone, Monitor, FolderOpen, ShieldCheck, Clock } from 'lucide-react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
@@ -42,7 +43,7 @@ const formatTime = (value?: string | null) => {
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) return value;
   try {
-    return new Date(ms).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+    return formatNumber(new Date(ms));
   } catch {
     return value;
   }

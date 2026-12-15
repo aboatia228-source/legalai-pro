@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { formatTime } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import {
   BellRing,
@@ -530,7 +531,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                         <span>المرسل: {item.lawyerName || 'أحد المحامين'}</span>
                         <span>
                           {item.submittedAt
-                            ? new Date(item.submittedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+                            ? formatTime(item.submittedAt)
                             : 'الآن'}
                         </span>
                       </div>

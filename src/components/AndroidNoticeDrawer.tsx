@@ -1,4 +1,5 @@
 import { BellRing, RefreshCw } from 'lucide-react';
+import { formatNumber } from '../lib/format';
 import { noticeStates, type OfficeNoticesUI } from '../lib/officeNotices';
 
 export function AndroidNoticeDrawer({ notices, close }: { notices: OfficeNoticesUI; close: () => void }) {
@@ -15,7 +16,7 @@ export function AndroidNoticeDrawer({ notices, close }: { notices: OfficeNotices
       </div>
       {notices.permissionExplainer && <div className="space-y-2 border-t border-amber-300 pt-2"><p>{notices.permissionCopy}</p><button className={action} type="button" onClick={() => void notices.ask()}>متابعة لطلب الإذن</button><button className="me-2 underline" type="button" onClick={() => notices.setPermissionExplainer(false)}>مش دلوقتي</button></div>}
     </div>}
-    {state === 'connected' && (feed.items.length ? <ul className="space-y-2">{feed.items.map((item) => <li key={item.id}><button type="button" onClick={() => { close(); notices.open(item); }} className="w-full rounded-lg border border-slate-200 p-2.5 text-right text-xs text-slate-800 dark:border-white/10 dark:text-slate-100"><strong>{item.title}</strong>{item.kind === 'approvals' && item.count ? <span className="me-2">({item.count.toLocaleString('ar-EG')})</span> : null}</button></li>)}</ul> : <p className="rounded-lg bg-slate-100 p-3 text-center text-xs dark:bg-slate-800">مفيش إشعارات متاحة من المكتب دلوقتي.</p>)}
+    {state === 'connected' && (feed.items.length ? <ul className="space-y-2">{feed.items.map((item) => <li key={item.id}><button type="button" onClick={() => { close(); notices.open(item); }} className="w-full rounded-lg border border-slate-200 p-2.5 text-right text-xs text-slate-800 dark:border-white/10 dark:text-slate-100"><strong>{item.title}</strong>{item.kind === 'approvals' && item.count ? <span className="me-2">({formatNumber(item.count)})</span> : null}</button></li>)}</ul> : <p className="rounded-lg bg-slate-100 p-3 text-center text-xs dark:bg-slate-800">مفيش إشعارات متاحة من المكتب دلوقتي.</p>)}
     <p className="text-[11px] text-slate-700 dark:text-slate-300">أندرويد بيحاول يفحص في الخلفية كل ربع ساعة تقريبًا، وممكن يأخّر الفحص. الإشعار الجديد محتاج اتصال بالمكتب؛ الإيقاف الإجباري للتطبيق يوقف الفحص لحد ما تفتحه تاني.</p>
   </div>;
 }

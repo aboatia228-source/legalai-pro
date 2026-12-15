@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { formatDate } from '../../lib/format';
 import { isNativeShell } from '../../lib/hubEndpoint';
 import { Client, CaseItem, Session, ExecutionItem, BorrowItem, NoteItem, LawyerProfile, DEFAULT_CLIENTS_BASE_PATH, DocumentItem, FinanceTransaction } from '../../types';
 import {
@@ -672,7 +673,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{doc.title}</div>
                       <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                        القضية: {doc.case_no || (doc as any).case_number || 'ملف الموكل'} {doc.created_at ? `• ${new Date(doc.created_at).toLocaleDateString('ar-EG')}` : ''}
+                        القضية: {doc.case_no || (doc as any).case_number || 'ملف الموكل'} {doc.created_at ? `• ${formatDate(new Date(doc.created_at))}` : ''}
                       </div>
                     </div>
                     {doc.file_url && (
@@ -836,7 +837,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                       )}
                     </div>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                      {n.created_at ? new Date(n.created_at).toLocaleDateString('ar-EG') : ''}
+                      {n.created_at ? formatDate(new Date(n.created_at)) : ''}
                     </span>
                   </div>
                   <p className="text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed whitespace-pre-wrap">{n.content}</p>

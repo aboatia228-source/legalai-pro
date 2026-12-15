@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatNumber } from '../lib/format';
 import { formatDateAr } from '../lib/dateFormat';
 import { findCaseForSession } from '../lib/sessionUtils';
 import { 
@@ -250,7 +251,7 @@ export const DashboardTab: React.FC<Props> = ({
             <span className="font-semibold">خزينة الأتعاب</span>
           </div>
           <span className="text-base md:text-xl font-black text-amber-400 block drop-shadow-[0_0_8px_var(--accent-glow)] font-mono">
-            {`${Number(financeIncome || 0).toLocaleString()} ج.م`}
+            {`${formatNumber(Number(financeIncome || 0))} ج.م`}
           </span>
         </div>
         )}

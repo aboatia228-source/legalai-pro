@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { formatNumber } from '../lib/format';
 import {
   Users,
   UserPlus,
@@ -264,7 +265,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       'LegalAI Pro — ربط جهاز بالمكتب',
       `الكود: ${offer.code}`,
       `عنوان المكتب: ${offer.hubUrl}`,
-      `صالح حتى: ${until.toLocaleString('ar-EG')}`,
+      `صالح حتى: ${formatNumber(until)}`,
       'افتح التطبيق على الجهاز ثم «ربط جهاز جديد»، وامسح الرمز أو اكتب الكود.',
     ].join('\n');
   };
@@ -379,7 +380,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           >
             {expired
               ? 'انتهت صلاحية الرمز — أصدر رمزاً جديداً'
-              : `صالح ${minutesLeft} دقيقة (حتى ${until.toLocaleString('ar-EG')})`}
+              : `صالح ${minutesLeft} دقيقة (حتى ${formatNumber(until)})`}
           </span>
         </div>
         <p className="text-[10px] text-slate-500 dark:text-slate-300 leading-relaxed">
@@ -645,7 +646,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           <div className="text-xs font-bold text-slate-200">ترحيل الفروع (مرة واحدة)</div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
             السجلات التي أُنشئت قبل ربط الفروع نُسبت إلى الفرع الرئيسي ({migration.targetBranch}).
-            عدد السجلات المرحّلة: {migration.total} — بتاريخ {new Date(migration.at).toLocaleString('ar-EG')}.
+            عدد السجلات المرحّلة: {migration.total} — بتاريخ {formatNumber(new Date(migration.at))}.
           </p>
           {migration.total > 0 && (
             <div className="flex flex-wrap gap-1.5">

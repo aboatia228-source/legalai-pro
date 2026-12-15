@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatDate } from './lib/format';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
 import { Sidebar } from './components/Sidebar';
 import { TopNavbar } from './components/TopNavbar';
@@ -233,12 +234,7 @@ export default function App() {
   useEffect(() => {
     const updateTime = () => {
       setCurrentTimeStr(
-        new Date().toLocaleDateString('ar-EG', {
-          weekday: 'long',
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        })
+        formatDate(new Date())
       );
     };
     updateTime();

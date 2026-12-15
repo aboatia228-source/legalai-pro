@@ -15,3 +15,21 @@ check('a date already in Arabic digits is converted', formatDate('٢٠٢٦-١٢-
 check('an empty date is empty, not "Invalid Date"', formatDate('') === '', formatDate(''));
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
 process.exitCode = failures === 0 ? 0 : 1;
+
+// مفيش شاشة بتنسّق لوحدها: صفر استخدام لـtoLocale* في الواجهة بعد النهاردة.
+import fsMod from 'node:fs';
+import pathMod from 'node:path';
+const walk = (dir: string, out: string[] = []): string[] => {
+  for (const entry of fsMod.readdirSync(dir, { withFileTypes: true })) {
+    const full = pathMod.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else if (/\.(ts|tsx)$/.test(entry.name)) out.push(full);
+  }
+  return out;
+};
+const offenders = walk('/downloads/legalai-local-reminders/src')
+  .filter((f) => !f.endsWith('/src/lib/format.ts'))
+  .filter((f) => /\.toLocale(String|DateString|TimeString)\(/.test(fsMod.readFileSync(f, 'utf8')));
+check('no screen formats numbers or dates on its own', offenders.length === 0, offenders.map((f) => f.replace('/downloads/legalai-local-reminders/', '')));
+console.log(failures === 0 ? 'ALL PASS (with sweep)' : `${failures} FAILED`);
+process.exitCode = failures === 0 ? 0 : 1;

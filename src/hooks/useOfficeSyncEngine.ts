@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { formatTime } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { filterSyncPayloadForProfile, recordScopeAudit } from '../auth/syncScope';
 import { readLiveProfile } from '../auth/session';
@@ -593,7 +594,7 @@ export function useOfficeSyncEngine({
         setFinanceTransactions(nextFinance);
         writeOfficeCache('pro_finance_transactions', nextFinance);
 
-        const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        const nowStr = formatTime(Date.now());
         setLastSyncTime(nowStr);
         localStorage.setItem('legalai_last_sync_time', nowStr);
         return nextCases.length + nextClients.length + nextSessions.length + nextFinance.length + nextAudioNotes.length + 1;
@@ -934,7 +935,7 @@ export function useOfficeSyncEngine({
       }
 
       if (changedCount > 0) {
-        const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        const nowStr = formatTime(Date.now());
         setLastSyncTime(nowStr);
         localStorage.setItem('legalai_last_sync_time', nowStr);
         if (options?.notifyOnNew) {
@@ -1312,7 +1313,7 @@ export function useOfficeSyncEngine({
       if (isManual) setSyncStatus('syncing');
       setIsPullingNow(true);
 
-      const nowStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      const nowStr = formatTime(Date.now());
       let totalReceived = 0;
       // إيه اللي وصل فعلاً من المكتب في السحبة دي — بيظهر في الرسالة النهائية
       // عشان المزامنة الجزئية تقول الحقيقة بدل رسالة عامة.

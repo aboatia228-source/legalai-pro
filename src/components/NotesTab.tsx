@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { formatDate } from '../lib/format';
 import {
   StickyNote,
   Plus,
@@ -491,11 +492,7 @@ export const NotesTab: React.FC<Props> = ({
                         <Clock className="w-3 h-3 text-slate-600 dark:text-slate-400" />
                         <span>
                           {note.created_at
-                            ? new Date(note.created_at).toLocaleDateString('ar-EG', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                              })
+                            ? formatDate(new Date(note.created_at))
                             : ''}
                         </span>
                       </div>

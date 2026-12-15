@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatNumber } from '../lib/format';
 import { ClipboardCheck, Copy, RefreshCw, Stethoscope } from 'lucide-react';
 import { formatSyncDiagnostic, readSyncDiagnostic, type SyncDiagnostic } from '../lib/syncDiagnostics';
 
@@ -76,7 +77,7 @@ export const SyncDiagnosticCard: React.FC<Props> = ({ refreshToken }) => {
       {report && (
         <p className="text-[11px] text-slate-600 dark:text-slate-300">
           المكتب: <strong>{report.hubVersion || 'غير معروف'}</strong>
-          {report.hubStartedAt ? ` — شغال من ${new Date(report.hubStartedAt).toLocaleString('ar-EG')}` : ''}
+          {report.hubStartedAt ? ` — شغال من ${formatNumber(new Date(report.hubStartedAt))}` : ''}
           {report.aborted ? ' — الرد اتقطع' : ''}
         </p>
       )}

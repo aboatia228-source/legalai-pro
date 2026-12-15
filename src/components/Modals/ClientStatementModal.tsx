@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { formatNumber, formatDate } from '../../lib/format';
 import { computeFinanceTotals } from '../../lib/financeTotals';
 import {
   X,
@@ -85,12 +86,7 @@ export const ClientStatementModal: React.FC<Props> = ({
     });
   };
 
-  const todayStr = new Date().toLocaleDateString('ar-EG', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const todayStr = formatDate(new Date());
 
   return (
     <div 
@@ -232,7 +228,7 @@ export const ClientStatementModal: React.FC<Props> = ({
                   إجمالي الأتعاب المتفق عليها
                 </span>
                 <span className="text-lg font-black text-slate-900 font-mono">
-                  {normalizedAgreedFees.toLocaleString()} ج.م
+                  {formatNumber(normalizedAgreedFees)} ج.م
                 </span>
               </div>
 
@@ -241,7 +237,7 @@ export const ClientStatementModal: React.FC<Props> = ({
                   إجمالي المسدد (المقبوضات)
                 </span>
                 <span className="text-lg font-black text-emerald-700 font-mono">
-                  {totalPaid.toLocaleString()} ج.م
+                  {formatNumber(totalPaid)} ج.م
                 </span>
               </div>
 
@@ -250,7 +246,7 @@ export const ClientStatementModal: React.FC<Props> = ({
                   المصروفات المسجلة
                 </span>
                 <span className="text-lg font-black text-rose-700 font-mono">
-                  {totalExpenses.toLocaleString()} ج.م
+                  {formatNumber(totalExpenses)} ج.م
                 </span>
               </div>
 
@@ -268,9 +264,9 @@ export const ClientStatementModal: React.FC<Props> = ({
                   {normalizedAgreedFees <= 0
                     ? 'غير مسجلة'
                     : remainingBalance > 0
-                      ? `${remainingBalance.toLocaleString()} ج.م`
+                      ? `${formatNumber(remainingBalance)} ج.م`
                       : clientCredit > 0
-                        ? `رصيد زائد ${clientCredit.toLocaleString()} ج.م`
+                        ? `رصيد زائد ${formatNumber(clientCredit)} ج.م`
                         : 'خالص الحساب (مسدد)'}
                 </span>
               </div>
@@ -290,7 +286,7 @@ export const ClientStatementModal: React.FC<Props> = ({
               <div className="flex justify-between items-center border-b border-slate-200 pb-3">
                 <span className="font-bold text-slate-600">المبلغ المدفوع:</span>
                 <span className="text-xl font-black text-slate-900 font-mono text-emerald-700">
-                  {toAmount(receiptTransaction.amount).toLocaleString()} جنيهاً مصرياً فقط لا غير
+                  {formatNumber(toAmount(receiptTransaction.amount))} جنيهاً مصرياً فقط لا غير
                 </span>
               </div>
 
@@ -345,7 +341,7 @@ export const ClientStatementModal: React.FC<Props> = ({
                         </td>
                         <td className="p-2.5 text-slate-600">{tx.paymentMethod || 'نقداً'}</td>
                         <td className={`p-2.5 font-black font-mono ${tx.type === 'income' ? 'text-emerald-700' : 'text-rose-700'}`}>
-                          {toAmount(tx.amount).toLocaleString()} ج.م
+                          {formatNumber(toAmount(tx.amount))} ج.م
                         </td>
                         <td className="p-2.5 text-slate-600 max-w-xs truncate">{tx.notes || '-'}</td>
                       </tr>
@@ -382,7 +378,7 @@ export const ClientStatementModal: React.FC<Props> = ({
                           ? 'هذا المستند يثبت حركة مالية واحدة فقط؛ راجع كشف الحساب للتأكد من إجمالي الرصيد والتصفية.'
                           : normalizedAgreedFees <= 0
                             ? 'لم تُسجل الأتعاب المتفق عليها؛ لا يمكن تحديد الرصيد المتبقي من البيانات الحالية.'
-                            : `حساب جاري قيد السداد: متبقي بذمة الموكل مبلغ (${remainingBalance.toLocaleString()} ج.م) لحين اكتمال التصفية.`}
+                            : `حساب جاري قيد السداد: متبقي بذمة الموكل مبلغ (${formatNumber(remainingBalance)} ج.م) لحين اكتمال التصفية.`}
                       </span>
                     </>
                   )}
