@@ -15,8 +15,9 @@ import { dirname, join } from 'node:path';
 import { normalise, stem, stripAl, tokenise, STOP } from './normalise';
 import { retrieve } from './retriever';
 import { ISSUE_BY_ID } from './lexicon';
-import { DEADLINE_FAMILIES, UNVERIFIED_FAMILIES } from './deadlines';
+import { DEADLINE_FAMILIES } from './deadlines';
 import type { DeadlineFamily } from './deadlines';
+import { deadlineTopic } from './deadlineReply';
 import { withinCode } from './corpus';
 
 export type DocumentKind = 'article' | 'defence' | 'memo' | 'pleading' | 'contract';
@@ -33,6 +34,8 @@ export interface CorpusDocument {
   source: string;
   text: string;
   statuteLike?: number;
+  inForce?: boolean;
+  commencement?: string;
 }
 
 export interface CitedHit extends CorpusDocument {
@@ -49,6 +52,7 @@ export interface DeadlineHit extends DeadlineFamily {
 
 export interface AssistantSearchResult {
   found: boolean;
+  deadlineQuestion: boolean;
   deadlines: DeadlineHit[];
   /** Periods the library was searched for and does not state. */
   notes: string[];
@@ -202,10 +206,12 @@ export function searchLegalCorpus(
 ): AssistantSearchResult {
   const started = Date.now();
   const terms = questionTerms(question);
+  const topic = deadlineTopic(question);
   const empty: AssistantSearchResult = {
     found: false,
+    deadlineQuestion: topic.intent,
     deadlines: [],
-    notes: unverifiedNotes(question),
+    notes: [],
     question,
     terms,
     articles: [],
@@ -213,6 +219,13 @@ export function searchLegalCorpus(
     all: [],
     tookMs: 0,
   };
+  if (topic.intent) {
+    const deadlines = matchDeadlines(question);
+    return {
+      ...empty, found: deadlines.length > 0, deadlines,
+      notes: deadlines.length ? [] : unverifiedNotes(question), tookMs: Date.now() - started,
+    };
+  }
   if (!terms.length) return empty;
 
   const { documents, postings } = load();
@@ -295,6 +308,9 @@ export function searchLegalCorpus(
   const seen = new Set<string>();
   const merged: CitedHit[] = [];
   for (const hit of [...grounded, ...articles]) {
+    // Never return the deferred code or held deadline articles as ordinary reference hits.
+    if (hit.inForce === false || hit.law === '174/2025' || (hit.law === '150/1950' && ['398', '406', '409'].includes(hit.number)) ||
+      (hit.law === '1/2000' && hit.number === '63')) continue;
     const key = `${hit.law}/${hit.number}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -309,131 +325,42 @@ export function searchLegalCorpus(
   const cap = options.limit ?? 12;
   const all = [...cleaned, ...library].slice(0, cap);
 
-  const deadlines = matchDeadlines(question);
   return {
-    found: all.length > 0 || deadlines.length > 0,
-    deadlines,
-    // Periods the library was searched for and does not state: the answer must say so rather than
-    // leave the question unanswered or invent a period.
-    notes: unverifiedNotes(question),
-    question,
-    terms,
-    articles: cleaned,
-    library,
-    all,
-    tookMs: Date.now() - started,
+    found: all.length > 0, deadlineQuestion: false, deadlines: [], notes: [],
+    question, terms, articles: cleaned, library, all, tookMs: Date.now() - started,
   };
 }
 
-/** Which deadline family a question is about, with the governing article read out of the corpus. */
-const BRANCH_WORDS: Record<string, string[]> = {
-  civil: ['مدني', 'مدنيه', 'مرافعات'],
-  criminal: ['جنائي', 'جنائيه', 'جنح', 'جنايه', 'نيابه'],
-  administrative: ['اداري', 'اداريه', 'الغاء', 'مجلس', 'دوله', 'قضاء'],
-  personal_status: ['احوال', 'شخصيه', 'طلاق', 'اسره', 'نفقه'],
-  labour: ['عمالي', 'عامل', 'عمل', 'اجور', 'اجر', 'تامينات', 'نقابي', 'قومي'],
-};
-
-/** Which deadline family a question is about, with the governing article read out of the corpus. */
-/**
- * Families held back from answers: a corpus match is not current law. Each reason was checked
- * against the article text and against the effective-date record, not against keyword overlap.
- */
-export const HELD_FAMILIES: Record<string, string> = {
-  criminal_appeal:
-    'قانون الإجراءات الجنائية 174/2025 غير نافذ بعد: كان بدؤه 1 أكتوبر 2026 ثم أقرّ مجلس النواب تأجيله إلى 1 أكتوبر 2027 (sis.gov.eg، 30 سبتمبر 2026). القانون الساري هو 150/1950 وميعاده لم يُدرج في المكتبة، فلا أذكر ميعاداً من النص الجديد.',
-  criminal_order_appeal:
-    'قانون الإجراءات الجنائية 174/2025 غير نافذ بعد (تأجيل بدئه إلى 1 أكتوبر 2027). القانون الساري 150/1950 وميعاده غير مدرج في المكتبة، فلا أذكر ميعاداً من النص الجديد.',
-  criminal_objection:
-    'قانون الإجراءات الجنائية 174/2025 غير نافذ بعد (تأجيل بدئه إلى 1 أكتوبر 2027). القانون الساري 150/1950 وميعاده غير مدرج في المكتبة، فلا أذكر ميعاداً من النص الجديد.',
-  cassation_personal:
-    'المادة 63 من القانون 1/2000 تنص على عدم تنفيذ أحكام الطلاق والتطليق إلا بانقضاء مواعيد الطعن بالنقض، ولا تحدد مدة الطعن نفسها (الستون يوماً فيها لتحديد جلسة النظر). لم أجد في المكتبة نصاً يحدد ميعاد النقض في الأحوال الشخصية، فلا أذكر ميعاداً.',
-};
-let lastHeld: string[] = [];
-
+// The packed family may be more recent, but changing its law or article cannot bypass this gate.
 export function matchDeadlines(question: string): DeadlineHit[] {
-  lastHeld = [];
-  const { documents } = load();
-  const asked = new Set(questionTerms(question, 24));
-  // The question is normalised, so the time words have to be normalised as well (مدة → مده).
-  const asksAboutTime = /ميعاد|مده|موعد|متي|يسقط|سقوط|تقادم|تنقضي|انقضاء|كم/.test(normalise(question));
-  // If the question names a branch, only that branch's families are considered: a labour question
-  // must not be answered with the administrative annulment period because both mention a council.
-  const plainQuestion = normalise(question);
-  const askedStems = new Set(tokenise(question).map(stem));
-  // Branch words are written in plain Arabic; the question is normalised (ئ→ي, ة→ه) and stemmed,
-  // so «جنائي» has to be compared as «جنايي» or a criminal question reads as a civil one.
-  const wordHit = (word: string): boolean => {
-    const plain = normalise(word);
-    return plainQuestion.includes(plain) || askedStems.has(stem(plain));
-  };
-  const branchScores = Object.entries(BRANCH_WORDS)
-    .map(([branch, words]) => ({ branch, hits: words.filter(wordHit).length }))
-    .sort((a, b) => b.hits - a.hits);
-  const namedBranch = branchScores[0] && branchScores[0].hits > 0 ? branchScores[0].branch : null;
-
-  // The corpus file carries its own copy of the families; the code list is the fallback for a build
-  // that predates that block.
-  const families = load().deadlines?.length ? load().deadlines! : DEADLINE_FAMILIES;
-  const scored = families.map((family, index) => {
-    const familyTriggers = family.triggers.flatMap((trigger) => tokenise(trigger));
-    const matched = familyTriggers.filter((trigger) => asked.has(trigger));
-    const specific = matched.filter((trigger) => !['ميعاد', 'مده', 'طعن', 'حكم'].includes(trigger));
-    const branchHit = (BRANCH_WORDS[family.branch] || []).some(wordHit);
-    return { family, index, matched, specific, score: specific.length + (branchHit ? 3 : 0) };
-  })
-    .filter(
-      (entry) =>
-        entry.specific.length > 0 &&
-        (asksAboutTime || entry.specific.length >= 2) &&
-        (!namedBranch || entry.family.branch === namedBranch)
-    )
-    .sort((a, b) => b.score - a.score || a.index - b.index);
-
-  const hits: DeadlineHit[] = [];
-  for (const entry of scored) {
-    if (hits.length >= 2) break;
-    if (hits.length && hits[0].branch !== entry.family.branch && entry.score < 3) continue;
-    if (HELD_FAMILIES[entry.family.id]) {
-      if (!lastHeld.includes(HELD_FAMILIES[entry.family.id])) lastHeld.push(HELD_FAMILIES[entry.family.id]);
-      continue;
-    }
-    const doc = documents.find(
-      (item) =>
-        item.kind === 'article' && item.law === entry.family.article.code && item.number === entry.family.article.number
-    );
-    hits.push({
-      ...entry.family,
-      citation: doc?.citation || `المادة ${entry.family.article.number} من القانون ${entry.family.article.code}`,
-      articleText: doc?.text || entry.family.quote,
-      verified: Boolean(doc?.verified),
-    });
-  }
-  return hits;
+  const { intent, id, hold } = deadlineTopic(question);
+  if (!intent || hold || !id) return [];
+  const endorsed = DEADLINE_FAMILIES.find((family) => family.id === id && family.branch !== 'criminal');
+  if (!endorsed) return [];
+  const { documents, deadlines } = load();
+  const family = deadlines?.length
+    ? deadlines.find((item) => item.id === id && item.article.code === endorsed.article.code &&
+      item.article.number === endorsed.article.number)
+    : endorsed;
+  if (!family) return [];
+  const doc = documents.find((item) => item.kind === 'article' && item.law === endorsed.article.code &&
+    item.number === endorsed.article.number && item.inForce !== false && item.text.trim());
+  if (!doc) return [];
+  return [{ ...endorsed, citation: doc.citation, articleText: doc.text, verified: Boolean(doc.verified) }];
 }
 
-/** The lines the model is given, each already carrying its citation. */
-/**
- * A question can ask about a period that was searched for and not found in the library.
- * Those notes are returned so the assistant can say "searched, not found" instead of inventing one.
- */
 export function unverifiedNotes(question: string): string[] {
-  const plain = normalise(question);
-  const notes: string[] = [];
-  const known = load().unverified?.length ? load().unverified : UNVERIFIED_FAMILIES;
-  const wantsObjection = plain.includes('معارضه') || plain.includes('معارض');
-  const wantsCivil = plain.includes('مدني');
-  const wantsCriminal = plain.includes('جنائي') || plain.includes('جنح') || plain.includes('جنايه');
-  if (wantsObjection && wantsCivil && !wantsCriminal) notes.push(known[0]);
-  const wantsAppealPeriod =
-    (plain.includes('استئناف') || plain.includes('نقض') || plain.includes('طعن')) &&
-    (plain.includes('ميعاد') || plain.includes('مده') || plain.includes('موعد'));
-  if (wantsAppealPeriod && (plain.includes('عمل') || plain.includes('عمالي') || plain.includes('عامل')))
-    notes.push(known[1]);
-  if (plain.includes('احاله') && plain.includes('عمل')) notes.push(known[2]);
-  matchDeadlines(question);
-  for (const held of lastHeld) notes.push(held);
-  return notes;
+  const { intent, hold } = deadlineTopic(question);
+  if (!intent) return [];
+  // These notes must not display the held numbers as alternative filing deadlines.
+  if (hold === 'criminal') return [
+    'مواعيد الإجراءات الجنائية لسه قيد المراجعة. القانون 160 لسنة 2026 أجّل بدء العمل بالقانون 174 لسنة 2025 إلى أول أكتوبر 2027. ما ينفعش أطبّق نصوصه قبل سريانها، ولا أؤكد ميعادًا من القانون السابق قبل مراجعة النص وتعديلاته والقواعد الانتقالية.',
+  ];
+  if (hold === 'personal') return ['المادة 63 من القانون 1 لسنة 2000 بتتكلم عن التنفيذ وتحديد جلسة بعد إيداع الطعن. ما بتحددش مدة تقديم الطعن بالنقض.'];
+  if (hold === 'civil-objection') return ['ما لقيتش في قانون المرافعات نصًّا يسند ميعاد المعارضة في الحكم الغيابي المدني.'];
+  if (hold === 'labour-appeal') return ['ما لقيتش في النصوص اللي راجعتها سند كافي لميعاد الاستئناف أو النقض في المواد العمالية.'];
+  if (hold === 'labour-referral') return ['ما لقيتش في النصوص اللي راجعتها سند كافي لميعاد إحالة النزاع العمالي أو تحديد أول جلسة.'];
+  return [];
 }
 
 export function evidenceLines(result: AssistantSearchResult, maxChars = 1200): string[] {

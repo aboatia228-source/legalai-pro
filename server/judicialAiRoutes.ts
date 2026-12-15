@@ -5,9 +5,9 @@ import {
   evidenceLines,
   recordCitationUsage,
   searchLegalCorpus,
-  unverifiedNotes,
   topCitedArticles,
 } from '../src/lib/judicial/assistantCorpus';
+import { deadlineTopic, formatDeadlineReply } from '../src/lib/judicial/deadlineReply';
 import { checkCitationCoverage, coverageWarning } from '../src/lib/judicial/citationCheck';
 
 /**
@@ -626,6 +626,8 @@ export function registerJudicialAiRoutes(app: Express): void {
       found: result.found,
       terms: result.terms,
       tookMs: result.tookMs,
+      deadlinePolicy: 1,
+      deadlineQuestion: result.deadlineQuestion,
       notes: result.notes,
       // The governing article for a period question travels with the answer, so a caller that reads
       // only this endpoint still gets «م 227 مرافعات: أربعون يوماً» instead of a keyword guess.
@@ -638,6 +640,7 @@ export function registerJudicialAiRoutes(app: Express): void {
         duration: deadline.duration,
         interruption: deadline.interruption,
         verified: deadline.verified,
+        text: deadline.articleText,
       })),
       documents: result.all.map((hit) => ({
         id: hit.id,
@@ -657,13 +660,6 @@ export function registerJudicialAiRoutes(app: Express): void {
 
   app.post('/api/ai/assistant-chat', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createGeminiClient();
-    if (!ai) {
-      return res.status(503).json({
-        error: 'المساعد الذكي يحتاج تشغيل النموذج المحلي على جهاز المكتب.',
-      });
-    }
-
     try {
       const history = Array.isArray(req.body?.messages) ? req.body.messages.slice(-12) : [];
       const userMessage = clampText(req.body?.message, 4000);
@@ -673,6 +669,19 @@ export function registerJudicialAiRoutes(app: Express): void {
 
       // 1) الاسترجاع أولاً: السؤال يُقابل بمكتبته (6,444 تشريعاً + مكتبة الدفوع والمذكرات).
       const evidence = searchLegalCorpus(userMessage);
+      const latestUserMessage = [...history].reverse().find((m: any) => m?.from === 'user' && m?.text !== userMessage)?.text;
+      const followupToDeadline = latestUserMessage && deadlineTopic(clampText(latestUserMessage, 4000)).intent &&
+        userMessage.length <= 70;
+      if (evidence.deadlineQuestion || followupToDeadline) {
+        const deadlines = evidence.deadlines;
+        recordCitationUsage(userMessage, evidence);
+        return res.json({
+          success: true,
+          result: { reply: formatDeadlineReply(deadlines.map((d) => ({ ...d, text: d.articleText })), evidence.notes), suggestedTab: 'encyclopedia' },
+          citations: deadlines.map((d) => ({ citation: d.citation, verified: d.verified, snippet: d.articleText })),
+          retrieval: { terms: evidence.terms, tookMs: evidence.tookMs, found: deadlines.length > 0 },
+        });
+      }
       const searchedNotFound = evidence.notes;
       recordCitationUsage(userMessage, evidence);
       const citations = evidence.all.map((hit) => ({
@@ -705,6 +714,13 @@ export function registerJudicialAiRoutes(app: Express): void {
           retrieval: { terms: evidence.terms, tookMs: evidence.tookMs, found: false },
         });
       }
+
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'المساعد الذكي يحتاج تشغيل النموذج المحلي على جهاز المكتب.',
+      });
+    }
 
       const officeSummary = req.body?.officeSummary || {};
       const activeCaseContext = req.body?.activeCaseContext
@@ -757,6 +773,7 @@ export function registerJudicialAiRoutes(app: Express): void {
       const systemInstruction = [
         'أنت «المستشار القضائي الذكي» داخل نظام إدارة مكتب محاماة مصري.',
         'أجب بإيجاز عملي دقيق، واجمع بين معرفة بيانات المكتب المقدمة لك وبين الخبرة بالقانون المصري وإجراءات المحاكم والمواعيد والصياغة.',
+        'لا تذكر أو تحسب أي ميعاد قانوني أو إجراء مؤقت بمدة؛ مسار المواعيد منفصل ويعرض فقط النص المراجع. ولا تعرض قواعد نفاذ قانون الإجراءات الجنائية أو مدد الأحوال الشخصية من المذكرات أو الأمثلة.',
         'إذا طلب المحامي صياغة عريضة أو مذكرة أو رد، قدّم الخلاصة في reply واملأ draftIntent لتسهيل فتحها مباشرة في استوديو الصياغة A4.',
         'إذا قدّمت ملخصاً أو نقطة مهمة يمكن حفظها، املأ noteDraft بعنوان ومحتوى مناسبين. وإذا كان السؤال متعلقاً بقسم محدد في التطبيق ضع معرفه الصحيح في suggestedTab.',
         'اعتمد في كل حكم قانوني على النصوص المرفقة فقط، واستشهد بكل نص تستخدمه برقم المادة واسم القانون كما هو مكتوب في الترويسة. لا تكتب حكماً لا يسنده نص مرفق، وإن كان النص المرفق لا يكفي فقل ذلك صراحة.',

@@ -604,16 +604,20 @@ export async function searchLegalEncyclopedia(
 ): Promise<{
   found: boolean;
   notes: string[];
+  deadlinePolicy: number;
+  deadlineQuestion: boolean;
   deadlines: Array<{ id: string; ar: string; start: string; duration: string; interruption: string; citation: string; text?: string; verified?: boolean }>;
   documents: Array<{ id: string; citation: string; lawTitle?: string; number?: string; snippet: string; source?: string; kind?: string }>;
 }> {
-  const data = await postAiEndpoint<{ success?: boolean; found?: boolean; notes?: string[]; deadlines?: any[]; documents?: any[] }>(
+  const data = await postAiEndpoint<{ success?: boolean; found?: boolean; deadlinePolicy?: number; deadlineQuestion?: boolean; notes?: string[]; deadlines?: any[]; documents?: any[] }>(
     '/api/assistant/search',
     { question, limit },
     signal
   );
   return {
     found: Boolean(data?.found),
+    deadlinePolicy: Number(data?.deadlinePolicy || 0),
+    deadlineQuestion: Boolean(data?.deadlineQuestion),
     notes: Array.isArray(data?.notes) ? data.notes : [],
     deadlines: Array.isArray(data?.deadlines) ? data.deadlines : [],
     documents: Array.isArray(data?.documents) ? data.documents : [],

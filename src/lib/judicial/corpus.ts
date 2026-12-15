@@ -121,6 +121,7 @@ function snippet(text: string, terms: string[]): string {
 
 /** Articles of one instrument that best cover the given terms, weighted by idf inside that code. */
 export function withinCode(code: string, terms: string[], limit = 3): ScoredArticle[] {
+  if (code === '174/2025') return []; // Deferred by Law 160/2026; review transition before enabling.
   const cleaned = Array.from(new Set(terms.map((t) => stripAl(normalise(t))).filter((t) => t.length > 2)));
   const sets = tokenSetsFor(code);
   if (!sets.length || !cleaned.length) return [];

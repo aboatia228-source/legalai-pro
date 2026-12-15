@@ -19,6 +19,8 @@ import {
   searchLegalEncyclopedia,
 } from '../lib/judicialAiClient';
 
+import { deadlineTopic, deadlineUnavailable, formatDeadlineReply } from '../lib/judicial/deadlineReply';
+
 export interface FloatingLegalRobotProps {
   onNavigateTab: (tab: TabId) => void;
   onOpenCaseModal: () => void;
@@ -484,8 +486,19 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
     setMessages(nextHistory);
     setInput('');
 
+    const latestUser = [...messages].reverse().find((m) => m.from === 'user');
+    const deadlineRequest = deadlineTopic(text).intent || Boolean(text.length <= 70 && latestUser && deadlineTopic(latestUser.text).intent);
+    const appendDeadline = (reply: string, deadlines: { citation: string; text?: string }[] = []) => {
+      setMessages((prev) => [...prev, {
+        id: nextId(), from: 'bot', text: reply,
+        citations: deadlines.map((d) => ({ citation: d.citation, snippet: (d.text || '').slice(0, 240) })),
+        actions: [{ kind: 'navigate', label: 'فتح الموسوعة', tab: 'encyclopedia' }],
+      }]);
+      setTyping(false);
+    };
+
     const localMatch = tryLocalOfficeCommand(text);
-    if (localMatch) {
+    if (localMatch && !deadlineRequest) {
       setMessages((prev) => [
         ...prev,
         { id: nextId(), from: 'bot', text: localMatch.text, actions: localMatch.actions },
@@ -508,41 +521,9 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
       } finally {
         clearTimeout(timer);
       }
-      if (encyclopedia && encyclopedia.deadlines.length) {
-        const dl = encyclopedia.deadlines;
-        const body = dl
-          .map((d, i) => `${i + 1}. ${d.ar} — ${d.citation}\nالميعاد: ${d.duration}\nيبدأ: ${d.start}\nيقطعه: ${d.interruption}`)
-          .join('\n\n');
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: nextId(),
-            from: 'bot',
-            text:
-              `المواعيد من الموسوعة:\n\n${body}` +
-              (dl.some((d) => !d.verified)
-                ? '\n\nتنبيه التحقق: نص المادة المذكورة لم يُطابَق بعد بمصدرين مستقلين، راجعه قبل الاعتماد عليه.'
-                : ''),
-            citations: dl.map((d) => ({ citation: d.citation, snippet: String(d.text || '').slice(0, 240) })),
-            sourceLabel: 'الموسوعة القانونية — بالمواد والمراجع',
-            actions: [{ kind: 'navigate', label: 'فتح الموسوعة', tab: 'encyclopedia' }],
-          },
-        ]);
-        setTyping(false);
-        return;
-      }
-      if (encyclopedia && !encyclopedia.deadlines.length && encyclopedia.notes.length) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: nextId(),
-            from: 'bot',
-            text: `بحثت في الموسوعة ولم أجد ميعاداً مؤكداً لسؤالك:\n\n${encyclopedia!.notes.map((n, i) => `${i + 1}. ${n}`).join('\n\n')}\n\nتنبيه التحقق: لا أذكر ميعاداً من مجرد تطابق كلمات.`,
-            sourceLabel: 'الموسوعة القانونية — بحثت ولم أجد',
-            actions: [{ kind: 'navigate', label: 'فتح الموسوعة', tab: 'encyclopedia' }],
-          },
-        ]);
-        setTyping(false);
+      if (deadlineRequest || encyclopedia?.deadlineQuestion || encyclopedia?.deadlines.length || encyclopedia?.notes.length) {
+        if (encyclopedia?.deadlinePolicy !== 1) appendDeadline(deadlineUnavailable);
+        else appendDeadline(formatDeadlineReply(encyclopedia.deadlines, encyclopedia.notes), encyclopedia.deadlines);
         return;
       }
       if (encyclopedia && encyclopedia.found && encyclopedia.documents.length) {
@@ -569,6 +550,11 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
     } catch {
       // المكتب مش متاح أو الموسوعة مش محمّلة — بنكمل للمحرك المحلي بهدوء.
       encyclopediaUnavailable = true;
+    }
+
+    if (deadlineRequest) {
+      appendDeadline(deadlineUnavailable);
+      return;
     }
 
     if (!hubModelReachable) {
