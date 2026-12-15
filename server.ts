@@ -6331,8 +6331,22 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const lawyerId = auth.lawyerId || auth.device.lawyerId;
       const tombstonesMap = extractDeletedIdsMap(store, 0);
 
-      // Direct immediate ingestion for audio_notes and field_expenses (deducted directly from Office Treasury)
-      const directIngest = ingestWebDirectAudioAndExpenses(store, data, lawyerName, lawyerId, auth.device.deviceId);
+      // المالية الجاية من جهاز — مصروفات ميدانية أو سندات — طلبات للمكتب، مش
+      // كتابة مباشرة في خزينته. المكتب هو اللي يعتمدها فتدخل المالية.
+      const rawDeviceFinance = [
+        ...(Array.isArray(data.field_expenses) ? data.field_expenses : []),
+        ...(Array.isArray(data.fieldExpenses) ? data.fieldExpenses : []),
+        ...(Array.isArray(data.financeTransactions) ? data.financeTransactions : []),
+        ...(Array.isArray(data.finance_transactions) ? data.finance_transactions : []),
+      ];
+      // الملاحظات الصوتية بتدخل مباشرة (مش مالية)؛ المصروفات بتتشال من هنا.
+      const directIngest = ingestWebDirectAudioAndExpenses(
+        store,
+        { ...data, field_expenses: [], fieldExpenses: [], financeTransactions: [], finance_transactions: [] },
+        lawyerName,
+        lawyerId,
+        auth.device.deviceId
+      );
 
       // Strip audio_notes & field_expenses from approval workflow
       const cleanData: any = {
@@ -6344,6 +6358,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         fieldExpenses: undefined,
         deleted_field_expenses: undefined,
         deletedFieldExpenses: undefined,
+        financeTransactions: undefined,
+        finance_transactions: undefined,
       };
       const firstList = (...lists: any[]) => lists.find((l) => Array.isArray(l) && l.length > 0) || [];
 
@@ -6361,6 +6377,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           execution: 'executions',
           borrow: 'borrowings',
           note: 'notes',
+          expense: 'financeTransactions',
+          field_expense: 'financeTransactions',
         };
 
         const enqueue = (entityType: string, rec: any) => {
@@ -6448,6 +6466,23 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           ];
           queuedItems.push(entry);
         };
+
+        // كل سند مالي جاي من جهاز بيتحوّل طلب اعتماد، والاتجاه مقفول على مصروف
+        // للمصروفات الميدانية (normalizeFieldExpenseRecord بيفرضه).
+        for (const rawFinance of rawDeviceFinance) {
+          const normFinance = normalizeFieldExpenseRecord(
+            {
+              ...rawFinance,
+              device_name: (rawFinance as any)?.device_name || lawyerName,
+              created_by: (rawFinance as any)?.created_by || lawyerName,
+              lawyer_id: (rawFinance as any)?.lawyer_id || lawyerId,
+              device_id: (rawFinance as any)?.device_id || auth.device.deviceId,
+              approval_status: 'pending_review',
+            },
+            'mobile'
+          );
+          if (normFinance && normFinance.id) enqueue('expense', normFinance);
+        }
 
         const softDelById = new Map<string, any>();
         const routePushList = (items: any[], handler: (r: any) => void) => {
