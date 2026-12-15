@@ -11,6 +11,13 @@ export const T = {
 
 const row = (extra) => ({ branchId: 'main', updated_at: T.base, ...extra });
 
+/** تعديل جهاز على سجل موجود: الاسم والوقت ورقم النسخة كلهم بيتغيروا. */
+export function editClient(payload, id, name) {
+  payload.clients = (payload.clients || []).map((c) =>
+    c.id === id ? { ...c, name, client_name: name, updated_at: T.t5, updatedAt: Date.parse(T.t5), version: (Number(c.version) || 1) + 1 } : c);
+  return payload;
+}
+
 export function buildSeed() {
   const clients = Array.from({ length: 63 }, (_, i) => row({ id: `c${i}`, name: `client ${i}`, phone: `0100000${1000 + i}` }));
   const cases = Array.from({ length: 26 }, (_, i) => row({ id: `cs${i}`, title: `case ${i}`, clientId: `c${i % 63}` }));
@@ -67,22 +74,16 @@ export const STEPS = [
       payload.deletedIds = { ...(payload.deletedIds || {}), c0: 'client' };
       return payload;
     } },
-  { name: 'two-phones-edit-the-same-client-at-once', actor: 'both', kind: 'pushBoth', mutate: (payload) => {
-      payload.clients = payload.clients.map((c) => (c.id === 'c5' ? { ...c, name: 'edited by phone 1', updated_at: T.t5 } : c));
-      return payload;
-    }, mutateSecond: (payload) => {
-      payload.clients = payload.clients.map((c) => (c.id === 'c5' ? { ...c, name: 'edited by phone 2', updated_at: T.t5 } : c));
-      return payload;
-    } },
+  // المكتب بيقصّ الدفع على السجلات اللي اتغيّرت فعلاً، فالتعديل لازم يبان
+  // في الحقول اللي المقارنة بتقراها: الاسم والوقت ورقم النسخة.
+  { name: 'two-phones-edit-the-same-client-at-once', actor: 'both', kind: 'pushBoth',
+    mutate: (payload) => editClient(payload, 'c5', 'edited by phone 1'),
+    mutateSecond: (payload) => editClient(payload, 'c5', 'edited by phone 2') },
   { name: 'general-manager-sees-the-review', actor: 'pc_local', kind: 'reviews' },
   { name: 'general-manager-approves-phone-2', actor: 'pc_local', kind: 'decide', collection: 'clients', id: 'c5', approveDeviceId: 'mob_2' },
-  { name: 'two-phones-edit-another-client', actor: 'both', kind: 'pushBoth', mutate: (payload) => {
-      payload.clients = payload.clients.map((c) => (c.id === 'c6' ? { ...c, name: 'phone 1 on c6', updated_at: T.t5 } : c));
-      return payload;
-    }, mutateSecond: (payload) => {
-      payload.clients = payload.clients.map((c) => (c.id === 'c6' ? { ...c, name: 'phone 2 on c6', updated_at: T.t5 } : c));
-      return payload;
-    } },
+  { name: 'two-phones-edit-another-client', actor: 'both', kind: 'pushBoth',
+    mutate: (payload) => editClient(payload, 'c6', 'phone 1 on c6'),
+    mutateSecond: (payload) => editClient(payload, 'c6', 'phone 2 on c6') },
   { name: 'general-manager-rejects-both', actor: 'pc_local', kind: 'decide', collection: 'clients', id: 'c6', rejectBoth: true },
   { name: 'phone-pulls-after-everything', actor: 'mob_1', kind: 'pull' },
   { name: 'office-repeats-its-cycle-twice', actor: 'pc_local', kind: 'pushTwice', fromStore: true },

@@ -2601,6 +2601,7 @@ async function startServer() {
         if (!Array.isArray(store.pendingApprovals)) store.pendingApprovals = [];
         const reviews: any[] = Array.isArray(store.reviews) ? store.reviews : [];
         const queued: string[] = [];
+        const appliedNow: string[] = [];
         const underReview: any[] = [];
         for (const [collection, entityType] of Object.entries(collectionAlias)) {
           const rows = (data as any)?.[collection];
@@ -2608,6 +2609,33 @@ async function startServer() {
           for (const row of rows) {
             if (!row || typeof row.id !== 'string') continue;
             if (row.isDeleted === true || row.is_deleted === true) continue; // الحذف بيوصله الـdeletedIds
+            // المصروف الميداني هو الاستثناء الوحيد: بيتطبق على خزنة المكتب فورًا
+            // (باتجاه مصروف مهما كان اللي جاي)، مش بيستنى اعتماد.
+            if (collection === 'financeTransactions' && String(row.scope || '') === 'field') {
+              const normalised = normalizeFieldExpenseRecord(
+                {
+                  ...row,
+                  device_name: row?.device_name || callerAuth?.device?.lawyerName || '',
+                  created_by: row?.created_by || callerAuth?.device?.lawyerName || '',
+                  lawyer_id: row?.lawyer_id || callerAuth?.lawyerId || '',
+                  device_id: row?.device_id || deviceId,
+                },
+                'mobile',
+              );
+              if (!normalised) continue;
+              // نفس ختم المسار القديم (created_by/updated_by/history) قبل التطبيق.
+              const stamped = applyVersionGuard(
+                store, { financeTransactions: [normalised] }, deviceId, hubActorOf(req).profile?.uid || '', { officeLocal: true },
+              ).data?.financeTransactions?.[0] || normalised;
+              const { store: applied } = authorityMergeStore(
+                store, { financeTransactions: [stamped] }, { deviceId, isOffice: false, at });
+              officeDbStore = applied;
+              store.financeTransactions = applied.financeTransactions;
+              store.reviews = applied.reviews || store.reviews;
+              store.editBases = applied.editBases || store.editBases;
+              appliedNow.push(row.id);
+              continue;
+            }
             const existing = store.pendingApprovals.find((p: any) =>
               p && p.status === 'pending_review' && p.recordId === row.id && p.entityType === entityType);
             if (existing && String(existing.deviceId || '') && String(existing.deviceId) !== deviceId) {
@@ -2639,7 +2667,7 @@ async function startServer() {
         officeDbStore = store;
         persistOfficeDbStoreSync();
         return res.json({
-          success: true, core: 'authority', queued: queued.length, underReview,
+          success: true, core: 'authority', queued: queued.length, applied: appliedNow.length, underReview,
           reviews: reviews.filter((r: any) => r.status === 'open'),
           server_time: officeDbStore.updated_at || at,
           message: underReview.length > 0 ? 'في تعديلين على نفس السجل مستنيين قرار المدير العام' : 'تم استلام التعديلات وهي مستنية اعتماد المكتب',

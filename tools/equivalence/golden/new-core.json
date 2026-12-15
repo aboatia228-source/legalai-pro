@@ -856,7 +856,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "phone-pushes-new-client-case-session",
@@ -865,7 +866,7 @@
           "actor": "mob_1",
           "status": 200,
           "message": "تم استلام التعديلات وهي مستنية اعتماد المكتب",
-          "applied": null
+          "applied": 0
         }
       ],
       "store": {
@@ -1674,7 +1675,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -1745,7 +1746,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -1796,7 +1797,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -1861,7 +1862,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -1926,7 +1927,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -2028,7 +2029,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "phone-pushes-the-same-thing-again",
@@ -2037,7 +2039,7 @@
           "actor": "mob_1",
           "status": 200,
           "message": "تم استلام التعديلات وهي مستنية اعتماد المكتب",
-          "applied": null
+          "applied": 0
         }
       ],
       "store": {
@@ -2846,7 +2848,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -2917,7 +2919,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -2968,7 +2970,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -3033,7 +3035,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -3098,7 +3100,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -3200,7 +3202,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "office-cycle-unchanged",
@@ -6228,7 +6231,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6299,7 +6302,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6350,7 +6353,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6415,7 +6418,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6480,7 +6483,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -6646,7 +6649,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "field-expense-with-a-case",
@@ -6655,7 +6659,7 @@
           "actor": "mob_1",
           "status": 200,
           "message": "تم استلام التعديلات وهي مستنية اعتماد المكتب",
-          "applied": null
+          "applied": 1
         }
       ],
       "store": {
@@ -9523,6 +9527,65 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -9674,7 +9737,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9745,7 +9808,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9795,47 +9858,8 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 300,
-              "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_1",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9900,7 +9924,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -9965,7 +9989,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -10131,7 +10155,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "field-expense-without-a-case",
@@ -10140,7 +10165,7 @@
           "actor": "mob_1",
           "status": 200,
           "message": "تم استلام التعديلات وهي مستنية اعتماد المكتب",
-          "applied": null
+          "applied": 1
         }
       ],
       "store": {
@@ -13008,6 +13033,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -13159,7 +13302,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13230,7 +13373,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13280,84 +13423,8 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 300,
-              "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_1",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13422,7 +13489,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13487,7 +13554,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -13653,7 +13720,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "finance-row-whose-direction-disagrees-with-its-category",
@@ -13662,7 +13730,7 @@
           "actor": "mob_1",
           "status": 200,
           "message": "تم استلام التعديلات وهي مستنية اعتماد المكتب",
-          "applied": null
+          "applied": 0
         }
       ],
       "store": {
@@ -16530,6 +16598,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -16681,7 +16867,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -16752,7 +16938,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -16803,83 +16989,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 300,
-              "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_1",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -16915,7 +17025,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -16980,7 +17090,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -17045,7 +17155,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -17211,7 +17321,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "phone-deletes-a-client",
@@ -17220,7 +17331,7 @@
           "actor": "mob_1",
           "status": 200,
           "message": "تم استلام التعديلات وهي مستنية اعتماد المكتب",
-          "applied": null
+          "applied": 0
         }
       ],
       "store": {
@@ -20088,6 +20199,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -20239,7 +20468,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20310,7 +20539,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20361,83 +20590,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 300,
-              "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_1",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20473,7 +20626,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20538,7 +20691,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20603,7 +20756,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -20769,7 +20922,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "two-phones-edit-the-same-client-at-once",
@@ -20782,7 +20936,7 @@
         {
           "actor": "mob_2",
           "status": 200,
-          "message": "تم استلام التعديلات وهي مستنية اعتماد المكتب"
+          "message": "في تعديلين على نفس السجل مستنيين قرار المدير العام"
         }
       ],
       "store": {
@@ -23650,6 +23804,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -23801,7 +24073,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -23872,7 +24144,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -23922,84 +24194,59 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
+            "entityType": "client",
+            "id": "appr_clients_c5_1797377728217",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
             "record": {
-              "amount": 300,
+              "address": "",
+              "approval_status": "approved",
               "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
+              "client_name": "edited by phone 1",
               "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
               "created_by_device": "mob_1",
               "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
               "history": [
                 {
-                  "action": "created",
+                  "action": "updated",
                   "at": "<ts>",
                   "deviceId": "mob_1",
                   "uid": "user_owner",
-                  "version": 1
+                  "version": 2
                 }
               ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "edited by phone 1",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
               "updatedAt": "<ts>",
               "updated_at": "<ts>",
               "updated_by_device": "mob_1",
               "updated_by_uid": "user_owner",
-              "version": 1
+              "uuid": "c5",
+              "version": 2
             },
-            "recordId": "f_field_1",
-            "status": "pending_review",
+            "recordId": "c5",
+            "status": "in_review",
             "submittedAt": "<ts>",
             "summary": ""
           },
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24035,7 +24282,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24100,7 +24347,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24165,7 +24412,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -24231,7 +24478,127 @@
         "pendingConflicts": [],
         "purgeTestRecordsV1": "<ts>",
         "reviewCases": [],
-        "reviews": [],
+        "reviews": [
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 5",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 5",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c5",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 1",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 1",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 2",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 2",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "id": "c5",
+            "openedAt": "<ts>",
+            "status": "open"
+          }
+        ],
         "sessions": [
           {
             "action": "",
@@ -24331,7 +24698,17 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": [
+        {
+          "collection": "clients",
+          "id": "c5",
+          "devices": [
+            "mob_1",
+            "mob_2"
+          ]
+        }
+      ]
     },
     {
       "step": "general-manager-sees-the-review",
@@ -24339,8 +24716,17 @@
         {
           "actor": "pc_local",
           "status": 200,
-          "open": 0,
-          "candidates": []
+          "open": 1,
+          "candidates": [
+            {
+              "id": "c5",
+              "collection": "clients",
+              "devices": [
+                "mob_1",
+                "mob_2"
+              ]
+            }
+          ]
         }
       ],
       "store": {
@@ -27208,6 +27594,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -27359,7 +27863,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27430,7 +27934,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27480,84 +27984,59 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
+            "entityType": "client",
+            "id": "appr_clients_c5_1797377728217",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
             "record": {
-              "amount": 300,
+              "address": "",
+              "approval_status": "approved",
               "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
+              "client_name": "edited by phone 1",
               "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
               "created_by_device": "mob_1",
               "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
               "history": [
                 {
-                  "action": "created",
+                  "action": "updated",
                   "at": "<ts>",
                   "deviceId": "mob_1",
                   "uid": "user_owner",
-                  "version": 1
+                  "version": 2
                 }
               ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "edited by phone 1",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
               "updatedAt": "<ts>",
               "updated_at": "<ts>",
               "updated_by_device": "mob_1",
               "updated_by_uid": "user_owner",
-              "version": 1
+              "uuid": "c5",
+              "version": 2
             },
-            "recordId": "f_field_1",
-            "status": "pending_review",
+            "recordId": "c5",
+            "status": "in_review",
             "submittedAt": "<ts>",
             "summary": ""
           },
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27593,7 +28072,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27658,7 +28137,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27723,7 +28202,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -27789,7 +28268,127 @@
         "pendingConflicts": [],
         "purgeTestRecordsV1": "<ts>",
         "reviewCases": [],
-        "reviews": [],
+        "reviews": [
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 5",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 5",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c5",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 1",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 1",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 2",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 2",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "id": "c5",
+            "openedAt": "<ts>",
+            "status": "open"
+          }
+        ],
         "sessions": [
           {
             "action": "",
@@ -27889,16 +28488,26 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": [
+        {
+          "collection": "clients",
+          "id": "c5",
+          "devices": [
+            "mob_1",
+            "mob_2"
+          ]
+        }
+      ]
     },
     {
       "step": "general-manager-approves-phone-2",
       "responses": [
         {
           "actor": "pc_local",
-          "status": 404,
-          "reviewStatus": null,
-          "decided": null
+          "status": 200,
+          "reviewStatus": "approved",
+          "decided": "mob_2"
         }
       ],
       "store": {
@@ -30284,16 +30893,27 @@
             "address": "",
             "approval_status": "approved",
             "branchId": "main",
-            "client_name": "client 5",
+            "client_name": "edited by phone 2",
             "created_at": "<ts>",
             "created_by": "كمبيوتر المكتب الرئيسي",
+            "created_by_device": "mob_2",
+            "created_by_uid": "user_owner",
             "device_type": "desktop",
             "email": "",
             "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+            "history": [
+              {
+                "action": "updated",
+                "at": "<ts>",
+                "deviceId": "mob_2",
+                "uid": "user_owner",
+                "version": 2
+              }
+            ],
             "id": "c5",
             "isDeleted": false,
             "is_deleted": false,
-            "name": "client 5",
+            "name": "edited by phone 2",
             "national": "",
             "national_id": "",
             "notes": "",
@@ -30303,8 +30923,10 @@
             "status": "active",
             "updatedAt": "<ts>",
             "updated_at": "<ts>",
+            "updated_by_device": "mob_2",
+            "updated_by_uid": "user_owner",
             "uuid": "c5",
-            "version": 1
+            "version": 2
           },
           {
             "address": "",
@@ -30766,6 +31388,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -30917,7 +31657,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -30988,7 +31728,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31038,84 +31778,59 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
+            "entityType": "client",
+            "id": "appr_clients_c5_1797377728217",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
             "record": {
-              "amount": 300,
+              "address": "",
+              "approval_status": "approved",
               "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
+              "client_name": "edited by phone 1",
               "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
               "created_by_device": "mob_1",
               "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
               "history": [
                 {
-                  "action": "created",
+                  "action": "updated",
                   "at": "<ts>",
                   "deviceId": "mob_1",
                   "uid": "user_owner",
-                  "version": 1
+                  "version": 2
                 }
               ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "edited by phone 1",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
               "updatedAt": "<ts>",
               "updated_at": "<ts>",
               "updated_by_device": "mob_1",
               "updated_by_uid": "user_owner",
-              "version": 1
+              "uuid": "c5",
+              "version": 2
             },
-            "recordId": "f_field_1",
-            "status": "pending_review",
+            "recordId": "c5",
+            "status": "in_review",
             "submittedAt": "<ts>",
             "summary": ""
           },
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31151,7 +31866,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31216,7 +31931,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31281,7 +31996,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -31347,7 +32062,128 @@
         "pendingConflicts": [],
         "purgeTestRecordsV1": "<ts>",
         "reviewCases": [],
-        "reviews": [],
+        "reviews": [
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 5",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 5",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c5",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 1",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 1",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 2",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 2",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "decidedDeviceId": "mob_2",
+            "id": "c5",
+            "openedAt": "<ts>",
+            "status": "approved"
+          }
+        ],
         "sessions": [
           {
             "action": "",
@@ -31447,7 +32283,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "two-phones-edit-another-client",
@@ -31460,7 +32297,7 @@
         {
           "actor": "mob_2",
           "status": 200,
-          "message": "تم استلام التعديلات وهي مستنية اعتماد المكتب"
+          "message": "في تعديلين على نفس السجل مستنيين قرار المدير العام"
         }
       ],
       "store": {
@@ -33846,16 +34683,27 @@
             "address": "",
             "approval_status": "approved",
             "branchId": "main",
-            "client_name": "client 5",
+            "client_name": "edited by phone 2",
             "created_at": "<ts>",
             "created_by": "كمبيوتر المكتب الرئيسي",
+            "created_by_device": "mob_2",
+            "created_by_uid": "user_owner",
             "device_type": "desktop",
             "email": "",
             "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+            "history": [
+              {
+                "action": "updated",
+                "at": "<ts>",
+                "deviceId": "mob_2",
+                "uid": "user_owner",
+                "version": 2
+              }
+            ],
             "id": "c5",
             "isDeleted": false,
             "is_deleted": false,
-            "name": "client 5",
+            "name": "edited by phone 2",
             "national": "",
             "national_id": "",
             "notes": "",
@@ -33865,8 +34713,10 @@
             "status": "active",
             "updatedAt": "<ts>",
             "updated_at": "<ts>",
+            "updated_by_device": "mob_2",
+            "updated_by_uid": "user_owner",
             "uuid": "c5",
-            "version": 1
+            "version": 2
           },
           {
             "address": "",
@@ -34328,6 +35178,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -34479,7 +35447,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -34550,7 +35518,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -34600,84 +35568,110 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
+            "entityType": "client",
+            "id": "appr_clients_c5_1797377728217",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
             "record": {
-              "amount": 300,
+              "address": "",
+              "approval_status": "approved",
               "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
+              "client_name": "edited by phone 1",
               "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
               "created_by_device": "mob_1",
               "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
               "history": [
                 {
-                  "action": "created",
+                  "action": "updated",
                   "at": "<ts>",
                   "deviceId": "mob_1",
                   "uid": "user_owner",
-                  "version": 1
+                  "version": 2
                 }
               ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "edited by phone 1",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
               "updatedAt": "<ts>",
               "updated_at": "<ts>",
               "updated_by_device": "mob_1",
               "updated_by_uid": "user_owner",
-              "version": 1
+              "uuid": "c5",
+              "version": 2
             },
-            "recordId": "f_field_1",
-            "status": "pending_review",
+            "recordId": "c5",
+            "status": "in_review",
+            "submittedAt": "<ts>",
+            "summary": ""
+          },
+          {
+            "deviceId": "mob_1",
+            "entityType": "client",
+            "id": "appr_clients_c6_1797377728234",
+            "lawyerId": "",
+            "lawyerName": "",
+            "operation": "upsert",
+            "record": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "phone 1 on c6",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "created_by_device": "mob_1",
+              "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+              "history": [
+                {
+                  "action": "updated",
+                  "at": "<ts>",
+                  "deviceId": "mob_1",
+                  "uid": "user_owner",
+                  "version": 2
+                }
+              ],
+              "id": "c6",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "phone 1 on c6",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001006",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "updated_by_device": "mob_1",
+              "updated_by_uid": "user_owner",
+              "uuid": "c6",
+              "version": 2
+            },
+            "recordId": "c6",
+            "status": "in_review",
             "submittedAt": "<ts>",
             "summary": ""
           },
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -34713,7 +35707,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -34778,7 +35772,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -34843,7 +35837,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -34909,7 +35903,247 @@
         "pendingConflicts": [],
         "purgeTestRecordsV1": "<ts>",
         "reviewCases": [],
-        "reviews": [],
+        "reviews": [
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 5",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 5",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c5",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 1",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 1",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 2",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 2",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "decidedDeviceId": "mob_2",
+            "id": "c5",
+            "openedAt": "<ts>",
+            "status": "approved"
+          },
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 6",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+              "id": "c6",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 6",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001006",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c6",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "phone 1 on c6",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c6",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "phone 1 on c6",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001006",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c6",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "phone 2 on c6",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c6",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "phone 2 on c6",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001006",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c6",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "id": "c6",
+            "openedAt": "<ts>",
+            "status": "open"
+          }
+        ],
         "sessions": [
           {
             "action": "",
@@ -35009,15 +36243,25 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": [
+        {
+          "collection": "clients",
+          "id": "c6",
+          "devices": [
+            "mob_1",
+            "mob_2"
+          ]
+        }
+      ]
     },
     {
       "step": "general-manager-rejects-both",
       "responses": [
         {
           "actor": "pc_local",
-          "status": 404,
-          "reviewStatus": null,
+          "status": 200,
+          "reviewStatus": "rejected",
           "decided": null
         }
       ],
@@ -37404,16 +38648,27 @@
             "address": "",
             "approval_status": "approved",
             "branchId": "main",
-            "client_name": "client 5",
+            "client_name": "edited by phone 2",
             "created_at": "<ts>",
             "created_by": "كمبيوتر المكتب الرئيسي",
+            "created_by_device": "mob_2",
+            "created_by_uid": "user_owner",
             "device_type": "desktop",
             "email": "",
             "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+            "history": [
+              {
+                "action": "updated",
+                "at": "<ts>",
+                "deviceId": "mob_2",
+                "uid": "user_owner",
+                "version": 2
+              }
+            ],
             "id": "c5",
             "isDeleted": false,
             "is_deleted": false,
-            "name": "client 5",
+            "name": "edited by phone 2",
             "national": "",
             "national_id": "",
             "notes": "",
@@ -37423,8 +38678,10 @@
             "status": "active",
             "updatedAt": "<ts>",
             "updated_at": "<ts>",
+            "updated_by_device": "mob_2",
+            "updated_by_uid": "user_owner",
             "uuid": "c5",
-            "version": 1
+            "version": 2
           },
           {
             "address": "",
@@ -37886,6 +39143,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -38037,7 +39412,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -38108,7 +39483,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -38158,84 +39533,110 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
+            "entityType": "client",
+            "id": "appr_clients_c5_1797377728217",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
             "record": {
-              "amount": 300,
+              "address": "",
+              "approval_status": "approved",
               "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
+              "client_name": "edited by phone 1",
               "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
               "created_by_device": "mob_1",
               "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
               "history": [
                 {
-                  "action": "created",
+                  "action": "updated",
                   "at": "<ts>",
                   "deviceId": "mob_1",
                   "uid": "user_owner",
-                  "version": 1
+                  "version": 2
                 }
               ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "edited by phone 1",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
               "updatedAt": "<ts>",
               "updated_at": "<ts>",
               "updated_by_device": "mob_1",
               "updated_by_uid": "user_owner",
-              "version": 1
+              "uuid": "c5",
+              "version": 2
             },
-            "recordId": "f_field_1",
-            "status": "pending_review",
+            "recordId": "c5",
+            "status": "in_review",
+            "submittedAt": "<ts>",
+            "summary": ""
+          },
+          {
+            "deviceId": "mob_1",
+            "entityType": "client",
+            "id": "appr_clients_c6_1797377728234",
+            "lawyerId": "",
+            "lawyerName": "",
+            "operation": "upsert",
+            "record": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "phone 1 on c6",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "created_by_device": "mob_1",
+              "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+              "history": [
+                {
+                  "action": "updated",
+                  "at": "<ts>",
+                  "deviceId": "mob_1",
+                  "uid": "user_owner",
+                  "version": 2
+                }
+              ],
+              "id": "c6",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "phone 1 on c6",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001006",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "updated_by_device": "mob_1",
+              "updated_by_uid": "user_owner",
+              "uuid": "c6",
+              "version": 2
+            },
+            "recordId": "c6",
+            "status": "in_review",
             "submittedAt": "<ts>",
             "summary": ""
           },
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -38271,7 +39672,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -38336,7 +39737,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -38401,7 +39802,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -38467,7 +39868,247 @@
         "pendingConflicts": [],
         "purgeTestRecordsV1": "<ts>",
         "reviewCases": [],
-        "reviews": [],
+        "reviews": [
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 5",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 5",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c5",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 1",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 1",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 2",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 2",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "decidedDeviceId": "mob_2",
+            "id": "c5",
+            "openedAt": "<ts>",
+            "status": "approved"
+          },
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 6",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+              "id": "c6",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 6",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001006",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c6",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "phone 1 on c6",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c6",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "phone 1 on c6",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001006",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c6",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "phone 2 on c6",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c6",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "phone 2 on c6",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001006",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c6",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "id": "c6",
+            "openedAt": "<ts>",
+            "status": "rejected"
+          }
+        ],
         "sessions": [
           {
             "action": "",
@@ -38567,7 +40208,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "phone-pulls-after-everything",
@@ -38579,7 +40221,7 @@
             "clients": 63,
             "cases": 26,
             "sessions": 2,
-            "finance": 3
+            "finance": 5
           }
         }
       ],
@@ -40966,16 +42608,27 @@
             "address": "",
             "approval_status": "approved",
             "branchId": "main",
-            "client_name": "client 5",
+            "client_name": "edited by phone 2",
             "created_at": "<ts>",
             "created_by": "كمبيوتر المكتب الرئيسي",
+            "created_by_device": "mob_2",
+            "created_by_uid": "user_owner",
             "device_type": "desktop",
             "email": "",
             "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+            "history": [
+              {
+                "action": "updated",
+                "at": "<ts>",
+                "deviceId": "mob_2",
+                "uid": "user_owner",
+                "version": 2
+              }
+            ],
             "id": "c5",
             "isDeleted": false,
             "is_deleted": false,
-            "name": "client 5",
+            "name": "edited by phone 2",
             "national": "",
             "national_id": "",
             "notes": "",
@@ -40985,8 +42638,10 @@
             "status": "active",
             "updatedAt": "<ts>",
             "updated_at": "<ts>",
+            "updated_by_device": "mob_2",
+            "updated_by_uid": "user_owner",
             "uuid": "c5",
-            "version": 1
+            "version": 2
           },
           {
             "address": "",
@@ -41448,6 +43103,124 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -41599,7 +43372,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -41670,7 +43443,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -41720,84 +43493,110 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
+            "entityType": "client",
+            "id": "appr_clients_c5_1797377728217",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
             "record": {
-              "amount": 300,
+              "address": "",
+              "approval_status": "approved",
               "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
+              "client_name": "edited by phone 1",
               "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
               "created_by_device": "mob_1",
               "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
               "history": [
                 {
-                  "action": "created",
+                  "action": "updated",
                   "at": "<ts>",
                   "deviceId": "mob_1",
                   "uid": "user_owner",
-                  "version": 1
+                  "version": 2
                 }
               ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "edited by phone 1",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
               "updatedAt": "<ts>",
               "updated_at": "<ts>",
               "updated_by_device": "mob_1",
               "updated_by_uid": "user_owner",
-              "version": 1
+              "uuid": "c5",
+              "version": 2
             },
-            "recordId": "f_field_1",
-            "status": "pending_review",
+            "recordId": "c5",
+            "status": "in_review",
+            "submittedAt": "<ts>",
+            "summary": ""
+          },
+          {
+            "deviceId": "mob_1",
+            "entityType": "client",
+            "id": "appr_clients_c6_1797377728234",
+            "lawyerId": "",
+            "lawyerName": "",
+            "operation": "upsert",
+            "record": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "phone 1 on c6",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "created_by_device": "mob_1",
+              "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+              "history": [
+                {
+                  "action": "updated",
+                  "at": "<ts>",
+                  "deviceId": "mob_1",
+                  "uid": "user_owner",
+                  "version": 2
+                }
+              ],
+              "id": "c6",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "phone 1 on c6",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001006",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "updated_by_device": "mob_1",
+              "updated_by_uid": "user_owner",
+              "uuid": "c6",
+              "version": 2
+            },
+            "recordId": "c6",
+            "status": "in_review",
             "submittedAt": "<ts>",
             "summary": ""
           },
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -41833,7 +43632,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -41898,7 +43697,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -41963,7 +43762,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -42029,7 +43828,247 @@
         "pendingConflicts": [],
         "purgeTestRecordsV1": "<ts>",
         "reviewCases": [],
-        "reviews": [],
+        "reviews": [
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 5",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 5",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c5",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 1",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 1",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 2",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 2",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "decidedDeviceId": "mob_2",
+            "id": "c5",
+            "openedAt": "<ts>",
+            "status": "approved"
+          },
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 6",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+              "id": "c6",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 6",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001006",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c6",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "phone 1 on c6",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c6",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "phone 1 on c6",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001006",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c6",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "phone 2 on c6",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c6",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "phone 2 on c6",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001006",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c6",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "id": "c6",
+            "openedAt": "<ts>",
+            "status": "rejected"
+          }
+        ],
         "sessions": [
           {
             "action": "",
@@ -42129,7 +44168,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     },
     {
       "step": "office-repeats-its-cycle-twice",
@@ -44528,16 +46568,27 @@
             "address": "",
             "approval_status": "approved",
             "branchId": "main",
-            "client_name": "client 5",
+            "client_name": "edited by phone 2",
             "created_at": "<ts>",
             "created_by": "كمبيوتر المكتب الرئيسي",
+            "created_by_device": "mob_2",
+            "created_by_uid": "user_owner",
             "device_type": "desktop",
             "email": "",
             "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+            "history": [
+              {
+                "action": "updated",
+                "at": "<ts>",
+                "deviceId": "mob_2",
+                "uid": "user_owner",
+                "version": 2
+              }
+            ],
             "id": "c5",
             "isDeleted": false,
             "is_deleted": false,
-            "name": "client 5",
+            "name": "edited by phone 2",
             "national": "",
             "national_id": "",
             "notes": "",
@@ -44547,8 +46598,10 @@
             "status": "active",
             "updatedAt": "<ts>",
             "updated_at": "<ts>",
+            "updated_by_device": "mob_2",
+            "updated_by_uid": "user_owner",
             "uuid": "c5",
-            "version": 1
+            "version": 2
           },
           {
             "address": "",
@@ -45010,6 +47063,126 @@
             "version": 1
           },
           {
+            "amount": 300,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "cs0",
+            "caseNo": "",
+            "case_id": "cs0",
+            "case_no": "",
+            "category": "انتقالات",
+            "clientId": "c0",
+            "clientName": "",
+            "client_id": "c0",
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_1",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_deleted": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_1",
+            "version": 1
+          },
+          {
+            "amount": 90,
+            "approval_status": "approved",
+            "branchId": "main",
+            "caseId": "",
+            "caseNo": "",
+            "case_id": null,
+            "case_no": "",
+            "category": "بوفيه",
+            "clientId": "",
+            "clientName": "",
+            "client_id": null,
+            "client_name": "",
+            "created_at": "<ts>",
+            "created_by": "تطبيق الأندرويد",
+            "created_by_device": "mob_1",
+            "created_by_uid": "user_owner",
+            "date": "2026-12-15",
+            "description": "",
+            "device_id": "mob_1",
+            "device_name": "تطبيق الأندرويد",
+            "device_type": "mobile",
+            "history": [
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              },
+              {
+                "action": "created",
+                "at": "<ts>",
+                "deviceId": "mob_1",
+                "uid": "user_owner",
+                "version": 1
+              }
+            ],
+            "id": "f_field_2",
+            "isDeleted": false,
+            "isSettled": false,
+            "is_deleted": false,
+            "is_settled": false,
+            "lawyer_id": "",
+            "notes": "",
+            "office_id": "office_main",
+            "paymentMethod": "نقداً",
+            "payment_method": "نقداً",
+            "receiptNo": "",
+            "receipt_no": "",
+            "scope": "field",
+            "submitted_device_id": "mob_1",
+            "type": "expense",
+            "updatedAt": "<ts>",
+            "updated_at": "<ts>",
+            "updated_by_device": "mob_1",
+            "updated_by_uid": "user_owner",
+            "uuid": "f_field_2",
+            "version": 1
+          },
+          {
             "amount": 5000,
             "branchId": "main",
             "category": "اتعاب محصلة",
@@ -45161,7 +47334,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "case",
-            "id": "appr_cases_cs_new_1797377241092",
+            "id": "appr_cases_cs_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -45232,7 +47405,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "client",
-            "id": "appr_clients_c_new_1797377241092",
+            "id": "appr_clients_c_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -45282,84 +47455,110 @@
           },
           {
             "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_1_1797377241122",
+            "entityType": "client",
+            "id": "appr_clients_c5_1797377728217",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
             "record": {
-              "amount": 300,
+              "address": "",
+              "approval_status": "approved",
               "branchId": "main",
-              "caseId": "cs0",
-              "category": "انتقالات",
-              "clientId": "c0",
+              "client_name": "edited by phone 1",
               "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
               "created_by_device": "mob_1",
               "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
               "history": [
                 {
-                  "action": "created",
+                  "action": "updated",
                   "at": "<ts>",
                   "deviceId": "mob_1",
                   "uid": "user_owner",
-                  "version": 1
+                  "version": 2
                 }
               ],
-              "id": "f_field_1",
-              "scope": "field",
-              "type": "income",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "edited by phone 1",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
               "updatedAt": "<ts>",
               "updated_at": "<ts>",
               "updated_by_device": "mob_1",
               "updated_by_uid": "user_owner",
-              "version": 1
+              "uuid": "c5",
+              "version": 2
             },
-            "recordId": "f_field_1",
-            "status": "pending_review",
+            "recordId": "c5",
+            "status": "in_review",
+            "submittedAt": "<ts>",
+            "summary": ""
+          },
+          {
+            "deviceId": "mob_1",
+            "entityType": "client",
+            "id": "appr_clients_c6_1797377728234",
+            "lawyerId": "",
+            "lawyerName": "",
+            "operation": "upsert",
+            "record": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "phone 1 on c6",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "created_by_device": "mob_1",
+              "created_by_uid": "user_owner",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+              "history": [
+                {
+                  "action": "updated",
+                  "at": "<ts>",
+                  "deviceId": "mob_1",
+                  "uid": "user_owner",
+                  "version": 2
+                }
+              ],
+              "id": "c6",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "phone 1 on c6",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001006",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "updated_by_device": "mob_1",
+              "updated_by_uid": "user_owner",
+              "uuid": "c6",
+              "version": 2
+            },
+            "recordId": "c6",
+            "status": "in_review",
             "submittedAt": "<ts>",
             "summary": ""
           },
           {
             "deviceId": "mob_1",
             "entityType": "expense",
-            "id": "appr_financeTransactions_f_field_2_1797377241129",
-            "lawyerId": "",
-            "lawyerName": "",
-            "operation": "upsert",
-            "record": {
-              "amount": 90,
-              "branchId": "main",
-              "category": "بوفيه",
-              "created_at": "<ts>",
-              "created_by_device": "mob_1",
-              "created_by_uid": "user_owner",
-              "history": [
-                {
-                  "action": "created",
-                  "at": "<ts>",
-                  "deviceId": "mob_1",
-                  "uid": "user_owner",
-                  "version": 1
-                }
-              ],
-              "id": "f_field_2",
-              "scope": "field",
-              "type": "income",
-              "updatedAt": "<ts>",
-              "updated_at": "<ts>",
-              "updated_by_device": "mob_1",
-              "updated_by_uid": "user_owner",
-              "version": 1
-            },
-            "recordId": "f_field_2",
-            "status": "pending_review",
-            "submittedAt": "<ts>",
-            "summary": ""
-          },
-          {
-            "deviceId": "mob_1",
-            "entityType": "expense",
-            "id": "appr_financeTransactions_f_wrong_1797377241135",
+            "id": "appr_financeTransactions_f_wrong_1797377728200",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -45395,7 +47594,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s0_1797377241092",
+            "id": "appr_hearings_s0_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -45460,7 +47659,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_hearings_s1_1797377241092",
+            "id": "appr_hearings_s1_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -45525,7 +47724,7 @@
           {
             "deviceId": "mob_1",
             "entityType": "session",
-            "id": "appr_sessions_s_new_1797377241092",
+            "id": "appr_sessions_s_new_1797377728158",
             "lawyerId": "",
             "lawyerName": "",
             "operation": "upsert",
@@ -45591,7 +47790,247 @@
         "pendingConflicts": [],
         "purgeTestRecordsV1": "<ts>",
         "reviewCases": [],
-        "reviews": [],
+        "reviews": [
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 5",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+              "id": "c5",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 5",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001005",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c5",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 1",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 1",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "edited by phone 2",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 5",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c5",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "edited by phone 2",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001005",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c5",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "decidedDeviceId": "mob_2",
+            "id": "c5",
+            "openedAt": "<ts>",
+            "status": "approved"
+          },
+          {
+            "baseRow": {
+              "address": "",
+              "approval_status": "approved",
+              "branchId": "main",
+              "client_name": "client 6",
+              "created_at": "<ts>",
+              "created_by": "كمبيوتر المكتب الرئيسي",
+              "device_type": "desktop",
+              "email": "",
+              "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+              "id": "c6",
+              "isDeleted": false,
+              "is_deleted": false,
+              "name": "client 6",
+              "national": "",
+              "national_id": "",
+              "notes": "",
+              "opponent_name": "",
+              "phone": "01000001006",
+              "poa": "",
+              "status": "active",
+              "updatedAt": "<ts>",
+              "updated_at": "<ts>",
+              "uuid": "c6",
+              "version": 1
+            },
+            "baseVersion": 1,
+            "candidates": [
+              {
+                "deviceId": "mob_1",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "phone 1 on c6",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_1",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_1",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c6",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "phone 1 on c6",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001006",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_1",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c6",
+                  "version": 2
+                }
+              },
+              {
+                "deviceId": "mob_2",
+                "row": {
+                  "address": "",
+                  "approval_status": "approved",
+                  "branchId": "main",
+                  "client_name": "phone 2 on c6",
+                  "created_at": "<ts>",
+                  "created_by": "كمبيوتر المكتب الرئيسي",
+                  "created_by_device": "mob_2",
+                  "created_by_uid": "user_owner",
+                  "device_type": "desktop",
+                  "email": "",
+                  "folder_path": "C:\\المكتب القانوني\\الموكلين\\client 6",
+                  "history": [
+                    {
+                      "action": "updated",
+                      "at": "<ts>",
+                      "deviceId": "mob_2",
+                      "uid": "user_owner",
+                      "version": 2
+                    }
+                  ],
+                  "id": "c6",
+                  "isDeleted": false,
+                  "is_deleted": false,
+                  "name": "phone 2 on c6",
+                  "national": "",
+                  "national_id": "",
+                  "notes": "",
+                  "opponent_name": "",
+                  "phone": "01000001006",
+                  "poa": "",
+                  "status": "active",
+                  "updatedAt": "<ts>",
+                  "updated_at": "<ts>",
+                  "updated_by_device": "mob_2",
+                  "updated_by_uid": "user_owner",
+                  "uuid": "c6",
+                  "version": 2
+                }
+              }
+            ],
+            "collection": "clients",
+            "id": "c6",
+            "openedAt": "<ts>",
+            "status": "rejected"
+          }
+        ],
         "sessions": [
           {
             "action": "",
@@ -45691,7 +48130,8 @@
             "uid": "user_owner"
           }
         ]
-      }
+      },
+      "openReviews": []
     }
   ]
 }

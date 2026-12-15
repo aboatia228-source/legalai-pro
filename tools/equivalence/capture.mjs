@@ -120,6 +120,8 @@ try {
       entry.responses.push({ actor: step.actor, status: r2.status, message: r2.body?.message ?? null });
     }
     entry.store = canonical(readStore());
+    // مراجعة مفتوحة على السجل ده؟ بنسجلها كدليل مش كملاحظة.
+    entry.openReviews = (entry.store.reviews || []).filter((r) => r.status === 'open').map((r) => ({ collection: r.collection, id: r.id, devices: (r.candidates || []).map((c) => c.deviceId) }));
     record.steps.push(entry);
   }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
