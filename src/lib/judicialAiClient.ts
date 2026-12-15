@@ -606,7 +606,7 @@ export async function searchLegalEncyclopedia(
   notes: string[];
   deadlinePolicy: number;
   deadlineQuestion: boolean;
-  deadlines: Array<{ id: string; ar: string; start: string; duration: string; interruption: string; citation: string; text?: string; verified?: boolean }>;
+  deadlines: Array<{ id: string; ar: string; citation: string; text?: string; verified?: boolean }>;
   documents: Array<{ id: string; citation: string; lawTitle?: string; number?: string; snippet: string; source?: string; kind?: string }>;
 }> {
   const data = await postAiEndpoint<{ success?: boolean; found?: boolean; deadlinePolicy?: number; deadlineQuestion?: boolean; notes?: string[]; deadlines?: any[]; documents?: any[] }>(

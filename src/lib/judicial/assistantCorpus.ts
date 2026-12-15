@@ -367,7 +367,7 @@ export function evidenceLines(result: AssistantSearchResult, maxChars = 1200): s
   const deadlineLines = result.deadlines.map(
     (hit, index) =>
       `[ميعاد ${index + 1}] ${hit.ar} — ${hit.citation}\n` +
-      `   يبدأ: ${hit.start}\n   المدة: ${hit.duration}\n   الانقطاع: ${hit.interruption}\n   النص: ${hit.quote}`
+      `   النص: ${hit.articleText}`
   );
   return [...deadlineLines, ...result.all.map((hit, index) => {
     const body = hit.text.length > maxChars ? `${hit.text.slice(0, maxChars)}…` : hit.text;

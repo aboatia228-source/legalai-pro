@@ -17,7 +17,7 @@ const call = async (path: string, body: object) => {
 };
 const search = (question: string) => call('/api/assistant/search', { question });
 const chat = (message: string, messages: object[] = []) => call('/api/ai/assistant-chat', { message, messages });
-const supported = 'ما مدة استئناف الأحكام المدنية؟';
+const supported = 'ما الميعاد العام لاستئناف الأحكام المدنية؟';
 const holds = [
   'ميعاد استئناف الحكم الجنائي في الجنح',
   'أقدر أستأنف حكم الجنحة الغيابي لحد امتى؟',
@@ -43,6 +43,8 @@ try {
   assert.match(hit.deadlines[0].text, /أربعون يوماً ما لم ينص القانون على غير ذلك/);
   assert.match(hit.deadlines[0].citation, /٢٢٧/);
   assert.deepEqual(hit.documents, []);
+  assert.equal(hit.deadlines[0].start, undefined);
+  assert.equal(hit.deadlines[0].interruption, undefined);
   const cited = await chat(supported);
   assert.match(cited.result.reply, /تنبيه التحقق/);
   assert.match(cited.result.reply, /٢٢٧/);
