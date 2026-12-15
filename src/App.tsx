@@ -55,7 +55,7 @@ import {
   type RoleProfile,
 } from './auth/roles';
 import { SessionGate } from './components/SessionGate';
-import { getHubBaseUrl, isNativeShell } from './lib/hubEndpoint';
+import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from './lib/hubEndpoint';
 import { clearDeviceToken, hubUnbindDevice, readHubIdentity } from './auth/hubClient';
 import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
@@ -75,6 +75,9 @@ export default function App() {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // على جهاز المكتب نفسه: عدد الأجهزة المربوطة فعلاً، عشان الشريط يقول
+  // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.
+  const [officePairedDevices, setOfficePairedDevices] = useState<number | null>(null);
   const [aiDraftSeed, setAiDraftSeed] = useState<JudicialDraftSeed | null>(null);
 
   const demoMode = isDemoMode();
@@ -204,6 +207,29 @@ export default function App() {
 
   // Arabic Clock for Footer
   const [currentTimeStr, setCurrentTimeStr] = useState('');
+  useEffect(() => {
+    if (!isOfficeHostEdition()) return;
+    const api = (window as any).electronAPI;
+    if (!api?.p2p?.getDevices) return;
+    let cancelled = false;
+    const read = () => {
+      Promise.resolve(api.p2p.getDevices())
+        .then((res: any) => {
+          if (cancelled) return;
+          const list = Array.isArray(res) ? res : res?.devices || res?.data?.devices || res?.data || null;
+          if (!Array.isArray(list)) return;
+          const active = list.filter((d: any) => d && d.isActive !== false && d.status !== 'revoked' && d.revokedAt == null);
+          setOfficePairedDevices(active.length);
+        })
+        .catch(() => {});
+    };
+    read();
+    const timer = setInterval(read, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
   useEffect(() => {
     const updateTime = () => {
       setCurrentTimeStr(
@@ -979,6 +1005,28 @@ export default function App() {
                   return 'المزامنة ما كملتش';
               }
             })();
+            const officeHost = isOfficeHostEdition();
+            if (officeHost && !problem) {
+              const pairedText =
+                officePairedDevices === null
+                  ? 'المكتب الرئيسي'
+                  : officePairedDevices === 0
+                  ? 'المكتب الرئيسي — مفيش أجهزة مربوطة'
+                  : `المكتب الرئيسي — ${officePairedDevices} جهاز مربوط`;
+              return (
+                <div
+                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 bg-sky-500/10 border-sky-500/25 text-sky-300"
+                  title={
+                    sync.lastSyncTime
+                      ? `ده الجهاز اللي بيحفظ سجل المكتب. آخر مزامنة داخلية: ${sync.lastSyncTime}`
+                      : 'ده الجهاز اللي بيحفظ سجل المكتب. مفيش مزامنة داخلية لسه.'
+                  }
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
+                  <span className="truncate">{pairedText}</span>
+                </div>
+              );
+            }
             const state = problem
               ? {
                   text: causeText,

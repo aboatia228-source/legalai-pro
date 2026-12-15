@@ -109,7 +109,8 @@ export interface VersionGuardResult {
 export function classifyChange(
   collection: string,
   incoming: VersionedRecord,
-  previous: VersionedRecord | undefined
+  previous: VersionedRecord | undefined,
+  officeLocal = false
 ): 'new' | 'auto' | 'conflict' | 'no-change' {
   if (!previous) return 'new';
   const incomingVersion = recordVersion(incoming);
@@ -125,9 +126,15 @@ export function classifyChange(
     'updated_at',
     'updatedBy',
     'updated_by',
+    'updated_by_uid',
+    'updated_by_device',
+    'created_at',
+    'created_by_uid',
+    'created_by_device',
     'version',
     'syncVersion',
     'lastSyncedAt',
+    'history',
   ]);
   const sameBody = () => {
     const keys = new Set(
@@ -147,6 +154,18 @@ export function classifyChange(
     (k) => k !== 'id' && !VOLATILE_KEYS.has(k)
   );
   if (meaningful.length === 0) return 'no-change';
+
+  // المكتب لما يبعت سجله لنفسه (الشاشة اللي على نفس الجهاز، من الـloopback):
+  // دي مش نسخة واردة من جهاز خارجي، دي بيانات المكتب الأصلية. عمرها ما تبقى
+  // تعارض مع نفسها، وسجلاتها القديمة اللي من غير رقم إصدار بتتختم وتتطبق.
+  if (officeLocal) {
+    if (sameBody()) return 'no-change';
+    // تعديل المكتب لنفسه بيتعرف بوقته: السجل اللي اتغيّر على الجهاز بقى
+    // وقت تحديثه أحدث من اللي في المخزن، وإعادة إرسال نفس السجل أقدم أو
+    // مساوية — فمفيش تعديل جديد ومايتكتبش السجل كل دورة مزامنة.
+    if (!incomingTime || !previousTime) return 'auto';
+    return incomingTime > previousTime ? 'auto' : 'no-change';
+  }
 
   // Records created by the app do not always carry a version number. Falling
   // back to the timestamps keeps a device that re-sends its own record from
@@ -212,6 +231,9 @@ export function withHistory(
     updated_by_uid: author.uid,
     updated_by_device: author.deviceId,
     updated_at: at,
+    // الرقم كمان لازم يتحدّث: باقي الدمج بيقرا updatedAt الأول، ولو ساب
+    // القيمة القديمة كان قرار الحماية بيتلغى في الدمج اللي بعده.
+    updatedAt: Date.parse(at) || Date.now(),
     created_by_uid: (previous as any)?.created_by_uid || (record as any).created_by_uid || author.uid,
     created_by_device: (previous as any)?.created_by_device || (record as any).created_by_device || author.deviceId,
     created_at: (previous as any)?.created_at || (record as any).created_at || at,
@@ -223,8 +245,10 @@ export function applyVersionGuard(
   existing: Record<string, any>,
   data: Record<string, any>,
   deviceId = '',
-  actorUid = ''
+  actorUid = '',
+  options: { officeLocal?: boolean } = {}
 ): VersionGuardResult {
+  const officeLocal = options.officeLocal === true;
   const out: Record<string, any> = { ...data };
   const superseded: SupersededEntry[] = [];
   const conflicts: PendingConflict[] = [];
@@ -255,7 +279,7 @@ export function applyVersionGuard(
         continue;
       }
 
-      const kind = classifyChange(collection, incoming, previous);
+      const kind = classifyChange(collection, incoming, previous, officeLocal);
 
       if (kind === 'no-change') {
         continue;
@@ -288,7 +312,8 @@ export function applyVersionGuard(
         continue;
       }
 
-      if (incomingWins(incoming, previous)) {
+      // بيانات المكتب عن نفسه بتتطبق دايماً: هو مصدر الحقيقة لسجله.
+      if (officeLocal || incomingWins(incoming, previous)) {
         kept.push(withHistory(incoming, author, 'updated', recordVersion(previous) + 1, previous));
         accepted++;
         superseded.push({

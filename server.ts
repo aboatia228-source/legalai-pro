@@ -2543,7 +2543,10 @@ async function startServer() {
         officeDbStore && typeof officeDbStore === 'object' ? officeDbStore : {},
         data,
         reqDeviceId(req),
-        hubActorOf(req).profile?.uid || ''
+        hubActorOf(req).profile?.uid || '',
+        // النداء الجاي من نفس الجهاز (loopback) هو المكتب بيبعت سجله لنفسه،
+        // مش جهاز خارجي — فمايتحولش لتعارض مع نفسه.
+        { officeLocal: isLoopbackRequest(req) }
       );
       data = versioned.data;
       const store = ensureStoreInitialized();
@@ -4586,6 +4589,94 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     try { fs.mkdirSync(BACKUPS_DIR, { recursive: true }); } catch {}
   }
 
+  /**
+   * تنظيف لمرة واحدة لتعارضات «المكتب مع نفسه».
+   *
+   * النسخة القديمة كانت بترفع تعارض لكل سجل مكتبي من غير رقم إصدار أول ما
+   * الشاشة تحمّل من قاعدة بيانات المكتب وتبعت السجل للـhub — من غير أي جهاز
+   * مربوط. دي مش تعارضات حقيقية، فالنسختين متطابقتين في المحتوى.
+   *
+   * بنسقط بس اللي محتواه متطابق فعلاً. أي تعارض فيه اختلاف حقيقي في المحتوى
+   * بيفضل مكانه للمراجعة — مش بنختار طرف في صمت.
+   */
+  function dropOfficeSelfConflicts(store: any) {
+    const list = Array.isArray(store?.pendingConflicts) ? store.pendingConflicts : [];
+    const VOLATILE = new Set([
+      'updatedAt',
+      'updated_at',
+      'updatedBy',
+      'updated_by',
+      'updated_by_uid',
+      'updated_by_device',
+      'created_at',
+      'created_by_uid',
+      'created_by_device',
+      'version',
+      'syncVersion',
+      'lastSyncedAt',
+      'history',
+    ]);
+    const sameBody = (a: any, b: any) => {
+      if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+      const keys = new Set(
+        [...Object.keys(a), ...Object.keys(b)].filter((k) => !VOLATILE.has(k))
+      );
+      for (const key of keys) {
+        if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) return false;
+      }
+      return true;
+    };
+    // النسخة اللي في المخزن بتكون متطبَّعة (بيتضاف لها حقول افتراضية)، والنسخة
+    // اللي جاية من قاعدة المكتب خام. فبنطبّع الاتنين قبل المقارنة، وإلا كل
+    // تعارض «مكتب مع نفسه» كان هيبان مختلف ويفضل في القائمة.
+    const normalizerFor = (collection: string) => {
+      switch (collection) {
+        case 'clients':
+          return (raw: any) => normalizeClientRecord(raw);
+        case 'cases':
+          return (raw: any) => normalizeCaseRecord(raw);
+        case 'sessions':
+        case 'hearings':
+          return (raw: any) => normalizeSessionRecord(raw, []);
+        case 'documents':
+          return (raw: any) => normalizeDocumentRecord(raw);
+        default:
+          return null;
+      }
+    };
+    const kept: any[] = [];
+    let dropped = 0;
+    let keptReal = 0;
+    for (const conflict of list) {
+      if (!conflict || !conflict.existing || !conflict.incoming) {
+        kept.push(conflict);
+        keptReal += 1;
+        continue;
+      }
+      if (sameBody(conflict.existing, conflict.incoming)) {
+        dropped += 1;
+        continue;
+      }
+      const normalize = normalizerFor(String(conflict.collection || ''));
+      if (normalize) {
+        try {
+          const a = normalize(conflict.existing);
+          const b = normalize(conflict.incoming);
+          if (a && b && sameBody(a, b)) {
+            dropped += 1;
+            continue;
+          }
+        } catch {
+          /* لو التطبيع فشل، بنحتفظ بالتعارض */
+        }
+      }
+      kept.push(conflict);
+      keptReal += 1;
+    }
+    store.pendingConflicts = kept;
+    return { at: new Date().toISOString(), dropped, kept: keptReal };
+  }
+
   function ensureStoreInitialized() {
     if (!officeDbStore || typeof officeDbStore !== 'object') {
       officeDbStore = {};
@@ -4686,6 +4777,17 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       }
     } catch (err) {
       console.warn('[versions] stamping failed:', String(err));
+    }
+    if (!(officeDbStore as any).officeSelfConflictCleanupV1) {
+      try {
+        const report = dropOfficeSelfConflicts(officeDbStore);
+        (officeDbStore as any).officeSelfConflictCleanupV1 = report.at;
+        (officeDbStore as any).officeSelfConflictCleanupReport = report;
+        persistOfficeDbStoreSync();
+        console.log('[conflicts] office-vs-itself cleanup:', JSON.stringify(report));
+      } catch (err) {
+        console.warn('[conflicts] cleanup failed:', String(err));
+      }
     }
     return officeDbStore;
   }

@@ -84,6 +84,7 @@ import {
 } from '../lib/meshLinkClient';
 import { hubCreatePairingToken, hubListUsers, hubListBranches, hubUnbindDevice, hubUnbindDeviceResult } from '../auth/hubClient';
 import { ROLE_LABELS, type UserRole } from '../auth/roles';
+import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { PairingScanner } from './PairingScanner';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
 
@@ -372,7 +373,9 @@ const PhonePairingView: React.FC<{
         {paired ? (
           <>
             <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-4 space-y-1">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">مربوط بالمكتب باسم</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {isOfficeHostEdition() ? 'السجل محفوظ على الجهاز ده باسم' : 'مربوط بالمكتب باسم'}
+              </p>
               <p className="text-sm font-bold text-white">{deviceLabel || 'مستخدم'}</p>
               {roleLabel && (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -380,7 +383,9 @@ const PhonePairingView: React.FC<{
                 </p>
               )}
               <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                السجلات بتتزامن مع المكتب تلقائياً. لو المكتب مش متاح، الشغل بيكمل على الهاتف ويزامن أول ما يرجع.
+                {isOfficeHostEdition()
+                  ? 'ده جهاز المكتب الرئيسي: هو مصدر السجل، والأجهزة المربوطة هي اللي بتزامن معاه.'
+                  : 'السجلات بتتزامن مع المكتب تلقائياً. لو المكتب مش متاح، الشغل بيكمل على الهاتف ويزامن أول ما يرجع.'}
               </p>
               {lastSyncLabel && (
                 <p className="text-[11px] text-emerald-300 pt-1 font-semibold tabular-nums">آخر مزامنة ناجحة: {lastSyncLabel}</p>
