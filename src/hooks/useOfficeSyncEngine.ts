@@ -826,13 +826,35 @@ export function useOfficeSyncEngine({
           : [];
       markSyncStage('دمج المالية');
       const mergedIncomingFinance = [...incomingSnapshotFinance, ...incomingFieldExpenses];
+      // اتجاه الحركة المالية (قبض/صرف) للمكتب هو الصحيح دايماً: سجل مكتبي وصله
+      // نوع صريح من المكتب يتصلّح على الجهاز حتى لو نسخة الجهاز أحدث أو بنفس
+      // الوقت. من غير كده النسخة القديمة الغلط (اللي اتكتبت مصروف بالغلط)
+      // بتفضل للأبد، لأن الدمج بياخد الأحدث والمكتب مش أحدث منها.
+      const officeTypeById = new Map<string, 'income' | 'expense'>();
+      for (const row of incomingSnapshotFinance) {
+        const rawType = String((row as any)?.type || (row as any)?.transaction_type || '').toLowerCase();
+        if (row?.id && (rawType === 'income' || rawType === 'expense')) {
+          officeTypeById.set(String(row.id), rawType as 'income' | 'expense');
+        }
+      }
+      const localFinanceBeforeMerge =
+        officeTypeById.size === 0
+          ? financeRef.current
+          : financeRef.current.map((local) => {
+              const officeType = officeTypeById.get(String(local.id));
+              if (!officeType || local.type === officeType) return local;
+              // مصروف ميداني اتعمل على الجهاز مش سجل مكتب: اتجاهه يفضل زي ما هو.
+              if (String((local as any).scope || '') === 'field') return local;
+              return { ...local, type: officeType };
+            });
       if (mergedIncomingFinance.length > 0 || tombRes.addedOrUpdatedCount > 0) {
         const resFin = mergeWithOptimisticLocking(
-          financeRef.current,
+          localFinanceBeforeMerge,
           mergedIncomingFinance.length > 0 ? mergedIncomingFinance : undefined,
           'finance'
         );
-        if (resFin.hasChanges) {
+        const repairedTypes = localFinanceBeforeMerge.some((row, i) => row !== financeRef.current[i]);
+        if (resFin.hasChanges || repairedTypes) {
           financeRef.current = resFin.merged;
           setFinanceTransactions(resFin.merged);
           localStorage.setItem('pro_finance_transactions', safeJsonStringify(resFin.merged));

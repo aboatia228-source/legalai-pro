@@ -2688,23 +2688,45 @@ async function startServer() {
         (raw) => normalizeAudioNoteRecord(raw, sourceHint),
         sortByUpdatedDesc
       );
+      // اتجاه الحركة المالية (قبض/صرف) هو اللي بيحدد المقبوضات والمصروفات،
+      // فمينفعش يضيع في أي مسار. المسار القديم كان بيعتبر أي سجل جاي من
+      // التليفون «مصروف ميداني» ويحط نوعه مصروف، فسندات القبض اللي بتترفع من
+      // التليفون كانت بتتخزن مصروف. النوع الصريح بقى هو المرجع، والسجل المكتبي
+      // الموجود على المكتب هو صاحب الكلمة الأخيرة في اتجاهه.
+      const storedFinanceById = new Map<string, any>(
+        (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
+          .filter((row: any) => row && row.id)
+          .map((row: any) => [String(row.id), row])
+      );
       const financeMerge = mergeSortedLists(
         activeOnly(Array.isArray(store.financeTransactions) ? store.financeTransactions : []),
         activeOnly(incomingFinance),
         (raw) => {
           if (!raw || !raw.id) return null;
+          const explicitType = String(raw?.type || raw?.transaction_type || '').toLowerCase();
+          const storedRow = storedFinanceById.get(String(raw.id));
+          const storedType = String(storedRow?.type || '').toLowerCase();
+          const keepStoredDirection =
+            (storedType === 'income' || storedType === 'expense') &&
+            String(raw?.scope || storedRow?.scope || '') !== 'field';
+          let normalized: any;
           if (sourceHint === 'mobile' || raw.type === 'expense') {
-            return normalizeFieldExpenseRecord(raw, sourceHint);
+            normalized = normalizeFieldExpenseRecord(raw, sourceHint);
+          } else {
+            const updMs = toEpochMs(raw.updatedAt ?? raw.updated_at, Date.now());
+            normalized = {
+              ...raw,
+              id: String(raw.id),
+              device_type: raw.device_type || 'desktop',
+              isDeleted: Boolean(raw.isDeleted ?? raw.is_deleted ?? false),
+              updatedAt: updMs,
+              updated_at: toIsoTimestamp(updMs),
+            };
           }
-          const updMs = toEpochMs(raw.updatedAt ?? raw.updated_at, Date.now());
-          return {
-            ...raw,
-            id: String(raw.id),
-            device_type: raw.device_type || 'desktop',
-            isDeleted: Boolean(raw.isDeleted ?? raw.is_deleted ?? false),
-            updatedAt: updMs,
-            updated_at: toIsoTimestamp(updMs),
-          };
+          if (!normalized) return null;
+          if (keepStoredDirection) return { ...normalized, type: storedType };
+          if (explicitType === 'income' || explicitType === 'expense') return { ...normalized, type: explicitType };
+          return normalized;
         },
         sortByUpdatedDesc
       );
