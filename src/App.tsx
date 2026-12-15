@@ -1052,7 +1052,12 @@ export default function App() {
                 }
               : offline
               ? {
-                  text: sync.syncErrorKind === 'auth' ? causeText : 'بيانات محلية — غير متصل بالمكتب',
+                  text:
+                    sync.syncErrorKind === 'auth'
+                      ? causeText
+                      : (sync as any).pendingSyncCount > 0
+                      ? `غير متصل بالمكتب — ${(sync as any).pendingSyncCount} سجل مستني المزامنة`
+                      : 'بيانات محلية — غير متصل بالمكتب',
                   cls: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
                   dot: 'bg-rose-500',
                   title: sync.syncErrorKind === 'auth' ? causeText : localOnly

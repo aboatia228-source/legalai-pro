@@ -249,6 +249,8 @@ export function useOfficeSyncEngine({
   showToast,
 }: UseOfficeSyncEngineOptions) {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('idle');
+  // عدد السجلات اللي مستنية تطلع للمكتب — بيظهر للجهاز بدل حالة مبهمة.
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
   // حارس ضد تكرار الفشل: بعد ٣ محاولات فاشلة متتالية بنوقف المحاولة التلقائية
   // ٥ دقايق بدل ما نلف في حلقة، والرسالة بتقول السبب الحقيقي.
   const syncFailureStreakRef = React.useRef(0);
@@ -1153,13 +1155,38 @@ export function useOfficeSyncEngine({
             })
           ),
         };
+        const outgoingCount =
+          nextCasesForPush.length +
+          nextClientsForPush.length +
+          nextSessionsForPush.length +
+          nextExecutionsForPush.length +
+          nextBorrowingsForPush.length +
+          nextNotesForPush.length +
+          nextAudioNotesForPush.length +
+          nextReviewCasesForPush.length +
+          financeForPush.length +
+          Object.keys(syncableTombstones || {}).length;
         if (options?.strict) await requestOfficeSync('/api/sync', init);
         else {
           const response = await fetch('/api/sync', init);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
         }
+        setPendingSyncCount(0);
       } catch (error) {
         console.warn('Local sync push failed:', error);
+        // الدفع فشل: السجلات لسه محفوظة محلياً وهتتحاول تاني، والعدد بيظهر
+        // للجهاز عشان يعرف فيه كام سجل مستني — مش رسالة «متصل» كدابة.
+        try {
+          setPendingSyncCount((prev) =>
+            prev > 0
+              ? prev
+              : casesRef.current.length +
+                clientsRef.current.length +
+                sessionsRef.current.length
+          );
+        } catch {
+          /* best effort */
+        }
         if (options?.strict) throw error;
       }
     },
@@ -1767,6 +1794,7 @@ export function useOfficeSyncEngine({
 
   return {
     syncStatus,
+    pendingSyncCount,
     syncErrorDetail,
     syncErrorKind,
     lastSyncTime,
