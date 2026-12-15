@@ -1307,6 +1307,48 @@ export const CaseDetailsModal: React.FC<Props> = ({
           </div>
 
           {/* Linked Notes Section */}
+          {/* مصروفات القضية: نفس السجل اللي في المالية، مربوط بالقضية — بيتحسب مرة
+              واحدة في الإجمالي، وبيبان هنا وفي قسم المصروفات الميدانية مع بعض. */}
+          {(() => {
+            const caseTransactions = (financeTransactions || []).filter(
+              (t: any) => t && !t.isDeleted && !t.is_deleted && String(t.caseId || '') === String(caseItem.id)
+            );
+            if (caseTransactions.length === 0) return null;
+            const caseIncome = caseTransactions.filter((t: any) => t.type === 'income').reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0);
+            const caseExpense = caseTransactions.filter((t: any) => t.type === 'expense').reduce((sum: number, t: any) => sum + (Number(t.amount) || 0), 0);
+            return (
+              <div className="p-4 rounded-xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <span>مصروفات القضية ({caseTransactions.length})</span>
+                  </h4>
+                  <span className="text-[11px] font-mono font-bold tabular-nums text-slate-600 dark:text-slate-300">
+                    مصروف {caseExpense.toLocaleString()} · مقبوض {caseIncome.toLocaleString()}
+                  </span>
+                </div>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                  {caseTransactions.map((t: any) => (
+                    <div key={t.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+                      <div className="min-w-0">
+                        <p className="text-[11.5px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                          {t.description || t.category || (t.type === 'income' ? 'مقبوض' : 'مصروف')}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                          {String(t.created_by || t.device_name || '')}
+                          {String(t.scope || '') === 'field' ? ' · مصروف ميداني' : ''}
+                          {t.date ? ` · ${t.date}` : ''}
+                        </p>
+                      </div>
+                      <span className={`font-mono font-bold tabular-nums text-xs shrink-0 ${t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        {t.type === 'income' ? '+' : '-'}{Number(t.amount || 0).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {linkedNotes.length > 0 && (
             <div className="p-4 rounded-xl bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
