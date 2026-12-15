@@ -2503,6 +2503,12 @@ async function startServer() {
 
   // API Route: Save / Push Office Data to Server (normalizes & merges Android + Desktop payloads cleanly)
   app.post(['/api/sync', '/api/p2p/sync', '/sync', '/api/p2p/sync/push', '/sync/push'], (req, res) => {
+    // جهاز مربوط = نسخة من المكتب. تعديلاته بتوصل كطلبات يعتمدها المكتب،
+    // ومش بتتكتب فوق سجله. الطلبات الجاية من نفس الجهاز (loopback) هي المكتب
+    // نفسه، فبتتطبق مباشرة.
+    if (!isLoopbackRequest(req)) {
+      return handleDeviceProposalPush(req, res);
+    }
     try {
       let rawBody = req.body;
       if (typeof rawBody === 'string') {
@@ -6299,7 +6305,11 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  app.post('/api/mesh/sync/push', (req, res) => {
+  /**
+   * كل تعديل جاي من جهاز مربوط بيتحوّل طلب للمكتب، والمكتب هو اللي يعتمده.
+   * دي القاعدة الوحيدة: الجهاز نسخة، والمكتب هو الأصل.
+   */
+  const handleDeviceProposalPush = (req: express.Request, res: express.Response) => {
     try {
       const auth = authenticateMeshReq(req);
       if (!auth.valid) {
@@ -6709,7 +6719,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         message: err?.message || 'حدث خطأ أثناء استقبال بيانات المزامنة.',
       });
     }
-  });
+  };
+
+  app.post(['/api/mesh/sync/push', '/api/mesh/sync/propose'], handleDeviceProposalPush);
 
   app.get('/api/mesh/sync/pull', async (req, res) => {
     const auth = authenticateMeshReq(req);
