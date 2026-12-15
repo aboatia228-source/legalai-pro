@@ -450,3 +450,94 @@ export function corpusDocumentById(id: string): CorpusDocument | undefined {
   const { documents } = load();
   return documents.find((doc) => doc.id === id);
 }
+
+export interface LibraryDocument {
+  id: string;
+  kind: DocumentKind;
+  branch: string;
+  title: string;
+  citation: string;
+  law: string;
+  lawTitle: string;
+  number: string;
+  source: string;
+  verified: boolean;
+  text: string;
+}
+
+function documentTitle(doc: CorpusDocument): string {
+  if (doc.kind === 'article') return doc.citation;
+  return doc.lawTitle || doc.citation;
+}
+
+/** فهرس المكتبة: مستندات فعليه من نفس اللي المساعد بيقرأ منه، بصفحات. */
+export function listLibraryDocuments(options: {
+  kinds?: DocumentKind[];
+  branches?: string[];
+  offset?: number;
+  limit?: number;
+} = {}): { total: number; offset: number; limit: number; documents: LibraryDocument[] } {
+  const { documents } = load();
+  const kinds = options.kinds && options.kinds.length ? new Set(options.kinds) : null;
+  const branches = options.branches && options.branches.length ? new Set(options.branches) : null;
+  const offset = Math.max(0, Number(options.offset) || 0);
+  const limit = Math.max(1, Math.min(100, Number(options.limit) || 30));
+
+  const matched = documents.filter((doc) => {
+    if (kinds && !kinds.has(doc.kind)) return false;
+    if (branches && !branches.has(doc.branch)) return false;
+    return true;
+  });
+
+  return {
+    total: matched.length,
+    offset,
+    limit,
+    documents: matched.slice(offset, offset + limit).map((doc) => ({
+      id: doc.id,
+      kind: doc.kind,
+      branch: doc.branch,
+      title: documentTitle(doc),
+      citation: doc.citation,
+      law: doc.law,
+      lawTitle: doc.lawTitle,
+      number: doc.number,
+      source: doc.source,
+      verified: doc.verified,
+      text: doc.text,
+    })),
+  };
+}
+
+/** المستند كامل بالمعرّف، لفتحه في المكتبة. */
+export function getLibraryDocument(id: string): LibraryDocument | undefined {
+  const { documents } = load();
+  const doc = documents.find((entry) => entry.id === id);
+  if (!doc) return undefined;
+  return {
+    id: doc.id,
+    kind: doc.kind,
+    branch: doc.branch,
+    title: documentTitle(doc),
+    citation: doc.citation,
+    law: doc.law,
+    lawTitle: doc.lawTitle,
+    number: doc.number,
+    source: doc.source,
+    verified: doc.verified,
+    text: doc.text,
+  };
+}
+
+/** توزيع المستندات على الفروع والأنواع، عشان المكتبات تعرض أرقام حقيقية. */
+export function libraryInventory(): Array<{ kind: DocumentKind; branch: string; count: number }> {
+  const { documents } = load();
+  const map = new Map<string, { kind: DocumentKind; branch: string; count: number }>();
+  for (const doc of documents) {
+    const key = `${doc.kind}|${doc.branch}`;
+    const row = map.get(key);
+    if (row) row.count += 1;
+    else map.set(key, { kind: doc.kind, branch: doc.branch, count: 1 });
+  }
+  return Array.from(map.values()).sort((a, b) => b.count - a.count);
+}

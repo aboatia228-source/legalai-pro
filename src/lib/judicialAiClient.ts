@@ -607,7 +607,7 @@ export async function searchLegalEncyclopedia(
   deadlinePolicy: number;
   deadlineQuestion: boolean;
   deadlines: Array<{ id: string; ar: string; citation: string; text?: string; verified?: boolean }>;
-  documents: Array<{ id: string; citation: string; lawTitle?: string; number?: string; snippet: string; source?: string; kind?: string }>;
+  documents: Array<{ id: string; citation: string; lawTitle?: string; number?: string; snippet: string; source?: string; kind?: string; branch?: string }>;
 }> {
   const data = await postAiEndpoint<{ success?: boolean; found?: boolean; deadlinePolicy?: number; deadlineQuestion?: boolean; notes?: string[]; deadlines?: any[]; documents?: any[] }>(
     '/api/assistant/search',
@@ -622,4 +622,45 @@ export async function searchLegalEncyclopedia(
     deadlines: Array.isArray(data?.deadlines) ? data.deadlines : [],
     documents: Array.isArray(data?.documents) ? data.documents : [],
   };
+}
+
+export interface LibraryDocumentSummary {
+  id: string;
+  kind: string;
+  branch: string;
+  title: string;
+  citation: string;
+  lawTitle?: string;
+  number?: string;
+  source?: string;
+  verified?: boolean;
+  snippet: string;
+}
+
+export interface LibraryInventoryRow { kind: string; branch: string; count: number }
+
+/** فهرس مكتبة من الكوربس نفسه: أنواع وفروع، بصفحات. */
+export async function fetchLibraryDocuments(
+  params: { kinds?: string[]; branches?: string[]; offset?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<{ total: number; documents: LibraryDocumentSummary[]; inventory: LibraryInventoryRow[] }> {
+  const data = await postAiEndpoint<{ total?: number; documents?: any[]; inventory?: any[] }>(
+    '/api/assistant/library',
+    { kinds: params.kinds, branches: params.branches, offset: params.offset || 0, limit: params.limit || 30 },
+    signal
+  );
+  return {
+    total: Number(data?.total || 0),
+    documents: Array.isArray(data?.documents) ? data.documents : [],
+    inventory: Array.isArray(data?.inventory) ? data.inventory : [],
+  };
+}
+
+/** نص المستند كامل لفتحه في المكتبة. */
+export async function fetchLibraryDocument(
+  id: string,
+  signal?: AbortSignal
+): Promise<{ id: string; title: string; citation: string; text: string; source?: string; verified?: boolean; branch?: string; kind?: string } | null> {
+  const data = await postAiEndpoint<{ document?: any }>('/api/assistant/document', { id }, signal);
+  return data?.document ? { ...data.document } : null;
 }
