@@ -1,12 +1,12 @@
 import type { Express, Request, Response } from 'express';
 import { generateText as generateLocalAiText, resolveAiConfig } from '../src/server/aiService';
 import { runJudicialPipeline } from '../src/lib/judicial/pipeline';
-import { buildAssistantAppGuide } from '../src/lib/appKnowledge';
+import { evidenceLines, searchLegalCorpus } from '../src/lib/judicial/assistantCorpus';
 
 /**
  * Local-model adapter.
  *
- * The drafting routes keep the original request shape so old callers do not break
+ * The drafting routes were written against the Gemini SDK shape
  * (`ai.models.generateContent({ model, contents, config })`). This adapter keeps
  * that shape but sends the prompt to the office hub's local model (Ollama by
  * default). Structured-output hints are ignored: the prompt already asks for
@@ -47,7 +47,7 @@ const VALID_TABS = new Set([
   'settings',
 ]);
 
-function createLocalModelClient(): LocalModelClient | null {
+function createGeminiClient(): LocalModelClient | null {
   // Always available: the model lives on the office hub, not behind an API key.
   return {
     models: {
@@ -67,8 +67,8 @@ function createLocalModelClient(): LocalModelClient | null {
 }
 
 function resolveModel(): string {
-  const configured = (process.env.LOCAL_MODEL_NAME || '').trim();
-  return configured || 'local-embedded';
+  const configured = (process.env.GEMINI_MODEL || '').trim();
+  return configured || 'gemini-4-hydrogen';
 }
 
 function clampText(value: unknown, maxLength = 12000): string {
@@ -117,7 +117,7 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
   throw lastError;
 }
 
-function mapModelError(error: any): { status: number; message: string } {
+function mapGeminiError(error: any): { status: number; message: string } {
   const rawMessage = String(error?.message || '');
   const status = Number(error?.status || error?.code || 0);
 
@@ -142,7 +142,7 @@ function mapModelError(error: any): { status: number; message: string } {
     return {
       status: 404,
       message:
-        'النموذج المطلوب غير متاح حالياً. تأكد من إعدادات النموذج المدمج في البرنامج.',
+        'النموذج المطلوب غير متاح حالياً. تأكد من استخدام نموذج مدعوم مثل gemini-4-hydrogen في إعدادات الخادم.',
     };
   }
   return {
@@ -240,7 +240,7 @@ export function registerJudicialAiRoutes(app: Express): void {
   // 1) صياغة العرائض والمذكرات والدفوع وتنقيحها لاستوديو A4
   app.post('/api/ai/judicial-draft', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createLocalModelClient();
+    const ai = createGeminiClient();
     if (!ai) {
       return res.status(503).json({
         error: 'خدمة الذكاء القضائي غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
@@ -315,7 +315,7 @@ export function registerJudicialAiRoutes(app: Express): void {
       return res.json({ success: true, result, trace });
     } catch (error: any) {
       console.error('Judicial AI draft error:', error);
-      const mapped = mapModelError(error);
+      const mapped = mapGeminiError(error);
       res.status(mapped.status).json({ error: mapped.message });
     }
   });
@@ -323,7 +323,7 @@ export function registerJudicialAiRoutes(app: Express): void {
   // 2) تحليل ملف القضية والمستندات المحلية الممسوحة واستخراج الدفوع والثغرات
   app.post('/api/ai/analyze-case-dossier', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createLocalModelClient();
+    const ai = createGeminiClient();
     if (!ai) {
       return res.status(503).json({
         error: 'خدمة التحليل الذكي غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
@@ -469,7 +469,7 @@ export function registerJudicialAiRoutes(app: Express): void {
       });
     } catch (error: any) {
       console.error('Case dossier analysis error:', error);
-      const mapped = mapModelError(error);
+      const mapped = mapGeminiError(error);
       res.status(mapped.status).json({ error: mapped.message });
     }
   });
@@ -477,7 +477,7 @@ export function registerJudicialAiRoutes(app: Express): void {
   // 3) مستشار مواعيد الطعن والسوابق القضائية والإجراءات المصرية
   app.post('/api/ai/deadlines-research', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createLocalModelClient();
+    const ai = createGeminiClient();
     if (!ai) {
       return res.status(503).json({
         error: 'خدمة الاستعلام القانوني غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
@@ -589,15 +589,42 @@ export function registerJudicialAiRoutes(app: Express): void {
       res.json({ success: true, result: parsed });
     } catch (error: any) {
       console.error('Deadlines & research AI error:', error);
-      const mapped = mapModelError(error);
+      const mapped = mapGeminiError(error);
       res.status(mapped.status).json({ error: mapped.message });
     }
   });
 
   // 4) المساعد القانوني والإداري العائم الذكي
+  // بحث مباشر في المكتبة: يستخدمه الهاتف عبر جهاز المكتب، ويُعيد النصوص باستشهاداتها.
+  app.post('/api/assistant/search', (req: Request, res: Response) => {
+    const question = clampText(req.body?.question || req.body?.message, 4000);
+    if (!question) return res.status(400).json({ error: 'يرجى إرسال السؤال في الحقل question.' });
+    const limit = Math.max(1, Math.min(20, Number(req.body?.limit) || 12));
+    const result = searchLegalCorpus(question, { limit });
+    return res.json({
+      success: true,
+      found: result.found,
+      terms: result.terms,
+      tookMs: result.tookMs,
+      documents: result.all.map((hit) => ({
+        id: hit.id,
+        kind: hit.kind,
+        citation: hit.citation,
+        law: hit.law,
+        lawTitle: hit.lawTitle,
+        number: hit.number,
+        branch: hit.branch,
+        verified: hit.verified,
+        source: hit.source,
+        score: hit.score,
+        snippet: hit.snippet,
+      })),
+    });
+  });
+
   app.post('/api/ai/assistant-chat', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createLocalModelClient();
+    const ai = createGeminiClient();
     if (!ai) {
       return res.status(503).json({
         error: 'المساعد الذكي يحتاج تشغيل النموذج المحلي على جهاز المكتب.',
@@ -609,6 +636,38 @@ export function registerJudicialAiRoutes(app: Express): void {
       const userMessage = clampText(req.body?.message, 4000);
       if (!userMessage) {
         return res.status(400).json({ error: 'يرجى كتابة رسالتك أولاً.' });
+      }
+
+      // 1) الاسترجاع أولاً: السؤال يُقابل بمكتبته (6,444 تشريعاً + مكتبة الدفوع والمذكرات).
+      const evidence = searchLegalCorpus(userMessage);
+      const citations = evidence.all.map((hit) => ({
+        id: hit.id,
+        kind: hit.kind,
+        citation: hit.citation,
+        law: hit.law,
+        number: hit.number,
+        branch: hit.branch,
+        verified: hit.verified,
+        source: hit.source,
+        score: hit.score,
+      }));
+
+      // 2) لا نص، لا دعوى: إذا لم يجد الاسترجاع شيئاً يقول ذلك ولا يجيب من الذاكرة.
+      if (!evidence.found) {
+        return res.json({
+          success: true,
+          result: {
+            reply:
+              'لم أجد في مكتبتكم نصاً يسند الإجابة على هذا السؤال. جرّب صياغة السؤال باسم المسألة القانونية أو رقم المادة، ' +
+              'أو أضف النص إلى المكتبة ثم أعد السؤال.',
+            suggestedTab: 'encyclopedia',
+            draftIntent: { hasDraft: false, category: 'civil', title: '', facts: '', requests: '' },
+            noteDraft: { hasNote: false, title: '', content: '' },
+            followUpPrompts: ['ابحث لي عن المادة التي تحكم هذه المسألة', 'ما النصوص المتاحة في مكتبتي عن هذا الموضوع'],
+          },
+          citations: [],
+          retrieval: { terms: evidence.terms, tookMs: evidence.tookMs, found: false },
+        });
       }
 
       const officeSummary = req.body?.officeSummary || {};
@@ -659,29 +718,19 @@ export function registerJudicialAiRoutes(app: Express): void {
         .map((m: any) => `${m?.from === 'user' ? 'المحامي' : 'المساعد'}: ${clampText(m?.text, 1500)}`)
         .join('\n');
 
-      // خريطة البرنامج نفسه: الشاشات المسموحة للدور الحالي وخطوات كل شاشة.
-      // من غيرها المساعد كان يرد كلاماً عاماً عن المحاماة ولا يعرف شاشات التطبيق.
-      let appGuide = '';
-      try {
-        const profile = (req as any).legalaiActor?.profile || null;
-        appGuide = buildAssistantAppGuide(profile);
-      } catch {
-        appGuide = '';
-      }
-
       const systemInstruction = [
         'أنت «المستشار القضائي الذكي» داخل نظام إدارة مكتب محاماة مصري.',
-        appGuide,
-        'لو السؤال «كيف أعمل كذا داخل البرنامج» اشرح الخطوات من دليل التطبيق أعلاه وضع معرّف الشاشة في suggestedTab. لو السؤال قانوني جاوب قانونياً واستخدم بيانات المكتب المقدمة.',
         'أجب بإيجاز عملي دقيق، واجمع بين معرفة بيانات المكتب المقدمة لك وبين الخبرة بالقانون المصري وإجراءات المحاكم والمواعيد والصياغة.',
         'إذا طلب المحامي صياغة عريضة أو مذكرة أو رد، قدّم الخلاصة في reply واملأ draftIntent لتسهيل فتحها مباشرة في استوديو الصياغة A4.',
         'إذا قدّمت ملخصاً أو نقطة مهمة يمكن حفظها، املأ noteDraft بعنوان ومحتوى مناسبين. وإذا كان السؤال متعلقاً بقسم محدد في التطبيق ضع معرفه الصحيح في suggestedTab.',
+        'اعتمد في كل حكم قانوني على النصوص المرفقة فقط، واستشهد بكل نص تستخدمه برقم المادة واسم القانون كما هو مكتوب في الترويسة. لا تكتب حكماً لا يسنده نص مرفق، وإن كان النص المرفق لا يكفي فقل ذلك صراحة.',
       ].join('\n');
 
       const prompt = [
         `ملخص بيانات المكتب اللحظية:\n${summaryLines.join('\n')}`,
         activeCaseContext ? `\nالقضية المختارة حالياً:\n${activeCaseContext}` : '',
         conversationHistoryText ? `\nسجل المحادثة السابق:\n${conversationHistoryText}` : '',
+        `\nالنصوص المسترجعة من مكتبتكم (استشهد بها ولا تخرج عنها):\n${evidenceLines(evidence).join('\n\n')}`,
         `\nطلب المحامي الحالي:\n${userMessage}`,
       ]
         .filter(Boolean)
@@ -743,10 +792,22 @@ export function registerJudicialAiRoutes(app: Express): void {
         ? String(parsed.suggestedTab)
         : '';
 
+      // 3) لا استشهاد، لا دعوى: رد بلا أي مادة يُلحق به قائمة ما استُخدم فعلاً.
+      let replyText = String(parsed.reply || '');
+      const hasCitation = /الماد(ة|ه)|قانون\s|مكتبة|مذكرة|دفع/i.test(replyText);
+      if (!hasCitation && citations.length) {
+        replyText += `\n\nالمستندات التي استُخدمت:\n${citations
+          .slice(0, 5)
+          .map((citation) => `- ${citation.citation}`)
+          .join('\n')}`;
+      }
+
       res.json({
         success: true,
+        citations,
+        retrieval: { terms: evidence.terms, tookMs: evidence.tookMs, found: evidence.found },
         result: {
-          reply: String(parsed.reply || ''),
+          reply: replyText,
           suggestedTab,
           draftIntent: parsed.draftIntent?.hasDraft
             ? {
@@ -771,7 +832,7 @@ export function registerJudicialAiRoutes(app: Express): void {
       });
     } catch (error: any) {
       console.error('Assistant AI chat error:', error);
-      const mapped = mapModelError(error);
+      const mapped = mapGeminiError(error);
       res.status(mapped.status).json({ error: mapped.message });
     }
   });

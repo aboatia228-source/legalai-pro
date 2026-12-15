@@ -595,3 +595,23 @@ export async function requestAssistantChat(
   }
   return normalizeAssistantChat(data.result);
 }
+
+/** بحث في الموسوعة القانونية عبر المكتب (استرجاع فقط — مفيش توليد ولا تخمين). */
+export async function searchLegalEncyclopedia(
+  question: string,
+  limit = 4,
+  signal?: AbortSignal
+): Promise<{
+  found: boolean;
+  documents: Array<{ id: string; citation: string; lawTitle?: string; number?: string; snippet: string; source?: string; kind?: string }>;
+}> {
+  const data = await postAiEndpoint<{ success?: boolean; found?: boolean; documents?: any[] }>(
+    '/api/assistant/search',
+    { question, limit },
+    signal
+  );
+  return {
+    found: Boolean(data?.found),
+    documents: Array.isArray(data?.documents) ? data.documents : [],
+  };
+}

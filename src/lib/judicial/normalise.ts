@@ -57,7 +57,7 @@ export function positionMap(tokens: string[]): Map<string, number> {
     const variants = new Set([token]);
     if (token.length > 4 && 'وفبل'.includes(token[0])) variants.add(token.slice(1));
     for (const variant of variants) {
-      const key = stem(variant);
+      const key = stem(stripAl(variant));
       if (!map.has(key)) map.set(key, index);
     }
   });

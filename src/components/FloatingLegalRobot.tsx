@@ -16,6 +16,7 @@ import {
   JudicialDraftSeed,
   buildJudicialCaseContext,
   requestAssistantChat,
+  searchLegalEncyclopedia,
 } from '../lib/judicialAiClient';
 
 export interface FloatingLegalRobotProps {
@@ -56,9 +57,13 @@ interface ChatMessage {
   followUps?: string[];
   /** مين اللي رد فعلاً: مودل جهاز المكتب ولا محرك المكتب المحلي */
   sourceLabel?: string;
+  /** مواد الموسوعة اللي الرد اتبني عليها — كل صف بمرجعه */
+  citations?: Array<{ citation: string; snippet: string; source?: string }>;
 }
 
 const CHAT_STORAGE_KEY = 'legalai_floating_assistant_history_v1';
+// الموسوعة مش متاحة على الجهاز ده؟ بنتعلّمها مرة واحدة بدل ما نستنى في كل سؤال.
+let encyclopediaUnavailable = false;
 
 const normalize = (s: string): string =>
   (s || '')
@@ -395,7 +400,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
 
   // إجابة محلية من بيانات المكتب نفسها — بدون أي خادم أو مفتاح.
   // لو السؤال برّه اللي عندنا، بنقولها بصراحة بدل ما نخترع إجابة أو مرجع.
-  const buildLocalFallback = (raw: string): { text: string; actions?: StoredActionDescriptor[] } => {
+  const buildLocalFallback = (raw: string): { text: string; actions?: StoredActionDescriptor[]; sourceLabel?: string } => {
     const q = normalize(raw);
     const income = activeTx.filter((t) => t.type === 'income').reduce((a, t) => a + (Number(t.amount) || 0), 0);
     const expense = activeTx.filter((t) => t.type === 'expense').reduce((a, t) => a + (Number(t.amount) || 0), 0);
@@ -490,11 +495,56 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
 
     // المودل المدمج فقط: مفيش خادم ولا مفتاح. أي موديل خارجي يتفعّل يدويًا من
     // إعداد داخلي (مش في الواجهة) بعد ما يبقى موجود فعلاً.
+    // الموسوعة القانونية: استرجاع أولًا (من المكتب)، والرد بيتبني على اللي رجع بس.
+    // لو المكتب رد إن الموسوعة مش متاحة مرة واحدة، ما بنحاولش تاني في نفس الجلسة —
+    // عشان السؤال ما يستناش ٧ ثوانٍ كل مرة بسبب حاجة مش موجودة.
+    try {
+      if (encyclopediaUnavailable) throw new Error('skip');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      let encyclopedia: Awaited<ReturnType<typeof searchLegalEncyclopedia>> | null = null;
+      try {
+        encyclopedia = await searchLegalEncyclopedia(text, 4, controller.signal);
+      } finally {
+        clearTimeout(timer);
+      }
+      if (encyclopedia && encyclopedia.found && encyclopedia.documents.length) {
+        const docs = encyclopedia.documents.slice(0, 4);
+        const lines = docs.map((doc, index) => `${index + 1}. ${doc.citation}\n«${String(doc.snippet || '').trim()}»`);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextId(),
+            from: 'bot',
+            text: `من الموسوعة القانونية — ${docs.length} مرجع مرتبط بسؤالك:\n\n${lines.join('\n\n')}`,
+            citations: docs.map((doc) => ({
+              citation: doc.citation,
+              snippet: String(doc.snippet || '').trim(),
+              source: doc.source,
+            })),
+            sourceLabel: 'الموسوعة القانونية — بالمواد والمراجع',
+            actions: [{ kind: 'navigate', label: 'فتح الموسوعة', tab: 'encyclopedia' }],
+          },
+        ]);
+        setTyping(false);
+        return;
+      }
+    } catch {
+      // المكتب مش متاح أو الموسوعة مش محمّلة — بنكمل للمحرك المحلي بهدوء.
+      encyclopediaUnavailable = true;
+    }
+
     if (!hubModelReachable) {
       const local = buildLocalFallback(text);
       setMessages((prev) => [
         ...prev,
-        { id: nextId(), from: 'bot', text: local.text, actions: local.actions, sourceLabel: 'محرك المكتب المحلي' },
+        {
+          id: nextId(),
+          from: 'bot',
+          text: local.text,
+          actions: local.actions,
+          sourceLabel: local.sourceLabel || 'محرك المكتب المحلي',
+        },
       ]);
       setTyping(false);
       return;
@@ -626,7 +676,13 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
       const local = buildLocalFallback(text);
       setMessages((prev) => [
         ...prev,
-        { id: nextId(), from: 'bot', text: local.text, actions: local.actions, sourceLabel: 'محرك المكتب المحلي' },
+        {
+          id: nextId(),
+          from: 'bot',
+          text: local.text,
+          actions: local.actions,
+          sourceLabel: local.sourceLabel || 'محرك المكتب المحلي',
+        },
       ]);
     } finally {
       setTyping(false);
@@ -732,6 +788,23 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                   }`}
                 >
                   {m.text}
+                  {m.citations && m.citations.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {m.citations.map((c, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => {
+                            if (c.source) window.open(c.source, '_blank', 'noopener');
+                          }}
+                          className="w-full text-right px-2 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[10.5px] font-semibold text-amber-800 dark:text-amber-200 cursor-pointer"
+                          title={c.source || ''}
+                        >
+                          {c.citation}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {m.sourceLabel && (
                     <div className="mt-1.5 text-[9.5px] font-semibold text-slate-500 dark:text-slate-400">
                       {m.sourceLabel}
