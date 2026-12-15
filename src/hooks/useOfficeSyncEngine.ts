@@ -22,7 +22,7 @@ import {
   rejectPendingSubmission,
 } from '../lib/meshLinkClient';
 import { clearHubIdentityToken, hubHeaders, readHubIdentity } from '../auth/hubClient';
-import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';
+import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
 import {
   saveSyncDiagnostic,
   financeApplyTrace,
@@ -1300,12 +1300,18 @@ export function useOfficeSyncEngine({
         typeof window !== 'undefined' &&
         Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
 
+      // المكتب هو المخزن نفسه: مفيش سحب من نفسه ولا دفع لنفسه في الدورة
+      // الدورية. السحب الذاتي ده كان بيعمل حلقة: بيسحب سجله، بيعدّه «وارد»،
+      // يدفعه تاني، يتختم له وقت جديد، فيرجع «وارد» كل دورة — وده سبب رسالة
+      // «تم تطبيق 1 تحديث» المتكررة والبيانات القديمة اللي بترجع.
+      // تعديلات المكتب بتوصل للمخزن وقت الحفظ نفسه.
+      const officeHost = isOfficeHostEdition();
       try {
         if (isElectronDesktop) {
           if ((window as any).electronAPI?.getAllData) {
             const localRes = await (window as any).electronAPI.getAllData();
             if (localRes?.success && localRes.data) {
-              totalReceived += ingestIncomingOfficeData(localRes.data, { notifyOnNew: !isManual });
+              totalReceived += ingestIncomingOfficeData(localRes.data, { notifyOnNew: !isManual && !officeHost });
             } else {
               syncErrors.push(localRes?.error || 'تعذر قراءة قاعدة البيانات المحلية');
             }
@@ -1319,7 +1325,7 @@ export function useOfficeSyncEngine({
           }
           // نسحب من المكتب وندفع له. لو المكتب مش متاح: نكمل محلياً بهدوء
           // والنسخة المحلية تفضل زي ما هي، وأول ما يرجع ندفع كل الموجود.
-          if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+          if (!officeHost && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
             try {
               const hubPull = await fetch(syncPullUrl(), { headers: syncAuthHeaders() });
               if (hubPull.ok) {
@@ -1337,6 +1343,15 @@ export function useOfficeSyncEngine({
               await pushSnapshotToLocalApi(undefined, {});
             } catch {
               /* نفس المنطق: الدفع يتأجل للمحاولة القادمة */
+            }
+          }
+          // المكتب بيدفع تعديلاته للمخزن اللي الأجهزة بتسحب منه، لكنه ما بيسحبش
+          // من نفسه — الدفع لوحده آمن لأن المحتوى المتطابق بيتحسب «مفيش تغيير».
+          if (officeHost && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+            try {
+              await pushSnapshotToLocalApi(undefined, {});
+            } catch {
+              /* المخزن مش متاح: التعديل محفوظ محلياً والدفع يتأجل */
             }
           }
         } else if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {

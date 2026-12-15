@@ -195,6 +195,40 @@ function exportDatabaseKeyForHub() {
   }
 }
 
+/**
+ * لو فيه hub قديم لسه شغال من نسخة سابقة، بنقفله قبل ما نفتح واحد جديد.
+ * اتنين hub على نفس المخزن = واحد بيكتب والثاني بيرجّع القديم، وده اللي
+ * كان بيخلي بيانات قديمة ترجع ورسائل «تم تطبيق تحديث» تتكرر.
+ */
+function stopStaleHub(port) {
+  return new Promise((resolve) => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/api/health', timeout: 1500 }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        try {
+          const json = JSON.parse(body);
+          const pid = Number(json && json.hub && json.hub.pid);
+          const isOurs = json && json.app === 'legalai-hub';
+          if (isOurs && pid > 0 && pid !== process.pid) {
+            try {
+              process.kill(pid, 'SIGTERM');
+              console.log('[hub] stopped stale hub pid', pid);
+            } catch (err) {
+              console.warn('[hub] could not stop stale hub', pid, err && err.message);
+            }
+          }
+        } catch {
+          /* ليس hub بتاعنا */
+        }
+        resolve();
+      });
+    });
+    req.on('error', () => resolve());
+    req.on('timeout', () => { req.destroy(); resolve(); });
+  });
+}
+
 async function startEmbeddedHub() {
   const entry = getServerEntry();
   if (!entry) {
@@ -204,6 +238,9 @@ async function startEmbeddedHub() {
   try {
     const { spawn } = require('child_process');
     const databaseKeyForHub = exportDatabaseKeyForHub();
+    // نسخة قديمة لسه شغالة؟ نقفلها الأول، وإلا هيبقى فيه اتنين hub على نفس المخزن.
+    await stopStaleHub(HUB_PORT);
+    await new Promise((r) => setTimeout(r, 400));
     const hubPortToUse = await findFreePort(HUB_PORT);
     if (hubPortToUse !== HUB_PORT) {
       console.warn(`[hub] port ${HUB_PORT} busy, using ${hubPortToUse}`);

@@ -70,9 +70,19 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
   const [restorePass, setRestorePass] = useState('');
   const [preview, setPreview] = useState<RestorePreview | null>(null);
   const enabled = !(busy || state?.busy);
+  // سقف لكل عملية: لو النسخة اتأخرت، الشاشة تفك وحدها وتقول إنها لسه شغالة،
+  // بدل ما تفضل معلقة زي ما حصل. العملية نفسها بتكمل في البرنامج.
+  const withCeiling = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`${label} لسه شغالة بعد ${Math.round(ms / 1000)} ثانية — الشاشة اتفكت والسجل سليم. استنى شوية وجرب تاني.`)), ms);
+      promise.then(
+        (value) => { clearTimeout(timer); resolve(value); },
+        (error) => { clearTimeout(timer); reject(error); }
+      );
+    });
   const run = async (fn: () => Promise<BackupState>) => {
     setBusy(true); setFeedback('');
-    try { setState(await fn()); notifyBackupChange(); return true; }
+    try { setState(await withCeiling(fn(), 45000, 'عملية النسخ الاحتياطي')); notifyBackupChange(); return true; }
     catch (e) { setFeedback(String((e as Error).message).replace(/^Error invoking remote method [^:]*: (Error: )?/, '')); return false; }
     finally { setBusy(false); }
   };
