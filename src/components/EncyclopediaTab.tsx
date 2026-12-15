@@ -44,7 +44,7 @@ const LIBRARIES: LibraryDef[] = [
 
 const KIND_FILTERS = [
   { id: '', label: 'الكل' },
-  { id: 'pleading', label: 'عرائض' },
+  { id: 'pleading', label: 'صيغ' },
   { id: 'defence', label: 'دفوع' },
   { id: 'memo', label: 'مذكرات' },
   { id: 'contract', label: 'عقود' },
