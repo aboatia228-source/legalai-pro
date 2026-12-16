@@ -19,7 +19,10 @@ const state: any = {
 const api: any = { state: async () => state, chooseFolder: async () => state, externalEnabled: async () => state, passphrase: async () => state, runNow: async () => state, runPortable: async () => state, inspect: async () => null, restore: async () => ({ queued: false }) };
 const html = renderToStaticMarkup(React.createElement('div', { dir: 'rtl', className: 'p-6 space-y-3 bg-slate-950 text-slate-100' },
   React.createElement('h3', { className: 'text-sm font-bold' }, 'النسخ الاحتياطي: نسخة سريعة ونسخة كاملة مشفرة'),
-  React.createElement(JsonBackupCard, {}),
+  React.createElement(JsonBackupCard, {
+    initialFolder: 'C:\\Users\\Mohamed\\Documents\\LegalAI-Backups',
+    initialBackups: [{ id: 'b1', fileName: 'LegalAI-Pro-backup-2026-12-16.json', label: 'manual', createdAt: now, sizeBytes: 284_000, integrityStatus: 'verified', counts: { clients: 63, cases: 26, sessions: 43, financeTransactions: 13 } } as any],
+  }),
   React.createElement(FullBackupPanel, { api, initialState: state }),
 ));
 console.log(html);
