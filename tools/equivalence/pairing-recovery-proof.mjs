@@ -43,6 +43,14 @@ check('the device pairs', first.status === 200 && Boolean(token), first.body?.er
 const who1 = await call('GET', '/api/access/whoami', null, deviceHeaders('dev-phone', token));
 check('and is recognised', who1.body?.authenticated === true && who1.body?.revoked === false, who1.body);
 
+// ١ب) لستة الأجهزة اللي الشاشة بتقراها: لازم تشوف الجهاز المربوط
+const listed = await call('GET', '/api/mesh/devices', null, deviceHeaders('dev-phone', token));
+const listedDevices = Array.isArray(listed.body?.devices) ? listed.body.devices : [];
+const mine = listedDevices.find((d) => d && d.deviceId === 'dev-phone');
+check('the devices list the screen reads shows the paired device', Boolean(mine), listedDevices.map((d) => d?.deviceId));
+check('with its account and role', String(mine?.role || '') === 'assistant_lawyer' && Boolean(mine?.uid), mine && { role: mine.role, uid: mine.uid });
+check('and a last-sync field that exists even before the first sync', 'lastSyncAt' in (mine || {}), mine?.lastSyncAt ?? null);
+
 // ٢) تعطيل الحساب
 const disabled = await call('POST', '/api/access/users', { uid, disabled: true });
 check('the account can be disabled', disabled.status === 200 && disabled.body?.user?.disabled === true, disabled.body?.user?.disabled);
@@ -59,6 +67,13 @@ const who3 = await call('GET', '/api/access/whoami', null, deviceHeaders('dev-ph
 check('the re-paired device is recognised again', who3.body?.authenticated === true && who3.body?.revoked === false, who3.body);
 const sync3 = await call('POST', '/api/sync', { clients: [{ id: 'c1', name: 'موكل', updated_at: new Date().toISOString() }] }, deviceHeaders('dev-phone', token));
 check('and it can sync', sync3.status === 200, sync3.status);
+
+// ٣ب) بعد الفصل: الجهاز ما يفضلش في اللستة النشطة
+const afterRevoke = await call('GET', '/api/mesh/devices', null, deviceHeaders('dev-phone', token));
+const stillListed = (Array.isArray(afterRevoke.body?.devices) ? afterRevoke.body.devices : []).filter(
+  (d) => d && d.deviceId === 'dev-phone' && d.isActive !== false && d.status !== 'revoked'
+);
+check('a revoked device leaves the active list', stillListed.length === 0, stillListed.length);
 
 // ٤) الجار: جهاز مفصول عمدًا ما يرجعش من غير رمز جديد
 await call('DELETE', '/api/access/devices/dev-phone');

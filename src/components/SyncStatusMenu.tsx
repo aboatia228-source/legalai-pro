@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { formatNumber } from '../lib/format';
 import { Activity, Wifi, WifiOff, RefreshCw, Smartphone, Monitor, FolderOpen, ShieldCheck, Clock } from 'lucide-react';
 import { isNativeShell } from '../lib/hubEndpoint';
+import { listLawyerDevices } from '../lib/meshLinkClient';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 
 /**
@@ -39,7 +40,7 @@ const statusLabel: Record<string, string> = {
 };
 
 const formatTime = (value?: string | null) => {
-  if (!value) return 'لم تتم بعد';
+  if (!value) return 'غير مسجّلة على المكتب';
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) return value;
   try {
@@ -77,14 +78,21 @@ export const SyncStatusMenu: React.FC<Props> = ({
     };
   }, []);
 
+  const [devicesDenied, setDevicesDenied] = React.useState(false);
   useEffect(() => {
-    if (!isOpen || isPhone) return;
+    if (!isOpen) return;
     let cancelled = false;
     setLoadingDevices(true);
-    fetch('/api/mesh/devices')
-      .then((res) => (res.ok ? res.json() : null))
+    // التليفون بيسأل المكتب من عنوانه، مش من أصله المحلي: قبل كده كان السؤال
+    // مقفول على التليفون خالص، فالعداد كان بيقول صفر دايمًا وهو بيزامن فعلًا.
+    const load = isPhone
+      ? listLawyerDevices().then((rows) => ({ devices: rows }))
+      : fetch('/api/mesh/devices').then((res) => (res.ok ? res.json() : { denied: res.status }));
+    load
       .then((json) => {
         if (cancelled) return;
+        // الرفض مش «صفر أجهزة»: لو المكتب رفض العرض، الشاشة تقول كده.
+        setDevicesDenied(Boolean((json as any)?.denied));
         const list: MeshDevice[] = Array.isArray(json?.devices) ? json.devices : [];
         setDevices(list.filter((d) => d && d.isActive !== false && d.status !== 'revoked'));
       })
@@ -185,7 +193,13 @@ export const SyncStatusMenu: React.FC<Props> = ({
                 <span className="text-slate-900 dark:text-slate-100 font-bold">{devices ? devices.length : '—'}</span>
               </div>
               {loadingDevices && <p className="text-slate-600 dark:text-slate-400">جارٍ قراءة الأجهزة…</p>}
-              {!loadingDevices && devices && devices.length === 0 && <p className="text-slate-600 dark:text-slate-400">لا توجد أجهزة مربوطة.</p>}
+              {!loadingDevices && devices && devices.length === 0 && (
+                <p className="text-slate-600 dark:text-slate-400">
+                  {devicesDenied
+                    ? 'المكتب رفض عرض قائمة الأجهزة لهذا الحساب (إدارة الأجهزة للمدير العام).'
+                    : 'لا توجد أجهزة مربوطة.'}
+                </p>
+              )}
               {!loadingDevices &&
                 devices?.map((device) => (
                   <div key={device.deviceId || device.deviceName} className="flex items-center justify-between gap-2">
