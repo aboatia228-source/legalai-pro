@@ -39,24 +39,29 @@ for (const file of files) {
   while ((m = re.exec(src))) {
     const body = m[1].trim();
     const silent = body === '' || /^\/\*[\s\S]*?\*\/$/.test(body) || /^\/\/.*$/.test(body);
-    if (silent) offenders.push(`${file}:${src.slice(0, m.index).split('\n').length}`);
+    if (silent) offenders.push(file);
   }
 }
 // القاعدة بتتطبق على الجديد. القديم اتعدّ واتحفظ في baseline، وممنوع يزيد:
 // أي catch فاضي جديد في مسار بيانات بيفشّل الفحص.
+// العدّ لكل ملف مش لكل سطر: نقل كود بيمشّي السطور، والقاعدة المفروض تمنع
+// catch جديد مش تعاقب على تحريك دالة.
+const countByFile = (list) => list.reduce((acc, f) => { acc[f] = (acc[f] || 0) + 1; return acc; }, {});
+const current = countByFile(offenders);
 const baselinePath = new URL('./catch-baseline.json', import.meta.url);
-const baseline = fs.existsSync(baselinePath) ? new Set(JSON.parse(fs.readFileSync(baselinePath, 'utf8'))) : new Set();
+const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : {};
 if (process.argv.includes('--write-baseline')) {
-  fs.writeFileSync(baselinePath, JSON.stringify([...offenders].sort(), null, 2));
-  console.log(`baseline written with ${offenders.length} entries`);
+  fs.writeFileSync(baselinePath, JSON.stringify(current, null, 2));
+  console.log(`baseline written: ${offenders.length} catches in ${Object.keys(current).length} files`);
   process.exit(0);
 }
-const newOnes = offenders.filter((o) => !baseline.has(o));
-const fixed = [...baseline].filter((o) => !offenders.includes(o));
-if (newOnes.length) {
-  console.log(`FAIL  ${newOnes.length} new empty catch(es) in a data path:`);
-  for (const o of newOnes) console.log('   ', o);
+const regressions = Object.entries(current).filter(([file, n]) => n > (baseline[file] || 0));
+const improvements = Object.entries(baseline).filter(([file, n]) => (current[file] || 0) < n);
+if (regressions.length) {
+  console.log('FAIL  new empty catch(es) in a data path:');
+  for (const [file, n] of regressions) console.log(`    ${file}: ${n} now, ${baseline[file] || 0} before`);
   process.exitCode = 1;
 } else {
-  console.log(`PASS  no new empty catch in a data path (${offenders.length} known, ${fixed.length} fixed since the baseline)`);
+  const fixed = improvements.reduce((s, [, n]) => s + n, 0) - improvements.reduce((s, [f]) => s + (current[f] || 0), 0);
+  console.log(`PASS  no new empty catch in a data path (${offenders.length} known across ${Object.keys(current).length} files, ${fixed} fixed since the baseline)`);
 }

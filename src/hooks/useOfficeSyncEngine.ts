@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { formatTime } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { resolveFinanceForPush } from '../lib/financePushScope';
+import { decideDirection } from '../core/authority/merge';
 import { filterSyncPayloadForProfile, recordScopeAudit } from '../auth/syncScope';
 import { readLiveProfile } from '../auth/session';
 import { canAccessModule } from '../auth/roles';
@@ -852,11 +853,8 @@ export function useOfficeSyncEngine({
         markSyncRecord(raw?.id || raw?.uuid);
         const normalized = normalizeFieldExpenseRecord(raw, sourceHint);
         if (!normalized) return null;
-        // النوع الأصلي (إيراد/مصروف) لازم يفضل زي ما هو.
-        const originalType = String(raw?.type || raw?.transaction_type || '').toLowerCase();
-        if (originalType === 'income' || originalType === 'expense') {
-          return { ...normalized, type: originalType as FinanceTransaction['type'] };
-        }
+        // النوع مايتفرضش هنا: القرار كله في applyDirection بعد كده، عشان
+        // يبقى فيه مكان واحد بيقرر اتجاه السجل.
         return normalized;
       };
       const incomingSnapshotFinance =
@@ -866,31 +864,17 @@ export function useOfficeSyncEngine({
               .filter((x): x is FinanceTransaction => Boolean(x))
           : [];
       markSyncStage('دمج المالية');
-      const mergedIncomingFinance = [...incomingSnapshotFinance, ...incomingFieldExpenses];
-      // اتجاه الحركة المالية (قبض/صرف) للمكتب هو الصحيح دايماً: سجل مكتبي وصله
-      // نوع صريح من المكتب يتصلّح على الجهاز حتى لو نسخة الجهاز أحدث أو بنفس
-      // الوقت. من غير كده النسخة القديمة الغلط (اللي اتكتبت مصروف بالغلط)
-      // بتفضل للأبد، لأن الدمج بياخد الأحدث والمكتب مش أحدث منها.
-      const officeTypeById = new Map<string, 'income' | 'expense'>();
-      for (const row of incomingSnapshotFinance) {
-        const rawType = String((row as any)?.type || (row as any)?.transaction_type || '').toLowerCase();
-        if (row?.id && (rawType === 'income' || rawType === 'expense')) {
-          officeTypeById.set(String(row.id), rawType as 'income' | 'expense');
-        }
-      }
+      // الاتجاه بيتقرر في مكان واحد (src/core/authority/merge.ts) — نفس القاعدة
+      // اللي المكتب بيطبّقها: التصنيف هو الحقيقة، والمصروف الميداني مصروف دايمًا.
+      // قبل كده كان فيه نسخة رابعة هنا بتخلّي نوع المكتب يكسب، فكان الجهاز
+      // والمكتب ممكن يقرروا نفس السجل بطريقتين.
+      const applyDirection = <T extends Record<string, any>>(rows: T[]): T[] =>
+        (Array.isArray(rows) ? rows : []).map((row) => decideDirection(row) as T);
+      const mergedIncomingFinance = applyDirection([...incomingSnapshotFinance, ...incomingFieldExpenses]);
+      const localFinanceBeforeMerge = applyDirection(financeRef.current as any[]);
       financeApplyTrace.canUseFinance = canUseFinance;
       financeApplyTrace.payloadCount = incomingSnapshotFinance.length;
       financeApplyTrace.repairRan = incomingSnapshotFinance.length > 0;
-      const localFinanceBeforeMerge =
-        officeTypeById.size === 0
-          ? financeRef.current
-          : financeRef.current.map((local) => {
-              const officeType = officeTypeById.get(String(local.id));
-              if (!officeType || local.type === officeType) return local;
-              // مصروف ميداني اتعمل على الجهاز مش سجل مكتب: اتجاهه يفضل زي ما هو.
-              if (String((local as any).scope || '') === 'field') return local;
-              return { ...local, type: officeType };
-            });
       financeApplyTrace.repairedCount = localFinanceBeforeMerge.reduce(
         (count, row, index) => (row !== financeRef.current[index] ? count + 1 : count),
         0
