@@ -65,17 +65,8 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     window.location.reload();
   };
 
-  // نسخة المكتب الرئيسي: مفيش سؤال «هل هذا مكتب أم فرع؟» — بتبني نفسها مديراً عاماً
-  // تلقائياً أول مرة، والمساعد ما بيشوفش الشاشة دي أصلاً.
-  const autoBootstrappedRef = React.useRef(false);
-  React.useEffect(() => {
-    if (edition !== 'main') return;
-    if (!state.bootstrapAvailable) return;
-    if (autoBootstrappedRef.current) return;
-    autoBootstrappedRef.current = true;
-    void run(session.claimGeneralManager);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edition, state.bootstrapAvailable]);
+  // مفيش إنشاء حساب تلقائي. المكتب بيتكلم باسم نفسه من غير أي حساب، وأي حساب
+  // مدير عام بيتعمل لازم يكون طلب من إنسان وباسم واضح على الشاشة.
 
   const copyDeviceId = async () => {
     try {
@@ -216,17 +207,16 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     return card(
       <div className="space-y-4">
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-100 leading-relaxed">
-          {state.bootstrapAvailable
-            ? 'جاري تجهيز هذا الجهاز كجهاز المكتب الرئيسي… مش محتاج تختار أي حاجة.'
-            : 'هذا المتصفح غير مربوط بحساب على جهاز المكتب. اضغط الزر لربطه بالمدير العام (متاح من جهاز المكتب نفسه فقط).'}
+          جهاز المكتب هو الأساس، وبيشتغل من غير أي حساب. الشاشة دي معناها إن البرنامج مش قادر
+          يقرا نفسه من المكتب — جرّب «إعادة المحاولة»، ولو فضلت، شغّل نسخة المكتب من جديد.
         </div>
         <button
-          onClick={() => run(state.bootstrapAvailable ? session.claimGeneralManager : session.bindLocalOwner)}
+          onClick={() => run(session.refresh)}
           disabled={busy}
-          className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 disabled:opacity-60 ${state.bootstrapAvailable ? 'hidden' : ''}`}
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 disabled:opacity-60"
         >
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-          <span>{state.bootstrapAvailable ? 'تعيين جهاز المكتب مديراً عاماً' : 'ربط هذا المتصفح بالمدير العام'}</span>
+          <span>إعادة المحاولة</span>
         </button>
         <button
           onClick={copyDeviceId}

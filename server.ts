@@ -260,6 +260,9 @@ async function startServer() {
   const accessControl = createAccessController({
     directory: createStoreRoleDirectory(() => officeDbStore),
     mode: accessMode,
+    // جهاز المكتب بيتكلم باسم نفسه: loopback أو عنوانه الذاتي، ومن غير توكن جهاز.
+    // أي طلب معاه توكن جهاز بيبقى جهاز حتى لو جاي من نفس الجهاز (اختبار/ربط محلي).
+    isOfficeRequest: (req) => !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req)),
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
     logger: (message, detail) => console.warn(message, detail || ''),
   });
@@ -529,6 +532,19 @@ async function startServer() {
     }
     return 'unknown';
   })();
+  // بيانات نسخة قديمة (قبل عزل المجلد في 2026-12-14): البرنامج مش بيقراها،
+  // وبيعلن وجودها بدل ما يبان كأن الريانستول رجّع بيانات قديمة.
+  const LEGACY_DATA_DIRS = (() => {
+    const appData = String(process.env.APPDATA || '').trim();
+    if (!appData) return [] as string[];
+    return [path.join(appData, 'legalai-pro'), path.join(appData, 'Legal AI Pro')];
+  })();
+  const legacyDataFound = LEGACY_DATA_DIRS.filter((dir) => {
+    try { return fs.existsSync(dir); } catch { return false; }
+  });
+  if (legacyDataFound.length) {
+    console.warn('[hub] بيانات نسخة قديمة موجودة ومش بتتقرا:', legacyDataFound.join(' | '));
+  }
   const HUB_VERSION_INFO = {
     version: APP_VERSION,
     apiVersion: HUB_API_VERSION,
@@ -543,6 +559,7 @@ async function startServer() {
       app: 'legalai-hub',
       apiVersion: HUB_API_VERSION,
       hub: HUB_VERSION_INFO,
+      legacyData: legacyDataFound,
       mode: accessControl.mode,
       claimed: hubUsersStore().length > 0,
       capabilities: HUB_CAPABILITIES,
@@ -739,14 +756,8 @@ async function startServer() {
     const users = hubUsersStore();
     const target = users.find((u: any) => u.uid === uid);
     if (!target) return res.status(404).json({ success: false, error: 'USER_NOT_FOUND', message: 'الحساب غير موجود.' });
-    const gmCount = users.filter((u: any) => u.role === 'general_manager' && !u.disabled).length;
-    if (target.role === 'general_manager' && gmCount <= 1) {
-      return res.status(409).json({
-        success: false,
-        error: 'LAST_GENERAL_MANAGER',
-        message: 'لا يمكن حذف آخر مدير عام في المكتب.',
-      });
-    }
+    // مفيش قاعدة «آخر مدير عام»: المكتب هو السلطة ومش محتاج حساب مدير عام عشان يشتغل.
+    // اللي بيتوقف على الحذف هو أجهزة صاحب الحساب، وده المقصود.
 
     // 1) إيقاف كل أجهزة المستخدم: الجهاز الموقوف لا يمرّر مزامنة ولا whoami.
     const store = ensureStoreInitialized();

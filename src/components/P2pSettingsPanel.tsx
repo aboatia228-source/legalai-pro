@@ -89,6 +89,7 @@ import { ROLE_LABELS, type UserRole } from '../auth/roles';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { PairingScanner } from './PairingScanner';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
+import { LegacyDataNotice } from './LegacyDataNotice';
 
 interface Props {
   onNotify?: (msg: string) => void;
@@ -1341,6 +1342,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           onPaired={() => phonePairing?.onPaired?.()}
           onUnpair={() => phonePairing?.onUnpair?.()}
         />
+        <LegacyDataNotice />
         <SyncDiagnosticCard refreshToken={phonePairing?.lastSyncLabel} />
       </div>
     );

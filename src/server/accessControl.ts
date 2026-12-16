@@ -47,12 +47,33 @@ export interface AccessControllerOptions {
   mode?: AccessMode;
   /** Trust `x-legalai-uid` without a device token. Only for a single trusted PC. */
   trustUidHeader?: boolean;
+  /**
+   * Is this request coming from the office machine itself?
+   *
+   * The office is the authority and it is not a person: it must keep working with
+   * no account, no session and no role cache, and removing a device must never
+   * sign it out. The caller decides what "the office machine" means (loopback or
+   * the machine's own address, and never a request carrying a device token).
+   */
+  isOfficeRequest?: (req: Request) => boolean;
   logger?: (message: string, detail?: any) => void;
 }
 
+/**
+ * The office machine acting as itself. It is not a row in the users table and it
+ * is not a device: nothing can revoke it, and no account has to exist for it.
+ */
+export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
+  uid: 'office',
+  email: '',
+  displayName: 'جهاز المكتب',
+  role: 'general_manager',
+  branchId: 'main',
+};
+
 export interface ResolvedActor {
   profile: RoleProfile | null;
-  source: 'device' | 'uid' | 'none';
+  source: 'office' | 'device' | 'uid' | 'none';
   deviceId: string;
   uid: string;
 }
@@ -99,6 +120,10 @@ export function createAccessController(options: AccessControllerOptions): Access
   const log = options.logger || ((message: string, detail?: any) => console.warn(message, detail || ''));
 
   const resolveActor = async (req: Request): Promise<ResolvedActor> => {
+    // المكتب نفسه: هوية ثابتة قبل أي بحث عن جهاز أو حساب.
+    if (options.isOfficeRequest && options.isOfficeRequest(req)) {
+      return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
+    }
     const { deviceId, uid } = actorFromReq(req);
 
     if (deviceId) {
