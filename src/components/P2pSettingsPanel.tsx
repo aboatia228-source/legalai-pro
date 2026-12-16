@@ -90,6 +90,7 @@ import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { PairingScanner } from './PairingScanner';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
 import { LegacyDataNotice } from './LegacyDataNotice';
+import { HubConnectionCard } from './HubConnectionCard';
 
 interface Props {
   onNotify?: (msg: string) => void;
@@ -1342,6 +1343,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           onPaired={() => phonePairing?.onPaired?.()}
           onUnpair={() => phonePairing?.onUnpair?.()}
         />
+        <HubConnectionCard onNotify={onNotify} />
         <LegacyDataNotice />
         <SyncDiagnosticCard refreshToken={phonePairing?.lastSyncLabel} />
       </div>
@@ -1523,7 +1525,9 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-slate-500 dark:text-slate-300 font-semibold mb-1.5">رقم المنفذ (Port):</label>
+            <label className="block text-slate-500 dark:text-slate-300 font-semibold mb-1.5">
+              منفذ خدمة Mesh (مش منفذ الربط):
+            </label>
             <input
               type="text"
               inputMode="numeric"
@@ -1533,6 +1537,9 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               onChange={(e) => setConfig({ ...config, port: Number(e.target.value) || 5050 })}
               className="w-full liquid-glass-input rounded-lg px-3 py-2 text-slate-100 font-mono tabular-nums focus:outline-none"
             />
+            <p className="mt-1 text-[10px] leading-4 text-slate-500 dark:text-slate-400">
+              خدمة Mesh القديمة. الربط والمزامنة مش بيمشوا على المنفذ ده.
+            </p>
           </div>
 
           <div>

@@ -115,6 +115,19 @@ check('the office deletes it', rm.status === 200, rm.body);
 const who6 = await get('/api/access/whoami');
 check('and the office is untouched by all of it', who6.body?.source === 'office' && who6.body?.authenticated === true, who6.body);
 
+// ٧) منفذ واحد للربط: الشاشة بتقرا نفس الرقم اللي السيرفر بيسمع عليه
+const conn = (await get('/api/health')).body?.connection;
+check('health states the real hub port', Number(conn?.hubPort) === PORT, conn);
+check('the QR url carries that same port', String(conn?.hubUrl || '').endsWith(`:${PORT}`), conn?.hubUrl);
+const newPort = await post('/api/mesh/hub-port', { port: 3222 });
+check('the hub port can be saved', newPort.status === 200 && newPort.body?.port === 3222, newPort.body);
+check('and it says a restart is needed instead of pretending', newPort.body?.restartRequired === true, newPort.body);
+const badPort = await post('/api/mesh/hub-port', { port: 80 });
+check('an invalid port is refused', badPort.status === 400, badPort.status);
+const stillPort = (await get('/api/health')).body?.connection?.hubPort;
+check('and the running hub is untouched until restart', Number(stillPort) === PORT, stillPort);
+
 try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

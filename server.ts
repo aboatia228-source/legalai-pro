@@ -559,6 +559,15 @@ async function startServer() {
       app: 'legalai-hub',
       apiVersion: HUB_API_VERSION,
       hub: HUB_VERSION_INFO,
+      // حقائق الاتصال اللي الربط بيستخدمها فعلًا — منفصلة عن منفذ خدمة Mesh.
+      connection: {
+        hubPort: PORT,
+        hubUrl: hubPublicUrl(),
+        meshPort: Number(ensureStoreInitialized().meshConfig?.port) || 5050,
+        meshIp: String(ensureStoreInitialized().meshConfig?.meshIp || ''),
+        bindMode: String(ensureStoreInitialized().meshConfig?.bindMode || 'all'),
+        qrCarries: 'hubUrl',
+      },
       legacyData: legacyDataFound,
       mode: accessControl.mode,
       claimed: hubUsersStore().length > 0,
@@ -849,7 +858,8 @@ async function startServer() {
   function hubUrlCandidates(): string[] {
     const store = ensureStoreInitialized();
     const netInfo = detectServerNetworkInterfaces();
-    const port = Number(store.meshConfig?.apiPort) || PORT;
+    // منفذ واحد للربط: المنفذ اللي المكتب بيسمع عليه فعلًا. مش إعداد تاني في المخزن.
+    const port = PORT;
     const ips: string[] = [];
     const push = (ip?: string | null) => {
       const value = String(ip || '').trim();
@@ -5116,6 +5126,30 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // منفذ المكتب (اللي الربط والمزامنة بيمشوا عليه). بيتحفظ في ports.json اللي
+  // البرنامج بيقراه وقت التشغيل، فالتغيير بيبان بعد إعادة التشغيل — والشاشة بتقول كده.
+  app.post('/api/mesh/hub-port', (req, res) => {
+    try {
+      const { profile } = hubActorOf(req);
+      if (profile?.role !== 'general_manager') {
+        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'منفذ المكتب للمدير العام فقط.' });
+      }
+      const requested = Number((req.body || {}).port);
+      if (!Number.isInteger(requested) || requested < 1024 || requested > 65535) {
+        return res.status(400).json({ success: false, error: 'BAD_PORT', message: 'المنفذ لازم يكون رقم بين 1024 و65535.' });
+      }
+      const file = path.join(DATA_DIR, 'ports.json');
+      let current: any = {};
+      try { current = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { current = {}; }
+      const next = { ...current, hub: requested };
+      fs.writeFileSync(file, JSON.stringify(next, null, 2));
+      appendAuditEntry('mesh_config', 'hub_port', String(requested), 'web');
+      return res.json({ success: true, port: requested, restartRequired: requested !== PORT, currentPort: PORT });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'HUB_PORT_FAILED', message: String(err && err.message ? err.message : err) });
     }
   });
 
