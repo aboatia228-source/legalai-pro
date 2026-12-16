@@ -1,4 +1,4 @@
-﻿# Legal AI Pro - بناء ملف التثبيت للويندوز من جهازك
+﻿﻿# Legal AI Pro - بناء ملف التثبيت للويندوز من جهازك
 #
 # بيتشغل مرة واحدة على جهاز ويندوز: بيجهز كل حاجة ويطلع ملف التثبيت.
 # لو أي حاجة ناقصة بيقول اسمها ويقف، مش بيكمل نص الطريق.
@@ -33,6 +33,15 @@ $npm = Get-Command npm -ErrorAction SilentlyContinue
 if (-not $npm) { Stop-WithMessage 'npm مش موجود مع Node.js. أعد تثبيت Node.js من الموقع الرسمي واختار الخيار اللي بيضيف npm.' }
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+# السكربت بيقرا الكود بس. لو المجلد اللي هو فيه جوّه مجلد بيانات البرنامج
+# (%APPDATA%) بيقف — مش بنبني ولا بنكتب جوّه بياناتك.
+$appDataRoot = $env:APPDATA
+if ($appDataRoot -and $repoRoot.StartsWith($appDataRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+  Stop-WithMessage "المجلد ده جوّه مجلد بيانات البرنامج ($appDataRoot). فك ضغط المستودع في مجلد تاني (مثلًا Desktop\legalai) وشغّل السكربت منه."
+}
+Write-Host "هيتبني من: $repoRoot"
+Write-Host 'السكربت مابيلمسش بياناتك: مابيقراش ولا بيكتب في مجلد بيانات البرنامج.'
 $officeDir = Join-Path $repoRoot 'office'
 if (-not (Test-Path (Join-Path $officeDir 'package.json'))) {
   Stop-WithMessage "مش لاقي مجلد office جانب السكربت. شغّل السكربت من جذر المستودع بعد ما تفك الضغط عنه."
@@ -81,6 +90,10 @@ $exe = Get-ChildItem -Path (Join-Path $officeDir 'release') -Filter 'LegalAI-Pro
   Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $exe) { Stop-WithMessage 'البناء قال تم، بس مفيش ملف .exe في مجلد release.' }
 
+if ($exe.Length -lt 50MB) {
+  Stop-WithMessage ("ملف التثبيت حجمه {0:N0} بايت بس — ده أقل من المتوقع بكتير، غالبًا البناء ما اكتملش. مش بنقول إنه جاهز." -f $exe.Length)
+}
+$pkg = Get-Content (Join-Path $officeDir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $hash = (Get-FileHash -Path $exe.FullName -Algorithm MD5).Hash.ToLower()
 Write-Host ''
 Write-Host 'تم. ملف التثبيت جاهز:' -ForegroundColor Green
@@ -88,4 +101,7 @@ Write-Host ("المسار: {0}" -f $exe.FullName)
 Write-Host ("الحجم: {0:N0} بايت" -f $exe.Length)
 Write-Host ("MD5: {0}" -f $hash)
 Write-Host ''
+Write-Host ("نسخة البرنامج: {0}" -f $pkg.version)
 Write-Host 'ابعت التلاتة دول (المسار والحجم وMD5) زي ما هما.'
+Write-Host ''
+Write-Host 'ملاحظة: لتشغيل الملف، اقفل البرنامج القديم الأول (من الشريط وTask Manager) عشان الملف مايتعارضش مع نسخة شغالة.'
