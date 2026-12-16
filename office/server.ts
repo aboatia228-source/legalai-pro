@@ -1340,6 +1340,34 @@ async function startServer() {
     }
   });
 
+  // إصلاح صريح لهوية المكتب: من جهاز المكتب نفسه بس، وبس لو المخزن فعلاً مفيهوش
+  // هوية. مفيش اختراع تلقائي في أي مسار تاني — ده الطريق المعلن الوحيد.
+  app.post('/api/office/identity', (req, res) => {
+    if (!isLoopbackRequest(req)) {
+      return res.status(403).json({
+        success: false,
+        error: 'OFFICE_ONLY',
+        message: 'تثبيت هوية المكتب من جهاز المكتب نفسه بس.',
+      });
+    }
+    if (storeLoadSource === 'failed') {
+      return res.status(409).json({
+        success: false,
+        error: 'STORE_NOT_LOADED',
+        message: 'المخزن اللي على القرص ما اتحمّلش — رجّع نسخة أول، وبعدها نثبّت الهوية.',
+      });
+    }
+    const store = ensureStoreInitialized();
+    if ((store as any).officeId) {
+      return res.json({ success: true, officeId: String((store as any).officeId), created: false });
+    }
+    const minted = `office_${crypto.randomBytes(6).toString('hex')}`;
+    (store as any).officeId = minted;
+    const persisted = persistOfficeDbStoreSync();
+    console.warn('[store] office identity minted by explicit office request:', minted, 'persisted:', persisted);
+    return res.json({ success: true, officeId: minted, created: true, persisted });
+  });
+
   app.post('/api/access/pairing-token', async (req, res) => {
     try {
       const { profile } = hubActorOf(req);

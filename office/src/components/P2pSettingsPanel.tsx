@@ -89,7 +89,7 @@ import {
   regenerateP2pKeys,
   fetchMeshAuditLog,
 } from '../lib/meshLinkClient';
-import { hubCreatePairingToken, hubListUsers, hubListBranches, hubUnbindDevice, hubUnbindDeviceResult } from '../auth/hubClient';
+import { hubCreatePairingToken, describePairingTokenFailure, hubListUsers, hubListBranches, hubUnbindDevice, hubUnbindDeviceResult } from '../auth/hubClient';
 import { ROLE_LABELS, type UserRole } from '../auth/roles';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
@@ -228,11 +228,11 @@ const MeshLimitedView: React.FC<{
     setNote('');
     try {
       const out = await hubCreatePairingToken({ role: 'assistant_lawyer', branchId });
-      if (!out) {
-        setNote('تعذر توليد رمز الربط الآن. تأكد أن المكتب متاح وجرب تاني.');
+      if (!out.ok || !out.pairing) {
+        setNote(describePairingTokenFailure(out));
         return;
       }
-      setPairing({ code: out.pairing.code, qrDataUrl: out.qrDataUrl, expiresAt: out.pairing.expiresAt });
+      setPairing({ code: out.pairing.code, qrDataUrl: out.qrDataUrl || '', expiresAt: out.pairing.expiresAt });
     } catch {
       setNote('تعذر توليد رمز الربط الآن.');
     } finally {

@@ -674,6 +674,17 @@ async function rawRequest(
 }
 
 /** Office PC: issues a short-lived pairing QR + code for one device. */
+export interface PairingTokenResult {
+  ok: boolean;
+  status: number;
+  /** كود الخطأ اللي المكتب رجّعه (USER_NOT_FOUND، OFFICE_IDENTITY_MISSING، …). */
+  error?: string;
+  /** رسالة المكتب العربي — بتتعرض زي ما هي بدل رسالة عامة. */
+  message?: string;
+  pairing?: PairingOffer;
+  qrDataUrl?: string;
+}
+
 export async function hubCreatePairingToken(input: {
   role: UserRole;
   branchId: string;
@@ -682,13 +693,36 @@ export async function hubCreatePairingToken(input: {
   /** Target account. When set the hub issues the code with that account's own role and branch. */
   uid?: string;
   hubUrl?: string;
-}): Promise<{ pairing: PairingOffer; qrDataUrl: string } | null> {
+}): Promise<PairingTokenResult> {
   const { status, body } = await rawRequest('/api/access/pairing-token', {
     method: 'POST',
     body: JSON.stringify(input),
   });
-  if (status !== 200 || !body?.success) return null;
-  return { pairing: body.pairing as PairingOffer, qrDataUrl: String(body.qrDataUrl || '') };
+  if (status === 200 && body?.success) {
+    return { ok: true, status, pairing: body.pairing as PairingOffer, qrDataUrl: String(body.qrDataUrl || '') };
+  }
+  // الفشل بيتقال بسببه: كود المكتب ورسالته، مش «تأكد أن المكتب يعمل» على كل حاجة.
+  return {
+    ok: false,
+    status,
+    error: String(body?.error || ''),
+    message: String(body?.message || ''),
+  };
+}
+
+/** نص واحد للفشل: الحالة، وكود المكتب، ورسالته. */
+export function describePairingTokenFailure(result: PairingTokenResult): string {
+  const parts = [`تعذر إصدار رمز الربط`];
+  if (result.status) parts.push(`(HTTP ${result.status})`);
+  if (result.error) parts.push(result.error);
+  if (result.message) parts.push(result.message);
+  return parts.join(' — ');
+}
+
+export async function hubMintOfficeIdentity(): Promise<{ ok: boolean; officeId?: string; message?: string; status: number }> {
+  const { status, body } = await rawRequest('/api/office/identity', { method: 'POST' });
+  if (status === 200 && body?.success) return { ok: true, status, officeId: String(body.officeId || '') };
+  return { ok: false, status, message: String(body?.message || body?.error || '') };
 }
 
 export async function hubListPairingTokens(): Promise<PairingOffer[] | null> {

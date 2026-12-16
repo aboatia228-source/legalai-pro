@@ -49,6 +49,8 @@ import {
   hubResolveConflict,
   hubBranchMigration,
   hubCreatePairingToken,
+  hubMintOfficeIdentity,
+  describePairingTokenFailure,
   hubListPairingTokens,
   hubRevokePairingToken,
   hubUnbindDevice,
@@ -109,6 +111,9 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const [moduleDraft, setModuleDraft] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  // هوية المكتب ناقصة: بنعرض طريق إصلاح صريح بدل رسالة عامة.
+  const [identityMissing, setIdentityMissing] = useState(false);
+  const [mintingIdentity, setMintingIdentity] = useState(false);
   const [showMatrix, setShowMatrix] = useState(false);
 
   const [newUsername, setNewUsername] = useState('');
@@ -240,10 +245,12 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         displayName: target.displayName || undefined,
         email: target.email || undefined,
       });
-      if (!offer) {
-        onNotify('⚠️ تعذر إصدار رمز الربط. تأكد أنك على جهاز المكتب وأن المكتب يعمل.');
+      if (!offer.ok || !offer.pairing) {
+        setIdentityMissing(offer.error === 'OFFICE_IDENTITY_MISSING');
+        onNotify(`⚠️ ${describePairingTokenFailure(offer)}`);
         return;
       }
+      setIdentityMissing(false);
       setPairingOffer({
         pairing: offer.pairing,
         qrDataUrl: offer.qrDataUrl,
@@ -323,6 +330,26 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       await nav.share({ title: 'ربط جهاز LegalAI Pro', text: pairShareText(offer) });
     } catch {
       /* the user dismissed the share sheet */
+    }
+  };
+
+  /**
+   * تثبيت هوية المكتب: بيشتغل بس لو المخزن مفيهوش هوية، ومن جهاز المكتب.
+   * مفيش اختراع تلقائي — المستخدم بيضغط، والبرنامج بيسجّل العملية في اللوج.
+   */
+  const mintOfficeIdentity = async () => {
+    setMintingIdentity(true);
+    try {
+      const res = await hubMintOfficeIdentity();
+      if (!res.ok) {
+        onNotify(`⚠️ تعذر تثبيت هوية المكتب${res.status ? ` (HTTP ${res.status})` : ''}${res.message ? `: ${res.message}` : ''}`);
+        return;
+      }
+      setIdentityMissing(false);
+      onNotify(`✅ اتثبتت هوية المكتب: ${res.officeId}`);
+      await loadAll();
+    } finally {
+      setMintingIdentity(false);
     }
   };
 
@@ -546,6 +573,22 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
   return (
     <div className="space-y-5 animate-fadeIn flex-1 flex flex-col min-h-0" dir="rtl">
+      {identityMissing && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[12px] text-amber-200 space-y-2">
+          <div className="font-bold">هوية المكتب مش موجودة في مخزن المكتب، فمفيش رمز ربط يتصدر.</div>
+          <div className="text-amber-100/80 leading-relaxed">
+            البيانات نفسها سليمة. الضغط على الزر بيثبّت هوية واحدة للمكتب ده، وبيتسجل في hub.log. اعملها مرة واحدة بس.
+          </div>
+          <button
+            type="button"
+            onClick={() => void mintOfficeIdentity()}
+            disabled={mintingIdentity}
+            className="rounded-lg bg-amber-500 px-3 py-2 text-[11px] font-bold text-slate-950 disabled:opacity-60"
+          >
+            {mintingIdentity ? 'جارٍ التثبيت…' : 'ثبّت هوية المكتب الآن'}
+          </button>
+        </div>
+      )}
       <div className="p-6 liquid-glass liquid-glass-card rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-amber-400">
