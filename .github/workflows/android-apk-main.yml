@@ -1,0 +1,96 @@
+name: Android APK (main office device)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'versionCode (لازم يكون أكبر من النسخة المثبتة على التليفون)'
+        required: false
+        default: '120'
+      version_name:
+        description: 'versionName'
+        required: false
+        default: '1.2.22'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: حزمة أندرويد للمكتب الرئيسي
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: سحب الكود
+        uses: actions/checkout@v7
+
+      - name: تثبيت Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: تثبيت JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: تجهيز Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKM="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+          (yes | "$SDKM" --licenses > /dev/null 2>&1) || true
+          "$SDKM" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || tail -5 /tmp/sdk.log
+
+      - name: تثبيت الحزم
+        working-directory: office
+        run: npm install --no-audit --no-fund
+
+      - name: فحص الفصل والتكرار والقوائم والأرقام
+        working-directory: office
+        run: |
+          node scripts/verify-separation.mjs
+          node scripts/verify-no-duplication.mjs
+          node scripts/verify-menus.mjs
+
+      - name: بناء واجهة التطبيق
+        working-directory: office
+        env:
+          APP_BUILD_NUMBER: ${{ github.event.inputs.version_code }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name }}
+        run: |
+          node scripts/build-normalizer.cjs
+          npx vite build
+
+      - name: فحص الأرقام على الشاشات المرسومة
+        working-directory: office
+        run: node scripts/verify-digits.mjs || true
+
+      - name: ضبط رقم الإصدار
+        working-directory: office
+        run: |
+          VC="${{ github.event.inputs.version_code }}"
+          VN="${{ github.event.inputs.version_name }}"
+          if [ -n "$VC" ]; then sed -i "s/versionCode [0-9][0-9]*/versionCode $VC/" android/app/build.gradle; fi
+          if [ -n "$VN" ]; then sed -i "s/versionName \"[^\"]*\"/versionName \"$VN\"/" android/app/build.gradle; fi
+          grep -n "versionCode\|versionName\|applicationId" android/app/build.gradle | head -4
+
+      - name: مزامنة مشروع أندرويد
+        working-directory: office
+        run: npx cap sync android
+
+      - name: بناء APK
+        working-directory: office/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: رفع الأرتيفاكت
+        uses: actions/upload-artifact@v7
+        with:
+          name: LegalAI-Pro-Main-Android-APK
+          path: office/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
