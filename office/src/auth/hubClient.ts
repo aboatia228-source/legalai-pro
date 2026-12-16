@@ -87,6 +87,7 @@ export function readHubIdentity(): HubIdentity | null {
 }
 
 const DEVICE_ROLE_KEY = 'legalai_device_role';
+const DEVICE_CHANNEL_KEY = 'legalai_device_channel';
 
 /** الدور اللي المكتب قاله لنا آخر مرة — بيتحفظ عشان الشغل الأوفلاين. */
 export function readCachedDeviceRole(): string {
@@ -112,8 +113,47 @@ function rememberDeviceRole(role: string): void {
  * الربط، مش من أي حاجة الجهاز بيقولها في الطلب: المكتب بيتحقق من سجله ويرفض
  * أي قناة تانية. الغياب معناه «مش عارف دوري» والمكتب بياخدها من سجله.
  */
+/** رقم القناة اللي المكتب قاله آخر مرة (1 مدير عام، 2 مدير فرع، 3 مساعد). */
+export function readCachedDeviceChannel(): number {
+  const storage = safeStorage();
+  try {
+    return Number(storage ? storage.getItem(DEVICE_CHANNEL_KEY) || 0 : 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** المكتب هو السلطة على الرقم: بنحفظه زي ما بعته ونعيد الإرسال بيه. */
+export function rememberDeviceChannel(number: number): void {
+  const storage = safeStorage();
+  try {
+    if (storage && number > 0) storage.setItem(DEVICE_CHANNEL_KEY, String(number));
+  } catch {
+    /* التخزين مقفول: المحاولة الجاية بتاخد القناة من دور الجهاز. */
+  }
+}
+
+const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
+  1: 'general_manager',
+  2: 'branch_manager',
+  3: 'assistant',
+};
+
+/**
+ * تصحيح القناة من رد المكتب: الرد بيقول الرقم الصح، والتطبيق بياخده ويحفظه.
+ * بيرجع الرقم لو الرد رفض بسبب القناة، وإلا null.
+ */
+export function channelCorrectionFrom(body: any): number | null {
+  if (!body || typeof body !== 'object') return null;
+  const error = String((body as any).error || '');
+  if (error !== 'CHANNEL_MISMATCH' && error !== 'TOKEN_CHANNEL_MISMATCH') return null;
+  const number = Number((body as any).expectedChannel || 0);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
 export function deviceChannelHeaders(): Record<string, string> {
-  const channel = syncChannelOfRole(readCachedDeviceRole());
+  const fromOffice = CHANNEL_NAME_BY_NUMBER[readCachedDeviceChannel()] || '';
+  const channel = fromOffice || syncChannelOfRole(readCachedDeviceRole());
   return channel ? { 'x-legalai-channel': channel } : {};
 }
 

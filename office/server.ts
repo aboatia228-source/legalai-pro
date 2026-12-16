@@ -535,7 +535,7 @@ async function startServer() {
     req: express.Request,
     body: any,
     role: string
-  ): { error: string; message: string; expected: string; declared: string } | null {
+  ): { error: string; message: string; expected: string; declared: string; expectedChannel: number; expectedChannelName: string } | null {
     if (isLoopbackRequest(req)) return null;
     const expected = syncChannelOfRole(role) || 'assistant';
     const declared = declaredSyncChannel(req, body);
@@ -545,6 +545,9 @@ async function startServer() {
       message: `الجهاز ده قناته «${SYNC_CHANNEL_NAMES[expected] || expected}»، والطلب جاي على قناة «${SYNC_CHANNEL_NAMES[declared] || declared}». الطلب ما اتنفذش.`,
       expected,
       declared,
+      // الرقم الصح زي ما المكتب شايفه في التوكن: التطبيق بيصحح بيه ويعيد الإرسال.
+      expectedChannel: channelNumberForRole(role),
+      expectedChannelName: expected,
     };
   }
 
@@ -2990,6 +2993,8 @@ async function startServer() {
           success: false,
           error: 'TOKEN_CHANNEL_MISMATCH',
           message: 'قناة التوكن مش قناة دور الجهاز عند المكتب. الطلب ما اتنفذش.',
+          expectedChannel: channelNumberForRole(deviceRole),
+          expectedChannelName: tokenChannel,
         });
       }
       const wrongChannel = channelRefusal(req, rawBody, deviceRole);
@@ -5433,7 +5438,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     req: express.Request,
     deviceRow: any,
     token: string
-  ): { error: string; message: string; expected?: number; declared?: number } | null {
+  ): { error: string; message: string; expected?: number; declared?: number; expectedChannel?: number; expectedChannelName?: string } | null {
     if (isLoopbackRequest(req) && !token) return null;
     const claims = parseDeviceToken(token);
     if (!claims) {
@@ -5464,6 +5469,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         message: `قناة التوكن (${number}) مش قناة دور الجهاز (${channelNumberForRole(rowRole)}). الطلب ما اتنفذش.`,
         expected: channelNumberForRole(rowRole),
         declared: number,
+        expectedChannel: channelNumberForRole(rowRole),
+        expectedChannelName: CHANNEL_NAME_BY_NUMBER[channelNumberForRole(rowRole)] || '',
       };
     }
     if (String(claims.d || '') && deviceRow && String(claims.d) !== String(deviceRow.deviceId || '')) {

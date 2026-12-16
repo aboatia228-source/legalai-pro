@@ -52,6 +52,7 @@ try{
  const wrong1=await push('mob_a','A1','general_manager','ca1','assistant on gm channel');
  out.wrong1={status:wrong1.status,error:wrong1.body?.error,expected:wrong1.body?.expected,declared:wrong1.body?.declared};
  check('جهاز المساعد على قناة المدير العام بيترفض 403', out.wrong1.status===403 && out.wrong1.error==='CHANNEL_MISMATCH', out.wrong1);
+ check('والرفض بيحمل رقم القناة الصح (3) عشان التطبيق يصحح ويعيد', wrong1.body?.expectedChannel===3 && wrong1.body?.expectedChannelName==='assistant', {ch:wrong1.body?.expectedChannel, name:wrong1.body?.expectedChannelName});
  let store=db();
  check('ولا حاجة اتكتبت من الطلب المرفوض', !store.pendingApprovals.some(p=>p.recordId==='ca1') && !store.clients.some(c=>c.id==='ca1'), {approvals:store.pendingApprovals.length,clients:store.clients.length});
 

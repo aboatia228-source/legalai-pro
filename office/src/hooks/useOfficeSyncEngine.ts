@@ -25,7 +25,7 @@ import {
   approvePendingSubmission,
   rejectPendingSubmission,
 } from '../lib/meshLinkClient';
-import { clearHubIdentityToken, deviceChannelHeaders, hubHeaders, readHubIdentity } from '../auth/hubClient';
+import { channelCorrectionFrom, clearHubIdentityToken, deviceChannelHeaders, hubHeaders, readHubIdentity, rememberDeviceChannel } from '../auth/hubClient';
 import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
 import {
   saveSyncDiagnostic,
@@ -1294,11 +1294,28 @@ export function useOfficeSyncEngine({
           nextReviewCasesForPush.length +
           financeForPush.length +
           Object.keys(syncableTombstones || {}).length;
-        if (options?.strict) await requestOfficeSync('/api/sync', init);
-        else {
-          const response = await fetch('/api/sync', init);
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        // تصحيح القناة تلقائياً: لو المكتب رفض بسبب القناة، بيرد بالرقم الصح.
+        // بنحفظه ونعيد نفس الدفعة مرة واحدة على القناة الصح — من غير ما
+        // المستخدم يعمل حاجة، والطابور زي ما هو لو المحاولة التانية فشلت كمان.
+        const sendOnce = async (): Promise<Response> => {
+          if (options?.strict) return requestOfficeSync('/api/sync', init);
+          return fetch('/api/sync', { ...init, headers: { ...(init.headers as Record<string, string>), ...deviceChannelHeaders() } });
+        };
+        let response = await sendOnce();
+        if (!response.ok && response.status === 403) {
+          let refusal: any = null;
+          try {
+            refusal = await response.clone().json();
+          } catch {
+            refusal = null;
+          }
+          const corrected = channelCorrectionFrom(refusal);
+          if (corrected) {
+            rememberDeviceChannel(corrected);
+            response = await sendOnce();
+          }
         }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         // الصفوف اللي رفعناها بقت مستنية اعتماد المكتب: بنسجّلها، عشان السحب
         // مايغطّيش تعديل المستخدم قبل ما المكتب يحسمه. المكتب نفسه مش محتاجها.
         if (isNativeShell() || getHubBaseUrl() !== '') {
