@@ -535,6 +535,8 @@ export default function App() {
             onSimulatePushNotification={androidNotices ? undefined : () => modals.triggerSimulationRef.current?.()}
             onNavigateToSession={modals.handleNavigateToSession}
             syncStatus={sync.syncStatus}
+            pushPending={sync.pushPending}
+            pushPendingMessage={sync.pushPendingMessage}
             lastSyncTime={sync.lastSyncTime}
             onTriggerSync={sync.handleManualSync}
             onOpenPhoneFiles={() => modals.setIsPhoneFilesOpen(true)}

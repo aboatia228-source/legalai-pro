@@ -94,7 +94,9 @@ function writePendingRows(ids: Set<string>): void {
     console.warn('[sync] could not record pending rows:', String(err));
   }
 }
-const SYNC_CURSOR_LAG_MS = 5 * 60 * 1000;
+// مؤشر السحب بيتأخر ثواني بس (كان 5 دقايق): التأخير الكبير كان بيخلّي كل
+// دورة تعيد سحب كل اللي اتحرك في آخر 5 دقايق، فالمزامنة تاخد 9 ثواني كل مرة.
+const SYNC_CURSOR_LAG_MS = 30 * 1000;
 
 function syncPullUrl(forceFull = false): string {
   if (forceFull) return '/api/sync';
@@ -281,6 +283,9 @@ export function useOfficeSyncEngine({
   showToast,
 }: UseOfficeSyncEngineOptions) {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('idle');
+  // حالة الرفع منفصلة عن حالة السحب: بيانات نزلت صح مايصحّش تتعرض كفشل مزامنة.
+  const [pushPending, setPushPending] = useState(false);
+  const [pushPendingMessage, setPushPendingMessage] = useState('');
   // عدد السجلات اللي مستنية تطلع للمكتب — بيظهر للجهاز بدل حالة مبهمة.
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   // حارس ضد تكرار الفشل: بعد 3 محاولات فاشلة متتالية بنوقف المحاولة التلقائية
@@ -1445,6 +1450,8 @@ export function useOfficeSyncEngine({
 
       const nowStr = formatTime(Date.now());
       let totalReceived = 0;
+      // هل السحب خلص والبيانات بقت محدَّثة؟ ساعتها أي فشل بعده هو فشل رفع بس.
+      let pullSucceeded = false;
       // إيه اللي وصل فعلاً من المكتب في السحبة دي — بيظهر في الرسالة النهائية
       // عشان المزامنة الجزئية تقول الحقيقة بدل رسالة عامة.
       let pulledSummaryText = '';
@@ -1676,6 +1683,8 @@ export function useOfficeSyncEngine({
             console.warn('Sync diagnostic failed:', diagError);
           }
           advanceSyncCursor();
+          // من هنا ورايح: السحب والدمج خلصوا، واللي جاي رفع بس.
+          pullSucceeded = true;
           markSyncStage('دفع التغييرات للمكتب');
           await pushSnapshotToLocalApi(undefined, { strict: true });
         }
@@ -1707,6 +1716,8 @@ export function useOfficeSyncEngine({
         }
 
         setSyncStatus('synced');
+        setPushPending(false);
+        setPushPendingMessage('');
         syncFailureStreakRef.current = 0;
         syncPausedUntilRef.current = 0;
         setSyncErrorKind(null);
@@ -1723,6 +1734,24 @@ export function useOfficeSyncEngine({
         }
       } catch (err: any) {
         console.warn('Sync notice:', err);
+        // السحب نجح والبيانات وصلت: الحالة الحقيقية إن الجهاز محدَّث، واللي فشل
+        // هو رفع تعديلاته للمكتب. ده مايتعرضش أبدًا كـ«المزامنة ما كملتش».
+        if (pullSucceeded) {
+          const pushMessage = describeSyncFailure(err);
+          setSyncStatus('synced');
+          setSyncErrorKind(null);
+          setLastSyncTime(nowStr);
+          try {
+            localStorage.setItem(STORAGE_KEYS.lastSyncTime, nowStr);
+          } catch {
+            /* التخزين مش متاح */
+          }
+          setPushPending(true);
+          setPushPendingMessage(pushMessage);
+          syncFailureStreakRef.current += 1;
+          if (isManual) showToast('البيانات نزلت من المكتب — رفع تعديلاتك لسه ما تمّ، والمحاولة بتتكرر تلقائياً');
+          return;
+        }
         setSyncStatus('error');
         setSyncErrorKind(classifySyncFailure(err));
         // Only clear a credential on an explicit response about this device, not an arbitrary
@@ -1999,6 +2028,8 @@ export function useOfficeSyncEngine({
 
   return {
     syncStatus,
+    pushPending,
+    pushPendingMessage,
     pendingSyncCount,
     syncErrorDetail,
     syncErrorKind,

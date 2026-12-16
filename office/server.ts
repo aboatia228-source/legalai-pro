@@ -68,6 +68,57 @@ dotenv.config();
 // skipped by strict cursor comparisons. Receivers merge by stable record ID.
 const SYNC_CURSOR_OVERLAP_MS = 2_000;
 
+/** مجموعات المزامنة اللي وقت تعديلها بيتحفظ زي ما الجهاز بعته. */
+const STAMP_COLLECTIONS = [
+  'clients', 'cases', 'sessions', 'hearings', 'documents', 'archive',
+  'executions', 'borrowings', 'notes', 'audio_notes', 'reviewCases', 'financeTransactions',
+];
+
+/**
+ * وقت السجل بتاع صاحبه، مش وقت وصول الدفعة.
+ *
+ * المكتب كان بيختم كل صف بيوصله بوقت الوصول، فسحبة التغييرات (اللي بتقرا آخر
+ * نافذة زمنية) كانت بترجّع كل السجلات كل دورة — 414 ألف حرف و9 ثواني كل
+ * مزامنة على التليفون بدل دلتا صغيرة. القاعدة هنا: لو الجهاز بعت وقت تعديل
+ * صالح، المكتب يحفظه زي ما هو. وقت في المستقبل بفارق كبير (ساعة جهاز غلط)
+ * بيترفض ونسيب وقت المكتب، عشان صف واحد بساعة غلط ما يعلّقش الدلتا للأبد.
+ */
+function preserveRecordStamps(shaped: any, raw: any): any {
+  if (!shaped || typeof shaped !== 'object' || !raw || typeof raw !== 'object') return shaped;
+  const FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
+  const stampOf = (row: any): { ms: number; iso: string } | null => {
+    if (!row || typeof row !== 'object') return null;
+    const ms = toEpochMs(row.updatedAt ?? row.updated_at ?? row.updatedAtMs, 0);
+    if (!Number.isFinite(ms) || ms <= 0) return null;
+    if (ms > Date.now() + FUTURE_TOLERANCE_MS) return null;
+    return { ms, iso: new Date(ms).toISOString() };
+  };
+  const out: any = { ...shaped };
+  for (const key of STAMP_COLLECTIONS) {
+    const rows = shaped[key];
+    const rawRows = raw[key];
+    if (!Array.isArray(rows) || !Array.isArray(rawRows)) continue;
+    const byId = new Map<string, any>();
+    for (const r of rawRows) {
+      const id = String(r?.id || r?.uuid || '').trim();
+      if (id) byId.set(id, r);
+    }
+    out[key] = rows.map((row: any) => {
+      const src = byId.get(String(row?.id || '').trim());
+      const stamp = stampOf(src);
+      if (!stamp) return row;
+      const createdMs = toEpochMs(src?.created_at ?? src?.createdAt, 0);
+      const created =
+        Number.isFinite(createdMs) && createdMs > 0 && createdMs <= Date.now() + FUTURE_TOLERANCE_MS
+          ? new Date(createdMs).toISOString()
+          : row.created_at;
+      return { ...row, updatedAt: stamp.ms, updated_at: stamp.iso, created_at: created };
+    });
+  }
+  return out;
+}
+
+
 function isLinkLocalIPv4(ip: string): boolean {
   return /^169\.254\./.test(String(ip || ''));
 }
@@ -3168,6 +3219,11 @@ async function startServer() {
             }))
           : (data as any).financeTransactions,
       };
+      // وقت السجل بتاع صاحبه، مش وقت وصوله المكتب.
+      // قبل كده كل دفعة كانت بتختم الصفوف بوقت الوصول، فسحبة التغييرات
+      // (آخر 5 دقايق) كانت بترجّع كل السجلات كل دورة: 414 ألف حرف و9 ثواني
+      // كل مزامنة على التليفون بدل دلتا صغيرة.
+      data = preserveRecordStamps(data, rawBody);
       const { store: nextStore, report } = authorityMergeStore(
         shapedStore,
         { ...data, deletedIds: incomingDeletedIds },

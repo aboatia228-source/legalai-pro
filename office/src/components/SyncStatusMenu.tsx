@@ -13,6 +13,9 @@ import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
  */
 interface Props {
   syncStatus?: 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
+  /** السحب نجح والبيانات محدَّثة، واللي لسه ما تمّ هو رفع تعديلات الجهاز. */
+  pushPending?: boolean;
+  pushPendingMessage?: string;
   lastSyncTime?: string | null;
   onTriggerSync?: () => void;
   onOpenPhoneFiles?: () => void;
@@ -43,6 +46,8 @@ const statusLabel: Record<string, string> = {
 
 export const SyncStatusMenu: React.FC<Props> = ({
   syncStatus = 'synced',
+  pushPending = false,
+  pushPendingMessage = '',
   lastSyncTime,
   onTriggerSync,
   onOpenPhoneFiles,
@@ -153,6 +158,12 @@ export const SyncStatusMenu: React.FC<Props> = ({
               <span className="text-slate-600 dark:text-slate-400">آخر مزامنة</span>
               <span className="text-slate-900 dark:text-slate-200 font-mono">{lastSyncTime || formatSyncTime(null)}</span>
             </div>
+            {pushPending && (
+              <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-2 py-1.5 text-[11px] text-amber-300 leading-relaxed">
+                البيانات نزلت من المكتب. رفع تعديلاتك لسه ما تمّ، والمحاولة بتتكرر تلقائياً.
+                {pushPendingMessage ? ` (${pushPendingMessage})` : ''}
+              </div>
+            )}
             {pendingApprovalsCount > 0 && (
               <div className="flex items-center justify-between">
                 <span className="text-slate-600 dark:text-slate-400">بانتظار الاعتماد</span>

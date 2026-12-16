@@ -69,6 +69,8 @@ interface Props {
   isSidebarCollapsed?: boolean;
   onToggleSidebarCollapse?: () => void;
   syncStatus?: 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
+  pushPending?: boolean;
+  pushPendingMessage?: string;
   lastSyncTime?: string | null;
   onTriggerSync?: () => void;
   onOpenPhoneFiles?: () => void;
@@ -99,6 +101,8 @@ export const TopNavbar: React.FC<Props> = ({
   onSimulatePushNotification,
   onNavigateToSession,
   syncStatus = 'synced',
+  pushPending = false,
+  pushPendingMessage = '',
   lastSyncTime,
   onTriggerSync,
   onOpenPhoneFiles,
@@ -352,6 +356,8 @@ export const TopNavbar: React.FC<Props> = ({
         {/* حالة الاتصال والمزامنة (بديل قائمة «إجراءاتي») */}
         <SyncStatusMenu
           syncStatus={syncStatus}
+          pushPending={pushPending}
+          pushPendingMessage={pushPendingMessage}
           lastSyncTime={lastSyncTime}
           onTriggerSync={onTriggerSync}
           onOpenPhoneFiles={onOpenPhoneFiles}

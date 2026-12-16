@@ -1,8 +1,8 @@
 {
   "name": "legalai-office",
   "private": true,
-  "version": "1.2.30",
-  "androidVersionCode": 133,
+  "version": "1.2.31",
+  "androidVersionCode": 134,
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -16,7 +16,7 @@
     "verify:digits": "node scripts/verify-digits.mjs",
     "verify:duplication": "node scripts/verify-no-duplication.mjs",
     "verify:menus": "node scripts/verify-menus.mjs",
-    "cap:sync": "node scripts/build-normalizer.cjs && vite build && cap sync android",
+    "cap:sync": "node scripts/build-normalizer.cjs && vite build && cap sync android && node scripts/prepare-android-assets.cjs",
     "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
