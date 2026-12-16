@@ -2,7 +2,7 @@ import React from 'react';
 import { Link2, Loader2, QrCode } from 'lucide-react';
 import { hubPairDevice } from '../auth/hubClient';
 import { setHubBaseUrl } from '../lib/hubEndpoint';
-import { parsePairingQr } from '../lib/pairingQr';
+import { pairingFieldsFromScan } from '../lib/pairingFill';
 import { scanPairingCode } from '../lib/pairingScan';
 
 /**
@@ -20,6 +20,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
   const [code, setCode] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [scanned, setScanned] = React.useState<string | null>(null);
 
   /**
    * الربط بيجرّب عناوين المكتب واحد ورا التاني (اللي جوه الـQR)، وأول عنوان
@@ -61,15 +62,15 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
       setError(scanned.message);
       return;
     }
-    const parsed = parsePairingQr(scanned.text);
+    const parsed = pairingFieldsFromScan(scanned.text);
     if (!parsed.ok) {
       setError(parsed.message);
       return;
     }
-    const candidates = parsed.data.candidates.length ? parsed.data.candidates : [`http://${parsed.data.hub}`];
-    setAddress(parsed.data.hub);
-    setCode(parsed.data.code);
-    await pairWithCandidates(candidates, parsed.data.code);
+    setAddress(parsed.fields.address);
+    setCode(parsed.fields.code);
+    setScanned(`اتقرا: ${parsed.fields.address} — ${parsed.fields.code}`);
+    await pairWithCandidates(parsed.fields.candidates, parsed.fields.code);
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -138,6 +139,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
         اربط الجهاز بالمكتب
       </button>
 
+      {scanned ? <p className="text-[11px] text-emerald-400" dir="ltr">{scanned}</p> : null}
       {error ? <p className="text-[11px] text-rose-400">{error}</p> : null}
     </form>
   );
