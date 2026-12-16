@@ -317,6 +317,10 @@ export function useOfficeSyncEngine({
     return readOfficeCache(STORAGE_KEYS.lastSyncTime) || null;
   });
   const [autoPullSecondsLeft, setAutoPullSecondsLeft] = useState<number>(20);
+  // فترة السحب التلقائي بتتباعد لما مفيش جديد: 20 → 40 → 80 → 120 ثانية كحد أقصى.
+  // كل دورة بترجع 20 تاني أول ما يوصل أي سجل أو المستخدم يعمل مزامنة يدوية.
+  // السبب: دورة كل 20 ثانية بلا توقف بتاكل بطارية التليفون على الفاضي.
+  const autoPullIntervalRef = useRef<number>(20);
   const [isPullingNow, setIsPullingNow] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState<PendingApprovalItem[]>([]);
   const pendingMeshApprovalsCount = pendingApprovals.length;
@@ -1457,6 +1461,8 @@ export function useOfficeSyncEngine({
       }
 
       if (isManual) setSyncStatus('syncing');
+      // المزامنة اليدوية بترجّع الإيقاع السريع.
+      if (isManual) autoPullIntervalRef.current = 20;
       setIsPullingNow(true);
 
       const nowStr = formatTime(Date.now());
@@ -1746,6 +1752,10 @@ export function useOfficeSyncEngine({
         }
 
         setSyncStatus('synced');
+        // وصل جديد؟ نرجع للإيقاع السريع. مفيش جديد؟ نبطّأ (بحد أقصى دقيقتين).
+        autoPullIntervalRef.current = totalReceived > 0
+          ? 20
+          : Math.min(120, autoPullIntervalRef.current * 2);
         setPushPending(false);
         setPushPendingMessage('');
         syncFailureStreakRef.current = 0;
@@ -1892,7 +1902,7 @@ export function useOfficeSyncEngine({
       setAutoPullSecondsLeft((prev) => {
         if (prev <= 1) {
           void runSyncCycle({ isManual: false });
-          return 20;
+          return autoPullIntervalRef.current;
         }
         return prev - 1;
       });
@@ -2006,6 +2016,8 @@ export function useOfficeSyncEngine({
     const handleVisibilityOrOnline = () => {
       // رجوع الشبكة أو رجوع التطبيق للواجهة = فرصة جديدة: نلغي أي انتظار ونجرب فورًا.
       syncPausedUntilRef.current = 0;
+      autoPullIntervalRef.current = 20;
+      setAutoPullSecondsLeft(20);
       syncFailureStreakRef.current = 0;
       if (document.visibilityState === 'visible' || navigator.onLine) {
         void runSyncCycle({ isManual: false });
