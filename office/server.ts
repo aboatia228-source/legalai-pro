@@ -283,8 +283,18 @@ async function startServer() {
         message: 'هذا الجهاز غير مربوط. اربطه من جهاز المكتب أولاً (رمز QR أو الكود)، ثم أعد المحاولة.',
       });
     }
-    // عمليات الإدارة (المفاتيح، النسخ الاحتياطية، السجل، الاعتمادات، المستمع،
-    // كتابة الإعدادات) للمدير العام فقط. مدير الفرع له مسار الربط وحده أدناه.
+    // الاعتمادات: المدير العام ومدير الفرع (الموديل: المدير أو المكتب يعتمد).
+    const approvalPath = String(req.originalUrl || req.url || req.path || '');
+    if (/\/api\/mesh\/approvals\b/.test(approvalPath) || /^\/mesh\/approvals\b/.test(approvalPath)) {
+      if (profile.role === 'general_manager' || profile.role === 'branch_manager') return next();
+      return res.status(403).json({
+        success: false,
+        error: 'APPROVAL_REQUIRES_MANAGER',
+        message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.',
+      });
+    }
+    // عمليات الإدارة (المفاتيح، النسخ الاحتياطية، السجل، المستمع، كتابة
+    // الإعدادات) للمدير العام فقط. مدير الفرع له مسار الربط وحده أدناه.
     if (profile.role === 'general_manager') return next();
     return res.status(403).json({
       success: false,
@@ -473,6 +483,69 @@ async function startServer() {
   function hubActorOf(req: express.Request): { profile: any; deviceId: string } {
     const actor: any = (req as any).legalaiActor || {};
     return { profile: actor.profile || null, deviceId: actor.deviceId || '' };
+  }
+
+  // دور اللي بيطلب: من الحساب لو معروف، وإلا من سجل الجهاز نفسه.
+  function callerRoleOf(req: express.Request): string {
+    const fromActor = String(hubActorOf(req).profile?.role || '');
+    if (fromActor) return fromActor;
+    const deviceId = reqDeviceId(req);
+    if (!deviceId) return '';
+    try {
+      const store = ensureStoreInitialized();
+      const row = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find((d: any) => d && String(d.deviceId || '') === deviceId);
+      return String(row?.role || '');
+    } catch {
+      return '';
+    }
+  }
+
+  // ── قنوات الفرز الثلاث على المكتب ────────────────────────────────────────
+  // قناة المحامي المساعد، وقناة المدير العام، وقناة مدير الفرع. كل جهاز بيبعت
+  // على قناة دوره، والمكتب بيلاقي كل حاجة متفرزة. القناة بتتحدد من الدور اللي
+  // المكتب نفسه مسجّله للجهاز وقت الربط (سجل الجهاز/التوكن)، مش من اللي الجهاز
+  // بيقوله في الطلب: جهاز متسجّل مساعد ما ينفعش يبعت على قناة المدير.
+  const SYNC_CHANNEL_BY_ROLE: Record<string, string> = {
+    assistant_lawyer: 'assistant',
+    general_manager: 'general_manager',
+    branch_manager: 'branch_manager',
+  };
+  const SYNC_CHANNEL_NAMES: Record<string, string> = {
+    assistant: 'المحامي المساعد',
+    general_manager: 'المدير العام',
+    branch_manager: 'مدير الفرع',
+  };
+
+  function syncChannelOfRole(role: string): string {
+    return SYNC_CHANNEL_BY_ROLE[String(role || '').trim()] || '';
+  }
+
+  // القناة المعلنة في الطلب: من المسار (/api/sync/channel/:channel)، أو الهيدر،
+  // أو الحقل في الجسم. كلها اختيارية — الغياب معناه «قناة دوري».
+  function declaredSyncChannel(req: express.Request, body: any): string {
+    const fromPath = String((req.params && (req.params as any).channel) || '');
+    const fromHeader = String(req.headers['x-legalai-channel'] || '');
+    const fromBody = String((body && (body.channel || body.sync_channel || body.syncChannel)) || '');
+    return String(fromPath || fromHeader || fromBody || '').trim().toLowerCase();
+  }
+
+  // المكتب المحلي هو السلطة، فمش بيتقيّد بقناة. أي جهاز تاني بيترفض لو بعت على
+  // قناة غير قناته — والرفض بيحصل قبل أي كتابة، مش بعدها.
+  function channelRefusal(
+    req: express.Request,
+    body: any,
+    role: string
+  ): { error: string; message: string; expected: string; declared: string } | null {
+    if (isLoopbackRequest(req)) return null;
+    const expected = syncChannelOfRole(role) || 'assistant';
+    const declared = declaredSyncChannel(req, body);
+    if (!declared || declared === expected) return null;
+    return {
+      error: 'CHANNEL_MISMATCH',
+      message: `الجهاز ده قناته «${SYNC_CHANNEL_NAMES[expected] || expected}»، والطلب جاي على قناة «${SYNC_CHANNEL_NAMES[declared] || declared}». الطلب ما اتنفذش.`,
+      expected,
+      declared,
+    };
   }
 
   function reqDeviceId(req: express.Request): string {
@@ -902,6 +975,118 @@ async function startServer() {
       if (!list.some((t: any) => String(t.code || '').toUpperCase() === code)) return code;
     }
     return `P${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  }
+
+  // ── رموز ربط صادرة من جهاز المدير العام وهو مش متصل بالمكتب ────────────────
+  // المدير العام بيصدر رمز ربط لأي جهاز زي شاشة المكتب بالظبط. الجهاز بيولّد
+  // الكود والتوكن بنفسه (وهو أوفلاين)، والمكتب بيستقبلهم أول ما يتصل ويضيفهم
+  // كأنهم صادرين من الشاشة الرئيسية — على طول، من غير مراجعة، لأنهم من المدير
+  // العام. الاستقبال حتمي وidempotent: نفس الكود يوصل مرتين = صف واحد ومستخدم
+  // واحد، والجهاز لما يربط بنفس الكود تاني بيترفض بـPAIRING_USED.
+  const PAIRING_CODE_MIN_DIGITS = 4;
+
+  function deterministicPairToken(code: string, issuerUid: string): string {
+    return crypto.createHash('sha256').update(`legalai-pair|${code}|${issuerUid}`).digest('hex').slice(0, 48);
+  }
+
+  function reconcileIssuedPairingCodes(codes: any[], issuer: { uid: string; deviceId: string }) {
+    const store = ensureStoreInitialized();
+    const list = hubPairingTokens();
+    const users = hubUsersStore();
+    const accepted: any[] = [];
+    const duplicates: string[] = [];
+    const rejected: { code: string; error: string }[] = [];
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    for (const raw of Array.isArray(codes) ? codes : []) {
+      if (!raw || typeof raw !== 'object') continue;
+      const code = String((raw as any).code || '').trim().toUpperCase();
+      if (code.replace(/[^A-Z0-9]/g, '').length < PAIRING_CODE_MIN_DIGITS) {
+        rejected.push({ code, error: 'BAD_CODE' });
+        continue;
+      }
+      const token = String((raw as any).token || '').trim() || deterministicPairToken(code, issuer.uid);
+      const existing = list.find(
+        (t: any) => t && (String(t.code || '').toUpperCase() === code || String(t.token || '') === token)
+      );
+      if (existing) {
+        duplicates.push(code);
+        continue;
+      }
+      const role = String((raw as any).role || '').trim();
+      if (!HUB_ROLES.includes(role)) {
+        rejected.push({ code, error: 'BAD_ROLE' });
+        continue;
+      }
+      const expiresMs = Date.parse(String((raw as any).expiresAt || '')) || nowMs + PAIRING_TTL_MS;
+      if (expiresMs <= nowMs) {
+        rejected.push({ code, error: 'EXPIRED' });
+        continue;
+      }
+      const username = String((raw as any).username || '').trim().toLowerCase();
+      const email = String((raw as any).email || '').trim().toLowerCase();
+      const displayName = String((raw as any).displayName || (raw as any).name || '').trim() || 'مستخدم';
+      const branchId = String((raw as any).branchId || '').trim() || 'main';
+      // الحساب: نفس الـuid اللي الجهاز ولّده، وإلا مشتق من الكود — حتمي في
+      // الحالتين، فالتكرار ما بيعملش حساب تاني.
+      const uid =
+        String((raw as any).uid || '').trim() ||
+        `user_${crypto.createHash('sha256').update(`pair|${code}|${username}`).digest('hex').slice(0, 8)}`;
+      let user = users.find(
+        (u: any) =>
+          String(u.uid || '') === uid || (username && String(u.username || '').toLowerCase() === username)
+      );
+      if (!user) {
+        user = {
+          uid,
+          username,
+          email,
+          displayName,
+          role,
+          branchId,
+          disabled: false,
+          deviceIds: [],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          createdVia: 'pairing',
+          createdBy: issuer.uid,
+        };
+        users.push(user);
+      }
+      const tokenCompact = /^[0-9a-f]+$/i.test(token) && token.length % 2 === 0
+        ? Buffer.from(token, 'hex').toString('base64url')
+        : Buffer.from(token, 'utf8').toString('base64url');
+      list.unshift({
+        token,
+        code,
+        role,
+        branchId,
+        displayName,
+        username,
+        email,
+        uid: user.uid,
+        hubUrl: hubPublicUrl(),
+        createdAt: nowIso,
+        createdBy: issuer.uid,
+        expiresAt: new Date(expiresMs).toISOString(),
+        usedAt: null,
+        deviceId: null,
+        tokenCompact,
+        source: 'general_manager_device',
+        issuedByUid: issuer.uid,
+        issuedByDeviceId: issuer.deviceId,
+        offline: true,
+      });
+      accepted.push({ code, role, branchId, uid: user.uid, expiresAt: new Date(expiresMs).toISOString() });
+    }
+    if (accepted.length) {
+      store.pairingTokens = list.slice(0, 60);
+      persistOfficeDbStoreSync();
+      for (const a of accepted) {
+        appendAuditEntry('pairing_code', 'ingest_from_general_manager_device', a.code, issuer.deviceId);
+      }
+    }
+    return { accepted, duplicates, rejected };
   }
 
   /** Every address a phone could use to reach this hub, best first, never 169.254. */
@@ -2720,7 +2905,52 @@ async function startServer() {
       // جهاز مش المكتب: طلب الاعتماد بيتعمل بالكود اللي بيعمله من 1.2.14 (نفس
       // الشكل اللي شاشة الاعتماد بتقراه)، وبعد ما يتحط في الطابور بنمر عليه
       // بقاعدة النواة: طلبين من جهازين على نفس السجل = مراجعة واحدة عند المدير.
-      if (!isOffice) {
+      // دور الجهاز اللي باعت: المكتب هو اللي بيقرر، مش الجهاز.
+      const deviceRow = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find(
+        (d: any) => d && String(d.deviceId || '') === String(deviceId || '')
+      );
+      const deviceRole = String(callerAuth?.device?.role || deviceRow?.role || 'assistant_lawyer');
+      const deviceIsManager = deviceRole === 'general_manager' || deviceRole === 'branch_manager';
+
+      // قناة الفرز: لو الجهاز بعت على قناة مش قناته، المكتب بيرفض الطلب هنا
+      // قبل أي كتابة. القناة من سجل الجهاز، والدور اللي في الجسم مش بيفرق.
+      const wrongChannel = channelRefusal(req, rawBody, deviceRole);
+      if (wrongChannel) {
+        return res.status(403).json({ success: false, ...wrongChannel });
+      }
+
+      // الحذف: للمدير العام أو المكتب بس. طلب حذف من أي دور تاني بيترفض هنا،
+      // قبل أي كتابة، ومفيش حاجة بتتغيّر.
+      if (!isOffice && !deviceIsManager && Object.keys(incomingDeletedIds).length > 0) {
+        return res.status(403).json({
+          success: false,
+          error: 'DELETE_REQUIRES_MANAGER',
+          message: 'الحذف للمدير العام أو المكتب الرئيسي فقط. العملية ما اتعملتش.',
+          rejectedDeletions: Object.keys(incomingDeletedIds),
+        });
+      }
+
+      // رموز الربط اللي جهاز المدير العام أصدرها وهو أوفلاين. المكتب بيستقبلها
+      // ويصنّفها كأنها صادرة من الشاشة الرئيسية. أي جهاز تاني بعتها → مرفوضة
+      // باسمها قبل أي كتابة، والطلب كله ما بيتنفذش.
+      const rawPairingCodes = (rawBody as any).pairingCodes || (rawBody as any).pairing_codes || (data as any)?.pairingCodes;
+      const hasPairingCodes = Array.isArray(rawPairingCodes) && rawPairingCodes.length > 0;
+      if (hasPairingCodes && !isOffice && deviceRole !== 'general_manager') {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_REQUIRES_GENERAL_MANAGER',
+          message: 'إصدار رموز الربط من جهاز للمدير العام فقط، أو من المكتب الرئيسي. الطلب ما اتنفذش.',
+          refusedPairingCodes: (rawPairingCodes as any[]).map((c) => String(c?.code || '')),
+        });
+      }
+      const pairingResult = hasPairingCodes
+        ? reconcileIssuedPairingCodes(rawPairingCodes as any[], {
+            uid: String(hubActorOf(req).profile?.uid || deviceRow?.uid || ''),
+            deviceId: String(deviceId || ''),
+          })
+        : null;
+
+      if (!isOffice && !deviceIsManager) {
         const originalJson = res.json.bind(res);
         (res as any).json = (body: any) => {
           try {
@@ -2734,6 +2964,7 @@ async function startServer() {
         };
         return handleDeviceProposalPush(req, res);
       }
+      // مدير من جهاز: تعديلاته بتتطبق على طول زي المكتب، من غير طابور اعتماد.
       const shapedCases = shapedList(store.cases, (r) => normalizeCaseRecord(r, 'desktop'));
       const shapedStore = {
         ...store,
@@ -2802,6 +3033,7 @@ async function startServer() {
         underReview: report.underReview,
         reviews: (nextStore.reviews || []).filter((r: any) => r.status === 'open'),
         server_time: officeDbStore.updated_at || new Date().toISOString(),
+        ...(pairingResult ? { pairing: pairingResult } : {}),
         message: report.underReview.length > 0 ? 'في تعديلات مستنية قرار المدير العام' : 'تم استقبال البيانات',
       });
     } catch (err) {
@@ -2809,6 +3041,45 @@ async function startServer() {
       return res.status(500).json({ success: false, error: 'تعذر حفظ البيانات' });
     }
   };
+
+  // قنوات الفرز الثلاث: كل قناة وقد إيه مستني فيها. المكتب بيقرا التفرزة من
+  // هنا، مش بيسأل الأجهزة. المكتب المحلي دايمًا مسموح؛ غيره للمديرين.
+  app.get('/api/sync/channels', (req, res) => {
+    try {
+      const officeCaller = isLoopbackRequest(req);
+      const role = callerRoleOf(req);
+      if (!officeCaller && role !== 'general_manager' && role !== 'branch_manager') {
+        return res.status(403).json({
+          success: false,
+          error: 'CHANNELS_REQUIRE_MANAGER',
+          message: 'قنوات الفرز للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.',
+        });
+      }
+      const store = ensureStoreInitialized();
+      const channels: Record<string, { pending: number; devices: string[]; lawyerNames: string[] }> = {
+        assistant: { pending: 0, devices: [], lawyerNames: [] },
+        general_manager: { pending: 0, devices: [], lawyerNames: [] },
+        branch_manager: { pending: 0, devices: [], lawyerNames: [] },
+      };
+      for (const item of Array.isArray(store.pendingApprovals) ? store.pendingApprovals : []) {
+        if (!item || item.status !== 'pending_review') continue;
+        const key = String(item.channel || 'assistant');
+        if (!channels[key]) channels[key] = { pending: 0, devices: [], lawyerNames: [] };
+        channels[key].pending += 1;
+        const dev = String(item.deviceId || '');
+        if (dev && !channels[key].devices.includes(dev)) channels[key].devices.push(dev);
+        const who = String(item.lawyerName || '');
+        if (who && !channels[key].lawyerNames.includes(who)) channels[key].lawyerNames.push(who);
+      }
+      const openReviews = (Array.isArray(store.reviews) ? store.reviews : [])
+        .filter((r: any) => r && r.status === 'open')
+        .map((r: any) => ({ collection: r.collection, id: r.id, channels: r.channels || [] }));
+      const totalPending = Object.values(channels).reduce((sum, c) => sum + c.pending, 0);
+      return res.json({ success: true, channels, openReviews, totalPending });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: String(err) });
+    }
+  });
 
   // قرار المدير العام على تعديلين متعارضين: يعتمد واحد، أو يرفض الاتنين.
   app.get('/api/sync/reviews', (req, res) => {
@@ -2827,6 +3098,16 @@ async function startServer() {
       const collection = String(body.collection || '');
       const id = String(body.id || '');
       if (!collection || !id) return res.status(400).json({ success: false, error: 'ناقص' });
+      // الاعتماد للمدير العام أو مدير الفرع. المكتب المحلي بيعدّي بحكم إنه المكتب.
+      const deciderRole = callerRoleOf(req);
+      const deciderIsOffice = isLoopbackRequest(req);
+      if (!deciderIsOffice && deciderRole !== 'general_manager' && deciderRole !== 'branch_manager') {
+        return res.status(403).json({
+          success: false,
+          error: 'APPROVAL_REQUIRES_MANAGER',
+          message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.',
+        });
+      }
       const store = ensureStoreInitialized();
       const decision = body.rejectBoth === true || body.reject === true
         ? { rejectBoth: true as const }
@@ -2842,7 +3123,10 @@ async function startServer() {
   });
 
   // API Route: Save / Push Office Data to Server (normalizes & merges Android + Desktop payloads cleanly)
-  app.post('/api/sync', (req, res) => {
+  // مسار الكتابة على المكتب، ومعه مسار القناة الصريح: /api/sync/channel/:channel.
+  // الاتنين بيدخلوا نفس النواة — الفرق إن القناة بتتقال باسمها، والمكتب بيتحقق
+  // إنها قناة الجهاز نفسه.
+  app.post(['/api/sync', '/api/sync/channel/:channel'], (req, res) => {
     // مسار واحد للكتابة على المكتب. مفيش مسار تاني ومفيش نواة تانية.
     return handleSyncViaAuthorityCore(req, res);
   });
@@ -5984,10 +6268,16 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.get('/api/mesh/approvals', (req, res) => {
     const store = ensureStoreInitialized();
     const statusFilter = String(req.query?.status || 'pending_review');
+    // قناة الفرز: ?channel=assistant|general_manager|branch_manager يفتح قناة
+    // واحدة بس. الغياب معناه كل القنوات.
+    const channelFilter = String(req.query?.channel || '').trim().toLowerCase();
     const allApprovals = (Array.isArray(store.pendingApprovals) ? store.pendingApprovals : []).filter(Boolean);
-    const items = statusFilter === 'all'
+    const byStatus = statusFilter === 'all'
       ? allApprovals
       : allApprovals.filter((i: any) => i.status === statusFilter);
+    const items = channelFilter
+      ? byStatus.filter((i: any) => String(i.channel || 'assistant') === channelFilter)
+      : byStatus;
 
     // السجل الكامل اللي جوه الطلب ممكن يكون شجرة علاقات (قضية → موكل → قضايا…)،
     // ولو اتبعت زي ما هو بيتحوّل لـJSON بعمق كبير جدًا (أو دائري) فيكسر الجهاز
@@ -6016,6 +6306,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           recordId: String(i?.recordId || ''),
           summary: String(i?.summary || ''),
           status: i?.status || 'pending_review',
+          channel: String(i?.channel || ''),
           recordPreview: null,
           unreadable: true,
         };
@@ -6031,6 +6322,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       lawyerName: String(i?.lawyerName || ''),
       deviceId: String(i?.deviceId || ''),
       status: i?.status || 'pending_review',
+      channel: String(i?.channel || ''),
       submittedAt: i?.submittedAt || null,
       reviewedAt: i?.reviewedAt || null,
       rejectionReason: i?.rejectionReason || null,
@@ -6040,6 +6332,13 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   });
 
   app.post('/api/mesh/approvals/:id/approve', (req, res) => {
+    // الاعتماد للمدير العام أو مدير الفرع أو المكتب المحلي.
+    {
+      const role = callerRoleOf(req);
+      if (!isLoopbackRequest(req) && role !== 'general_manager' && role !== 'branch_manager') {
+        return res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
+      }
+    }
     const store = ensureStoreInitialized();
     const idx = store.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
     if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
@@ -6139,6 +6438,13 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   });
 
   app.post('/api/mesh/approvals/:id/reject', (req, res) => {
+    // الاعتماد للمدير العام أو مدير الفرع أو المكتب المحلي.
+    {
+      const role = callerRoleOf(req);
+      if (!isLoopbackRequest(req) && role !== 'general_manager' && role !== 'branch_manager') {
+        return res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
+      }
+    }
     const store = ensureStoreInitialized();
     const idx = store.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
     if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
@@ -6344,7 +6650,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       if (!collection) continue;
       const existing = store.reviews.find((r: any) => r && r.status === 'open' && r.id === recordId && r.collection === collection);
       const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
-      const candidates = items.slice(0, 2).map((i) => ({ deviceId: String(i.deviceId || ''), row: i.record }));
+      const candidates = items.slice(0, 2).map((i) => ({ deviceId: String(i.deviceId || ''), channel: String(i.channel || ''), row: i.record }));
       if (existing) {
         for (const c of candidates) if (!existing.candidates.some((x: any) => x.deviceId === c.deviceId)) existing.candidates.push(c);
       } else {
@@ -6353,6 +6659,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           baseVersion: Number(currentRow?.version) || 1,
           baseRow: currentRow,
           candidates,
+          channels: [...new Set(candidates.map((c) => String(c.channel || '')).filter(Boolean))],
           status: 'open',
           openedAt: new Date().toISOString(),
         });
@@ -6378,6 +6685,17 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       }
       const store = ensureStoreInitialized();
       const rawBody = req.body || {};
+      // القناة على مسار الدفع المباشر كمان: نفس القاعدة، نفس الرفض قبل الكتابة.
+      const pushDeviceId = String(auth.device?.deviceId || '');
+      const pushDeviceRow = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find(
+        (d: any) => d && String(d.deviceId || '') === pushDeviceId
+      );
+      const pushRole = String(auth.device?.role || pushDeviceRow?.role || 'assistant_lawyer');
+      const wrongPushChannel = channelRefusal(req, rawBody, pushRole);
+      if (wrongPushChannel) {
+        return res.status(403).json({ success: false, ...wrongPushChannel });
+      }
+      const pushChannel = syncChannelOfRole(pushRole) || 'assistant';
       let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
       data = resolveIncomingWebFileTransfers(data, auth.device.deviceId);
       const now = new Date().toISOString();
@@ -6549,6 +6867,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
             lawyerId,
             lawyerName,
             deviceId: auth.device.deviceId,
+            // القناة اللي الطلب وصل منها — بيها المكتب عارف مين صاحبه وإيه اللي
+            // المفروض يحصل فيه، من غير ما يسأل الجهاز.
+            channel: pushChannel,
+            channel_role: pushRole,
             status: 'pending_review',
             submittedAt: now,
             reviewedAt: null,

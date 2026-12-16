@@ -3,11 +3,14 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 const DIR='/tmp/hubRev'; // منفذ مختلف لكل تشغيل: مفيش سيرفر قديم بيرد على التشغيل الجديد
 const PORT=3200 + (process.pid % 500);
 fs.rmSync(DIR,{recursive:true,force:true}); fs.mkdirSync(DIR,{recursive:true});
-const seed={users:[{uid:'u',email:'a@b',displayName:'o',role:'general_manager',branchId:'main',deviceIds:['pc_local','mob_1','mob_2']}],
+// الأجهزة المحمولة هنا للمحامي المساعد: تعديلاته بتستنى اعتماد المكتب.
+// المدير العام ومدير الفرع تعديلاتهم بتتطبق على طول، فمش بيدخلوا طابور مراجعة.
+const seed={users:[{uid:'u',email:'a@b',displayName:'o',role:'general_manager',branchId:'main',deviceIds:['pc_local']},
+ {uid:'u2',email:'a2@b',displayName:'assistant',role:'assistant_lawyer',branchId:'main',deviceIds:['mob_1','mob_2']}],
  lawyerDevices:[
   {deviceId:'pc_local',uid:'u',role:'general_manager',branchId:'main',lawyerId:'u',authToken:'PCTOKEN',sessionToken:'PCTOKEN',isActive:true,status:'active'},
-  {deviceId:'mob_1',uid:'u',role:'general_manager',branchId:'main',lawyerId:'u',authToken:'M1',sessionToken:'M1',isActive:true,status:'active'},
-  {deviceId:'mob_2',uid:'u',role:'general_manager',branchId:'main',lawyerId:'u',authToken:'M2',sessionToken:'M2',isActive:true,status:'active'}],
+  {deviceId:'mob_1',uid:'u2',role:'assistant_lawyer',branchId:'main',lawyerId:'u2',authToken:'M1',sessionToken:'M1',isActive:true,status:'active'},
+  {deviceId:'mob_2',uid:'u2',role:'assistant_lawyer',branchId:'main',lawyerId:'u2',authToken:'M2',sessionToken:'M2',isActive:true,status:'active'}],
  clients:[{id:'c1',name:'base',branchId:'main',updated_at:'2026-12-15T20:00:00.000Z'},{id:'c2',name:'base2',branchId:'main',updated_at:'2026-12-15T20:00:00.000Z'}],
  cases:[],sessions:[],hearings:[],documents:[],notes:[],executions:[],borrowings:[],archive:[],audio_notes:[],reviewCases:[],financeTransactions:[],
  pendingConflicts:[],tombstones:{},deletedIds:{},pendingApprovals:[],auditLog:[],meshConfig:{officeName:'o',requireApproval:true},updated_at:'2026-12-15T20:00:00.000Z'};

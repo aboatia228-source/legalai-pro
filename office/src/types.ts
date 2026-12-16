@@ -529,6 +529,8 @@ export interface PendingApprovalItem {
   operation?: 'upsert' | 'delete';
   recordId: string;
   summary: string;
+  /** قناة الفرز اللي الطلب وصل منها على المكتب: assistant | general_manager | branch_manager. */
+  channel?: string;
   /** السجل الكامل — مش بيتبعت من المكتب في قائمة الاعتمادات (شوف recordPreview). */
   record?: any;
   /** معاينة مسطّحة من الحقول البسيطة للسجل. */

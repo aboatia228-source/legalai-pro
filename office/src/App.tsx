@@ -102,6 +102,7 @@ export default function App() {
   const onCaseUpdatedRef = React.useRef<((updatedCase: CaseItem) => void) | null>(null);
 
   const store = useOfficeDataStore({
+    viewerRole: roleProfile?.role || null,
     basePath: settings.basePath,
     clientsBasePath: settings.clientsBasePath,
     welcomeUser: settings.welcomeUser,

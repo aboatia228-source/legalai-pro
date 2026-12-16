@@ -54,6 +54,7 @@ import {
 import { clearAllLocalPdfBlobs, deleteLocalPdfBlob } from '../utils/documentScanner/localPdfStore';
 import { STORAGE_KEYS } from '../lib/storageKeys';
 import { westernizeDeep } from '../lib/format';
+import { canRoleDelete, DELETE_REFUSED_MESSAGE, type UserRole } from '../auth/roles';
 
 export interface SnapshotOverride {
   cases?: CaseItem[];
@@ -87,6 +88,8 @@ interface UseOfficeDataStoreOptions {
   onApplyImportedSettings: (data: any) => void;
   onResetProfileAndWelcome: () => void;
   showToast: (msg: string) => void;
+  /** دور المستخدم الحالي — بوابة الحذف في المصدر. */
+  viewerRole?: UserRole | null;
   /** Branch of the signed-in user: every new record is stamped with it. */
   branchId?: string;
   /** uid of the signed-in user, stamped on new records for the audit trail. */
@@ -99,6 +102,7 @@ export function useOfficeDataStore({
   welcomeUser,
   welcomeRole = '',
   profile,
+  viewerRole = null,
   themeMode,
   palette,
   opacity,
@@ -522,7 +526,15 @@ export function useOfficeDataStore({
     }
   }, [clientsBasePath, currentDeviceName, onSnapshotPushRef, showToast, branchFields]);
 
+  // بوابة الحذف: الحذف للمدير العام بس. الشاشة مش الحارس — الدالة نفسها بترفض.
+  const canDelete = React.useCallback(() => {
+    if (canRoleDelete(viewerRole)) return true;
+    showToast(DELETE_REFUSED_MESSAGE);
+    return false;
+  }, [viewerRole, showToast]);
+
   const handleDeleteClient = useCallback((id: string) => {
+    if (!canDelete()) return;
     recordLocalDeletion(id, 'client');
     const next = clientsRef.current.filter((c) => c.id !== id);
     clientsRef.current = next;
@@ -642,6 +654,7 @@ export function useOfficeDataStore({
   }, [currentDeviceName, onSnapshotPushRef, showToast, branchFields]);
 
   const handleDeleteSession = useCallback((id: string) => {
+    if (!canDelete()) return;
     recordLocalDeletion(id, 'session');
     const next = sessionsRef.current.filter((s) => s.id !== id);
     sessionsRef.current = next;
@@ -700,6 +713,7 @@ export function useOfficeDataStore({
   }, [currentDeviceName, onCaseUpdatedRef, onSnapshotPushRef, showToast]);
 
   const handleDeleteCase = useCallback((id: string) => {
+    if (!canDelete()) return;
     recordLocalDeletion(id, 'case');
     const next = casesRef.current.filter((cs) => cs.id !== id);
     casesRef.current = next;
@@ -860,6 +874,7 @@ export function useOfficeDataStore({
   }, [onSnapshotPushRef, showToast]);
 
   const handleDeleteNote = useCallback((id: string) => {
+    if (!canDelete()) return;
     recordLocalDeletion(id, 'note');
     const next = notesRef.current.filter((n) => n.id !== id);
     notesRef.current = next;

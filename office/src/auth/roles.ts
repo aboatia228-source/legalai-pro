@@ -87,10 +87,11 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   cases: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   notes: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'field-expenses': ['assistant_lawyer'],
-  // الأتعاب والدخل وحسابات الموكلين للمدير العام فقط — لا مدير الفرع ولا المحامي المساعد.
-  finance: ['general_manager'],
-  'execution-notices': ['general_manager', 'branch_manager'],
-  borrowing: ['general_manager', 'branch_manager'],
+  // الأتعاب والدخل وحسابات الموكلين: المدير العام ومدير الفرع. المحامي المساعد
+  // لا يراها إلا لو المكتب فتحها لحسابه من الصلاحيات.
+  finance: ['general_manager', 'branch_manager'],
+  'execution-notices': ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  borrowing: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'ai-assistant': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'gov-browser': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   encyclopedia: ['general_manager', 'branch_manager', 'assistant_lawyer'],
@@ -183,6 +184,19 @@ export function roleDefaultModules(role: UserRole): ModuleKey[] {
 export function canViewClientAccounts(profile: RoleProfile | null | undefined): boolean {
   return isManager(profile);
 }
+
+/** الحذف للمدير العام فقط (أو للمكتب الرئيسي نفسه). مفيش حذف من أي دور تاني. */
+export function canDeleteRecords(profile: RoleProfile | null | undefined): boolean {
+  return isGeneralManager(profile);
+}
+
+/** نفس القاعدة لما يكون معانا الدور بس (مش الحساب كامل). */
+export function canRoleDelete(role: UserRole | null | undefined): boolean {
+  return role === 'general_manager';
+}
+
+/** رسالة الرفض الموحّدة لأي محاولة حذف من غير صلاحية. */
+export const DELETE_REFUSED_MESSAGE = 'الحذف للمدير العام أو المكتب الرئيسي فقط. العملية ما اتعملتش.';
 
 export function canManageUsers(profile: RoleProfile | null | undefined): boolean {
   return isGeneralManager(profile);

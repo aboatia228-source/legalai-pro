@@ -53,6 +53,7 @@ import type {
   P2pNodeStatus,
   AuditLogEntry,
 } from '../types';
+import { syncChannelLabel } from '../config/syncChannels';
 import {
   fetchMeshConfig,
   saveMeshConfig,
@@ -1858,6 +1859,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                         <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
                           {ENTITY_LABELS[item.entityType] || item.entityType}
                         </span>
+                        {syncChannelLabel(item.channel) && (
+                          <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-bold">
+                            {syncChannelLabel(item.channel)}
+                          </span>
+                        )}
                         {item.operation === 'delete' && (
                           <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-bold">
                             طلب حذف
