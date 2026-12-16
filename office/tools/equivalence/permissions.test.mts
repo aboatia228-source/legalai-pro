@@ -37,6 +37,8 @@ check('a role name is only accepted if it is known', normalizeRole('general_mana
 check('the module list for a lawyer excludes finance', !allowedModules(lawyer).includes('finance'));
 check('a lawyer can open execution notices and borrowing (open in everything but deletion)',
   canAccessModule(lawyer, 'execution-notices') && canAccessModule(lawyer, 'borrowing'));
+check('office finance accounts are hard-closed to the assistant, even with the permission opened',
+  !canAccessModule({ ...lawyer, modules: ['clients', 'finance', 'field-expenses'] as any }, 'finance'));
 check('deletion belongs to the general manager only',
   canRoleDelete('general_manager') && !canRoleDelete('branch_manager') && !canRoleDelete('assistant_lawyer') && !canRoleDelete(null));
 check('role defaults ignore overrides', !roleDefaultModules('assistant_lawyer').includes('finance'));

@@ -88,7 +88,8 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   notes: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'field-expenses': ['assistant_lawyer'],
   // الأتعاب والدخل وحسابات الموكلين: المدير العام ومدير الفرع. المحامي المساعد
-  // لا يراها إلا لو المكتب فتحها لحسابه من الصلاحيات.
+  // ما يوصلش لحسابات المكتب خالص — ولا حتى لو المكتب فتحله صلاحية المالية.
+  // اللي ليه عنده: المصروفات الميدانية بس.
   finance: ['general_manager', 'branch_manager'],
   'execution-notices': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   borrowing: ['general_manager', 'branch_manager', 'assistant_lawyer'],
@@ -112,6 +113,21 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
 
 /** Modules that expose money or client financial accounts. */
 export const FINANCE_MODULES: ModuleKey[] = ['finance'];
+
+/**
+ * حسابات المكتب المالية مقفولة نهائياً على المحامي المساعد — مش افتراضي بس.
+ * لو المكتب فتح صلاحية المالية على حسابه، الفتح بيسري على كل حاجة إلا دي.
+ * اللي ليه عنده: المصروفات الميدانية (field-expenses) وبس.
+ */
+export const FINANCE_HARD_CLOSED_ROLES: UserRole[] = ['assistant_lawyer'];
+
+/** المالية مفتوحة للدور ده ولا لأ — بغض النظر عن أي صلاحية مفتوحة للحساب. */
+export function isFinanceOpenToRole(role: UserRole | null | undefined): boolean {
+  const known = normalizeRole(role);
+  if (!known) return false;
+  if (FINANCE_HARD_CLOSED_ROLES.includes(known)) return false;
+  return (PERMISSION_MATRIX.finance || []).includes(known);
+}
 
 /** Branch used for records created before branches existed, and for the first office. */
 export const DEFAULT_BRANCH_ID = 'main';
@@ -160,6 +176,11 @@ export function canAccessModule(
   module: ModuleKey | string
 ): boolean {
   if (!isActiveProfile(profile)) return false;
+  // حسابات المكتب المالية: مقفولة على المحامي المساعد قفلة نهائية. فتح المكتب
+  // لأي صلاحية على حسابه بيسري على كل حاجة إلا المالية — مش استثناء بيتفادى.
+  if (FINANCE_MODULES.includes(module as ModuleKey) && FINANCE_HARD_CLOSED_ROLES.includes(profile.role)) {
+    return false;
+  }
   // The general manager's own account is never restricted by an override.
   if (profile.role === 'general_manager') return Boolean(PERMISSION_MATRIX[module as ModuleKey]);
   // Per-account override from the hub wins over the role defaults.

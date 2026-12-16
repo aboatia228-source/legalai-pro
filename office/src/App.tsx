@@ -5,7 +5,9 @@ import { formatDate } from './lib/format';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
 import { Sidebar } from './components/Sidebar';
 import { TopNavbar } from './components/TopNavbar';
+import { NotificationTicker } from './components/NotificationTicker';
 import { PushNotificationSystem } from './components/PushNotificationSystem';
+import { buildTickerNotices } from './lib/notificationFeed';
 import { DashboardTab } from './components/DashboardTab';
 import { ClientsTab } from './components/ClientsTab';
 import { CalendarSessionsTab } from './components/CalendarSessionsTab';
@@ -264,6 +266,12 @@ export default function App() {
   const visibleExecutions = React.useMemo(() => scopeToBranch(store.executions, roleProfile), [store.executions, roleProfile]);
   const visibleBorrowings = React.useMemo(() => scopeToBranch(store.borrowings, roleProfile), [store.borrowings, roleProfile]);
   const visibleNotes = React.useMemo(() => scopeToBranch(store.notes, roleProfile), [store.notes, roleProfile]);
+
+  // إشعارات الشريط: التعديلات المستنية قرار المكتب، وبعدها جلسات النهارده وبكره.
+  const tickerNotices = React.useMemo(
+    () => buildTickerNotices({ sessions: visibleSessions, pendingApprovals: sync.pendingApprovals }),
+    [visibleSessions, sync.pendingApprovals]
+  );
 
   // آخر ما تمت مزامنته: أحدث السجلات من كل نوع، لعرضها في شاشة المزامنة على التليفون.
   const recentSyncItems = React.useMemo(() => {
@@ -532,6 +540,18 @@ export default function App() {
             pendingApprovals={sync.pendingApprovals}
             onNavigateToApprovals={sync.handleNavigateToApprovals}
             roleProfile={roleProfile}
+          />
+
+          {/* شريط الإشعارات: سطر واحد تحت الهيدر، الإشعارات بتعدي فيه واحدة ورا التانية */}
+          <NotificationTicker
+            notices={tickerNotices}
+            onOpen={(notice) => {
+              if (notice.kind === 'approval') {
+                sync.handleNavigateToApprovals();
+                return;
+              }
+              if (notice.sessionDate) modals.handleNavigateToSession(notice.sessionDate, notice.sessionId);
+            }}
           />
 
           <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />
@@ -1223,17 +1243,23 @@ export default function App() {
         hidePcOnly={isNativeShell()}
       />
 
-      {/* Push Notification System */}
-      {!demoMode && !androidNotices && <PushNotificationSystem
-        sessions={visibleSessions}
-        onNavigateToSession={modals.handleNavigateToSession}
-        onNotifyToast={showToast}
-        triggerSimulationRef={modals.triggerSimulationRef}
-        pendingApprovals={sync.pendingApprovals}
-        onNavigateToApprovals={sync.handleNavigateToApprovals}
-        onQuickApprove={sync.handleQuickApproveApproval}
-        onQuickReject={sync.handleQuickRejectApproval}
-      />}
+      {/* الإشعارات الظاهرة بقت في شريط واحد تحت الهيدر (NotificationTicker).
+          ده بيفضل مربوط عشان النغمة والتنبيه بس، ومخفي تماماً: مفيش نافذة
+          منبثقة ولا مودال بيغطي الشاشة. */}
+      {!demoMode && !androidNotices && (
+        <div className="hidden" aria-hidden="true">
+          <PushNotificationSystem
+            sessions={visibleSessions}
+            onNavigateToSession={modals.handleNavigateToSession}
+            onNotifyToast={showToast}
+            triggerSimulationRef={modals.triggerSimulationRef}
+            pendingApprovals={sync.pendingApprovals}
+            onNavigateToApprovals={sync.handleNavigateToApprovals}
+            onQuickApprove={sync.handleQuickApproveApproval}
+            onQuickReject={sync.handleQuickRejectApproval}
+          />
+        </div>
+      )}
 
       {/* Toast Notification */}
       {toastMessage && (

@@ -15,7 +15,8 @@ const seed = {
   users: [
     { uid: 'u_gm', email: 'gm@office', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', deviceIds: ['pc_local'] },
     { uid: 'u_bm', email: 'bm@office', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', deviceIds: ['mob_bm'] },
-    { uid: 'u_al', email: 'al@office', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', deviceIds: ['mob_al'] },
+    // المكتب فاتح صلاحية المالية على حساب المساعد عمداً — عشان نثبت إنها لسه مقفولة.
+    { uid: 'u_al', email: 'al@office', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', deviceIds: ['mob_al'], modules: ['dashboard', 'clients', 'cases', 'sessions', 'notes', 'finance', 'field-expenses', 'execution-notices', 'borrowing'], modulesCustom: true },
   ],
   lawyerDevices: [
     { deviceId: 'pc_local', uid: 'u_gm', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm', authToken: 'PCTOKEN', sessionToken: 'PCTOKEN', isActive: true, status: 'active' },
@@ -132,7 +133,17 @@ try {
   check('the office (general manager) may delete', gmDelete.status === 200, { status: gmDelete.status, error: gmDelete.body?.error });
   check('and the record is marked deleted (soft delete keeps the row)', store.clients.find((c) => c.id === 'c3')?.is_deleted === true, store.clients.find((c) => c.id === 'c3'));
 
-  console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
+  // سحب المكتب لجهاز المساعد: حساباته المالية ما بتتبعتش أصلاً، ولو المكتب فتح
+// له صلاحية المالية على حسابه. المصروفات الميدانية بتفضل شغالة.
+const pullRes = await fetch(`http://${lan || '127.0.0.1'}:${PORT}/api/sync`, {
+  method: 'GET',
+  headers: { 'x-legalai-device-id': 'mob_al', authorization: 'Bearer ALTOKEN' },
+});
+const pullJson = await pullRes.json().catch(() => null);
+check('حسابات المكتب المالية ما بتتبعتش لجهاز المساعد حتى بعد فتح الصلاحية',
+  pullRes.status === 200 && !('financeTransactions' in (pullJson || {})), { status: pullRes.status, hasKey: 'financeTransactions' in (pullJson || {}) });
+
+console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
   process.exit(failures === 0 ? 0 : 1);
 } catch (error) {
   console.log('FAIL  the permission proof could not run ->', String(error));

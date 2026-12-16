@@ -1405,3 +1405,68 @@ body {
   font-feature-settings: 'locl' 0;
   font-variant-numeric: lining-nums tabular-nums;
 }
+
+/* شريط الإشعارات: سطر واحد رفيع تحت الهيدر، نص بيمشي من الشمال لليمين. */
+.notification-ticker {
+  height: 26px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.10), rgba(56, 189, 248, 0.08));
+}
+.notification-ticker__track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding-inline: 18px;
+  cursor: pointer;
+  text-align: start;
+  overflow: hidden;
+}
+.notification-ticker__dot {
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #f59e0b;
+}
+.notification-ticker__text {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 18px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: #92400e;
+  animation: notification-ticker-ltr 18s linear infinite;
+}
+.notification-ticker__count {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+/* من الشمال لليمين: النص بيبدأ برّه الشمال وبيخرج من اليمين. */
+@keyframes notification-ticker-ltr {
+  from { transform: translate(calc(-100% - 100vw), -50%); }
+  to { transform: translate(100vw, -50%); }
+}
+.dark .notification-ticker__text { color: #fcd34d; }
+.dark .notification-ticker { border-bottom-color: rgba(255, 255, 255, 0.10); }
+@media (prefers-reduced-motion: reduce) {
+  .notification-ticker__text {
+    animation: none;
+    transform: translateY(-50%);
+    max-width: calc(100% - 60px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
