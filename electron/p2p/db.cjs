@@ -2699,14 +2699,26 @@ class RealDatabaseEngine {
     };
 
     const cfg = this.getMeshConfig();
-    const hasValidExternalDir = Boolean(cfg.backupDirectory && this._isSeparateBackupPath(cfg.backupDirectory));
-    const externalPath = hasValidExternalDir ? path.join(cfg.backupDirectory, fileName) : null;
-
+    const configuredDir = String(cfg.backupDirectory || '').trim();
+    // المجلد لازم يكون موجود فعلاً: مجلد اتشال أو قرص مش موصول مش "مسار صالح".
+    const hasValidExternalDir = Boolean(configuredDir && this._isSeparateBackupPath(configuredDir) && fs.existsSync(configuredDir));
+    // مفيش مسار افتراضي: النسخة السريعة بتتكتب في المجلد اللي المستخدم اختاره
+    // بس. الملف ده نص صريح فيه أسماء موكلين، فما ينفعش يتحفظ في مجلد البرنامج
+    // من غير ما يختار. لو المجلد اختفى، ده فشل باسمه مش نسخة ناجحة.
+    // نسخة ما قبل الاستعادة استثناء: دي شبكة أمان لحظية قبل ما البيانات تتبدل،
+    // فبتتحفظ جوّه مجلد البرنامج لو مفيش مجلد مختار، مش بتوقف الاستعادة.
+    if (!hasValidExternalDir && safeLabel !== 'pre_restore') {
+      throw new Error(configuredDir
+        ? 'BACKUP_DESTINATION_UNAVAILABLE: مجلد النسخة السريعة مش متاح (اتحذف أو القرص مش موصول). اختار مجلد تاني.'
+        : 'BACKUP_DESTINATION_REQUIRED: مفيش مجلد للنسخة السريعة. اختار المجلد الأول، ومفيش نسخة بتتعمل لحد ما تختار.');
+    }
+    const externalPath = hasValidExternalDir ? path.join(configuredDir, fileName) : null;
     if (externalPath) {
       writeAtomicAndVerify(externalPath);
       this.state.settings.mesh_config = { ...this.state.settings.mesh_config, lastExternalBackupAt: now.toISOString() };
+    } else {
+      writeAtomicAndVerify(internalFilePath);
     }
-    writeAtomicAndVerify(internalFilePath);
 
     let prunedCount = 0;
     if (!options.skipPrune) {

@@ -5041,13 +5041,20 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   }
 
   function pruneWebBackups(maxKeep = 2, protectFileNames: string[] = []) {
-    if (!fs.existsSync(BACKUPS_DIR)) return 0;
+    // التقليم بيشتغل على كل مجلد نسخ على حدة: مجلد المستخدم أولًا، ومجلد
+    // البرنامج كمان، عشان ما يتكومش في أي مكان.
+    let removed = 0;
+    for (const dir of webBackupDirs()) removed += pruneWebBackupsIn(dir, maxKeep, protectFileNames);
+    return removed;
+  }
+  function pruneWebBackupsIn(dir: string, maxKeep: number, protectFileNames: string[] = []) {
+    if (!fs.existsSync(dir)) return 0;
     const protectedSet = new Set(protectFileNames.map((n) => path.basename(String(n))));
-    const files = fs.readdirSync(BACKUPS_DIR).filter((f) => f.endsWith('.json'));
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
     const parsedEntries = files
       .map((fileName) => {
         try {
-          const fullPath = path.join(BACKUPS_DIR, fileName);
+          const fullPath = path.join(dir, fileName);
           const stat = fs.statSync(fullPath);
           if (!stat.isFile()) return null;
           const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
@@ -5083,13 +5090,24 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   function createWebLocalBackup(label = 'manual', options?: { skipPrune?: boolean }) {
     const store = ensureStoreInitialized();
-    if (!fs.existsSync(BACKUPS_DIR)) {
-      fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+    // مفيش مسار افتراضي: النسخة السريعة بتتكتب في المجلد اللي المستخدم اختاره
+    // بس، لأنه ملف نصي فيه أسماء موكلين. لو مفيش مجلد، أو المجلد اختفى، ده
+    // فشل باسمه — إلا نسخة ما قبل الاستعادة، دي شبكة أمان لحظية.
+    const configuredDir = String(store?.meshConfig?.backupDirectory || store?.settings?.mesh_config?.backupDirectory || '').trim();
+    const usableDir = Boolean(configuredDir) && fs.existsSync(configuredDir);
+    if (!usableDir && label !== 'pre_restore') {
+      throw new Error(configuredDir
+        ? 'BACKUP_DESTINATION_UNAVAILABLE: مجلد النسخة السريعة مش متاح (اتحذف أو القرص مش موصول). اختار مجلد تاني.'
+        : 'BACKUP_DESTINATION_REQUIRED: مفيش مجلد للنسخة السريعة. اختار المجلد الأول، ومفيش نسخة بتتعمل لحد ما تختار.');
+    }
+    const targetDir = usableDir ? configuredDir : BACKUPS_DIR;
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
     }
     const safeLabel = String(label || 'manual').replace(/[^a-zA-Z0-9_-]/g, '_');
     const now = new Date();
     const fileName = `backup_${now.toISOString().replace(/[:.]/g, '-')}_${safeLabel}.json`;
-    const filePath = path.join(BACKUPS_DIR, fileName);
+    const filePath = path.join(targetDir, fileName);
     const snapshot = {
       version: 'legalai-mesh-backup-v1',
       backupType: 'full',
@@ -5305,6 +5323,16 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         ? Math.max(0, Number(body.autoBackupHours))
         : prev.autoBackupHours,
       officeName: typeof body.officeName === 'string' && body.officeName.trim() ? body.officeName.trim() : prev.officeName,
+      // مجلد النسخ: لازم يكون مسار مطلق وموجود، ومش جوّه مجلد بيانات البرنامج.
+      backupDirectory: (() => {
+        if (body.backupDirectory === undefined) return prev.backupDirectory || '';
+        const wanted = String(body.backupDirectory || '').trim();
+        if (!wanted) return '';
+        if (!path.isAbsolute(wanted) || !fs.existsSync(wanted)) return prev.backupDirectory || '';
+        const insideApp = path.relative(path.resolve(DATA_DIR), path.resolve(wanted));
+        if (!insideApp || (!insideApp.startsWith('..') && !path.isAbsolute(insideApp))) return prev.backupDirectory || '';
+        return path.resolve(wanted);
+      })(),
     };
     appendAuditEntry('mesh_config', 'update', `${store.meshConfig.meshIp}:${store.meshConfig.port}`, 'web');
     persistOfficeDbStoreSync();
@@ -6148,14 +6176,38 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return res.json({ success: true, item: store.pendingApprovals[idx] });
   });
 
+  // النسخة السريعة بقت في المجلد اللي المستخدم اختاره، فالبحث والاستعادة
+  // والحذف لازم يدوّروا فيه الأول، وبعدين في مجلد البرنامج (نسخ قديمة أو
+  // نسخة ما قبل الاستعادة).
+  function webBackupDirs(): string[] {
+    const store = ensureStoreInitialized();
+    const chosen = String(store?.meshConfig?.backupDirectory || '').trim();
+    return chosen && fs.existsSync(chosen) ? [chosen, BACKUPS_DIR] : [BACKUPS_DIR];
+  }
+  function findWebBackup(name: string): string | null {
+    for (const dir of webBackupDirs()) {
+      const candidate = path.join(dir, name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    return null;
+  }
+
   app.get('/api/mesh/backups', (_req, res) => {
     try {
-      if (!fs.existsSync(BACKUPS_DIR)) return res.json({ success: true, backups: [] });
-      const files = fs.readdirSync(BACKUPS_DIR).filter((f) => f.endsWith('.json'));
-      const backups = files
-        .map((fileName) => {
+      const seen = new Set<string>();
+      const entries: { dir: string; fileName: string }[] = [];
+      for (const dir of webBackupDirs()) {
+        if (!fs.existsSync(dir)) continue;
+        for (const fileName of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+          if (seen.has(fileName)) continue;
+          seen.add(fileName);
+          entries.push({ dir, fileName });
+        }
+      }
+      const backups = entries
+        .map(({ dir, fileName }) => {
           try {
-            const fullPath = path.join(BACKUPS_DIR, fileName);
+            const fullPath = path.join(dir, fileName);
             const stat = fs.statSync(fullPath);
             const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
             const d = parsed.data || {};
@@ -6202,8 +6254,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.post('/api/mesh/backups/:id/restore', (req, res) => {
     try {
       const cleanName = path.basename(String(req.params.id || ''));
-      const targetPath = path.join(BACKUPS_DIR, cleanName);
-      if (!fs.existsSync(targetPath)) return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
+      const targetPath = findWebBackup(cleanName);
+      if (!targetPath) return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
       const parsed = JSON.parse(fs.readFileSync(targetPath, 'utf-8'));
       if (!parsed || !parsed.data) return res.status(400).json({ success: false, error: 'INVALID_BACKUP_FORMAT' });
       createWebLocalBackup('pre_restore', { skipPrune: true });
@@ -6223,12 +6275,14 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       if (!cleanName || !cleanName.endsWith('.json')) {
         return res.status(400).json({ success: false, error: 'INVALID_BACKUP_NAME' });
       }
-      const resolvedDir = path.resolve(BACKUPS_DIR);
-      const targetPath = path.resolve(resolvedDir, cleanName);
-      if (!targetPath.startsWith(resolvedDir + path.sep)) {
-        return res.status(400).json({ success: false, error: 'INVALID_BACKUP_PATH' });
-      }
-      if (!fs.existsSync(targetPath)) {
+      // الحذف بيدوّر في مجلد المستخدم الأول وبعدين في مجلد البرنامج، وكل مسار
+      // بيتأكد إنه جوّه واحد من الاتنين قبل الحذف.
+      const allowedDirs = webBackupDirs().map((dir) => path.resolve(dir));
+      const targetPath = allowedDirs
+        .map((dir) => path.resolve(dir, cleanName))
+        .find((candidate) => candidate.startsWith(path.dirname(candidate) + path.sep) && fs.existsSync(candidate)
+          && allowedDirs.some((dir) => candidate.startsWith(dir + path.sep)));
+      if (!targetPath) {
         return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
       }
       fs.unlinkSync(targetPath);

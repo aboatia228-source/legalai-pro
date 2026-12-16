@@ -38,11 +38,14 @@ const call = async (port, method, p, body) => {
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 
-// ١) نسخة على المكتب القديم
+// ١) نسخة على المكتب القديم — بعد ما نختار مجلد النسخ (مفيش مسار افتراضي)
+const chosenOld = path.join(root, 'chosen-old');
+fs.mkdirSync(chosenOld, { recursive: true });
 const a = await start(oldDir, 3121);
+await call(3121, 'POST', '/api/mesh/config', { backupDirectory: chosenOld });
 const made = await call(3121, 'POST', '/api/mesh/backups', { label: 'manual' });
 check('a JSON backup is written', made.status === 200 && Boolean(made.body?.fileName), made.body?.error || made.status);
-const file = path.join(oldDir, '.office_sync_backups', String(made.body?.fileName));
+const file = path.join(chosenOld, String(made.body?.fileName));
 const raw = fs.readFileSync(file, 'utf8');
 check('the file is plain JSON, no encryption wrapper', raw.trimStart().startsWith('{') && raw.includes('"clients"'), raw.slice(0, 40));
 check('and it carries no key material or DPAPI blob', !/enc"|dpapi|ciphertext/i.test(raw), null);
@@ -51,9 +54,11 @@ try { process.kill(-a.pid, 'SIGKILL'); } catch {}
 // ٢) ننقل الملف لبروفايل فاضي تمامًا ونرجّعه
 const carried = path.join(root, 'carried.json');
 fs.copyFileSync(file, carried);
-fs.mkdirSync(path.join(newDir, '.office_sync_backups'), { recursive: true });
-fs.copyFileSync(carried, path.join(newDir, '.office_sync_backups', path.basename(file)));
+const chosenNew = path.join(root, 'chosen-new');
+fs.mkdirSync(chosenNew, { recursive: true });
+fs.copyFileSync(carried, path.join(chosenNew, path.basename(file)));
 const b = await start(newDir, 3122);
+await call(3122, 'POST', '/api/mesh/config', { backupDirectory: chosenNew });
 const empty = await call(3122, 'GET', '/api/sync');
 check('the fresh profile starts empty', empty.body?.counts?.clients === 0, empty.body?.counts?.clients);
 const restored = await call(3122, 'POST', `/api/mesh/backups/${encodeURIComponent(path.basename(file))}/restore`);

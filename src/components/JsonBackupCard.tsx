@@ -28,6 +28,10 @@ function size(bytes: number) {
 }
 // التاريخ بيتنسّق بـ formatDateTime، مش formatNumber: formatNumber بياخد رقم،
 // ولو ادّيته Date بيقرا أرقام نص التاريخ ويطلع رقم ملخبط.
+// رسالة الخطأ بتيجي أحيانًا ومعاها كود إنجليزي في أولها؛ الشاشة بتعرض الكلام بس.
+function clean(message: string) {
+  return message.replace(/^[A-Z][A-Z_]+:\s*/, '').replace(/^Error invoking remote method [^:]*: (Error: )?/, '');
+}
 function when(iso?: string) {
   const time = Date.parse(iso || '');
   return Number.isFinite(time) ? formatDateTime(new Date(time)) : 'لسه مفيش';
@@ -61,7 +65,7 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
       if (!result.success) throw new Error(result.error || 'تعذر إنشاء النسخة السريعة');
       onNotify?.(`تم إنشاء النسخة السريعة: ${result.fileName}`);
       refresh();
-    } catch (e) { setError(String((e as Error).message)); }
+    } catch (e) { setError(clean(String((e as Error).message))); }
     finally { setBusy(false); }
   };
   const pickFolder = async () => {
@@ -79,13 +83,15 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
       <h4 className="flex items-center gap-2 font-bold"><HardDriveDownload className="size-4 text-emerald-600" />النسخة السريعة (JSON)</h4>
       <p className={detail}>بتتعمل في ثانية، وبتشمل بيانات المكتب: الموكلين والقضايا والجلسات والحركات المالية وإعدادات المكتب. مستندات السكانر مش جوّاها؛ دي بتيجي من النسخة الكاملة المشفرة تحت.</p>
     </header>
-    <p className="break-all text-xs" dir={folder ? 'ltr' : 'rtl'}>{folder || 'المجلد الافتراضي جوّا البرنامج. تقدر تختار مجلد تاني.'}</p>
+    {folder
+      ? <p className="break-all text-xs" dir="ltr">{folder}</p>
+      : <p className="rounded-lg border border-amber-400/70 bg-amber-50 p-2 text-xs font-semibold text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">مفيش مجلد مختار، فمفيش نسخة سريعة بتتعمل. اختار نفس مجلد النسخة الكاملة، أو مجلد تاني لو عايزهم منفصلين.</p>}
     <p className={detail}>آخر نسخة سريعة: {when(latest?.createdAt)}{latest?.sizeBytes ? ` · ${size(latest.sizeBytes)}` : ''}</p>
     {latest?.counts && <p className={detail}>{formatNumber(latest.counts.clients)} موكل · {formatNumber(latest.counts.cases)} قضية · {formatNumber(latest.counts.sessions)} جلسة</p>}
     <p className={detail}>بنحتفظ بآخر نسختين، والأقدم بيتحذف تلقائيًا.</p>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={cta} disabled={busy} onClick={() => void create()}>اعمل نسخة سريعة دلوقتي</button>
-      <button type="button" className={quiet} disabled={busy} onClick={() => void pickFolder()}><FolderOpen className="ms-1 inline size-4" /> اختيار مجلد</button>
+      <button type="button" className={cta} disabled={busy || !folder} onClick={() => void create()}>اعمل نسخة سريعة دلوقتي</button>
+      <button type="button" className={folder ? quiet : cta} disabled={busy} onClick={() => void pickFolder()}><FolderOpen className="ms-1 inline size-4" /> {folder ? 'تغيير المجلد' : 'اختار مجلد النسخة السريعة'}</button>
       <button type="button" className={quiet} disabled={busy} onClick={() => void openBackupDirectory()}>فتح المجلد</button>
       {onExport && <button type="button" className={quiet} disabled={busy} onClick={onExport}><Download className="ms-1 inline size-4" /> تصدير JSON</button>}
       {onImport && <label className={`${quiet} cursor-pointer`}><Upload className="ms-1 inline size-4" /> استيراد JSON<input type="file" accept=".json,application/json" className="hidden" onChange={onImport} /></label>}

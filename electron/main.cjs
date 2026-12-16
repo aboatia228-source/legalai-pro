@@ -1399,8 +1399,24 @@ backupHandler('choose-folder', async (backup, { kind, suggested = false } = {}) 
     properties: ['openDirectory', 'createDirectory'],
     ...(kind === 'offsite' && backup.state().driveSuggestion ? { defaultPath: backup.state().driveSuggestion } : {}),
   });
-  return result.canceled ? backup.state() : backup.chooseFolder(kind, result.filePaths[0]);
+  if (result.canceled) return backup.state();
+  const next = backup.chooseFolder(kind, result.filePaths[0]);
+  // اختيار واحد يكفي للاتنين: مجلد النسخة الكاملة هو نفسه مجلد النسخة السريعة،
+  // إلا لو المستخدم اختار للنسخة السريعة مجلد تاني بنفسه قبل كده.
+  if (kind === 'local') linkQuickBackupFolder(result.filePaths[0]);
+  return next;
 });
+function linkQuickBackupFolder(folder) {
+  try {
+    const db = p2pContext && p2pContext.db;
+    if (!db || typeof db.getMeshConfig !== 'function' || typeof db.saveMeshConfig !== 'function') return;
+    const current = db.getMeshConfig() || {};
+    if (String(current.backupDirectory || '').trim()) return;
+    db.saveMeshConfig({ backupDirectory: folder });
+  } catch (err) {
+    console.warn('[Backup] quick backup folder not linked:', String((err && err.message) || err));
+  }
+}
 backupHandler('external-enabled', (backup, enabled) => backup.setOffsiteEnabled(enabled));
 backupHandler('passphrase', (backup, settings) => backup.setPassphrase(settings));
 backupHandler('run-now', (backup) => backup.run({ force: true }));
