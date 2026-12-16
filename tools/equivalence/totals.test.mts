@@ -53,5 +53,11 @@ for (const file of screens) {
   check(`${file} computes through the shared function`, text.includes('computeFinanceTotals') && !ownSum, ownSum ? 'still sums on its own' : undefined);
 }
 
+// صفر صفوف مالية: صفر وصفر، مش عجز. «عجز» بيتكتب لما المصروف يزيد على المقبوض بس.
+const zero = computeFinanceTotals([]);
+check('zero rows total to zero, never a negative', zero.income === 0 && zero.expense === 0, zero);
+const expensesOnly = computeFinanceTotals([{ id: 'e1', type: 'expense', amount: 5500 } as any]);
+check('expenses without receipts is the only way the balance goes negative', expensesOnly.income - expensesOnly.expense < 0, expensesOnly);
+
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
 process.exitCode = failures === 0 ? 0 : 1;

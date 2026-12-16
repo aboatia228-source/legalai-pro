@@ -1209,6 +1209,8 @@ export function useOfficeSyncEngine({
       const financeDecision = resolveFinanceForPush({
         rows: nextFinance,
         isPairedDevice: isNativeShell() || getHubBaseUrl() !== '',
+        // المكتب بيتكلم مع مخزنه هو: ماليته كلها بتوصل، من غير أي بوابة.
+        isOfficeAuthority: isOfficeHostEdition() && getHubBaseUrl() === '',
         roleCacheRaw: readOfficeCache('app_role_profile_cache'),
       });
       if (financeDecision.mode === 'refuse') {
@@ -1555,6 +1557,22 @@ export function useOfficeSyncEngine({
               aborted: pullMeta.aborted,
               error: '',
               hubVersion: String(hubInfo.version || ''),
+              financeStatus: (() => {
+                const status = (pullJson as any)?.financeStatus;
+                if (status && typeof status === 'object') {
+                  return {
+                    included: Boolean(status.included),
+                    reason: String(status.reason || ''),
+                    role: String(status.role || ''),
+                  };
+                }
+                // رد قديم من مكتب ما بيعلنش الحالة: نستنتج من وجود المفتاح.
+                return {
+                  included: Object.prototype.hasOwnProperty.call(pullJson || {}, 'financeTransactions'),
+                  reason: '',
+                  role: '',
+                };
+              })(),
               hubApiVersion: String(hubInfo.apiVersion ?? ''),
               hubStartedAt: String(hubInfo.startedAt || ''),
               collections: Object.keys(localCounts).reduce((acc, key) => {

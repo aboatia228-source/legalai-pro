@@ -18,8 +18,19 @@ export function resolveFinanceForPush(params: {
   isPairedDevice: boolean;
   /** النص الخام لكاش الدور كما هو مخزّن، أو null لو مش موجود */
   roleCacheRaw: string | null;
+  /**
+   * المكتب نفسه (النسخة الرئيسية اللي بتتكلم مع مخزنها المحلي).
+   * المكتب هو مصدر الحقيقة: ماليته لازم توصل مخزنه كاملة، ومينفعش يتطبق
+   * عليه قرار «الجهاز المربوط مايدفعش مالية المكتب» ولا يترفض بسبب كاش دور
+   * مش موجود — كان ده بيخلي مالية المكتب ما توصلش مخزنه أبدًا والتليفون
+   * يشوف صفر.
+   */
+  isOfficeAuthority?: boolean;
 }): FinancePushDecision {
   const rows = Array.isArray(params.rows) ? params.rows : [];
+
+  // المكتب: كل المالية، بدون شرط.
+  if (params.isOfficeAuthority) return { mode: 'all', rows };
 
   // جهاز مربوط: المكتب هو اللي يقرر، فالمكتبي مايطلعش من الجهاز.
   if (params.isPairedDevice) {

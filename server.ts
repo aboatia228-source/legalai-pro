@@ -59,6 +59,7 @@ import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
 import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
+import { canReadOfficeFinance } from './src/lib/financeVisibility';
 import { makeNoticeFeed } from './src/server/noticeFeed';
 
 dotenv.config();
@@ -511,8 +512,25 @@ async function startServer() {
   // نسخة المكتب وساعة تشغيله: التليفون بيعرضهم عشان يبان لو النسخة القديمة
   // لسه شغالة (سيرفر قديم على نفس المنفذ) بدل ما نحزر.
   const HUB_STARTED_AT = new Date().toISOString();
+  // نسخة المكتب: الإلكترون بيعرفها من النسخة المثبتة وبيبعتها في البيئة،
+  // والوضع المطوّر بيقراها من package.json. 'unknown' معناها إن مفيش نسخة
+  // اتبعتت خالص — والتليفون مش ممكن يعرف هو بيكلم أنهي بناء.
+  const APP_VERSION = (() => {
+    const fromEnv = String(process.env.LEGALAI_APP_VERSION || '').trim();
+    if (fromEnv) return fromEnv;
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'));
+      const fromPkg = String(pkg && pkg.version ? pkg.version : '').trim();
+      if (fromPkg) return fromPkg;
+    } catch (err: any) {
+      if (String(err && err.code ? err.code : '') !== 'ENOENT') {
+        console.warn('[hub] could not read the version from package.json:', String(err && err.message ? err.message : err));
+      }
+    }
+    return 'unknown';
+  })();
   const HUB_VERSION_INFO = {
-    version: String(process.env.LEGALAI_APP_VERSION || '').trim() || 'unknown',
+    version: APP_VERSION,
     apiVersion: HUB_API_VERSION,
     startedAt: HUB_STARTED_AT,
     pid: process.pid,
@@ -2427,8 +2445,8 @@ async function startServer() {
     const readerProfile = hubActorOf(req).profile;
     // المالية (المقبوض/الدخل/حسابات الموكلين) تتبع صلاحية شاشة «المالية» للحساب،
     // مش اسم الدور حرفياً: أي حساب عنده الشاشة بياخد بياناته، والجهاز المجهول لأ.
-    const readerIsGeneralManager = !callerAuth || canAccessModule(readerProfile, 'finance');
-    const officeFinanceForReader = readerIsGeneralManager
+    const readerSeesFinance = !callerAuth || canReadOfficeFinance(readerProfile);
+    const officeFinanceForReader = readerSeesFinance
       ? sortByUpdatedDesc(
           (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
             .filter((r: any) => isAllowed(r, 'expense'))
@@ -2458,7 +2476,7 @@ async function startServer() {
           }
         : {}),
       reviewCases: reviewCasesList,
-      ...(readerIsGeneralManager ? { financeTransactions: officeFinanceForReader } : {}),
+      ...(readerSeesFinance ? { financeTransactions: officeFinanceForReader } : {}),
       ...deletedBuckets,
       deletedIds: deletedBuckets.deletedIds,
       tombstones: deletedBuckets.tombstones,
@@ -2483,11 +2501,27 @@ async function startServer() {
         'document'
       ),
       notes: countActive(store.notes, 'note'),
-      financeTransactions: readerIsGeneralManager ? countActive(store.financeTransactions, 'expense') : 0,
+      financeTransactions: readerSeesFinance ? countActive(store.financeTransactions, 'expense') : 0,
     };
 
     // المكتب هو السلطة: لا يخرج من الخادم إلا ما يخص فرع الطالب ودوره.
     const visiblePayload = accessControl.filterSnapshot(req, deltaPayload) as Record<string, any>;
+
+    // حالة المالية في الرد النهائي: الحجب الصامت ممنوع. لو المفتاح مش في الرد،
+    // الرد بيقول كده وليه، والتليفون بيسجّلها في تقرير المزامنة — عشان «صفر
+    // صفوف» ما تتقراش غلط على إن المكتب معندوش صفوف.
+    const financeIncluded = Object.prototype.hasOwnProperty.call(visiblePayload, 'financeTransactions');
+    visiblePayload.financeStatus = {
+      included: financeIncluded,
+      reason: financeIncluded
+        ? ''
+        : readerSeesFinance
+        ? 'FILTERED_BY_PROFILE'
+        : readerProfile
+        ? 'NO_FINANCE_MODULE'
+        : 'ACCOUNT_UNKNOWN',
+      role: String(readerProfile?.role || (callerAuth ? '' : 'office')),
+    };
 
     // الحجم كان بيتضاعف أربع مرات: نفس المجموعات كانت بتتبعت مرة في الجذر
     // وثلاث مرات كمان تحت payload/serverData/data، فمكتب فيه مستندات ممسوحة

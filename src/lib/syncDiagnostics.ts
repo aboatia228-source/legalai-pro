@@ -39,6 +39,12 @@ export interface SyncDiagnostic {
   error: string;
   hubVersion: string;
   hubApiVersion: string;
+  /**
+   * هل المكتب بعت مفتاح المالية في الرد، ولو لأ فليه؟
+   * من غير السطر ده، «صفر صفوف» بتتقرا غلط: مش ممكن نعرف إذا كان المكتب
+   * معندوش صفوف ولا بيحجبها عن الحساب.
+   */
+  financeStatus: { included: boolean; reason: string; role: string };
   hubStartedAt: string;
   collections: Record<string, SyncDiagnosticCollection>;
   short: string[];
@@ -167,6 +173,20 @@ export function formatSyncDiagnostic(report: SyncDiagnostic | null): string {
     `ناقص على التليفون: ${report.short.length ? report.short.map((k) => COLLECTION_LABELS[k] || k).join('، ') : 'مفيش'}`
   );
   lines.push(`سحبة كاملة اتعملت في نفس الدورة: ${report.fullPullTriggered ? 'أيوه' : 'لأ'}`);
+  const financeStatus = report.financeStatus;
+  lines.push(
+    !financeStatus
+      ? 'حالة المالية في الرد: مش مسجلة (رد قديم)'
+      : financeStatus.included
+      ? 'المكتب بعت بند المالية في الرد (الصفر معناه مفيش صفوف عنده، مش إنه بيحجبها)'
+      : `المكتب حجب بند المالية عن الحساب ده — السبب: ${
+          financeStatus.reason === 'NO_FINANCE_MODULE'
+            ? 'الحساب مش عنده صلاحية شاشة المالية'
+            : financeStatus.reason === 'ACCOUNT_UNKNOWN'
+            ? 'المكتب مش عارف الجهاز ده تابع لأنهي حساب'
+            : financeStatus.reason || 'غير مذكور'
+        }`
+  );
   if (report.finance) {
     const f = report.finance;
     lines.push('');

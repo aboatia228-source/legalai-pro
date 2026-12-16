@@ -30,6 +30,10 @@ check('a refusal sends nothing rather than a wrong subset', broken.mode === 'ref
 const empty = resolveFinanceForPush({ rows, isPairedDevice: false, roleCacheRaw: null });
 check('a missing role cache refuses too, with its own reason', empty.mode === 'refuse' && empty.reason === 'ROLE_CACHE_EMPTY', empty);
 
+// المكتب نفسه: كل المالية بتوصل مخزنه، حتى من غير كاش دور
+const office = resolveFinanceForPush({ rows, isPairedDevice: false, roleCacheRaw: null, isOfficeAuthority: true });
+check('the office itself pushes every finance row with no role cache at all', office.mode === 'all' && office.rows.length === 4, office);
+
 // ولا صف بيتشال من غير ما يبان
 const all = resolveFinanceForPush({ rows, isPairedDevice: false, roleCacheRaw: gmCache });
 check('nothing is filtered out for a manager', all.rows.length === rows.length, all.rows.length);

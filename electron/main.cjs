@@ -238,6 +238,8 @@ async function startEmbeddedHub() {
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
+        // النسخة اللي المكتب بيعلنها للتليفون: من التطبيق المثبت نفسه، مش رقم مكتوب.
+        LEGALAI_APP_VERSION: app.getVersion(),
         ...(databaseKeyForHub ? { LEGALAI_DB_KEY: databaseKeyForHub } : {}),
         // ملف الموسوعة بيتقرأ من resources/data (نسخة مثبتة) — الـhub بيشتغل كعملية منفصلة.
         ...(process.env.LEGALAI_ASSISTANT_CORPUS
@@ -279,6 +281,8 @@ async function startEmbeddedHub() {
         NODE_ENV: 'production',
         LEGALAI_DATA_DIR: dataDir,
         LEGALAI_WEB_DIR: getDistDirectory(),
+        // النسخة اللي المكتب بيعلنها للتليفون: من التطبيق المثبت نفسه، مش رقم مكتوب.
+        LEGALAI_APP_VERSION: app.getVersion(),
         ...(databaseKeyForHub ? { LEGALAI_DB_KEY: databaseKeyForHub } : {}),
         ...aiRuntime.hubEnv(),
       },
