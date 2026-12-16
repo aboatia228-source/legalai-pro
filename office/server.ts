@@ -1154,11 +1154,38 @@ async function startServer() {
   /** هوية ثابتة للمكتب: بتتولد مرة وتفضل، وبيها التليفون يعرف إن الكود من مكتبه. */
   function officeIdentityId(): string {
     const store = ensureStoreInitialized();
-    if (!(store as any).officeId) {
-      (store as any).officeId = `office_${crypto.randomBytes(6).toString('hex')}`;
+    if ((store as any).officeId) return String((store as any).officeId);
+    // قبل اختراع هوية جديدة: لو فيه ملف مخزن على القرص، الهوية موجودة فيه —
+    // بنقراها ونستخدمها. هوية جديدة معناها إن التليفون شايف مكتب تاني.
+    const fromDisk = readOfficeIdFromDisk();
+    if (fromDisk) {
+      (store as any).officeId = fromDisk;
+      console.warn('[store] adopted the office identity from disk:', fromDisk);
       persistOfficeDbStoreSync();
+      return fromDisk;
     }
+    if (fs.existsSync(DB_STORAGE_PATH) || fs.existsSync(`${DB_STORAGE_PATH}.bak`)) {
+      console.error('[store] REFUSED to mint a new office identity: a store file exists but carries no officeId');
+      return '';
+    }
+    (store as any).officeId = `office_${crypto.randomBytes(6).toString('hex')}`;
+    persistOfficeDbStoreSync();
     return String((store as any).officeId);
+  }
+
+  /** هوية المكتب من الملف على القرص أو من نسخته الاحتياطية. */
+  function readOfficeIdFromDisk(): string {
+    for (const file of [DB_STORAGE_PATH, `${DB_STORAGE_PATH}.bak`]) {
+      try {
+        if (!fs.existsSync(file)) continue;
+        const parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        const id = String(parsed?.officeId || '').trim();
+        if (id) return id;
+      } catch {
+        /* الملف تالف: بنجرب اللي بعده */
+      }
+    }
+    return '';
   }
 
   /** عنوان المكتب على الشبكة المحلية (أول عنوان غير داخلي وغير Tailscale). */
@@ -1401,13 +1428,22 @@ async function startServer() {
       const candidates = [hubUrl, ...hubUrlCandidates(boundPort).filter((url) => url !== hubUrl)];
       const compactToken = Buffer.from(entry.token, 'hex').toString('base64url');
       entry.tokenCompact = compactToken;
+      // هوية المكتب شرط للكود: من غيرها التليفون مش هيعرف إن الكود من مكتبه.
+      const officeIdForQr = officeIdentityId();
+      if (!officeIdForQr) {
+        return res.status(409).json({
+          success: false,
+          error: 'OFFICE_IDENTITY_MISSING',
+          message: 'هوية المكتب مش موجودة في المخزن اللي على القرص، والبرنامج مش هيخترع هوية جديدة وفيه بيانات. راجع hub.log.',
+        });
+      }
       const payload = {
         proto: 'legalai-pair-v1',
         // كل حاجة الجهاز محتاجها للربط، من غير كتابة حرف.
         hub: hubUrl,
         lan: lanPairingAddress(boundPort),
         tailscale: tailscaleAddress(boundPort),
-        officeId: officeIdentityId(),
+        officeId: officeIdForQr,
         ...(candidates.length > 1 ? { hubCandidates: candidates } : {}),
         token: compactToken,
         code: entry.code,
@@ -2009,10 +2045,14 @@ async function startServer() {
 
   // التحميل: الملف الأساسي، وبعده النسخة الاحتياطية .bak. الملف التالف بيتحفظ
   // باسمه جانبًا بدل ما يتمسح — عطل واحد في الملف مش معناه ضياع المكتب.
+  // مصدر المخزن اللي في الذاكرة: ملف سليم، نسخة احتياطية، جديد، أو فشل تحميل.
+  // أي كتابة على القرص لازم تعرف الإجابة دي — مخزن ما اتحمّلش مايتكتبش فوق مخزن موجود.
+  let storeLoadSource: 'loaded' | 'recovered' | 'fresh' | 'failed' = 'fresh';
   try {
     if (fs.existsSync(DB_STORAGE_PATH)) {
       const saved = fs.readFileSync(DB_STORAGE_PATH, 'utf-8');
       officeDbStore = JSON.parse(saved);
+      storeLoadSource = 'loaded';
       console.log('✅ Loaded persistent office sync DB from disk:', officeDbStore?.updated_at);
     }
   } catch (err) {
@@ -2021,6 +2061,7 @@ async function startServer() {
       const bakPath = `${DB_STORAGE_PATH}.bak`;
       if (fs.existsSync(bakPath)) {
         officeDbStore = JSON.parse(fs.readFileSync(bakPath, 'utf-8'));
+        storeLoadSource = 'recovered';
         console.warn('[store] recovered from .bak backup');
       }
     } catch (bakErr) {
@@ -2033,6 +2074,42 @@ async function startServer() {
     } catch {
       /* مش قادرين ننقل الملف: بنكمّل، والتحذير اتكتب فوق */
     }
+    // ملف موجود واتنين ما اتحمّلوش: الحالة دي بتقفل الكتابة خالص، عشان مخزن
+    // فاضي في الذاكرة ما يكتبش فوق ملف فيه شغل المحامي.
+    if (storeLoadSource !== 'recovered') storeLoadSource = 'failed';
+  }
+
+  /** عدد السجلات في مخزن (أي مجموعة). */
+  const countStoreRows = (store: any): number => {
+    if (!store || typeof store !== 'object') return 0;
+    let total = 0;
+    for (const key of ['clients', 'cases', 'sessions', 'documents', 'notes', 'financeTransactions', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases']) {
+      if (Array.isArray(store[key])) total += store[key].length;
+    }
+    return total;
+  };
+  const storeRowsAtBoot = countStoreRows(officeDbStore);
+  // سطر واحد عند كل تشغيل: المسار، مصدر المخزن، هوية المكتب، والعدد من كل نوع.
+  // ده اللي بيخلي «البيانات رجعت فاضية» حالة معروفة من اللوج بدل تخمين.
+  try {
+    const countOf = (key: string) => (Array.isArray((officeDbStore as any)?.[key]) ? (officeDbStore as any)[key].length : 0);
+    console.log(
+      '[store] boot',
+      JSON.stringify({
+        path: DB_STORAGE_PATH,
+        source: storeLoadSource,
+        officeId: String((officeDbStore as any)?.officeId || ''),
+        clients: countOf('clients'),
+        cases: countOf('cases'),
+        sessions: countOf('sessions'),
+        documents: countOf('documents'),
+        notes: countOf('notes'),
+        finance: countOf('financeTransactions'),
+        rows: storeRowsAtBoot,
+      })
+    );
+  } catch {
+    /* اللوج مايكسرش التشغيل */
   }
 
   const STORE_COLLECTION_KEYS = [
@@ -5280,6 +5357,18 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   function persistOfficeDbStoreSyncInner() {
     if (!officeDbStore) return;
+    // قاعدة واحدة: مفيش كتابة لمخزن ما اتحمّلش، ومفيش كتابة مخزن فاضي فوق
+    // مخزن فيه سجلات. الحالتين دول هما اللي بيمسحوا شغل المحامي في السكوت.
+    if (storeLoadSource === 'failed') {
+      throw new Error(
+        `المخزن اللي على القرص (${DB_STORAGE_PATH}) ما اتحمّلش، فمش بنكتب فوقه. النسخة الاحتياطية: ${DB_STORAGE_PATH}.bak`
+      );
+    }
+    if (storeRowsAtBoot > 0 && countStoreRows(officeDbStore) === 0) {
+      throw new Error(
+        `رفض كتابة مخزن فاضي فوق مخزن فيه ${storeRowsAtBoot} سجل (المسار: ${DB_STORAGE_PATH})`
+      );
+    }
     officeDbStore.updated_at = new Date().toISOString();
     // كتابة على ملف مؤقت وبعدين استبدال: لو العملية اتقطعت في النص، المخزن
     // القديم بيفضل سليم بدل ما يبقى نص ملف — مفيش حالة نصف مكتوبة.

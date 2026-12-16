@@ -1510,6 +1510,25 @@ export function useOfficeSyncEngine({
           // المكتب بيدفع تعديلاته للمخزن اللي الأجهزة بتسحب منه، لكنه ما بيسحبش
           // من نفسه — الدفع لوحده آمن لأن المحتوى المتطابق بيتحسب «مفيش تغيير».
           if (officeHost && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+            // المكتب مابيسحبش من نفسه عشان مايتعملش حلقة — لكن لما نسخته
+            // المحلية تبقى فاضية (نافذة اتعملت على أصل/origin مختلف بعد ما
+            // المنفذ اتغيّر) لازم يقرا مخزنه هو، وإلا الشاشة تفضل فاضية
+            // والمخزن على القرص فيه كل حاجة.
+            const localRows =
+              (casesRef.current?.length || 0) +
+              (clientsRef.current?.length || 0) +
+              (sessionsRef.current?.length || 0) +
+              (notesRef.current?.length || 0) +
+              (financeRef.current?.length || 0);
+            if (localRows === 0) {
+              try {
+                markSyncStage('قراءة مخزن المكتب');
+                const ownPull = await requestOfficeSync('/api/sync', { headers: syncAuthHeaders() });
+                totalReceived += ingestIncomingOfficeData(ownPull, { notifyOnNew: false, sourceHint: 'desktop' });
+              } catch {
+                /* المخزن مش متاح: بنكمل، والدفع هيحاول تاني */
+              }
+            }
             try {
               await pushSnapshotToLocalApi(undefined, {});
             } catch {
