@@ -57,6 +57,17 @@ const UI_PORT = EDITION_PORTS.ui;
 
 // لو المنفذ المفضّل مشغول: النسخة بتاخد منفذ فاضي وتعلن الرقم الحقيقي،
 // ومبتفشلش ومبتسكتش. الرقم الحقيقي هو اللي بيتحفظ في بيانات الربط.
+/** هل المنفذ فاضي؟ (بنسأل، ومابنختارش بديل في السكوت — شوف التعليق في startEmbeddedHub) */
+function isPortFree(port) {
+  const net = require('net');
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.unref();
+    probe.once('error', () => resolve(false));
+    probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+  });
+}
+
 function findFreePort(preferred) {
   const net = require('net');
   const tryPort = (port) =>
@@ -202,10 +213,6 @@ async function startEmbeddedHub() {
     // نسخة قديمة لسه شغالة؟ نقفلها الأول، وإلا هيبقى فيه اتنين hub على نفس المخزن.
     await stopStaleHub(HUB_PORT);
     await new Promise((r) => setTimeout(r, 400));
-    const hubPortToUse = await findFreePort(HUB_PORT);
-    if (hubPortToUse !== HUB_PORT) {
-      console.warn(`[hub] port ${HUB_PORT} busy, using ${hubPortToUse}`);
-    }
     // The packaged app can live in a read-only folder (Program Files / portable temp),
     // so the office store is written to a user-writable folder instead.
     const dataDir = app.getPath('userData');
@@ -215,6 +222,21 @@ async function startEmbeddedHub() {
     const appendLog = (line) => {
       try { fs.appendFileSync(hubLogPath, line + '\n'); } catch {}
     };
+
+    // العنوان اللي النافذة بتفتح عليه هو مكان بيانات الواجهة نفسها (localStorage
+    // مربوط بالأصل). منفذ تاني = أصل تاني = مكتب فاضي قدام المستخدم وبياناته
+    // موجودة على القرص. عشان كده مفيش منفذ بديل في السكوت: لو المنفذ مشغول بعد
+    // ما نقفل النسخة القديمة، بنقول السبب بالرقم والمسار بدل ما نفتح على أصل جديد.
+    const hubPortToUse = HUB_PORT;
+    if (!(await isPortFree(HUB_PORT))) {
+      hubStartupError =
+        `المنفذ ${HUB_PORT} مشغول ببرنامج تاني، والبرنامج مش هيفتح على منفذ مختلف ` +
+        `لأن ده بيعرض مكتب فاضي وبياناتك موجودة. اقفل اللي ماسك المنفذ ${HUB_PORT} ` +
+        `(شوف Task Manager) وبعدين افتح البرنامج تاني. سجل المحاولات: ${hubLogPath}`;
+      appendLog(`[hub] port ${HUB_PORT} busy — refusing to switch ports (the UI origin must not change)`);
+      console.error('[hub] port busy:', HUB_PORT);
+      return null;
+    }
 
     hubProcess = spawn(process.execPath, [entry], {
       cwd: dataDir,
