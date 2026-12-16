@@ -3207,6 +3207,151 @@ async function startServer() {
   });
 
   // API Route: Save / Push Office Data to Server (normalizes & merges Android + Desktop payloads cleanly)
+  // ── الباركود: كود تعريفي على الورق، وكود نقل موقّع للسجل ──────────────────
+  // الكود التعريفي ما بيحملش أي بيانات: المكتب هو اللي بيحلّه ويرد باللي دور
+  // الجهاز يقدر يشوفه (نفس قواعد الدور والفرع والمالية).
+  const RECORD_CODE_COLLECTIONS: Record<string, { key: string; label: string }> = {
+    C: { key: 'clients', label: 'موكل' },
+    K: { key: 'cases', label: 'قضية' },
+    S: { key: 'sessions', label: 'جلسة' },
+    D: { key: 'documents', label: 'مستند' },
+    X: { key: 'executions', label: 'إعلان أو تنفيذ' },
+    B: { key: 'borrowings', label: 'إعارة مستند' },
+    N: { key: 'notes', label: 'ملاحظة' },
+    F: { key: 'financeTransactions', label: 'سند مالي' },
+  };
+
+  function recordNumberOf(type: string, row: any): string {
+    if (!row) return '';
+    if (type === 'K') return String(row.case_no || row.no || row.id || '');
+    if (type === 'S') return String(row.no || row.id || '');
+    if (type === 'C') return String(row.id || '');
+    return String(row.no || row.id || '');
+  }
+
+  function resolveRecordCode(code: string, reader: { role: string; branchId: string; canSeeFinance: boolean }) {
+    const parts = String(code || '').trim().toUpperCase().split('|');
+    if (parts.length !== 4 || parts[0] !== 'LAI1') return { error: 'BAD_FORMAT' as const };
+    const [, type, number, check] = parts;
+    const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const luhnOf = (payload: string) => {
+      const clean = String(payload || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+      let factor = 2;
+      let sum = 0;
+      for (let i = clean.length - 1; i >= 0; i -= 1) {
+        const point = ALPHABET.indexOf(clean[i]);
+        if (point < 0) continue;
+        let addend = factor * point;
+        factor = factor === 2 ? 1 : 2;
+        addend = Math.floor(addend / 36) + (addend % 36);
+        sum += addend;
+      }
+      return ALPHABET[(36 - (sum % 36)) % 36];
+    };
+    // رقم التحقق جزء من الكود: كود متعدّل أو مقروء غلط بيترفض قبل أي بحث.
+    if (luhnOf(`LAI1${type}${number}`) !== String(check || '')) return { error: 'BAD_CHECK' as const };
+    const target = RECORD_CODE_COLLECTIONS[type];
+    if (!target) return { error: 'BAD_TYPE' as const };
+    if (type === 'F' && !reader.canSeeFinance) {
+      return { error: 'NOT_PERMITTED_FOR_ROLE' as const, message: 'السندات المالية مش متاحة لدور الجهاز ده.' };
+    }
+    const store = ensureStoreInitialized();
+    const list = Array.isArray((store as any)[target.key]) ? (store as any)[target.key] : [];
+    const row = list.find((item: any) => item && String(recordNumberOf(type, item)) === String(number));
+    if (!row) return { error: 'NOT_FOUND' as const, message: 'مفيش سجل بالكود ده في المكتب.' };
+    const rowBranch = String(row.branchId || 'main');
+    if (reader.role !== 'general_manager' && rowBranch !== reader.branchId) {
+      return { error: 'WRONG_BRANCH' as const, message: 'السجل ده في فرع تاني، ومش متاح لدور الجهاز ده.' };
+    }
+    if (row.isDeleted === true || row.is_deleted === true) {
+      return { error: 'NOT_FOUND' as const, message: 'السجل ده محذوف في المكتب.' };
+    }
+    return { ok: true as const, type, label: target.label, number, record: row };
+  }
+
+  app.post('/api/barcode/resolve', (req, res) => {
+    try {
+      const auth = checkSyncCallerAuth(req);
+      if (auth && !auth.valid) {
+        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
+      }
+      const role = callerRoleOf(req) || 'assistant_lawyer';
+      const deviceId = reqDeviceId(req);
+      const store = ensureStoreInitialized();
+      const row = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find((d: any) => d && String(d.deviceId || '') === deviceId);
+      const branchId = String(row?.branchId || hubActorOf(req).profile?.branchId || 'main');
+      const canSeeFinance = isLoopbackRequest(req) || canReadOfficeFinance(hubActorOf(req).profile);
+      const outcome = resolveRecordCode(String((req.body || {}).code || ''), { role, branchId, canSeeFinance });
+      if ((outcome as any).error) return res.status(404).json({ success: false, ...outcome });
+      return res.json({ success: true, ...outcome });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'BARCODE_RESOLVE_FAILED', message: String(err?.message || err) });
+    }
+  });
+
+  // كود النقل: رأس السجل مضغوط وموقّع بمفتاح المكتب. التليفون بيرفض أي توقيع
+  // مش سليم. الحد: الـQR بيشيل ٢-٣ كيلوبايت، فده رأس سجل مش مستند.
+  const TRANSFER_MAX_BYTES = 2600;
+
+  function transferSigningKeys(): { privateKey: string; publicKey: string } {
+    const store = ensureStoreInitialized();
+    if (!store.transferSigningKey || !store.transferPublicKey) {
+      const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+      store.transferSigningKey = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
+      store.transferPublicKey = publicKey.export({ type: 'spki', format: 'pem' }) as string;
+      persistOfficeDbStoreSync();
+    }
+    return { privateKey: String(store.transferSigningKey), publicKey: String(store.transferPublicKey) };
+  }
+
+  app.get('/api/barcode/public-key', (req, res) => {
+    const keys = transferSigningKeys();
+    return res.json({ success: true, algorithm: 'ECDSA-P256-SHA256', publicKey: keys.publicKey });
+  });
+
+  app.post('/api/barcode/transfer', (req, res) => {
+    try {
+      const body = (req.body || {}) as any;
+      const code = String(body.code || '');
+      const role = callerRoleOf(req) || 'assistant_lawyer';
+      const deviceId = reqDeviceId(req);
+      const store = ensureStoreInitialized();
+      const row = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find((d: any) => d && String(d.deviceId || '') === deviceId);
+      const branchId = String(row?.branchId || hubActorOf(req).profile?.branchId || 'main');
+      const canSeeFinance = isLoopbackRequest(req) || canReadOfficeFinance(hubActorOf(req).profile);
+      const outcome = resolveRecordCode(code, { role, branchId, canSeeFinance });
+      if ((outcome as any).error) return res.status(404).json({ success: false, ...outcome });
+      const rec: any = (outcome as any).record || {};
+      const header = {
+        v: 1,
+        type: (outcome as any).type,
+        id: String(rec.id || ''),
+        number: (outcome as any).number,
+        client: String(rec.name || rec.client || rec.client_name || ''),
+        caseNo: String(rec.case_no || rec.no || ''),
+        court: String(rec.court || ''),
+        nextSession: String(rec.next_session || rec.date || ''),
+        exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
+      };
+      const json = Buffer.from(JSON.stringify(header), 'utf8');
+      const packed = zlib.gzipSync(json, { level: 9 });
+      if (packed.length > TRANSFER_MAX_BYTES) {
+        return res.status(413).json({
+          success: false,
+          error: 'TRANSFER_TOO_LARGE',
+          message: 'السجل أكبر من اللي الباركود بيشيله. انقل رأس السجل بس، أو استخدم المزامنة.',
+          bytes: packed.length,
+          limit: TRANSFER_MAX_BYTES,
+        });
+      }
+      const payload = packed.toString('base64url');
+      const signature = crypto.sign('sha256', packed, transferSigningKeys().privateKey).toString('base64url');
+      return res.json({ success: true, qr: `LAIT1.${payload}.${signature}`, bytes: packed.length, header });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'TRANSFER_CODE_FAILED', message: String(err?.message || err) });
+    }
+  });
+
   // مسار الكتابة على المكتب، ومعه مسار القناة الصريح: /api/sync/channel/:channel.
   // الاتنين بيدخلوا نفس النواة — الفرق إن القناة بتتقال باسمها، والمكتب بيتحقق
   // إنها قناة الجهاز نفسه.
