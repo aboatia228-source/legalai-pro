@@ -1747,7 +1747,9 @@ export function useOfficeSyncEngine({
   }, [runSyncCycle]);
 
   const handleNavigateToApprovals = useCallback(() => {
-    setActiveTab('mesh-sync');
+    // الاعتمادات جوّه تبويب «الربط والمزامنة» في «المستخدمون والمزامنة» —
+    // الشاشة اللي بتترسم فعلاً. (mesh-sync كان اسم قديم مالوش شاشة.)
+    setActiveTab('users-sync');
     setTimeout(() => {
       const el = document.getElementById('pending-approvals-section');
       if (el) {

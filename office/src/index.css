@@ -1470,3 +1470,12 @@ body {
     text-overflow: ellipsis;
   }
 }
+
+/* ── التليفون: نفس الشكل في الطول والعرض ───────────────────────────────────
+   على التليفون المربوط الشريط الجانبي مش موجود أصلاً، وشريط التنقل السفلي
+   بيظهر في الاتجاهين. من غير كده الشاشات كانت بتظهر لما التليفون يتلفّ. */
+html.native-shell .app-sidebar { display: none !important; }
+html.native-shell .mobile-bottomnav { display: flex !important; }
+html.native-shell .app-topbar .topbar-search { display: block !important; }
+html.native-shell .app-topbar .topbar-ai { display: flex !important; }
+html.native-shell .app-topbar .topbar-label { display: inline !important; }

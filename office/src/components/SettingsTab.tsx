@@ -798,7 +798,9 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
 
 
-      {/* 5. Database Reset & Blank Slate Initiation */}
+      {/* 5. Database Reset & Blank Slate Initiation — على التليفون القسم كله مخفي:
+          تفريغ سجل المكتب عمل مكتبي، والتليفون ما بيمسحش سجل المكتب. */}
+      {!phoneNoPaths && (
       <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-rose-500/20 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
@@ -852,6 +854,7 @@ export const SettingsTab: React.FC<Props> = ({
           )}
         </div>
       </div>
+      )}
       </div>
     </WorkspaceCardShell>
   );

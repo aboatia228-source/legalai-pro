@@ -94,7 +94,7 @@ export const Sidebar: React.FC<Props> = ({
 
   return (
     <>
-      <aside className={`flex flex-col shrink-0 select-none z-40 transition-all duration-300 ease-in-out ${
+      <aside className={`app-sidebar flex flex-col shrink-0 select-none z-40 transition-all duration-300 ease-in-out ${
         isCollapsed ? 'md:w-16 w-64' : 'w-64'
       } ${
         isDark

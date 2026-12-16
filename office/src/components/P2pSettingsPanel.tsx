@@ -54,6 +54,7 @@ import type {
   AuditLogEntry,
 } from '../types';
 import { syncChannelLabel } from '../config/syncChannels';
+import { PhoneApprovalsCard } from './PhoneApprovalsCard';
 import {
   fetchMeshConfig,
   saveMeshConfig,
@@ -126,6 +127,10 @@ interface Props {
   viewerBranchId?: string;
   /** الهاتف نسخة فرعية: الشاشة كلها مسح كود + حالة + فصل الربط فقط. */
   isPhone?: boolean;
+  /** طابور الاعتماد على التليفون: المدير العام ومدير الفرع بس. */
+  phoneApprovals?: PendingApprovalItem[];
+  onQuickApprove?: (item: PendingApprovalItem) => Promise<void> | void;
+  onQuickReject?: (item: PendingApprovalItem) => Promise<void> | void;
   phonePairing?: {
     paired: boolean;
     deviceLabel?: string;
@@ -535,6 +540,9 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   viewerRole = 'general_manager',
   viewerBranchId = 'main',
   isPhone = false,
+  phoneApprovals,
+  onQuickApprove,
+  onQuickReject,
   phonePairing,
 }) => {
   const [config, setConfig] = useState<MeshConfig>({
@@ -1346,6 +1354,12 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           recentSync={phonePairing?.recentSync}
           onPaired={() => phonePairing?.onPaired?.()}
           onUnpair={() => phonePairing?.onUnpair?.()}
+        />
+        <PhoneApprovalsCard
+          items={phoneApprovals || []}
+          canDecide={viewerRole === 'general_manager' || viewerRole === 'branch_manager'}
+          onApprove={(item) => onQuickApprove?.(item)}
+          onReject={(item) => onQuickReject?.(item)}
         />
         <HubConnectionCard onNotify={onNotify} />
         <LegacyDataNotice />

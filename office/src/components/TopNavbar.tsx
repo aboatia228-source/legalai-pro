@@ -190,7 +190,7 @@ export const TopNavbar: React.FC<Props> = ({
   return (
     <header className="app-topbar liquid-glass border-b border-slate-200/70 dark:border-white/10 px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 select-none z-30 fast-gpu">
       {/* Search Input Box */}
-      <div className="relative flex-1 max-w-md hidden md:block" ref={searchContainerRef}>
+      <div className="topbar-search relative flex-1 max-w-md hidden md:block" ref={searchContainerRef}>
         <Search className="w-4 h-4 text-amber-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
@@ -341,7 +341,7 @@ export const TopNavbar: React.FC<Props> = ({
         {onOpenAIAssistant && (
           <button
             onClick={onOpenAIAssistant}
-            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-gradient-to-r from-amber-500/15 to-amber-600/15 border-amber-500/35 text-amber-300 hover:text-white hover:bg-amber-500/25 transition cursor-pointer shadow-sm"
+            className="topbar-ai hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-gradient-to-r from-amber-500/15 to-amber-600/15 border-amber-500/35 text-amber-300 hover:text-white hover:bg-amber-500/25 transition cursor-pointer shadow-sm"
             title="فتح نظام الذكاء الاصطناعي القضائي المتطور لصياغة العرائض والدعاوى"
           >
             <BrainCircuit className="w-3.5 h-3.5 text-amber-400" />
@@ -540,7 +540,7 @@ export const TopNavbar: React.FC<Props> = ({
           title="إرسال جدول ورول مواعيد الغد على الواتساب"
         >
           <MessageSquare className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">واتساب جدول الغد</span>
+          <span className="topbar-label hidden sm:inline">واتساب جدول الغد</span>
         </button>
 
         {/* Theme Toggle Button */}

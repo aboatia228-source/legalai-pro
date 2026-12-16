@@ -554,7 +554,8 @@ export default function App() {
             }}
           />
 
-          <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />
+          {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
+          {!isNativeShell() && <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />}
 
           {/* Tab Views Container */}
           <main
@@ -964,6 +965,9 @@ export default function App() {
             {activeTab === 'users-sync' && usersSyncTab === 'sync' && canAccess('mesh-sync') && (
               <P2pSettingsPanel
                 isPhone={isNativeShell()}
+                phoneApprovals={sync.pendingApprovals}
+                onQuickApprove={sync.handleQuickApproveApproval}
+                onQuickReject={sync.handleQuickRejectApproval}
                 phonePairing={{
                   paired: Boolean(session.state.profile && !session.state.localOnly),
                   deviceLabel: session.state.profile?.displayName || '',
