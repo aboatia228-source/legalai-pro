@@ -67,7 +67,7 @@ jobs:
         working-directory: office
         run: node scripts/verify-digits.mjs || true
 
-      - name: فحص النسخة (مصدر واحد: package.json)
+      - name: فحص النسخة من مصدر واحد — package.json
         working-directory: office
         run: node scripts/verify-versions.mjs --expected-version "${{ github.event.inputs.version_name }}" --expected-code "${{ github.event.inputs.version_code }}"
 
