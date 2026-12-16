@@ -2940,6 +2940,17 @@ async function startServer() {
       }
       const callerAuth = checkSyncCallerAuth(req, rawBody);
       if (callerAuth && !callerAuth.valid) {
+        // سطر واحد لكل رفض: الجهاز، والرمز، والسبب — عشان يتقرأ من hub.log.
+        console.warn(
+          '[sync] refused',
+          JSON.stringify({
+            at: new Date().toISOString(),
+            device: String(req.headers['x-legalai-device-id'] || req.headers['x-device-id'] || ''),
+            status: callerAuth.statusCode || 401,
+            error: callerAuth.error,
+            message: callerAuth.message,
+          })
+        );
         return res.status(callerAuth.statusCode || 401).json({
           success: false,
           error: callerAuth.error,
@@ -3180,6 +3191,20 @@ async function startServer() {
         : [];
       officeDbStore = nextStore;
       const persisted = persistOfficeDbStoreSync();
+      // سطر واحد لكل مزامنة ناجحة: مين، وكم سجل دخل، وكم اترفض، وهل الحفظ تم.
+      console.log(
+        '[sync] ok',
+        JSON.stringify({
+          at: new Date().toISOString(),
+          device: deviceId,
+          applied: report.applied.length,
+          unchanged: report.unchanged,
+          rejected: rejectedRecords.length,
+          conflicts: report.conflicts.length,
+          underReview: (report.underReview || []).length,
+          persisted,
+        })
+      );
       return res.json({
         success: true,
         core: 'authority',
