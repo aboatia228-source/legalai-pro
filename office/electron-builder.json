@@ -12,6 +12,7 @@
   "npmRebuild": false,
   "asar": true,
   "files": [
+    "shared/**/*",
     "electron/**/*",
     "package.json",
     "dist/**/*",

@@ -1597,6 +1597,29 @@ app.on('web-contents-created', (event, contents) => {
   });
 });
 
+// فحص الإقلاع: بيتشغّل من البناء (CI) على النسخة المحزومة نفسها. بيمسك أي
+// ملف ناقص في الحزمة قبل ما توصله — تطبيق مش بيفتح ما يوصلش.
+if (process.env.LEGALAI_SMOKE === '1') {
+  app.whenReady().then(() => {
+    // نلمس نفس الملفات اللي الإقلاع بيقراها، عشان أي نقص يبان هنا.
+    const mustExist = [
+      path.join(__dirname, '..', 'shared', 'ui-strings.json'),
+      path.join(__dirname, 'strings.cjs'),
+      path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+      path.join(process.resourcesPath || '', 'data', 'assistant-corpus.json.gz'),
+    ];
+    const missing = mustExist.filter((file) => !fs.existsSync(file));
+    if (missing.length > 0) {
+      console.error('SMOKE_FAIL missing:', missing.join(', '));
+      app.exit(1);
+      return;
+    }
+    console.log('SMOKE_OK');
+    app.exit(0);
+  });
+  return;
+}
+
 app.whenReady().then(async () => {
   if (!applyBackupRestoreAtStartup()) return;
   initMeshSubsystem();

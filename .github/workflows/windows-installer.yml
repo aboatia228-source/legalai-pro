@@ -51,6 +51,10 @@ jobs:
         working-directory: office
         run: node scripts/verify-separation.mjs
 
+      - name: فحص الحزمة (كل ملف بيُقرأ وقت التشغيل لازم يكون جوه الـasar)
+        working-directory: office
+        run: node scripts/verify-packaging.mjs
+
       - name: فحص التكرار والقوائم والأرقام
         working-directory: office
         run: |
@@ -63,6 +67,23 @@ jobs:
         run: npx electron-builder --win nsis --x64 --publish never --config electron-builder.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: فحص الإقلاع على النسخة المحزومة (لازم تفتح فعلاً)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $env:LEGALAI_SMOKE = '1'
+          $exe = Join-Path $PWD 'release/main/win-unpacked/Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error "مفيش ملف تنفيذي محزوم"; exit 1 }
+          $out = Join-Path $PWD 'smoke.out'
+          $err = Join-Path $PWD 'smoke.err'
+          $proc = Start-Process -FilePath $exe -ArgumentList '--disable-gpu' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
+          $proc | Wait-Process -Timeout 120
+          Get-Content $out -ErrorAction SilentlyContinue
+          Get-Content $err -ErrorAction SilentlyContinue
+          $ok = Select-String -Path $out -Pattern 'SMOKE_OK' -Quiet
+          if (-not $ok) { Write-Error "التطبيق المحزوم ما فتحش (مفيش SMOKE_OK)"; exit 1 }
+          Write-Host "SMOKE_OK: النسخة المحزومة بتفتح."
 
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7
