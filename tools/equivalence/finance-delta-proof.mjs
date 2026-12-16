@@ -35,7 +35,8 @@ const store = {
   clients: [{ id: 'c1', name: 'موكل', updated_at: stamp, updatedAt: stamp }],
   cases: [{ id: 'k1', title: 'قضية', updated_at: stamp, updatedAt: stamp }],
   sessions: [],
-  financeTransactions: [...income, ...expense],
+  // المخزن بيبدأ من غير مالية: الـ١٣ لازم يدخلوا من دفع المكتب نفسه.
+  financeTransactions: [],
   meshConfig: { meshIp: '100.64.0.1', port: 5050, bindMode: 'all', allowNewPairing: true, autoBackupHours: 6, officeName: 'مكتب' },
   updated_at: stamp,
 };
@@ -57,6 +58,14 @@ let failures = 0;
 const check = (n, ok, d) => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${ok || d === undefined ? '' : '  -> ' + JSON.stringify(d)}`); };
 check('the office is running', up);
 if (!up) { try { process.kill(-child.pid, 'SIGKILL'); } catch {} process.exit(1); }
+
+// المكتب بيدفع ماليته لمخزنه (زي ما الديسكتوب بيعمل من نفس الجهاز)
+const push = await fetch(`http://127.0.0.1:${PORT}/api/sync`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ financeTransactions: [...income, ...expense], updated_at: stamp }),
+});
+check('the office push is accepted', push.status === 200, push.status);
 
 const health = await (await fetch(`http://${lan}:${PORT}/api/health`)).json();
 check('the office states its version', /^\d+\.\d+\.\d+/.test(String(health?.hub?.version || '')), health?.hub);
