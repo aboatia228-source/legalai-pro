@@ -1,7 +1,7 @@
 import { UI } from '../../lib/uiText';
 import React, { useState, useEffect } from 'react';
 import { X, HandHelping, Edit3, FolderOpen } from 'lucide-react';
-import { BorrowItem, Client, CaseItem } from '../../types';
+import { BORROW_AT_COURT, BorrowItem, CaseItem, Client } from '../../types';
 import { doesCaseBelongToClient } from '../../lib/folderUtils';
 
 interface Props {
@@ -300,7 +300,7 @@ export const BorrowModal: React.FC<Props> = ({
                 className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-100 bg-slate-900/95 border border-white/10 focus:outline-none cursor-pointer"
               >
                 <option value="معار حالياً">معار حالياً</option>
-                <option value={UI.t31}>مسلّم بالمحكمة / الخبير</option>
+                <option value={BORROW_AT_COURT}>مسلّم بالمحكمة / الخبير</option>
                 <option value="متأخر الاسترداد">متأخر الاسترداد</option>
                 <option value="تم الاسترداد">تم الاسترداد</option>
                 <option value="قيد الإعارة">قيد الإعارة</option>

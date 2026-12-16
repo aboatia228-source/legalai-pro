@@ -72,7 +72,8 @@ for (const [file, text] of source) {
 }
 for (const [name, homes] of rendered) {
   const list = [...homes].sort();
-  if (list.length < 2) continue;
+  // المكوّن اللي بيتكرر جوّه نفس الملف (زي سكشن بيتعرض كذا مرة) مش تكرار مكان.
+  if (new Set(list.map((h) => h.split(':')[0])).size < 2) continue;
   const kind = /(Tab|Screen)$/.test(name) ? 'شاشة' : /(Panel|Section)$/.test(name) ? 'لوحة' : null;
   if (!kind || allowed('components', name)) continue;
   const entry = { kind, name, homes: list };

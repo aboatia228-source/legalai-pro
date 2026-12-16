@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 const DIR = '/tmp/hubRejectId';
-const PORT = 3091;
+const PORT = 3200 + (process.pid % 500);
 fs.rmSync(DIR, { recursive: true, force: true });
 fs.mkdirSync(DIR, { recursive: true });
 const seed = {
@@ -34,11 +34,18 @@ try {
   });
   const body = await res.json();
   const db = JSON.parse(fs.readFileSync(path.join(DIR, '.office_sync_db.json'), 'utf8'));
-  console.log(JSON.stringify({
-    status: res.status,
-    rejected: body.rejected,
-    reasons: body.rejectedReasons,
-    storedClients: (db.clients || []).map((c) => c.id),
-    badRowStored: (db.clients || []).some((c) => !c.id || String(c.id).trim() === ''),
-  }, null, 2));
-} finally { stop(); }
+  const storedClients = (db.clients || []).map((c) => c.id);
+  const badRowStored = (db.clients || []).some((c) => !c.id || String(c.id).trim() === '');
+  let failures = 0;
+  const check = (name, ok, detail) => {
+    if (!ok) failures += 1;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '  -> ' + JSON.stringify(detail)}`);
+  };
+  check('the request is accepted as a whole', res.status === 200, res.status);
+  check('both rows without an id are rejected', body.rejected === 2, body.rejected);
+  check('every rejection carries its reason', Array.isArray(body.rejectedReasons) && body.rejectedReasons.length === 2, body.rejectedReasons);
+  check('the row with an id is stored', storedClients.includes('c_ok'), storedClients);
+  check('no row without an id reaches the store', badRowStored === false, storedClients);
+  console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
+  process.exit(failures === 0 ? 0 : 1);
+} catch (error) { console.log('FAIL  the server proof could not run ->', String(error)); process.exitCode = 1; } finally { stop(); }

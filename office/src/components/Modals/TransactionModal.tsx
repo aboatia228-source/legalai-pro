@@ -1,4 +1,3 @@
-import { UI } from '../../lib/uiText';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -11,14 +10,7 @@ import {
   Briefcase,
   Receipt,
 } from 'lucide-react';
-import { 
-  Client, 
-  CaseItem, 
-  FinanceTransaction, 
-  TransactionType, 
-  TransactionCategory, 
-  PaymentMethod 
-} from '../../types';
+import { CATEGORY_CONSULTATION_FEES, CATEGORY_COURT_FEES, CATEGORY_EXPERT_FEES, CATEGORY_OFFICE_ADMIN, CaseItem, Client, FinanceTransaction, PaymentMethod, TransactionCategory, TransactionType } from '../../types';
 import { doesCaseBelongToClient } from '../../lib/folderUtils';
 
 interface Props {
@@ -73,7 +65,7 @@ export const TransactionModal: React.FC<Props> = ({
     } else {
       const generatedNo = `${type === 'income' ? 'REC' : 'EXP'}-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
       setType(initialType);
-      setCategory(initialType === 'income' ? 'أتعاب محاماة' : UI.t33);
+      setCategory(initialType === 'income' ? 'أتعاب محاماة' : CATEGORY_COURT_FEES);
       setAmount('');
       setDate(new Date().toISOString().split('T')[0]);
       setPaymentMethod('نقداً');
@@ -250,7 +242,7 @@ export const TransactionModal: React.FC<Props> = ({
                 type="button"
                 onClick={() => {
                   setType('expense');
-                  if (!category.includes('مصاريف')) setCategory(UI.t33);
+                  if (!category.includes('مصاريف')) setCategory(CATEGORY_COURT_FEES);
                 }}
                 className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                   type === 'expense'
@@ -317,20 +309,20 @@ export const TransactionModal: React.FC<Props> = ({
                     <option value="أتعاب محاماة">أتعاب محاماة كاملة</option>
                     <option value="دفعة مقدمة أتعاب">دفعة مقدمة أتعاب</option>
                     <option value="مؤخر أتعاب">مؤخر أتعاب / قسط</option>
-                    <option value={UI.t01}>أتعاب استشارة وصياغة عقود</option>
+                    <option value={CATEGORY_CONSULTATION_FEES}>أتعاب استشارة وصياغة عقود</option>
                     <option value="أخرى">أخرى (دخل متنوع)</option>
                   </>
                 ) : (
                   <>
-                    <option value={UI.t33}>مصاريف قضائية ورسوم محكمة</option>
-                    <option value={UI.t32}>أمانة خبير / مصاريف محضرين</option>
+                    <option value={CATEGORY_COURT_FEES}>مصاريف قضائية ورسوم محكمة</option>
+                    <option value={CATEGORY_EXPERT_FEES}>أمانة خبير / مصاريف محضرين</option>
                     <option value="انتقالات وبدل سفر">انتقالات وبدل سفر وإجراءات</option>
                     <option value="تصوير">تصوير ومستندات</option>
                     <option value="دمغات">دمغات وطوابع</option>
                     <option value="مواصلات">مواصلات وانتقالات ميدانية</option>
                     <option value="رسوم">رسوم إدارية وقضائية</option>
                     <option value="ضيافة">ضيافة ومصروفات جانبية</option>
-                    <option value={UI.t03}>إداريات ومصروفات مكتبية</option>
+                    <option value={CATEGORY_OFFICE_ADMIN}>إداريات ومصروفات مكتبية</option>
                     <option value="أخرى">أخرى (مصروفات عامة)</option>
                   </>
                 )}
@@ -339,16 +331,16 @@ export const TransactionModal: React.FC<Props> = ({
                     'أتعاب محاماة',
                     'دفعة مقدمة أتعاب',
                     'مؤخر أتعاب',
-                    UI.t01,
-                    UI.t33,
-                    UI.t32,
+                    CATEGORY_CONSULTATION_FEES,
+                    CATEGORY_COURT_FEES,
+                    CATEGORY_EXPERT_FEES,
                     'انتقالات وبدل سفر',
                     'تصوير',
                     'دمغات',
                     'مواصلات',
                     'رسوم',
                     'ضيافة',
-                    UI.t03,
+                    CATEGORY_OFFICE_ADMIN,
                     'أخرى',
                   ].includes(category) && <option value={category}>{category}</option>}
               </select>

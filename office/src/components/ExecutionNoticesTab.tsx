@@ -1,7 +1,6 @@
-import { UI } from '../lib/uiText';
 import React, { useState } from 'react';
 import { Stamp, Plus, Smartphone, Laptop, Scroll, Gavel, UserCheck, Scale, Edit3 } from 'lucide-react';
-import { ExecutionItem, ExecutionType, Client } from '../types';
+import { Client, EXEC_TYPE_EXECUTION, ExecutionItem, ExecutionType } from '../types';
 import { ActionMenu } from './ActionMenu';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
@@ -37,7 +36,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
     switch (type) {
       case 'إعلان قضائي':
         return 'bg-blue-500/15 text-blue-400 border-blue-500/30';
-      case UI.t18:
+      case EXEC_TYPE_EXECUTION:
         return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
       case 'جلسة خبراء':
         return 'bg-purple-500/15 text-purple-400 border-purple-500/30';
@@ -89,9 +88,9 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           <span>إعلانات المحضرين</span>
         </button>
         <button
-          onClick={() => setActiveFilter(UI.t18)}
+          onClick={() => setActiveFilter(EXEC_TYPE_EXECUTION)}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
-            activeFilter === UI.t18
+            activeFilter === EXEC_TYPE_EXECUTION
               ? 'bg-rose-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(251,113,133,0.4)]'
               : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}

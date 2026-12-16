@@ -1,4 +1,4 @@
-import { UI } from '../lib/uiText';
+import { CATEGORY_COURT_FEES, CATEGORY_EXPERT_FEES } from '../types';
 import React, { useMemo, useState } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
@@ -17,8 +17,8 @@ interface Props {
 
 const FIELD_CATEGORIES: TransactionCategory[] = [
   'انتقالات وبدل سفر',
-  UI.t33,
-  UI.t32,
+  CATEGORY_COURT_FEES,
+  CATEGORY_EXPERT_FEES,
   'أخرى',
 ];
 

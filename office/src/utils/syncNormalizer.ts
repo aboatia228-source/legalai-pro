@@ -10,19 +10,7 @@ import { UI } from '../lib/uiText';
  * ==============================================================================
  */
 
-import {
-  Client,
-  CaseItem,
-  Session,
-  DocumentItem,
-  ExecutionItem,
-  BorrowItem,
-  NoteItem,
-  AudioNoteItem,
-  FinanceTransaction,
-  ReviewCaseItem,
-  DEFAULT_CLIENTS_BASE_PATH,
-} from '../types';
+import { AudioNoteItem, BORROW_ACTIVE, BORROW_LOANED, BORROW_RETURNED, BorrowItem, CaseItem, Client, DEFAULT_CLIENTS_BASE_PATH, DocumentItem, EXECUTION_TYPES, EXEC_TYPE_EXECUTION, EXEC_TYPE_EXPERT, EXEC_TYPE_NOTICE, EXEC_TYPE_SALE, ExecutionItem, FinanceTransaction, NoteItem, ReviewCaseItem, Session } from '../types';
 
 export function toEpochMs(val: unknown, fallback = 0): number {
   if (val === null || val === undefined || val === '') return fallback;
@@ -642,11 +630,8 @@ export function normalizeDocumentRecord(raw: any, sourceHint?: 'mobile' | 'deskt
   };
 }
 
-const EXEC_TYPE_NOTICE = 'إعلان قضائي';
-const EXEC_TYPE_EXECUTION = UI.t18;
-const EXEC_TYPE_EXPERT = 'جلسة خبراء';
-const EXEC_TYPE_SALE = 'جلسة بيوع عقارية';
-const EXEC_TYPES = [EXEC_TYPE_NOTICE, EXEC_TYPE_EXECUTION, EXEC_TYPE_EXPERT, EXEC_TYPE_SALE];
+// أنواع التنفيذ وحالات الإعارة بتيجي من types.ts — مفيش تعريف تاني هنا.
+const EXEC_TYPES: readonly string[] = EXECUTION_TYPES;
 const ANDROID_CAT_NOTICE = 'إعلان';
 const ANDROID_CAT_EXECUTION = 'تنفيذ';
 const ANDROID_CAT_EXPERT = 'خبراء';
@@ -765,9 +750,7 @@ export function normalizeExecutionRecord(raw: any, sourceHint?: 'mobile' | 'desk
   };
 }
 
-const BORROW_ACTIVE = 'قيد الإعارة';
-const BORROW_RETURNED = 'تم الاسترداد';
-const ANDROID_LOANED = 'معار حالياً';
+const ANDROID_LOANED = BORROW_LOANED;
 
 export function normalizeBorrowRecord(raw: any, sourceHint?: 'mobile' | 'desktop'): (BorrowItem & Record<string, any>) | null {
   raw = expandSyncExtraFields(raw);

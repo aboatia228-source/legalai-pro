@@ -1,4 +1,3 @@
-import { UI } from '../lib/uiText';
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals, computeClientBalance, toAmount } from '../lib/financeTotals';
@@ -23,14 +22,7 @@ import {
   Maximize2,
   Minimize2,
 } from 'lucide-react';
-import {
-  Client,
-  CaseItem,
-  FinanceTransaction,
-  LawyerProfile,
-  ClientSettlementRecord,
-  TransactionType,
-} from '../types';
+import { CATEGORY_CONSULTATION_FEES, CaseItem, Client, ClientSettlementRecord, FinanceTransaction, LawyerProfile, TransactionType } from '../types';
 import { getCaseClientsList, normalizePartyName } from '../lib/folderUtils';
 import { PaginationControls } from './PaginationControls';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
@@ -981,7 +973,7 @@ export const FinanceTab: React.FC<Props> = ({
                 'أتعاب محاماة',
                 'دفعة مقدمة أتعاب',
                 'مؤخر أتعاب',
-                UI.t01,
+                CATEGORY_CONSULTATION_FEES,
                 'أخرى',
               ].map((cat) => {
                 const catTotal = activeTransactions

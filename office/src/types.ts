@@ -144,11 +144,13 @@ export interface ReviewCaseItem {
   updatedAt?: number | string;
 }
 
-export type ExecutionType = 
-  | 'إعلان قضائي'
-  | 'صيغة تنفيذية / توكيل'
-  | 'جلسة خبراء'
-  | 'جلسة بيوع عقارية';
+// أنواع التنفيذ: التعريف الوحيد هنا، والنوع بيتولّد من المصفوفة.
+export const EXEC_TYPE_NOTICE = 'إعلان قضائي';
+export const EXEC_TYPE_EXECUTION = 'صيغة تنفيذية / توكيل';
+export const EXEC_TYPE_EXPERT = 'جلسة خبراء';
+export const EXEC_TYPE_SALE = 'جلسة بيوع عقارية';
+export const EXECUTION_TYPES = [EXEC_TYPE_NOTICE, EXEC_TYPE_EXECUTION, EXEC_TYPE_EXPERT, EXEC_TYPE_SALE] as const;
+export type ExecutionType = (typeof EXECUTION_TYPES)[number];
 
 export interface ExecutionItem {
   branchId?: string;
@@ -187,12 +189,14 @@ export interface ExecutionItem {
   updatedAt?: number | string;
 }
 
-export type BorrowStatus =
-  | 'قيد الإعارة'
-  | 'معار حالياً'
-  | 'مسلّم بالمحكمة / الخبير'
-  | 'متأخر الاسترداد'
-  | 'تم الاسترداد';
+// حالات الإعارة: التعريف الوحيد هنا، والنوع بيتولّد من المصفوفة.
+export const BORROW_ACTIVE = 'قيد الإعارة';
+export const BORROW_LOANED = 'معار حالياً';
+export const BORROW_AT_COURT = 'مسلّم بالمحكمة / الخبير';
+export const BORROW_LATE = 'متأخر الاسترداد';
+export const BORROW_RETURNED = 'تم الاسترداد';
+export const BORROW_STATUSES = [BORROW_ACTIVE, BORROW_LOANED, BORROW_AT_COURT, BORROW_LATE, BORROW_RETURNED] as const;
+export type BorrowStatus = (typeof BORROW_STATUSES)[number];
 
 export interface BorrowItem {
   branchId?: string;
@@ -350,22 +354,28 @@ export interface DocumentItem {
 
 export type TransactionType = 'income' | 'expense';
 
-export type TransactionCategory =
-  | 'أتعاب محاماة'
-  | 'دفعة مقدمة أتعاب'
-  | 'مؤخر أتعاب'
-  | 'أتعاب استشارة قانونية'
-  | 'مصاريف قضائية ورسوم محكمة'
-  | 'مصاريف خبراء ومحضرين'
-  | 'انتقالات وبدل سفر'
-  | 'تصوير'
-  | 'دمغات'
-  | 'مواصلات'
-  | 'رسوم'
-  | 'ضيافة'
-  | 'إداريات ومصروفات مكتب'
-  | 'أخرى'
-  | (string & {});
+// تصنيفات المالية: التعريف الوحيد هنا، والنوع بيتولّد من المصفوفة.
+export const CATEGORY_LEGAL_FEES = 'أتعاب محاماة';
+export const CATEGORY_ADVANCE = 'دفعة مقدمة أتعاب';
+export const CATEGORY_BALANCE_FEES = 'مؤخر أتعاب';
+export const CATEGORY_CONSULTATION_FEES = 'أتعاب استشارة قانونية';
+export const CATEGORY_COURT_FEES = 'مصاريف قضائية ورسوم محكمة';
+export const CATEGORY_EXPERT_FEES = 'مصاريف خبراء ومحضرين';
+export const CATEGORY_TRAVEL = 'انتقالات وبدل سفر';
+export const CATEGORY_PRINTING = 'تصوير';
+export const CATEGORY_STAMPS = 'دمغات';
+export const CATEGORY_TRANSPORT = 'مواصلات';
+export const CATEGORY_FEES = 'رسوم';
+export const CATEGORY_HOSPITALITY = 'ضيافة';
+export const CATEGORY_OFFICE_ADMIN = 'إداريات ومصروفات مكتب';
+export const CATEGORY_OTHER = 'أخرى';
+export const TRANSACTION_CATEGORIES = [
+  CATEGORY_LEGAL_FEES, CATEGORY_ADVANCE, CATEGORY_BALANCE_FEES, CATEGORY_CONSULTATION_FEES,
+  CATEGORY_COURT_FEES, CATEGORY_EXPERT_FEES, CATEGORY_TRAVEL, CATEGORY_PRINTING,
+  CATEGORY_STAMPS, CATEGORY_TRANSPORT, CATEGORY_FEES, CATEGORY_HOSPITALITY,
+  CATEGORY_OFFICE_ADMIN, CATEGORY_OTHER,
+] as const;
+export type TransactionCategory = (typeof TRANSACTION_CATEGORIES)[number] | (string & {});
 
 export type PaymentMethod = 'نقداً' | 'تحويل بنكي' | 'محفظة إلكترونية' | 'شيك';
 

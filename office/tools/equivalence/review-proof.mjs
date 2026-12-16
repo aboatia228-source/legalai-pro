@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-const DIR='/tmp/hubRev'; const PORT=3077;
+const DIR='/tmp/hubRev'; // منفذ مختلف لكل تشغيل: مفيش سيرفر قديم بيرد على التشغيل الجديد
+const PORT=3200 + (process.pid % 500);
 fs.rmSync(DIR,{recursive:true,force:true}); fs.mkdirSync(DIR,{recursive:true});
 const seed={users:[{uid:'u',email:'a@b',displayName:'o',role:'general_manager',branchId:'main',deviceIds:['pc_local','mob_1','mob_2']}],
  lawyerDevices:[
@@ -22,8 +23,10 @@ const out={};
 try{
  for(let i=0;i<60;i++){try{const r=await fetch(`http://127.0.0.1:${PORT}/api/health`);if(r.status===200)break;}catch{}await sleep(500);}
  const push=(dev,tok,id,name)=>call(dev,tok,'POST','/api/sync',{deviceId:dev,payload:{clients:[{id,name,branchId:'main',updated_at:'2026-12-15T20:05:00.000Z'}]}});
- out.push1=(await push('mob_1','M1','c1','phone one')).body?.queued;
- out.push2=(await push('mob_2','M2','c1','phone two')).body?.queued;
+ const r1=await push('mob_1','M1','c1','phone one'); const r2=await push('mob_2','M2','c1','phone two');
+ out.push1=(r1.body?.queuedCount ?? 0) > 0 || r1.body?.queued === true;
+ out.push2=(r2.body?.queuedCount ?? 0) > 0 || r2.body?.queued === true;
+ out.pushRaw=[r1.status, r2.status];
  let store=db();
  out.afterBoth={name:store.clients.find(c=>c.id==='c1').name, reviews:store.reviews.length, candidates:store.reviews[0]?.candidates.map(c=>c.deviceId), approvalStatus:store.pendingApprovals.map(p=>p.status)};
  const list=await call('pc_local','PCTOKEN','GET','/api/sync/reviews',null,false);
@@ -38,5 +41,21 @@ try{
  const reject=await call('pc_local','PCTOKEN','POST','/api/sync/reviews/decide',{collection:'clients',id:'c2',rejectBoth:true},false);
  store=db();
  out.reject={status:reject.status,review:reject.body?.status,name:store.clients.find(c=>c.id==='c2').name};
- console.log(JSON.stringify(out,null,2));
-}catch(e){console.log('ERROR',String(e));console.log(log.slice(-400));}finally{stop();}
+ let failures=0;
+ const check=(name,ok,detail)=>{if(!ok)failures+=1;console.log(`${ok?'PASS':'FAIL'}  ${name}${ok||detail===undefined?'':'  -> '+JSON.stringify(detail)}`);};
+ check('the first phone push is queued as a proposal', out.push1===true, out.push1);
+ check('the second phone push is queued as a proposal', out.push2===true, out.push2);
+ check('the stored name is not overwritten by a device', out.afterBoth?.name==='base', out.afterBoth?.name);
+ check('one review is opened for the conflicting record', out.afterBoth?.reviews===1, out.afterBoth?.reviews);
+ check('both devices are listed as candidates', JSON.stringify([...(out.afterBoth?.candidates||[])].sort())===JSON.stringify(['mob_1','mob_2']), out.afterBoth?.candidates);
+ check('the office sees the review in the list', out.reviewsListed===1, out.reviewsListed);
+ check('approving one device answers 200', out.approve?.status===200, out.approve);
+ check('the review is marked approved', out.approve?.review==='approved', out.approve?.review);
+ check('the approved device is recorded', out.approve?.decided==='mob_2', out.approve?.decided);
+ check('the approved value is the one stored', out.afterApprove?.name==='phone two', out.afterApprove?.name);
+ check('rejecting both answers 200', out.reject?.status===200, out.reject?.status);
+ check('the review is marked rejected', out.reject?.review==='rejected', out.reject?.review);
+ check('rejecting both leaves the office value untouched', out.reject?.name==='base2', out.reject?.name);
+ console.log(failures===0?'ALL PASS':`${failures} FAILED`);
+ process.exit(failures===0?0:1);
+}catch(e){console.log('FAIL  the review proof could not run ->',String(e));console.log(log.slice(-400));process.exit(1);}finally{stop();}

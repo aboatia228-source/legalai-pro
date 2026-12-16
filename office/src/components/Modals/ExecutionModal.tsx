@@ -1,7 +1,7 @@
 import { UI } from '../../lib/uiText';
 import React, { useState, useEffect } from 'react';
 import { X, Stamp, Edit3, FolderOpen, Sparkles, CheckCircle2, User } from 'lucide-react';
-import { ExecutionItem, ExecutionType, Client, CaseItem } from '../../types';
+import { CaseItem, Client, EXEC_TYPE_EXECUTION, ExecutionItem, ExecutionType } from '../../types';
 import { doesCaseBelongToClient } from '../../lib/folderUtils';
 
 interface Props {
@@ -140,7 +140,7 @@ export const ExecutionModal: React.FC<Props> = ({
     const derivedCategory =
       type === 'جلسة خبراء'
         ? 'خبراء'
-        : type === UI.t18 || type === 'جلسة بيوع عقارية'
+        : type === EXEC_TYPE_EXECUTION || type === 'جلسة بيوع عقارية'
         ? 'تنفيذ'
         : 'إعلان';
     const subTypeVal = caseType.trim() || (type === 'جلسة بيوع عقارية' ? 'جلسة بيوع عقارية' : undefined);
@@ -254,7 +254,7 @@ export const ExecutionModal: React.FC<Props> = ({
           <div>
             <label className="block text-slate-300 font-medium mb-1.5">نوع الإجراء القضائي *</label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(['إعلان قضائي', 'جلسة خبراء', 'جلسة بيوع عقارية', UI.t18] as ExecutionType[]).map((t) => (
+              {(['إعلان قضائي', 'جلسة خبراء', 'جلسة بيوع عقارية', EXEC_TYPE_EXECUTION] as ExecutionType[]).map((t) => (
                 <button
                   key={t}
                   type="button"

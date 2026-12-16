@@ -1,4 +1,4 @@
-import { UI } from '../../lib/uiText';
+import { CATEGORY_EXPERT_FEES } from '../../types';
 /**
  * The one merge. Pure functions, no I/O, no clock, no store knowledge.
  *
@@ -80,7 +80,7 @@ const INCOME_CATEGORY_EXACT = new Set(
 const EXPENSE_CATEGORY_EXACT = new Set(
   [
     'مصاريف قضائيه ورسوم محكمه',
-    UI.t32,
+    CATEGORY_EXPERT_FEES,
     'انتقالات وبدل سفر',
     'اداريات ومصروفات مكتب',
     'مصروفات مكتب عموميه',
