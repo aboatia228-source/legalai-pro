@@ -1567,7 +1567,8 @@ class RealDatabaseEngine {
       meshIp: current.meshIp || '100.64.0.1',
       port: Number(current.port) > 0 ? Number(current.port) : 5050,
       bindMode: current.bindMode === 'mesh_only' ? 'mesh_only' : 'all',
-      requireApproval: current.requireApproval !== false,
+      // كل دفع من جهاز طلب اعتماد، دايمًا. القيمة دي للعرض بس ومش بتقرر حاجة.
+      requireApproval: true,
       autoBackupHours: Number.isFinite(Number(current.autoBackupHours)) ? Number(current.autoBackupHours) : 24,
       lastAutoBackupAt: current.lastAutoBackupAt || null,
       backupDirectory: current.backupDirectory || '',
@@ -1621,7 +1622,7 @@ class RealDatabaseEngine {
       meshIp: typeof updates.meshIp === 'string' && updates.meshIp.trim() ? updates.meshIp.trim() : prev.meshIp,
       port: safePort,
       bindMode: updates.bindMode === 'mesh_only' ? 'mesh_only' : updates.bindMode === 'all' ? 'all' : prev.bindMode,
-      requireApproval: typeof updates.requireApproval === 'boolean' ? updates.requireApproval : prev.requireApproval,
+      requireApproval: true, // مفيش إعداد بيلغي الاعتماد خلاص
       autoBackupHours: updates.autoBackupHours !== undefined && Number.isFinite(Number(updates.autoBackupHours))
         ? Math.max(0, Number(updates.autoBackupHours))
         : prev.autoBackupHours,

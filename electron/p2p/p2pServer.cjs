@@ -1063,308 +1063,6 @@ class P2pServer {
     };
   }
 
-  _ingestSyncData(incomingData, device) {
-    const result = {
-      casesMerged: 0,
-      clientsMerged: 0,
-      sessionsMerged: 0,
-      archiveMerged: 0,
-      documentsMerged: 0,
-      executionsMerged: 0,
-      borrowingsMerged: 0,
-      notesMerged: 0,
-      audioNotesMerged: 0,
-      deletedMerged: 0,
-      totalReceived: 0,
-      ingestedCases: [],
-      ingestedClients: [],
-      ingestedSessions: [],
-      ingestedArchive: [],
-      ingestedDocuments: [],
-      ingestedExecutions: [],
-      ingestedBorrowings: [],
-      ingestedNotes: [],
-      ingestedAudioNotes: [],
-      deletedIds: {},
-      acceptedIds: [],
-      reviewCasesMerged: 0,
-      ingestedReviewCases: [],
-    };
-
-    if (!incomingData || typeof incomingData !== 'object') {
-      return result;
-    }
-
-    const extractedDeleteEntries =
-      typeof this.db.extractTypedDeletionsFromPayload === 'function'
-        ? this.db.extractTypedDeletionsFromPayload(incomingData)
-        : [];
-    const incomingDeletes = extractedDeleteEntries.length > 0
-      ? Object.fromEntries(extractedDeleteEntries)
-      : (incomingData.deletedIds || incomingData.tombstones);
-    if (incomingDeletes && typeof incomingDeletes === 'object') {
-      if (typeof this.db.applyDeletedIds === 'function') {
-        const delRes = this.db.applyDeletedIds(incomingDeletes);
-        result.deletedMerged = delRes.deletedCount || 0;
-        result.deletedIds = delRes.deletedIdsMap || {};
-        (delRes.appliedIds || []).forEach((id) => {
-          if (!result.acceptedIds.includes(id)) result.acceptedIds.push(id);
-        });
-      } else {
-        const entries = Array.isArray(incomingDeletes)
-          ? incomingDeletes.map((d) => (typeof d === 'string' ? [d, new Date().toISOString()] : [d?.id, d]))
-          : Object.entries(incomingDeletes);
-        for (const [delId, val] of entries) {
-          if (!delId) continue;
-          const ts = typeof val === 'object' && val !== null ? val.deletedAt || val.deleted_at : val;
-          result.deletedIds[delId] = ts || new Date().toISOString();
-          if (typeof this.db.deleteCase === 'function') this.db.deleteCase(delId);
-          if (typeof this.db.deleteSession === 'function') this.db.deleteSession(delId);
-          if (typeof this.db.deleteClient === 'function') this.db.deleteClient(delId);
-          result.deletedMerged++;
-          result.acceptedIds.push(delId);
-        }
-      }
-    }
-
-    const existingSnapshot = (this.db.getAllData ? this.db.getAllData() : {}) || {};
-    const activeDeletedIds =
-      typeof this.db.getDeletedIds === 'function' ? this.db.getDeletedIds(0) : result.deletedIds;
-    const isBlockedByDelete = (id, updatedAtIso, entityType) => {
-      const tomb = existingSnapshot.tombstones && existingSnapshot.tombstones[id];
-      const tombType = tomb && typeof tomb === 'object' ? String(tomb.type || '') : '';
-      const compatibleTypes = {
-        client: ['client'], case: ['case'], session: ['session'], archive: ['archive'],
-        document: ['document'], execution: ['execution', 'legal_action'],
-        borrow: ['borrow', 'document_loan'], note: ['note', 'notebook_note'],
-        audio_note: ['audio_note'],
-      };
-      if (tombType && tombType !== 'record' && !compatibleTypes[entityType]?.includes(tombType)) return false;
-      const delTs = activeDeletedIds[id];
-      if (!delTs) return false;
-      return toEpochMs(delTs, 0) >= toEpochMs(updatedAtIso, 0);
-    };
-    const findExisting = (collectionName, getterName, id) => {
-      if (getterName && typeof this.db[getterName] === 'function') {
-        return this.db[getterName](id);
-      }
-      const arr = existingSnapshot[collectionName];
-      return Array.isArray(arr) ? arr.find((item) => item && item.id === id) || null : null;
-    };
-
-    const sourceName = (device && (device.lawyerName || device.deviceName)) || 'تطبيق الأندرويد';
-    const lawyerId = (device && device.lawyerId) || '';
-
-    const applySoftDeleteRecord = (colType, deleteMethodName, id, updatedAtVal) => {
-      const delMs = toEpochMs(updatedAtVal, Date.now());
-      const delIso = new Date(delMs).toISOString();
-      if (typeof this.db.applyDeletedIds === 'function') {
-        const delRes = this.db.applyDeletedIds({ [id]: { id, type: colType, deletedAt: delIso, updatedAt: delMs } });
-        result.deletedMerged += delRes.deletedCount || 0;
-        Object.assign(result.deletedIds, delRes.deletedIdsMap || {});
-      } else if (deleteMethodName && typeof this.db[deleteMethodName] === 'function') {
-        this.db[deleteMethodName](id);
-        result.deletedIds[id] = delIso;
-        result.deletedMerged++;
-      }
-    };
-
-    const rawClients = incomingData.clients || incomingData.client_list || [];
-    if (Array.isArray(rawClients)) {
-      rawClients.forEach((rawClient) => {
-        if (!rawClient || (!rawClient.id && !rawClient.name && !rawClient.client_name)) return;
-        const normalized = normalizeClientRecord(
-          { ...rawClient, device_name: rawClient.device_name || sourceName, lawyer_id: rawClient.lawyer_id || lawyerId, approval_status: 'approved' },
-          'mobile'
-        );
-        if (!normalized) return;
-        if (!result.acceptedIds.includes(normalized.id)) result.acceptedIds.push(normalized.id);
-        if (normalized.isDeleted) {
-          applySoftDeleteRecord('client', 'deleteClient', normalized.id, normalized.updatedAt ?? normalized.updated_at);
-          return;
-        }
-        if (isBlockedByDelete(normalized.id, normalized.updatedAt ?? normalized.updated_at, 'client')) return;
-
-        const existing = findExisting('clients', 'getClientById', normalized.id);
-        const localTime = existing ? toEpochMs(existing.updatedAt ?? existing.updated_at, 0) : 0;
-        const remoteTime = toEpochMs(normalized.updatedAt ?? normalized.updated_at, Date.now());
-
-        if (!existing || remoteTime >= localTime) {
-          if (this.db.saveClient) this.db.saveClient(normalized);
-          result.clientsMerged++;
-          result.ingestedClients.push(normalized);
-        }
-      });
-    }
-
-    const rawCases = incomingData.cases || incomingData.case_list || incomingData.casesList || [];
-    if (Array.isArray(rawCases)) {
-      rawCases.forEach((rawCase) => {
-        if (!rawCase || (!rawCase.id && !rawCase.no && !rawCase.case_number && !rawCase.caseNumber)) return;
-        const normalized = normalizeCaseRecord(
-          { ...rawCase, device_name: rawCase.device_name || sourceName, lawyer_id: rawCase.lawyer_id || lawyerId, approval_status: 'approved' },
-          'mobile'
-        );
-        if (!normalized) return;
-        if (!result.acceptedIds.includes(normalized.id)) result.acceptedIds.push(normalized.id);
-        if (normalized.isDeleted) {
-          applySoftDeleteRecord('case', 'deleteCase', normalized.id, normalized.updatedAt ?? normalized.updated_at);
-          return;
-        }
-        if (isBlockedByDelete(normalized.id, normalized.updatedAt ?? normalized.updated_at, 'case')) return;
-
-        const existing = findExisting('cases', 'getCaseById', normalized.id);
-        const localTime = existing ? toEpochMs(existing.updatedAt ?? existing.updated_at, 0) : 0;
-        const remoteTime = toEpochMs(normalized.updatedAt ?? normalized.updated_at, Date.now());
-
-        if (!existing || remoteTime >= localTime) {
-          if (this.db.saveCase) this.db.saveCase(normalized);
-          result.casesMerged++;
-          result.ingestedCases.push(normalized);
-        }
-      });
-    }
-
-    const knownCases = [...result.ingestedCases, ...(existingSnapshot.cases || [])];
-    const rawSessions = incomingData.sessions || incomingData.hearings || incomingData.session_list || incomingData.hearing_list || [];
-    if (Array.isArray(rawSessions)) {
-      rawSessions.forEach((rawSession) => {
-        if (
-          !rawSession ||
-          (!rawSession.id && !rawSession.case_id && !rawSession.case_number && !rawSession.no && !rawSession.hearing_date && !rawSession.session_date && !rawSession.date)
-        ) {
-          return;
-        }
-        const normalized = normalizeSessionRecord(
-          { ...rawSession, device_name: rawSession.device_name || sourceName, lawyer_id: rawSession.lawyer_id || lawyerId, approval_status: 'approved' },
-          knownCases,
-          'mobile'
-        );
-        if (!normalized) return;
-        if (!result.acceptedIds.includes(normalized.id)) result.acceptedIds.push(normalized.id);
-        if (normalized.isDeleted) {
-          applySoftDeleteRecord('session', 'deleteSession', normalized.id, normalized.updatedAt ?? normalized.updated_at);
-          return;
-        }
-        if (isBlockedByDelete(normalized.id, normalized.updatedAt ?? normalized.updated_at, 'session')) return;
-
-        const existing = findExisting('sessions', 'getSessionById', normalized.id) || findExisting('hearings', 'getHearingById', normalized.id);
-        const localTime = existing ? toEpochMs(existing.updatedAt ?? existing.updated_at, 0) : 0;
-        const remoteTime = toEpochMs(normalized.updatedAt ?? normalized.updated_at, Date.now());
-
-        if (!existing || remoteTime >= localTime) {
-          if (this.db.saveSession) this.db.saveSession(normalized);
-          else if (this.db.saveHearing) this.db.saveHearing(normalized);
-          result.sessionsMerged++;
-          result.ingestedSessions.push(normalized);
-        }
-      });
-    }
-
-    const rawArchive = incomingData.archive || incomingData.archive_list || [];
-    if (Array.isArray(rawArchive)) {
-      rawArchive.forEach((rawItem) => {
-        const normalized = normalizeArchiveRecord({ ...rawItem, approval_status: 'approved' }, 'mobile');
-        if (!normalized) return;
-        if (!result.acceptedIds.includes(normalized.id)) result.acceptedIds.push(normalized.id);
-        if (normalized.isDeleted) {
-          applySoftDeleteRecord('archive', 'deleteArchiveItem', normalized.id, normalized.updatedAt ?? normalized.updated_at);
-          return;
-        }
-        if (isBlockedByDelete(normalized.id, normalized.updatedAt ?? normalized.updated_at, 'archive')) return;
-        if (this.db.saveArchiveItem) this.db.saveArchiveItem(normalized);
-        result.archiveMerged++;
-        result.ingestedArchive.push(normalized);
-      });
-    }
-
-    const rawDocs = incomingData.documents || incomingData.document_list || [];
-    if (Array.isArray(rawDocs)) {
-      rawDocs.forEach((rawDoc) => {
-        if (!rawDoc || (!rawDoc.id && !rawDoc.uuid && !rawDoc.title)) return;
-        const normalized = normalizeDocumentRecord(
-          { ...rawDoc, device_name: rawDoc.device_name || sourceName, lawyer_id: rawDoc.lawyer_id || lawyerId, approval_status: 'approved' },
-          'mobile'
-        );
-        if (!normalized) return;
-        if (!result.acceptedIds.includes(normalized.id)) result.acceptedIds.push(normalized.id);
-        if (normalized.isDeleted) {
-          applySoftDeleteRecord('document', 'deleteDocumentItem', normalized.id, normalized.updatedAt ?? normalized.updated_at);
-          return;
-        }
-        if (isBlockedByDelete(normalized.id, normalized.updatedAt ?? normalized.updated_at, 'document')) return;
-        const existing = (existingSnapshot.documents || []).find((x) => x && x.id === normalized.id);
-        const localTime = existing ? toEpochMs(existing.updatedAt ?? existing.updated_at, 0) : 0;
-        const remoteTime = toEpochMs(normalized.updatedAt ?? normalized.updated_at, Date.now());
-        if (!existing || remoteTime >= localTime) {
-          if (this.db.saveDocumentItem) this.db.saveDocumentItem(normalized);
-          result.documentsMerged++;
-          result.ingestedDocuments.push(normalized);
-        }
-      });
-    }
-
-    const firstList = (...lists) => lists.find((l) => Array.isArray(l) && l.length > 0) || [];
-    const ingestExtra = (rawList, normalizer, entityType, colName, saveMethod, deleteMethod, mergedKey, ingestedKey, skip) => {
-      rawList.forEach((rawItem) => {
-        if (!rawItem || typeof rawItem !== 'object') return;
-        const normalized = normalizer({ ...rawItem, device_name: rawItem.device_name || sourceName, lawyer_id: rawItem.lawyer_id || lawyerId, approval_status: 'approved' }, 'mobile');
-        if (!normalized) return;
-        if (!result.acceptedIds.includes(normalized.id)) result.acceptedIds.push(normalized.id);
-        if (skip && skip(rawItem)) return;
-        if (normalized.isDeleted) {
-          applySoftDeleteRecord(entityType, deleteMethod, normalized.id, normalized.updatedAt ?? normalized.updated_at);
-          return;
-        }
-        if (isBlockedByDelete(normalized.id, normalized.updatedAt ?? normalized.updated_at, entityType)) return;
-        const existing = (existingSnapshot[colName] || []).find((x) => x && x.id === normalized.id);
-        const localTime = existing ? toEpochMs(existing.updatedAt ?? existing.updated_at, 0) : 0;
-        const remoteTime = toEpochMs(normalized.updatedAt ?? normalized.updated_at, Date.now());
-        if (!existing || remoteTime >= localTime) {
-          if (typeof this.db[saveMethod] === 'function') this.db[saveMethod](normalized);
-          result[mergedKey]++;
-          result[ingestedKey].push(normalized);
-        }
-      });
-    };
-    ingestExtra(
-      firstList(incomingData.legal_actions, incomingData.legalActions, incomingData.executions),
-      normalizeExecutionRecord, 'execution', 'executions', 'saveExecution', 'deleteExecution', 'executionsMerged', 'ingestedExecutions'
-    );
-    ingestExtra(
-      firstList(incomingData.document_loans, incomingData.documentLoans, incomingData.borrowings),
-      normalizeBorrowRecord, 'borrow', 'borrowings', 'saveBorrow', 'deleteBorrow', 'borrowingsMerged', 'ingestedBorrowings'
-    );
-    ingestExtra(
-      firstList(incomingData.notebook_notes, incomingData.notebookNotes, incomingData.notes),
-      normalizeNoteRecord, 'note', 'notes', 'saveNote', 'deleteNote', 'notesMerged', 'ingestedNotes',
-      (rawItem) => rawItem.attach_to_desktop_notebook === false
-    );
-    ingestExtra(
-      firstList(incomingData.audio_notes, incomingData.audioNotes),
-      normalizeAudioNoteRecord, 'audio_note', 'audio_notes', 'saveAudioNote', 'deleteAudioNote', 'audioNotesMerged', 'ingestedAudioNotes'
-    );
-    ingestExtra(
-      firstList(incomingData.reviewCases, incomingData.review_cases),
-      normalizeReviewCaseRecord, 'review_case', 'review_cases', 'saveReviewCase', 'deleteReviewCase', 'reviewCasesMerged', 'ingestedReviewCases'
-    );
-
-    result.totalReceived =
-      result.casesMerged +
-      result.clientsMerged +
-      result.sessionsMerged +
-      result.archiveMerged +
-      result.documentsMerged +
-      result.executionsMerged +
-      result.borrowingsMerged +
-      result.notesMerged +
-      result.audioNotesMerged +
-      result.reviewCasesMerged +
-      result.deletedMerged;
-
-    return result;
-  }
-
   _hasIncomingRecords(payload) {
     if (!payload || typeof payload !== 'object') return false;
     const hasDeletes =
@@ -1613,11 +1311,14 @@ class P2pServer {
   }
 
   _processIncomingDataCore(incomingData, authCtx, options = {}) {
-    const meshConfig = this.db && typeof this.db.getMeshConfig === 'function' ? this.db.getMeshConfig() : { requireApproval: false };
+    // كل دفع من جهاز بقى طلب اعتماد، دايمًا — مفيش مسار دمج مباشر خلاص.
+    const hasRecords = this._hasIncomingRecords(incomingData);
     const canQueueApprovals = this.db && typeof this.db.enqueuePendingSubmission === 'function';
-    const requireApproval = canQueueApprovals && meshConfig.requireApproval !== false;
+    if (hasRecords && !canQueueApprovals) {
+      throw new Error('مش ممكن تسجيل طلب الاعتماد: مخزن طلبات المكتب مش جاهز. الدفع اترفض ومفيش حاجة اتدمجت.');
+    }
 
-    if (requireApproval && this._hasIncomingRecords(incomingData)) {
+    if (hasRecords) {
       const queued = this.db.enqueuePendingSubmission(incomingData, {
         lawyerId: authCtx.lawyerId || (authCtx.device && authCtx.device.lawyerId),
         lawyerName: authCtx.lawyerName || (authCtx.device && (authCtx.device.lawyerName || authCtx.device.deviceName)),
@@ -1668,46 +1369,36 @@ class P2pServer {
       };
     }
 
-    const stats = this._ingestSyncData(incomingData, authCtx.device);
-    if (!options.deferNotify && stats.totalReceived > 0) {
-      const eventPayload = {
-        deviceId: authCtx.deviceId,
-        recordsReceived: stats.totalReceived,
-        casesMerged: stats.casesMerged,
-        clientsMerged: stats.clientsMerged,
-        sessionsMerged: stats.sessionsMerged,
-        archiveMerged: stats.archiveMerged,
-        documentsMerged: stats.documentsMerged,
-        executionsMerged: stats.executionsMerged || 0,
-        borrowingsMerged: stats.borrowingsMerged || 0,
-        notesMerged: stats.notesMerged || 0,
-        audioNotesMerged: stats.audioNotesMerged || 0,
-        reviewCasesMerged: stats.reviewCasesMerged || 0,
-        deletedMerged: stats.deletedMerged,
-        totalMerged: stats.totalReceived,
-        cases: stats.ingestedCases,
-        clients: stats.ingestedClients,
-        sessions: stats.ingestedSessions,
-        archive: stats.ingestedArchive,
-        documents: stats.ingestedDocuments,
-        executions: stats.ingestedExecutions || [],
-        borrowings: stats.ingestedBorrowings || [],
-        notes: stats.ingestedNotes || [],
-        audio_notes: stats.ingestedAudioNotes || [],
-        reviewCases: stats.ingestedReviewCases || [],
-        deletedIds: stats.deletedIds || {},
-        timestamp: new Date().toISOString(),
-      };
-      this._notifyWindow('p2p:data-synced', eventPayload);
-      this._notifyWindow('p2p:data-pushed', eventPayload);
-    }
-
     return {
-      mode: 'direct_merged',
+      mode: 'nothing_to_review',
       queuedCount: 0,
-      acceptedIds: stats.acceptedIds || [],
+      acceptedIds: [],
       deduplicatedCount: 0,
-      stats,
+      stats: {
+        casesMerged: 0,
+        clientsMerged: 0,
+        sessionsMerged: 0,
+        archiveMerged: 0,
+        documentsMerged: 0,
+        executionsMerged: 0,
+        borrowingsMerged: 0,
+        notesMerged: 0,
+        audioNotesMerged: 0,
+        fieldExpensesMerged: 0,
+        deletedMerged: 0,
+        totalReceived: 0,
+        ingestedCases: [],
+        ingestedClients: [],
+        ingestedSessions: [],
+        ingestedArchive: [],
+        ingestedDocuments: [],
+        ingestedExecutions: [],
+        ingestedBorrowings: [],
+        ingestedNotes: [],
+        ingestedAudioNotes: [],
+        ingestedFieldExpenses: [],
+        deletedIds: {},
+      },
     };
   }
 
