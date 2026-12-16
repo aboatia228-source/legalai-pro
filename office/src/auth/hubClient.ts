@@ -719,6 +719,14 @@ export function describePairingTokenFailure(result: PairingTokenResult): string 
   return parts.join(' — ');
 }
 
+export async function hubOfficeIdentityState(): Promise<{ officeId: string; missing: boolean; status: number }> {
+  const { status, body } = await rawRequest('/api/office/identity');
+  if (status === 200 && body?.success) {
+    return { officeId: String(body.officeId || ''), missing: Boolean(body.missing), status };
+  }
+  return { officeId: '', missing: false, status };
+}
+
 export async function hubMintOfficeIdentity(): Promise<{ ok: boolean; officeId?: string; message?: string; status: number }> {
   const { status, body } = await rawRequest('/api/office/identity', { method: 'POST' });
   if (status === 200 && body?.success) return { ok: true, status, officeId: String(body.officeId || '') };

@@ -1342,6 +1342,23 @@ async function startServer() {
 
   // إصلاح صريح لهوية المكتب: من جهاز المكتب نفسه بس، وبس لو المخزن فعلاً مفيهوش
   // هوية. مفيش اختراع تلقائي في أي مسار تاني — ده الطريق المعلن الوحيد.
+  // حالة هوية المكتب: قراءة بس — عشان الشاشة تعرف من أول تحميل إن الهوية
+  // ناقصة وتوري طريق الإصلاح، بدل ما تنتظر محاولة فاشلة.
+  app.get('/api/office/identity', (req, res) => {
+    if (!isLoopbackRequest(req)) {
+      return res.status(403).json({ success: false, error: 'OFFICE_ONLY' });
+    }
+    const current = String((ensureStoreInitialized() as any).officeId || '');
+    const onDisk = current || readOfficeIdFromDisk();
+    return res.json({
+      success: true,
+      officeId: onDisk,
+      missing: !onDisk,
+      storeLoadSource,
+      storePath: DB_STORAGE_PATH,
+    });
+  });
+
   app.post('/api/office/identity', (req, res) => {
     if (!isLoopbackRequest(req)) {
       return res.status(403).json({

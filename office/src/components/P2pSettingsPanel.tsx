@@ -89,7 +89,7 @@ import {
   regenerateP2pKeys,
   fetchMeshAuditLog,
 } from '../lib/meshLinkClient';
-import { hubCreatePairingToken, describePairingTokenFailure, hubListUsers, hubListBranches, hubUnbindDevice, hubUnbindDeviceResult } from '../auth/hubClient';
+import { hubCreatePairingToken, describePairingTokenFailure, hubOfficeIdentityState, hubMintOfficeIdentity, hubListUsers, hubListBranches, hubUnbindDevice, hubUnbindDeviceResult } from '../auth/hubClient';
 import { ROLE_LABELS, type UserRole } from '../auth/roles';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
@@ -205,6 +205,7 @@ const MeshLimitedView: React.FC<{
 
   React.useEffect(() => {
     void loadState();
+    void checkIdentity();
   }, [loadState]);
 
   const runTest = async () => {
@@ -220,6 +221,30 @@ const MeshLimitedView: React.FC<{
       setNote('المكتب مش مستجيب الآن. البرنامج يفضل شغال محلياً.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const [identityMissing, setIdentityMissing] = useState(false);
+  const [mintingIdentity, setMintingIdentity] = useState(false);
+
+  // نفس القاعدة: الحالة بتتقرا من المكتب، مش بعد محاولة فاشلة.
+  const checkIdentity = async () => {
+    const state = await hubOfficeIdentityState();
+    setIdentityMissing(state.missing);
+  };
+
+  const mintOfficeIdentity = async () => {
+    setMintingIdentity(true);
+    try {
+      const res = await hubMintOfficeIdentity();
+      if (!res.ok) {
+        setNote(`تعذر تثبيت هوية المكتب${res.status ? ` (HTTP ${res.status})` : ''}${res.message ? `: ${res.message}` : ''}`);
+        return;
+      }
+      setIdentityMissing(false);
+      setNote(`اتثبتت هوية المكتب: ${res.officeId}`);
+    } finally {
+      setMintingIdentity(false);
     }
   };
 
@@ -243,6 +268,22 @@ const MeshLimitedView: React.FC<{
   return (
     <div className="space-y-4 p-4" dir="rtl">
       <div className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+        {identityMissing && (
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[12px] text-amber-200 space-y-2">
+            <div className="font-bold">هوية المكتب مش موجودة في مخزن المكتب، فمفيش رمز ربط يتصدر.</div>
+            <div className="text-amber-100/80 leading-relaxed">
+              البيانات سليمة. الضغط على الزر بيثبّت هوية واحدة للمكتب ده، وبيتسجل في hub.log. اعملها مرة واحدة بس.
+            </div>
+            <button
+              type="button"
+              onClick={() => void mintOfficeIdentity()}
+              disabled={mintingIdentity}
+              className="rounded-lg bg-amber-500 px-3 py-2 text-[11px] font-bold text-slate-950 disabled:opacity-60"
+            >
+              {mintingIdentity ? 'جارٍ التثبيت…' : 'ثبّت هوية المكتب الآن'}
+            </button>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <Radar className="w-4 h-4 text-amber-400" />

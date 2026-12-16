@@ -50,6 +50,7 @@ import {
   hubBranchMigration,
   hubCreatePairingToken,
   hubMintOfficeIdentity,
+  hubOfficeIdentityState,
   describePairingTokenFailure,
   hubListPairingTokens,
   hubRevokePairingToken,
@@ -124,13 +125,16 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
   const loadAll = async () => {
     setLoading(true);
-    const [userRows, branchRows, conflictRows, migrationReport, tokenRows] = await Promise.all([
+    const [userRows, branchRows, conflictRows, migrationReport, tokenRows, identityState] = await Promise.all([
       listUsers(),
       listBranches(),
       hubListConflicts(),
       hubBranchMigration(),
       hubListPairingTokens(),
+      hubOfficeIdentityState(),
     ]);
+    // من أول تحميل: لو هوية المكتب ناقصة، الشريط وزر الإصلاح بيظهروا فورًا.
+    setIdentityMissing(identityState.missing);
     setUsers(userRows);
     setBranches(branchRows);
     setConflicts(conflictRows);
