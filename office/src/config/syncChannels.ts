@@ -15,3 +15,13 @@ export function syncChannelLabel(channel?: string | null): string {
   const key = String(channel || '').trim() as SyncChannel;
   return SYNC_CHANNEL_LABELS[key] || '';
 }
+
+/** قناة الدور — نفس التقسيم اللي على المكتب. الدور مش معروف = مفيش قناة. */
+export function syncChannelOfRole(role?: string | null): SyncChannel | '' {
+  const byRole: Record<string, SyncChannel> = {
+    assistant_lawyer: 'assistant',
+    general_manager: 'general_manager',
+    branch_manager: 'branch_manager',
+  };
+  return byRole[String(role || '').trim()] || '';
+}

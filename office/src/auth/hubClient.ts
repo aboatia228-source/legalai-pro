@@ -9,6 +9,7 @@
  * later moves to Firestore or another backend, replace this module.
  */
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
+import { syncChannelOfRole } from '../config/syncChannels';
 import { STORAGE_KEYS } from '../lib/storageKeys';
 
 const DEVICE_ID_KEY = STORAGE_KEYS.deviceId;
@@ -83,6 +84,37 @@ export function readHubIdentity(): HubIdentity | null {
   }
   if (!deviceId && !token) return null;
   return { deviceId, token };
+}
+
+const DEVICE_ROLE_KEY = 'legalai_device_role';
+
+/** الدور اللي المكتب قاله لنا آخر مرة — بيتحفظ عشان الشغل الأوفلاين. */
+export function readCachedDeviceRole(): string {
+  const storage = safeStorage();
+  try {
+    return storage ? String(storage.getItem(DEVICE_ROLE_KEY) || '') : '';
+  } catch {
+    return '';
+  }
+}
+
+function rememberDeviceRole(role: string): void {
+  const storage = safeStorage();
+  try {
+    if (storage && role) storage.setItem(DEVICE_ROLE_KEY, role);
+  } catch {
+    /* التخزين مقفول: الشغل بيكمل، والقناة بتتحدد من سجل الجهاز عند المكتب. */
+  }
+}
+
+/**
+ * قناة الفرز اللي الجهاز بيبعت عليها. بتتحدد من الدور اللي المكتب أداه وقت
+ * الربط، مش من أي حاجة الجهاز بيقولها في الطلب: المكتب بيتحقق من سجله ويرفض
+ * أي قناة تانية. الغياب معناه «مش عارف دوري» والمكتب بياخدها من سجله.
+ */
+export function deviceChannelHeaders(): Record<string, string> {
+  const channel = syncChannelOfRole(readCachedDeviceRole());
+  return channel ? { 'x-legalai-channel': channel } : {};
 }
 
 export function hubHeaders(identity: HubIdentity | null): Record<string, string> {
@@ -172,6 +204,7 @@ export async function hubWhoami(): Promise<HubWhoami> {
     return { available: false, authenticated: false, claimed: false, mode: 'off', profile: null, modules: [], revoked: false, disabled: false };
   }
   const role = normalizeRole(body.role);
+  if (role) rememberDeviceRole(role);
   const modules = Array.isArray(body.modules) ? body.modules.map(String) : null;
   // الحساب الموقوف: البروفايل بيوصل عشان الشاشة تقول «موقوف»، بس مش بيتحسب
   // مستخدم نشط في أي مكان.

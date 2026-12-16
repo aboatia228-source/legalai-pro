@@ -25,7 +25,7 @@ import {
   approvePendingSubmission,
   rejectPendingSubmission,
 } from '../lib/meshLinkClient';
-import { clearHubIdentityToken, hubHeaders, readHubIdentity } from '../auth/hubClient';
+import { clearHubIdentityToken, deviceChannelHeaders, hubHeaders, readHubIdentity } from '../auth/hubClient';
 import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
 import {
   saveSyncDiagnostic,
@@ -234,7 +234,8 @@ interface UseOfficeSyncEngineOptions {
 
 /** كل نداء مزامنة يحمل هوية هذا الجهاز، فيعرف المكتب من هو ومن أي فرع. */
 function syncAuthHeaders(): Record<string, string> {
-  return hubHeaders(readHubIdentity());
+  // الهوية + قناة الفرز بتاعة دور الجهاز. المكتب هو اللي بيتحقق منها.
+  return { ...hubHeaders(readHubIdentity()), ...deviceChannelHeaders() };
 }
 
 /**
