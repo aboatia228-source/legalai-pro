@@ -122,6 +122,9 @@ jobs:
           $rows = @(Get-Rows)
           if (-not $rows) { Write-Error 'مفيش سطر للبرنامج في البرامج والميزات بعد التثبيت'; exit 1 }
           if (-not ($rows | Where-Object { $_.Version -eq $pkgVersion })) { Write-Error "سطر البرنامج مش بيقول $pkgVersion : $($rows | ForEach-Object { $_.Version })"; exit 1 }
+          $fw = Get-NetFirewallRule -DisplayName 'Legal AI Pro' -ErrorAction SilentlyContinue
+          if (-not $fw) { Write-Error 'قاعدة جدار الحماية مش موجودة بعد التثبيت — التليفون مش هيوصل للمكتب'; exit 1 }
+          Write-Host 'FIREWALL_RULE_OK: قاعدة جدار الحماية للبرنامج موجودة'
           Write-Host "INSTALL_OK: متثبت وسطره بيقول $pkgVersion"
 
           Write-Host '== 2) بيانات المستخدم (لازم تتشال مع البرنامج) =='
@@ -135,6 +138,9 @@ jobs:
           $rows = @(Get-Rows)
           if ($rows.Count -gt 0) { Write-Error "سطر البرنامج لسه في البرامج والميزات: $($rows.Path -join ', ')"; exit 1 }
           if (Test-Path $marker) { Write-Error 'بيانات البرنامج فضلت بعد إلغاء التثبيت'; exit 1 }
+          $fw = Get-NetFirewallRule -DisplayName 'Legal AI Pro' -ErrorAction SilentlyContinue
+          if ($fw) { Write-Error 'قاعدة جدار الحماية فضلت بعد إلغاء التثبيت'; exit 1 }
+          Write-Host 'FIREWALL_RULE_REMOVED_OK'
           Write-Host 'UNINSTALL_OK: البرنامج اتشال، سطره اختفى، وبياناته اتشالت'
 
           Write-Host '== 4) إعادة تثبيت: مفيش بقايا من المرة اللي فاتت =='

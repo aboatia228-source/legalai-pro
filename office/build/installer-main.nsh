@@ -37,6 +37,9 @@
   RMDir /r "$APPDATA\LegalAIPro-Main"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Legal AI Pro"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "legalai-pro"
+  ; قاعدة جدار الحماية بتتشال مع البرنامج — مش بنسيب قاعدة لملف مش موجود.
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Legal AI Pro"'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Legal AI Pro (port)"'
   !insertmacro legalaiRemoveUninstallKey
 !macroend
 
