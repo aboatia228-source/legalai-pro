@@ -1417,6 +1417,15 @@ async function startServer() {
       const wasRevoked = Boolean(
         existingDeviceRow && (existingDeviceRow.status === 'revoked' || existingDeviceRow.isActive === false)
       );
+      // المكتب أولاً: رمز صادر من جهاز المدير العام ما بيعيدش تفعيل جهاز فصله
+      // المكتب. إعادة التفعيل محتاجة رمز صادر من المكتب نفسه.
+      if (wasRevoked && String(entry.source || '') === 'general_manager_device') {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_REVOKED_BY_OFFICE',
+          message: 'الجهاز ده فصله المكتب الرئيسي. إعادة ربطه برمز من المكتب نفسه، مش من جهاز.',
+        });
+      }
 
       const users = hubUsersStore();
       const email = String(entry.email || '').trim().toLowerCase();
@@ -2865,6 +2874,31 @@ async function startServer() {
       }
       const incomingDeletedIds = { ...((data as any)?.deletedIds || (data as any)?.tombstones || {}), ...deleteMap };
 
+      // ترتيب السلطة: المكتب الرئيسي أولاً، وبعده المدير العام. السجل اللي
+      // المكتب حذفه ما بيرجعش بتعديل من أي جهاز — حتى لو الجهاز مدير عام.
+      // الصفوف دي بتتشال من الدفعة قبل أي دمج، وبتترجع في الرد باسمها.
+      const refusedRevival: string[] = [];
+      if (!isOffice) {
+        const officeDeleted = new Set<string>([
+          ...Object.keys((store.tombstones || {}) as Record<string, unknown>),
+          ...Object.keys((store.deletedIds || {}) as Record<string, unknown>),
+        ]);
+        if (officeDeleted.size > 0) {
+          for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases', 'audio_notes']) {
+            const list = (data as any)?.[key];
+            if (!Array.isArray(list)) continue;
+            (data as any)[key] = list.filter((row: any) => {
+              const id = String(row?.id || row?.uuid || '');
+              if (id && officeDeleted.has(id)) {
+                refusedRevival.push(id);
+                return false;
+              }
+              return true;
+            });
+          }
+        }
+      }
+
       // applyVersionGuard بيتنادى للشكل بس (ترقيم، وحقول created_by/updated_by/history):
       // conflict resolution بتاعه مبيشتغلش هنا (officeLocal دايمًا) لأن قرار
       // التعارض بقى في النواة — المراجعة عند المدير العام، مش حسم بالنسخة.
@@ -3033,6 +3067,7 @@ async function startServer() {
         underReview: report.underReview,
         reviews: (nextStore.reviews || []).filter((r: any) => r.status === 'open'),
         server_time: officeDbStore.updated_at || new Date().toISOString(),
+        ...(refusedRevival.length > 0 ? { refusedRevival } : {}),
         ...(pairingResult ? { pairing: pairingResult } : {}),
         message: report.underReview.length > 0 ? 'في تعديلات مستنية قرار المدير العام' : 'تم استقبال البيانات',
       });
@@ -6344,6 +6379,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
 
     const item = store.pendingApprovals[idx];
+    // المكتب أولاً: الطلب اللي المكتب حسمه ما بيتغيّرش من جهاز.
+    if (!isLoopbackRequest(req) && item.status !== 'pending_review') {
+      return res.status(409).json({
+        success: false,
+        error: 'DECISION_MADE_BY_OFFICE',
+        message: 'الطلب ده اتحسم من المكتب الرئيسي، وقرار المكتب ما بيتغيّرش من جهاز.',
+        status: item.status,
+      });
+    }
     {
       // الاعتماد بيمر من نفس النواة: اتجاه السجل وحذفه وقراره بيتطبقوا وقت
       // الاعتماد، مش بس وقت الاستلام.
@@ -6452,6 +6496,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const now = new Date(nowMs).toISOString();
     const reason = String(req.body?.reason || 'تم الرفض من مدير المكتب');
     const item = store.pendingApprovals[idx];
+    // المكتب أولاً: الطلب اللي المكتب حسمه ما بيتغيّرش من جهاز.
+    if (!isLoopbackRequest(req) && item.status !== 'pending_review') {
+      return res.status(409).json({
+        success: false,
+        error: 'DECISION_MADE_BY_OFFICE',
+        message: 'الطلب ده اتحسم من المكتب الرئيسي، وقرار المكتب ما بيتغيّرش من جهاز.',
+        status: item.status,
+      });
+    }
 
     if (item.operation === 'delete' && item.recordId) {
       if (store.deletedIds && store.deletedIds[item.recordId]) {
