@@ -171,7 +171,7 @@ jobs:
           Set-ItemProperty -Path $new -Name DisplayName -Value 'Legal AI Pro'
           Set-ItemProperty -Path $new -Name DisplayVersion -Value '1.2.26'
           try {
-            powershell -ExecutionPolicy Bypass -File scripts/remove-legacy-uninstall-entry.ps1 -RemoveVersion 1.2.19 -KeepVersion 1.2.26 -Confirm
+            pwsh -NoProfile -File scripts/remove-legacy-uninstall-entry.ps1 -RemoveVersion 1.2.19 -KeepVersion 1.2.26 -Confirm
             if (Test-Path $old) { Write-Error 'السطر القديم لسه موجود بعد الأداة'; exit 1 }
             if (-not (Test-Path $new)) { Write-Error 'الأداة شالت النسخة الحالية — ده غلط'; exit 1 }
             Write-Host 'LEGACY_ROW_TOOL_OK'
