@@ -19,6 +19,11 @@ export function canonical(value, key = '') {
     // order in the file is not behaviour: both sides sort for display when they read.
     // Rows are compared by id, so a different write order is not counted as a difference.
     if (rows.every((r) => typeof r === 'string')) return [...rows].sort();
+    // طلبات الاعتماد معرّفها عشوائي، فترتيبها بالمعرّف مش ترتيب حقيقي؛
+    // بنرتبها بالسجل اللي بتتكلم عنه.
+    if (rows.every((r) => r && typeof r === 'object' && r.recordId !== undefined && r.entityType !== undefined)) {
+      return [...rows].sort((x, y) => `${x.entityType}::${x.recordId}`.localeCompare(`${y.entityType}::${y.recordId}`));
+    }
     if (rows.every((r) => r && typeof r === 'object' && typeof r.id === 'string')) {
       return [...rows].sort((x, y) => String(x.id).localeCompare(String(y.id)));
     }
@@ -33,6 +38,8 @@ export function canonical(value, key = '') {
     return out;
   }
   if (typeof value === 'string' && ISO_RE.test(value)) return '<ts>';
+  // معرّف طلب الاعتماد عشوائي: مش سلوك، والطلب نفسه بيتقارن بمحتواه.
+  if (typeof value === 'string' && /^apr_/.test(value)) return '<apr>';
   if (isVolatileNum(value) && /(_at|At|time|Time|stamp)$/.test(key)) return '<ts>';
   return value;
 }
