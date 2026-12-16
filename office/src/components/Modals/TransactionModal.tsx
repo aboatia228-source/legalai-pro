@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   DollarSign,
@@ -48,7 +48,15 @@ export const TransactionModal: React.FC<Props> = ({
   const [isSettled, setIsSettled] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // نفس القاعدة: قائمة الموكلين بتتقرا من مرجع حي، مش من اعتماديات الفورم.
+  const clientsRef = useRef(clients);
+  clientsRef.current = clients;
+  const editingTransactionRef = useRef(editingTransaction);
+  editingTransactionRef.current = editingTransaction;
+
   useEffect(() => {
+    const clients = clientsRef.current;
+    const editingTransaction = editingTransactionRef.current;
     if (editingTransaction) {
       setType(editingTransaction.type);
       setCategory(editingTransaction.category);
@@ -86,7 +94,7 @@ export const TransactionModal: React.FC<Props> = ({
       setCaseId('');
       setCaseNo('');
     }
-  }, [editingTransaction, isOpen, initialClientId, initialType, clients]);
+  }, [editingTransaction?.id, isOpen, initialClientId, initialType]);
 
   // Handle client selection change
   const handleClientChange = (selectedId: string) => {

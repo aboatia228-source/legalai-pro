@@ -1324,13 +1324,51 @@ export function useOfficeSyncEngine({
             response = await sendOnce();
           }
         }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) {
+          // سبب الرفض اللي المكتب كتبه بالعربي بيتقال زي ما هو، مش «HTTP 403»
+          // عام. من غير كده الشاشة تقول «مشكلة صلاحيات» والسبب الحقيقي يضيع.
+          let replyCode = '';
+          let serverMessage = '';
+          try {
+            const refusalBody = await response.clone().json();
+            replyCode = typeof refusalBody?.error === 'string' ? refusalBody.error : '';
+            serverMessage = typeof refusalBody?.message === 'string' ? refusalBody.message : '';
+          } catch {
+            /* رد مش JSON: الرسالة العامة كفاية */
+          }
+          throw new OfficeSyncError(
+            response.status === 401 ? 'auth' : response.status === 403 ? 'permissions' : response.status >= 500 ? 'server' : 'unknown',
+            response.status,
+            replyCode,
+            serverMessage
+          );
+        }
         // المكتب بيرد بنجاح لكن الحفظ على القرص فشل: ده مش نجاح. بنرمي خطأ
         // بالسبب عشان الشاشة تقول «ما اتحفظش» بدل ما تفتكر إنه اتحفظ.
         try {
           const ack = await response.clone().json();
           if (ack && ack.persisted === false) {
             throw new Error(ack.persistError || 'المكتب استقبل الدفعة بس ما قدرش يحفظها على القرص');
+          }
+          // سجلات المكتب رفضها أو اتجاهلت: بتتقال بالاسم والعدد بدل ما تختفي.
+          // الرفض الصامت ده هو اللي خلّى «القضية ما وصلتش المكتب» تحتاج ليلة كاملة.
+          const rejectedCount = Number(ack?.rejected || 0);
+          const droppedByScope = Number(ack?.droppedByScope || 0);
+          if (rejectedCount > 0 || droppedByScope > 0) {
+            const reasons = Array.isArray(ack?.rejectedReasons) ? ack.rejectedReasons : [];
+            const named = reasons
+              .slice(0, 3)
+              .map((r: any) => String(r?.reason || r?.error || r?.id || '').trim())
+              .filter(Boolean)
+              .join(' — ');
+            const parts: string[] = [];
+            if (rejectedCount > 0) parts.push(`${rejectedCount} سجل اترفض عند المكتب${named ? `: ${named}` : ''}`);
+            if (droppedByScope > 0) parts.push(`${droppedByScope} سجل اتجاهل لأنه مش من فرعك`);
+            const notice = parts.join('، ');
+            setPushPending(true);
+            setPushPendingMessage(notice);
+            showToast(`⚠️ ${notice}`);
+            console.warn('[sync] office did not take records:', notice, ack?.rejectedReasons || []);
           }
         } catch (ackError) {
           if (ackError instanceof Error && /القرص|persist/i.test(ackError.message)) throw ackError;

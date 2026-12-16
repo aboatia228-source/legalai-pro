@@ -99,7 +99,18 @@ export const SessionModal: React.FC<Props> = ({
   const caseDropdownRef = useRef<HTMLDivElement>(null);
   const clientDropdownRef = useRef<HTMLDivElement>(null);
 
+  // نسخة حية من القوائم: ممنوع تكون في مصفوفة الاعتماديات.
+  // لو المكوّن الأب بيعمل مصفوفة جديدة كل رسم (filter/map)، الاعتماد عليها
+  // بيعيد تشغيل الفورم ويمسح اللي المستخدم اختاره — ده كان بيخلي اختيار
+  // الموكل ثم القضية يرجّع الصفحة فاضية.
+  const casesRef = useRef(cases);
+  casesRef.current = cases;
+  const sessionToEditRef = useRef(sessionToEdit);
+  sessionToEditRef.current = sessionToEdit;
+
   useEffect(() => {
+    const cases = casesRef.current;
+    const sessionToEdit = sessionToEditRef.current;
     if (isOpen) {
       if (sessionToEdit) {
         const sNoNorm = normalizeCaseNumber(sessionToEdit.no || '');
@@ -173,7 +184,7 @@ export const SessionModal: React.FC<Props> = ({
       setIsClientDropdownOpen(false);
       setShowAllCasesOverride(false);
     }
-  }, [isOpen, sessionToEdit, initialDate, initialCaseNo, initialClient, initialCourt, initialChamber, initialDegree, initialCaseId, cases]);
+  }, [isOpen, sessionToEdit?.id, initialDate, initialCaseNo, initialClient, initialCourt, initialChamber, initialDegree, initialCaseId]);
 
   // Click outside to close custom dropdowns
   useEffect(() => {

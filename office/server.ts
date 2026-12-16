@@ -3264,12 +3264,24 @@ async function startServer() {
 
       // الحذف: للمدير العام أو المكتب بس. طلب حذف من أي دور تاني بيترفض هنا،
       // قبل أي كتابة، ومفيش حاجة بتتغيّر.
-      if (!isOffice && !deviceIsManager && Object.keys(incomingDeletedIds).length > 0) {
+      //
+      // لكن: المكتب بيبعت خريطة المحذوفات للجهاز في كل سحب، والجهاز بيرجّعها
+      // في كل دفع. الحذف اللي أصدره المكتب مش طلب حذف من الجهاز، وكان بيرفض
+      // الدفعة كلها DELETE_REQUIRES_MANAGER لأي جهاز مش مدير — فالتليفون ما
+      // يقدرش يرفع أي تعديل بعد أول حذف من المكتب، وده اللي كان بيوقف الرفع.
+      // بنرفض بس الحذف الجديد اللي المكتب ما يعرفهوش.
+      const knownDeletionIds = new Set<string>([
+        ...Object.keys((store.deletedIds || {}) as Record<string, unknown>),
+        ...Object.keys((store.tombstones || {}) as Record<string, unknown>),
+      ]);
+      const requestedNewDeletions = Object.keys(incomingDeletedIds).filter((id) => !knownDeletionIds.has(id));
+      const echoedDeletions = Object.keys(incomingDeletedIds).length - requestedNewDeletions.length;
+      if (!isOffice && !deviceIsManager && requestedNewDeletions.length > 0) {
         return res.status(403).json({
           success: false,
           error: 'DELETE_REQUIRES_MANAGER',
           message: 'الحذف للمدير العام أو المكتب الرئيسي فقط. العملية ما اتعملتش.',
-          rejectedDeletions: Object.keys(incomingDeletedIds),
+          rejectedDeletions: requestedNewDeletions,
         });
       }
 
@@ -3379,6 +3391,7 @@ async function startServer() {
           applied: report.applied.length,
           unchanged: report.unchanged,
           rejected: rejectedRecords.length,
+          echoedDeletions,
           conflicts: report.conflicts.length,
           underReview: (report.underReview || []).length,
           persisted,
@@ -3392,6 +3405,10 @@ async function startServer() {
         ...(persisted ? {} : { persistError: lastPersistError, persistPath: DB_STORAGE_PATH }),
         rejected: rejectedRecords.length,
         rejectedReasons: rejectedRecords.slice(0, 10),
+        // سجلات اتجاهلت لأنها مش من فرع الجهاز: بتتقال بالعدد بدل ما تختفي.
+        ...(pushed.dropped > 0 ? { droppedByScope: pushed.dropped } : {}),
+        // محذوفات المكتب اللي الجهاز رجّعها: مفيش حذف جديد، مش خطأ.
+        echoedDeletions,
         applied: report.applied.length,
         unchanged: report.unchanged,
         conflicts: report.conflicts.length,

@@ -1,5 +1,5 @@
 import { UI } from '../../lib/uiText';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, StickyNote, Edit3, FolderOpen, Pin, Tag } from 'lucide-react';
 import { NoteItem, CaseItem, Client } from '../../types';
 
@@ -54,7 +54,15 @@ export const NoteModal: React.FC<Props> = ({
   const [attachToDesktopNotebook, setAttachToDesktopNotebook] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // نفس القاعدة: القوائم بتتقرا من مرجع حي، ومش بتدخل في اعتماديات الفورم.
+  const casesRef = useRef(cases);
+  casesRef.current = cases;
+  const noteToEditRef = useRef(noteToEdit);
+  noteToEditRef.current = noteToEdit;
+
   useEffect(() => {
+    const cases = casesRef.current;
+    const noteToEdit = noteToEditRef.current;
     if (isOpen) {
       if (noteToEdit) {
         setTitle(noteToEdit.title || '');
@@ -96,7 +104,7 @@ export const NoteModal: React.FC<Props> = ({
       }
       setFormError(null);
     }
-  }, [isOpen, noteToEdit, initialCaseId, cases]);
+  }, [isOpen, noteToEdit?.id, initialCaseId]);
 
   if (!isOpen) return null;
 
