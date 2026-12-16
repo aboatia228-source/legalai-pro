@@ -1,5 +1,17 @@
 apply plugin: 'com.android.application'
 
+// رقم الإصدار مصدره واحد: office/package.json (version وandroidVersionCode).
+// مفيش رقم مكتوب هنا، وأي بناء بيتأكد إن اللي في package.json هو اللي اتحزّم.
+def pkgVersion = "1.2.26"
+def pkgVersionCode = 129
+try {
+    def pkgJson = new groovy.json.JsonSlurper().parseText(file('../package.json').getText('UTF-8'))
+    if (pkgJson.version) pkgVersion = pkgJson.version.toString()
+    if (pkgJson.androidVersionCode) pkgVersionCode = pkgJson.androidVersionCode.toString().toInteger()
+} catch (Exception ignored) { }
+if (project.hasProperty('appVersionName')) pkgVersion = project.property('appVersionName').toString()
+if (project.hasProperty('appVersionCode')) pkgVersionCode = project.property('appVersionCode').toString().toInteger()
+
 android {
     namespace "com.legalai.lawyerpro.main"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +19,8 @@ android {
         applicationId "com.legalai.lawyerpro.main"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 121
-        versionName "1.2.23"
+        versionCode pkgVersionCode
+        versionName pkgVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

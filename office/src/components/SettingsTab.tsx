@@ -4,6 +4,7 @@ import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { readReminderSettings, writeReminderSettings, DEFAULT_REMINDER_SETTINGS } from '../lib/sessionReminders';
 import { OfficeNotices, type LocalAgendaStatus } from '../lib/nativeOfficeNotices';
 import { isNativeShell } from '../lib/hubEndpoint';
+import { APP_VERSION, APP_VERSION_CODE } from '../lib/appVersion';
 import { THIRD_PARTY_NOTICES, THIRD_PARTY_LICENSE_TEXTS } from '../legal/thirdPartyNotices';
 import {
   Palette as PaletteIcon,
@@ -871,6 +872,13 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
       </div>
       )}
+
+      <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">نسخة التطبيق</span>
+        <span className="text-[11px] font-mono text-amber-600 dark:text-amber-300 tabular-nums" dir="ltr">
+          v{APP_VERSION}{APP_VERSION_CODE > 0 ? ` (${APP_VERSION_CODE})` : ''}
+        </span>
+      </div>
       </div>
     </WorkspaceCardShell>
   );

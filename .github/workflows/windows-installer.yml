@@ -29,16 +29,9 @@ jobs:
         working-directory: office
         run: npm install --no-audit --no-fund
 
-      - name: ضبط النسخة
+      - name: فحص النسخة (مصدر واحد: package.json)
         working-directory: office
-        shell: bash
-        env:
-          VERSION: ${{ github.event.inputs.version }}
-        run: |
-          if [ -n "$VERSION" ]; then
-            node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.version=process.env.VERSION;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
-            grep -m1 '"version"' package.json
-          fi
+        run: node scripts/verify-versions.mjs --expected-version "${{ github.event.inputs.version }}"
 
       - name: بناء واجهة المكتب
         working-directory: office
@@ -84,6 +77,24 @@ jobs:
           $ok = Select-String -Path $out -Pattern 'SMOKE_OK' -Quiet
           if (-not $ok) { Write-Error "التطبيق المحزوم ما فتحش (مفيش SMOKE_OK)"; exit 1 }
           Write-Host "SMOKE_OK: النسخة المحزومة بتفتح."
+
+      - name: فحص نسخة الملف التنفيذي والمثبّت (اللي ويندوز بيعرضه)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $exe = Join-Path $PWD 'release/main/win-unpacked/Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error "مفيش ملف تنفيذي محزوم"; exit 1 }
+          $info = (Get-Item $exe).VersionInfo
+          Write-Host "ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion) والمطلوب=$pkgVersion"
+          if ($info.ProductVersion -ne $pkgVersion) { Write-Error "نسخة الملف التنفيذي ($($info.ProductVersion)) مش نسخة package.json ($pkgVersion)"; exit 1 }
+          if ($info.FileVersion -ne $pkgVersion) { Write-Error "FileVersion ($($info.FileVersion)) مش نسخة package.json ($pkgVersion)"; exit 1 }
+          $installer = Get-ChildItem 'release/main/*.exe' | Where-Object { $_.Name -like 'LegalAI-Pro-Setup-*' } | Select-Object -First 1
+          if (-not $installer) { Write-Error "مفيش مثبّت في release/main"; exit 1 }
+          if ($installer.Name -notlike "*$pkgVersion*") { Write-Error "اسم المثبّت ($($installer.Name)) مش فيه النسخة ($pkgVersion)"; exit 1 }
+          $installerVersion = (Get-Item $installer.FullName).VersionInfo.ProductVersion
+          if ($installerVersion -ne $pkgVersion) { Write-Error "نسخة المثبّت ($installerVersion) مش نسخة package.json ($pkgVersion)"; exit 1 }
+          Write-Host "VERSION_OK: الملف التنفيذي والمثبّت بيقولوا $pkgVersion."
 
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7

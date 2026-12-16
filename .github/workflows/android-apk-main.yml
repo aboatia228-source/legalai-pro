@@ -59,7 +59,6 @@ jobs:
         working-directory: office
         env:
           APP_BUILD_NUMBER: ${{ github.event.inputs.version_code }}
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name }}
         run: |
           node scripts/build-normalizer.cjs
           npx vite build
@@ -68,14 +67,9 @@ jobs:
         working-directory: office
         run: node scripts/verify-digits.mjs || true
 
-      - name: ضبط رقم الإصدار
+      - name: فحص النسخة (مصدر واحد: package.json)
         working-directory: office
-        run: |
-          VC="${{ github.event.inputs.version_code }}"
-          VN="${{ github.event.inputs.version_name }}"
-          if [ -n "$VC" ]; then sed -i "s/versionCode [0-9][0-9]*/versionCode $VC/" android/app/build.gradle; fi
-          if [ -n "$VN" ]; then sed -i "s/versionName \"[^\"]*\"/versionName \"$VN\"/" android/app/build.gradle; fi
-          grep -n "versionCode\|versionName\|applicationId" android/app/build.gradle | head -4
+        run: node scripts/verify-versions.mjs --expected-version "${{ github.event.inputs.version_name }}" --expected-code "${{ github.event.inputs.version_code }}"
 
       - name: مزامنة مشروع أندرويد
         working-directory: office
@@ -85,7 +79,22 @@ jobs:
         working-directory: office/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace \
+            -PappVersionCode=${{ github.event.inputs.version_code }} \
+            -PappVersionName=${{ github.event.inputs.version_name }}
+
+      - name: فحص النسخة جوه الـAPK نفسه
+        working-directory: office
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK=$APK"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | head -1)
+          AAPT1=$(ls "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | head -1)
+          if [ -n "$AAPT1" ]; then BADGING=$("$AAPT1" dump badging "$APK" | head -1); else BADGING=$("$AAPT" dump badging "$APK" | head -1); fi
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "versionCode='${{ github.event.inputs.version_code }}'" || { echo "versionCode جوه الـAPK مش ${{ github.event.inputs.version_code }}"; exit 1; }
+          echo "$BADGING" | grep -q "versionName='${{ github.event.inputs.version_name }}'" || { echo "versionName جوه الـAPK مش ${{ github.event.inputs.version_name }}"; exit 1; }
+          echo "APK_VERSION_OK"
 
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7

@@ -6,6 +6,7 @@ import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
 import { Sidebar } from './components/Sidebar';
 import { TopNavbar } from './components/TopNavbar';
 import { NotificationTicker } from './components/NotificationTicker';
+import { APP_VERSION } from './lib/appVersion';
 import { PushNotificationSystem } from './components/PushNotificationSystem';
 import { buildTickerNotices } from './lib/notificationFeed';
 import { DashboardTab } from './components/DashboardTab';
@@ -1191,6 +1192,7 @@ export default function App() {
               </strong>
             </button>
             <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">| LegalAI Pro © 2026</span>
+            <span className="text-slate-500 dark:text-slate-300 tabular-nums" title="نسخة التطبيق اللي شغالة دلوقتي" dir="ltr">v{APP_VERSION}</span>
           </div>
           <div className="font-medium text-slate-500 dark:text-slate-400 border-r border-slate-200/70 dark:border-white/10 pr-3 mr-1 hidden sm:block shrink-0">{currentTimeStr}</div>
         </div>
