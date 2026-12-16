@@ -1103,8 +1103,8 @@ async function startServer() {
   }
 
   /** عنوان المكتب على الشبكة المحلية (أول عنوان غير داخلي وغير Tailscale). */
-  function lanPairingAddress(): string {
-    const port = PORT;
+  function lanPairingAddress(portOverride?: number): string {
+    const port = portOverride || PORT;
     for (const iface of Object.values(os.networkInterfaces())) {
       for (const info of iface || []) {
         if (!info || info.family !== 'IPv4' || info.internal) continue;
@@ -1123,8 +1123,8 @@ async function startServer() {
   }
 
   /** عنوان Tailscale للجهاز، لو الشبكة الخاصة شغالة. */
-  function tailscaleAddress(): string {
-    const port = PORT;
+  function tailscaleAddress(portOverride?: number): string {
+    const port = portOverride || PORT;
     for (const [name, iface] of Object.entries(os.networkInterfaces())) {
       for (const info of iface || []) {
         if (!info || info.family !== 'IPv4' || info.internal) continue;
@@ -1135,11 +1135,11 @@ async function startServer() {
   }
 
   /** Every address a phone could use to reach this hub, best first, never 169.254. */
-  function hubUrlCandidates(): string[] {
+  function hubUrlCandidates(portOverride?: number): string[] {
     const store = ensureStoreInitialized();
     const netInfo = detectServerNetworkInterfaces();
     // منفذ واحد للربط: المنفذ اللي المكتب بيسمع عليه فعلًا. مش إعداد تاني في المخزن.
-    const port = PORT;
+    const port = portOverride || PORT;
     const ips: string[] = [];
     const push = (ip?: string | null) => {
       const value = String(ip || '').trim();
@@ -1154,8 +1154,8 @@ async function startServer() {
     return ips.map((ip) => `http://${ip}:${port}`);
   }
 
-  function hubPublicUrl(): string {
-    const candidates = hubUrlCandidates();
+  function hubPublicUrl(portOverride?: number): string {
+    const candidates = hubUrlCandidates(portOverride);
     return candidates[0] || `http://127.0.0.1:${PORT}`;
   }
 
@@ -1309,7 +1309,10 @@ async function startServer() {
         }
       }
       const list = hubPairingTokens();
-      const hubUrl = String(body.hubUrl || '').trim() || hubPublicUrl();
+      // المنفذ الحقيقي اللي الطلب وصل عليه — مش ثابت مكتوب. لو المكتب اشتغل
+      // على منفذ تاني (3000 مشغول)، الـQR لازم يحمل الرقم اللي بيسمع عليه فعلًا.
+      const boundPort = Number(req.socket.localPort) || PORT;
+      const hubUrl = String(body.hubUrl || '').trim() || hubPublicUrl(boundPort);
       const entry = {
         token: crypto.randomBytes(24).toString('hex'),
         code: makePairCode(list),
@@ -1336,15 +1339,15 @@ async function startServer() {
       // The QR carries the same facts with a compact token (base64url of the same
       // 24 random bytes): fewer modules means it still scans after WhatsApp or a
       // camera shrinks the picture.
-      const candidates = [hubUrl, ...hubUrlCandidates().filter((url) => url !== hubUrl)];
+      const candidates = [hubUrl, ...hubUrlCandidates(boundPort).filter((url) => url !== hubUrl)];
       const compactToken = Buffer.from(entry.token, 'hex').toString('base64url');
       entry.tokenCompact = compactToken;
       const payload = {
         proto: 'legalai-pair-v1',
         // كل حاجة الجهاز محتاجها للربط، من غير كتابة حرف.
         hub: hubUrl,
-        lan: lanPairingAddress(),
-        tailscale: tailscaleAddress(),
+        lan: lanPairingAddress(boundPort),
+        tailscale: tailscaleAddress(boundPort),
         officeId: officeIdentityId(),
         ...(candidates.length > 1 ? { hubCandidates: candidates } : {}),
         token: compactToken,
