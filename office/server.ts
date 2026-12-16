@@ -651,6 +651,14 @@ async function startServer() {
         bindMode: String(ensureStoreInitialized().meshConfig?.bindMode || 'all'),
         qrCarries: 'hubUrl',
       },
+      // حالة الحفظ على القرص: لو فشل، الواجهة بتقولها للمستخدم بالمسار والسبب.
+      store: {
+        path: DB_STORAGE_PATH,
+        okAt: lastPersistOkAt,
+        error: lastPersistError,
+        clients: Array.isArray(ensureStoreInitialized().clients) ? ensureStoreInitialized().clients.length : 0,
+        cases: Array.isArray(ensureStoreInitialized().cases) ? ensureStoreInitialized().cases.length : 0,
+      },
       legacyData: legacyDataFound,
       mode: accessControl.mode,
       claimed: hubUsersStore().length > 0,
@@ -1947,6 +1955,8 @@ async function startServer() {
   const DB_STORAGE_PATH = path.join(DATA_DIR, '.office_sync_db.json');
   let officeDbStore: any = null;
 
+  // التحميل: الملف الأساسي، وبعده النسخة الاحتياطية .bak. الملف التالف بيتحفظ
+  // باسمه جانبًا بدل ما يتمسح — عطل واحد في الملف مش معناه ضياع المكتب.
   try {
     if (fs.existsSync(DB_STORAGE_PATH)) {
       const saved = fs.readFileSync(DB_STORAGE_PATH, 'utf-8');
@@ -1954,7 +1964,23 @@ async function startServer() {
       console.log('✅ Loaded persistent office sync DB from disk:', officeDbStore?.updated_at);
     }
   } catch (err) {
-    console.warn('Could not read persistent office sync db:', err);
+    console.warn('[store] main db unreadable:', String(err));
+    try {
+      const bakPath = `${DB_STORAGE_PATH}.bak`;
+      if (fs.existsSync(bakPath)) {
+        officeDbStore = JSON.parse(fs.readFileSync(bakPath, 'utf-8'));
+        console.warn('[store] recovered from .bak backup');
+      }
+    } catch (bakErr) {
+      console.warn('[store] backup unreadable too:', String(bakErr));
+    }
+    try {
+      const quarantine = `${DB_STORAGE_PATH}.corrupt-${Date.now()}`;
+      fs.renameSync(DB_STORAGE_PATH, quarantine);
+      console.warn('[store] corrupt db kept aside at', quarantine);
+    } catch {
+      /* مش قادرين ننقل الملف: بنكمّل، والتحذير اتكتب فوق */
+    }
   }
 
   const STORE_COLLECTION_KEYS = [
@@ -3153,10 +3179,13 @@ async function startServer() {
         ? nextStore.sessions.map((row: any) => normalizeSessionRecord(row, nextStore.cases || [], 'desktop'))
         : [];
       officeDbStore = nextStore;
-      persistOfficeDbStoreSync();
+      const persisted = persistOfficeDbStoreSync();
       return res.json({
         success: true,
         core: 'authority',
+        // الحفظ على القرص: لو فشل، ده بيقول للجهاز إن الكتابة مش مضمونة.
+        persisted,
+        ...(persisted ? {} : { persistError: lastPersistError, persistPath: DB_STORAGE_PATH }),
         rejected: rejectedRecords.length,
         rejectedReasons: rejectedRecords.slice(0, 10),
         applied: report.applied.length,
@@ -5149,11 +5178,21 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return entry;
   }
 
-  function persistOfficeDbStoreSync() {
+  // آخر نتيجة حفظ: بتتعرض في /api/health عشان الواجهة تقولها للمستخدم بدل
+  // ما الحفظ يفشل في صمت والبيانات تختفي بعد إعادة التشغيل.
+  let lastPersistOkAt = '';
+  let lastPersistError = '';
+
+  function persistOfficeDbStoreSync(): boolean {
     try {
       persistOfficeDbStoreSyncInner();
+      lastPersistOkAt = new Date().toISOString();
+      lastPersistError = '';
+      return true;
     } catch (err) {
-      console.warn('[store] persist failed:', String(err));
+      lastPersistError = String((err as Error)?.message || err);
+      console.warn('[store] persist failed:', lastPersistError);
+      return false;
     }
   }
 
@@ -5162,9 +5201,20 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     officeDbStore.updated_at = new Date().toISOString();
     // كتابة على ملف مؤقت وبعدين استبدال: لو العملية اتقطعت في النص، المخزن
     // القديم بيفضل سليم بدل ما يبقى نص ملف — مفيش حالة نصف مكتوبة.
+    // نسخة احتياطية من الملف الحالي قبل أي كتابة جديدة.
+    try {
+      if (fs.existsSync(DB_STORAGE_PATH)) {
+        fs.copyFileSync(DB_STORAGE_PATH, `${DB_STORAGE_PATH}.bak`);
+      }
+    } catch {
+      /* النسخة الاحتياطية إضافة أمان، مش شرط للحفظ */
+    }
     const tmpPath = `${DB_STORAGE_PATH}.tmp-${process.pid}`;
     fs.writeFileSync(tmpPath, JSON.stringify(officeDbStore, null, 2), 'utf-8');
     fs.renameSync(tmpPath, DB_STORAGE_PATH);
+    // نتأكد إن الملف على القرص فعلًا قبل ما نقول إن الحفظ تم.
+    const onDisk = fs.readFileSync(DB_STORAGE_PATH, 'utf-8');
+    if (onDisk.length < 2) throw new Error('الملف على القرص فاضي بعد الكتابة');
   }
 
   function extractBearerTokenFromReq(req: express.Request): string {

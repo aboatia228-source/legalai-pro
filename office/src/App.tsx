@@ -6,6 +6,7 @@ import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
 import { Sidebar } from './components/Sidebar';
 import { TopNavbar } from './components/TopNavbar';
 import { NotificationTicker } from './components/NotificationTicker';
+import { StorageHealthBanner } from './components/StorageHealthBanner';
 import { APP_VERSION } from './lib/appVersion';
 import { PushNotificationSystem } from './components/PushNotificationSystem';
 import { buildTickerNotices } from './lib/notificationFeed';
@@ -544,7 +545,8 @@ export default function App() {
           />
 
           {/* شريط الإشعارات: سطر واحد تحت الهيدر، الإشعارات بتعدي فيه واحدة ورا التانية */}
-          <NotificationTicker
+          <StorageHealthBanner />
+      <NotificationTicker
             notices={tickerNotices}
             onOpen={(notice) => {
               if (notice.kind === 'approval') {
