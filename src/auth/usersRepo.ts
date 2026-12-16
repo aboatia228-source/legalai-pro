@@ -17,6 +17,8 @@ import {
 
 export interface ManagedUser {
   uid: string;
+  /** هوية الحساب. الحسابات القديمة اللي اتسمّت ببريد لسه شغالة، والبريد بيظهر مكانها. */
+  username: string;
   email: string;
   displayName?: string;
   role: UserRole;
@@ -58,6 +60,7 @@ export async function listUsers(): Promise<ManagedUser[]> {
       if (!role) return null;
       return {
         uid: String(row.uid || ''),
+        username: String(row.username || ''),
         email: String(row.email || ''),
         displayName: row.displayName || undefined,
         role,
@@ -75,17 +78,22 @@ export async function listBranches(): Promise<BranchRecord[]> {
 }
 
 /** Adds a user (or a pending grant) on the hub, optionally binding a device. */
+/** هوية الحساب اسم مستخدم — بريد مش مطلوب في أي مكان. */
+export const USERNAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
+
 export async function addUser(
-  input: { email: string; displayName?: string; role: UserRole; branchId: string; deviceId?: string },
+  input: { username: string; displayName?: string; role: UserRole; branchId: string; deviceId?: string },
   actor: RoleProfile | null | undefined
 ): Promise<void> {
   assertCanManage(actor);
-  const email = input.email.trim().toLowerCase();
-  if (!EMAIL_PATTERN.test(email)) throw new Error('اكتب بريد إلكتروني صحيح للمستخدم.');
+  const username = input.username.trim().toLowerCase();
+  if (!USERNAME_PATTERN.test(username)) {
+    throw new Error('اسم المستخدم لازم يكون من 3 إلى 32 حرفًا: حروف إنجليزية أو أرقام أو . _ - بدون مسافات. مثال: lawyer1');
+  }
   if (!isUserRole(input.role)) throw new Error('الدور غير معروف.');
   if (!input.branchId) throw new Error('اختر فرع المستخدم.');
   const res = await hubUpsertUserResult({
-    email,
+    username,
     displayName: input.displayName?.trim() || '',
     role: input.role,
     branchId: input.branchId,

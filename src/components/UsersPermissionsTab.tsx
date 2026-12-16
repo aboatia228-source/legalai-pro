@@ -41,6 +41,7 @@ import {
   updateUserAccess,
   type BranchRecord,
   type ManagedUser,
+  USERNAME_PATTERN,
 } from '../auth/usersRepo';
 import {
   hubListConflicts,
@@ -109,7 +110,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [showMatrix, setShowMatrix] = useState(false);
 
-  const [newEmail, setNewEmail] = useState('');
+  const [newUsername, setNewUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('assistant_lawyer');
   const [newBranch, setNewBranch] = useState(actor.branchId || 'main');
@@ -159,15 +160,20 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusyKey('add');
-    const email = newEmail.trim().toLowerCase();
+    const username = newUsername.trim().toLowerCase();
+    if (!USERNAME_PATTERN.test(username)) {
+      onNotify('⚠️ اسم المستخدم لازم يكون من 3 إلى 32 حرفًا: حروف إنجليزية أو أرقام أو . _ - بدون مسافات. مثال: lawyer1');
+      setBusyKey(null);
+      return;
+    }
     try {
-      await addUser({ email, displayName: newName, role: newRole, branchId: newBranch }, actor);
-      setNewEmail('');
+      await addUser({ username, displayName: newName, role: newRole, branchId: newBranch }, actor);
+      setNewUsername('');
       setNewName('');
       onNotify('✅ تم إضافة المستخدم. جهّزت رمز ربط جهازه على طول.');
       await loadAll();
       const rows = await listUsers();
-      const created = rows.find((u) => String(u.email || '').toLowerCase() === email);
+      const created = rows.find((u) => String(u.username || '').toLowerCase() === username);
       if (created) {
         setJustAddedUid(created.uid);
         await issuePairingFor(created);
@@ -241,7 +247,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         pairing: offer.pairing,
         qrDataUrl: offer.qrDataUrl,
         uid: target.uid,
-        label: target.displayName || target.email || target.uid,
+        label: target.displayName || target.username || target.email || target.uid,
       });
       setPairingUid(target.uid);
       setPairCopied(false);
@@ -519,7 +525,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         onNotify(`⚠️ ${result.message || 'تعذر حفظ الصلاحيات.'}`);
         return;
       }
-      onNotify(`✅ تم حفظ صلاحيات ${user.displayName || user.email || user.uid}.`);
+      onNotify(`✅ تم حفظ صلاحيات ${user.displayName || user.username || user.email || user.uid}.`);
       setEditingModulesUid(null);
       await loadAll();
     } finally {
@@ -553,7 +559,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       }
       setConfirmDelete(null);
       onNotify(
-        `✅ تم حذف حساب ${target.displayName || target.email || target.uid}` +
+        `✅ تم حذف حساب ${target.displayName || target.username || target.email || target.uid}` +
           (result.revokedDevices ? ` وإلغاء ${result.revokedDevices} جهاز مرتبط به.` : '.')
       );
       await loadAll();
@@ -736,7 +742,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             <p className="text-[11px] text-slate-200 leading-relaxed">
               سيتم حذف حساب{' '}
               <strong className="text-rose-200">
-                {confirmDelete.displayName || confirmDelete.email || confirmDelete.uid}
+                {confirmDelete.displayName || confirmDelete.username || confirmDelete.email || confirmDelete.uid}
               </strong>{' '}
               ({ROLE_LABELS[confirmDelete.role] || confirmDelete.role} — فرع {confirmDelete.branchId}).
             </p>
@@ -780,7 +786,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             <span>اربط جهاز المستخدم الآن</span>
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            الحساب «{justAddedUser.displayName || justAddedUser.email}» اتضاف. امسح الرمز من جهازه، أو ابعتله
+            الحساب «{justAddedUser.displayName || justAddedUser.username || justAddedUser.email}» اتضاف. امسح الرمز من جهازه، أو ابعتله
             الكود والعنوان، أو اربط جهاز تاني لنفس الحساب.
           </p>
           {renderPairingPanel(pairingOffer)}
@@ -815,11 +821,13 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           <input
-            type="email"
+            type="text"
             required
-            value={newEmail}
-            onChange={(e) => setNewEmail(e.target.value)}
-            placeholder="بريد المستخدم"
+            autoComplete="off"
+            spellCheck={false}
+            value={newUsername}
+            onChange={(e) => setNewUsername(e.target.value)}
+            placeholder="اسم المستخدم (مثال: lawyer1)"
             className={inputClass}
             dir="ltr"
           />
@@ -929,7 +937,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-bold text-slate-100 truncate">
-                        {user.displayName || user.email || user.uid}
+                        {user.displayName || user.username || user.email || user.uid}
                       </span>
                       {isSelf && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">
@@ -953,7 +961,18 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                       </p>
                     )}
                     <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                      {user.email}
+                      {user.username ? (
+                        <bdi className="font-mono">{user.username}</bdi>
+                      ) : user.email ? (
+                        <>
+                          <bdi className="font-mono">{user.email}</bdi>
+                          <span className="ms-1 rounded bg-slate-500/20 px-1 text-[9.5px] text-slate-300">
+                            اسم قديم (بريد)
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-slate-500">بدون اسم مستخدم</span>
+                      )}
                     </p>
                     {user.deviceIds && user.deviceIds.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
@@ -1136,7 +1155,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                 <span className="font-mono" dir="ltr">
                   {t.code}
                 </span>
-                <span className="text-slate-600 dark:text-slate-400">{t.displayName || t.email || ROLE_LABELS[t.role] || t.role}</span>
+                <span className="text-slate-600 dark:text-slate-400">{t.displayName || t.username || t.email || ROLE_LABELS[t.role] || t.role}</span>
                 <button
                   type="button"
                   onClick={() => void handleRevokePairing(t.code)}

@@ -298,7 +298,9 @@ export async function hubUnbindDeviceResult(deviceId: string): Promise<AccessAct
 
 export interface HubUserRecord {
   uid?: string;
-  email: string;
+  /** هوية الحساب: اسم مستخدم زي lawyer1. البريد بقى اختياري. */
+  username?: string;
+  email?: string;
   displayName?: string;
   role: UserRole;
   branchId: string;

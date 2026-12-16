@@ -321,6 +321,8 @@ async function startServer() {
   // إمكانات هذا البناء: الواجهة تتحقق منها قبل أن تعرض أزرار الدخول، فلا يظهر
   // زر لمسار غير موجود في نسخة المكتب القديمة.
   const HUB_API_VERSION = 2;
+  // هوية الحساب اسم مستخدم، مش بريد: lawyer1
+  const USERNAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
   const HUB_CAPABILITIES = [
     'whoami',
     'claim-owner',
@@ -451,6 +453,7 @@ async function startServer() {
     if (!row) return null;
     return {
       uid: String(row.uid || ''),
+      username: String(row.username || ''),
       email: String(row.email || ''),
       displayName: row.displayName || '',
       role: row.role,
@@ -616,13 +619,46 @@ async function startServer() {
     const users = hubUsersStore();
     const uid = String(body.uid || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
+    const username = String(body.username || '').trim().toLowerCase();
+    if (username && !USERNAME_PATTERN.test(username)) {
+      return res.status(400).json({
+        success: false,
+        error: 'BAD_USERNAME',
+        message: 'اسم المستخدم لازم يكون من 3 إلى 32 حرفًا: حروف إنجليزية أو أرقام أو . _ - بدون مسافات.',
+      });
+    }
     const target = uid
       ? users.find((u: any) => u.uid === uid)
+      : username
+      ? users.find((u: any) => String(u.username || '').toLowerCase() === username)
       : email
       ? users.find((u: any) => String(u.email || '').toLowerCase() === email)
       : null;
+    // اسم المستخدم هو هوية الحساب: ما يتكررش على المكتب.
+    if (!target && username) {
+      const clash = users.find((u: any) => {
+        const existing = String(u.username || '').toLowerCase();
+        const legacy = String(u.email || '').toLowerCase();
+        return existing === username || (!existing && legacy === username);
+      });
+      if (clash) {
+        return res.status(409).json({
+          success: false,
+          error: 'USERNAME_TAKEN',
+          message: `اسم المستخدم «${username}» مستخدم بالفعل. اختر اسمًا تاني.`,
+        });
+      }
+    }
 
     if (target) {
+      // اسم مستخدم موجود: ده حساب تاني، مش تحديث. التحديث بييجي بالـuid.
+      if (!uid && username && String(target.username || '').toLowerCase() === username) {
+        return res.status(409).json({
+          success: false,
+          error: 'USERNAME_TAKEN',
+          message: `اسم المستخدم «${username}» مستخدم بالفعل. اختر اسمًا تاني.`,
+        });
+      }
       if (target.uid === profile.uid) {
         const roleChange = body.role && body.role !== target.role;
         const branchChange = body.branchId && body.branchId !== target.branchId;
@@ -638,6 +674,7 @@ async function startServer() {
       if (body.role && !HUB_ROLES.includes(String(body.role))) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
       if (typeof body.displayName === 'string') target.displayName = body.displayName.trim();
       if (typeof body.email === 'string') target.email = body.email.trim().toLowerCase();
+      if (username) target.username = username;
       if (body.role) target.role = body.role;
       if (body.branchId) target.branchId = String(body.branchId);
       if (typeof body.disabled === 'boolean') target.disabled = body.disabled;
@@ -654,8 +691,17 @@ async function startServer() {
 
     const role = String(body.role || 'assistant_lawyer');
     if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
+    // حساب جديد لازم يكون له هوية: اسم مستخدم (أو بريد لحساب قديم).
+    if (!username && !email) {
+      return res.status(400).json({
+        success: false,
+        error: 'USERNAME_REQUIRED',
+        message: 'اكتب اسم مستخدم للحساب (مثال: lawyer1).',
+      });
+    }
     const created = {
       uid: `user_${crypto.randomBytes(4).toString('hex')}`,
+      username,
       email,
       displayName: String(body.displayName || '').trim(),
       role,
@@ -991,8 +1037,11 @@ async function startServer() {
       const users = hubUsersStore();
       const wantedUid = String(body.uid || '').trim();
       const wantedEmail = String(body.email || '').trim().toLowerCase();
+      const wantedUsername = String(body.username || '').trim().toLowerCase();
       const account = wantedUid
         ? users.find((u: any) => u.uid === wantedUid)
+        : wantedUsername
+        ? users.find((u: any) => String(u.username || '').toLowerCase() === wantedUsername)
         : wantedEmail
         ? users.find((u: any) => String(u.email || '').toLowerCase() === wantedEmail)
         : null;
@@ -1031,6 +1080,7 @@ async function startServer() {
         role,
         branchId: String((account && account.branchId) || (isBranchScoped ? profile?.branchId : body.branchId) || 'main'),
         displayName: String((account && account.displayName) || body.displayName || '').trim(),
+        username: String((account && account.username) || wantedUsername || '').trim().toLowerCase(),
         email: String((account && account.email) || wantedEmail || '').trim().toLowerCase(),
         uid: (account && account.uid) || '',
         hubUrl,
@@ -1182,8 +1232,11 @@ async function startServer() {
       const users = hubUsersStore();
       const email = String(entry.email || '').trim().toLowerCase();
       const entryUid = String(entry.uid || '').trim();
+      const entryUsername = String(entry.username || '').trim().toLowerCase();
       let user = entryUid
         ? users.find((u: any) => u.uid === entryUid)
+        : entryUsername
+        ? users.find((u: any) => String(u.username || '').toLowerCase() === entryUsername)
         : email
         ? users.find((u: any) => String(u.email || '').toLowerCase() === email)
         : users.find((u: any) => Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId));
@@ -1192,6 +1245,7 @@ async function startServer() {
       if (!user) {
         user = {
           uid: `user_${crypto.randomBytes(4).toString('hex')}`,
+          username: entryUsername,
           email,
           displayName: entry.displayName || 'مستخدم',
           role: entry.role,
