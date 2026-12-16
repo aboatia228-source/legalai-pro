@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { formatTime } from '../lib/format';
+import { formatDateTime, formatTime } from '../lib/format';
 import { formatNumber } from '../lib/format';
 import { safeJsonStringify } from '../lib/safeJson';
 import {
@@ -1238,7 +1238,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     const summary = [
       `الملف: ${inspection.fileName}`,
       `النوع: نسخة احتياطية كاملة${inspection.hasUiSettings ? ' (شاملة لإعدادات المكتب والواجهة)' : ''}`,
-      `التاريخ: ${inspection.createdAt ? formatNumber(new Date(inspection.createdAt)) : 'غير متاح'}`,
+      `التاريخ: ${inspection.createdAt ? formatDateTime(new Date(inspection.createdAt)) : 'غير متاح'}`,
       `الحجم: ${formatBytes(inspection.sizeBytes || 0)}`,
       `الحالة: ${integrityText}`,
       `المحتوى: ${counts.clients} موكل • ${counts.cases} قضية • ${counts.sessions} جلسة • ${counts.documents} مستند • ${counts.financeTransactions} حركة مالية`,
@@ -1732,7 +1732,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums flex flex-wrap gap-3" dir="ltr">
                         <span>device: {dev.deviceId}</span>
                         {dev.meshIp && <span>ip: {dev.meshIp}</span>}
-                        {dev.lastSyncAt && <span>lastSync: {formatNumber(new Date(dev.lastSyncAt))}</span>}
+                        {dev.lastSyncAt && <span>lastSync: {formatDateTime(new Date(dev.lastSyncAt))}</span>}
                       </div>
                     </div>
 
@@ -1876,7 +1876,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-3 tabular-nums">
                         <span>المرسل: {item.lawyerName} ({item.lawyerId})</span>
-                        <span>الوقت: {formatNumber(new Date(item.submittedAt))}</span>
+                        <span>الوقت: {formatDateTime(new Date(item.submittedAt))}</span>
                         <span className="font-mono text-[10px]">UUID: {item.recordId}</span>
                       </div>
                     </div>
@@ -2096,7 +2096,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       : 'سجل'}
                   </span>
                   <span className="font-mono text-slate-500 dark:text-slate-400" dir="ltr">{entry.recordId}</span>
-                  <time className="text-slate-600 dark:text-slate-400 tabular-nums">{formatNumber(new Date(entry.at))}</time>
+                  <time className="text-slate-600 dark:text-slate-400 tabular-nums">{formatDateTime(new Date(entry.at))}</time>
                 </div>
               ))}
             </div>

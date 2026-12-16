@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, HardDriveDownload, FolderOpen, Upload } from 'lucide-react';
-import { formatNumber } from '../lib/format';
+import { formatDateTime, formatNumber } from '../lib/format';
 import {
   chooseBackupDirectory, chooseBackupFile, createLocalBackup, fetchMeshConfig,
   inspectBackupFile, listLocalBackups, openBackupDirectory, restoreLocalBackupFromPath,
@@ -20,11 +20,17 @@ const detail = 'text-xs text-slate-600 dark:text-slate-300';
 
 function size(bytes: number) {
   if (!bytes) return '';
-  return `${formatNumber(bytes / 1048576, 1)} ميجابايت (${formatNumber(bytes)} بايت)`;
+  // الأرقام جوّه جملة عربية بتتقلب بصريًا، فبنحطها بين علامتي عزل LTR (U+2066/U+2069)
+  // عشان «112.5 ميجابايت · 118,000,000 بايت» تتقرا صح.
+  const mb = `\u2066${formatNumber(bytes / 1048576, 1)}\u2069`;
+  const raw = `\u2066${formatNumber(bytes)}\u2069`;
+  return `${mb} ميجابايت · ${raw} بايت`;
 }
+// التاريخ بيتنسّق بـ formatDateTime، مش formatNumber: formatNumber بياخد رقم،
+// ولو ادّيته Date بيقرا أرقام نص التاريخ ويطلع رقم ملخبط.
 function when(iso?: string) {
   const time = Date.parse(iso || '');
-  return Number.isFinite(time) ? formatNumber(new Date(time)) : 'لسه مفيش';
+  return Number.isFinite(time) ? formatDateTime(new Date(time)) : 'لسه مفيش';
 }
 
 export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNotify }: {

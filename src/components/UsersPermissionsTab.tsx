@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { formatNumber } from '../lib/format';
+import { formatDateTime, formatNumber } from '../lib/format';
 import {
   Users,
   UserPlus,
@@ -654,7 +654,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           <div className="text-xs font-bold text-slate-200">ترحيل الفروع (مرة واحدة)</div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
             السجلات التي أُنشئت قبل ربط الفروع نُسبت إلى الفرع الرئيسي ({migration.targetBranch}).
-            عدد السجلات المرحّلة: {migration.total} — بتاريخ {formatNumber(new Date(migration.at))}.
+            عدد السجلات المرحّلة: {migration.total} — بتاريخ {formatDateTime(new Date(migration.at))}.
           </p>
           {migration.total > 0 && (
             <div className="flex flex-wrap gap-1.5">

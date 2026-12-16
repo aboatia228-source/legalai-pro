@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { withCeiling } from '../lib/withCeiling';
-import { formatNumber } from '../lib/format';
+import { formatDateTime, formatNumber } from '../lib/format';
 import { Archive, FolderOpen, HardDriveDownload, ShieldAlert } from 'lucide-react';
 
 export type BackupCounts = { clients: number; cases: number; sessions: number; finance: number };
@@ -28,13 +28,21 @@ const cta = 'rounded-lg border border-amber-400/60 bg-amber-100 px-3 py-2 text-x
 const targetBox = 'rounded-xl border border-slate-200 bg-white/70 p-4 space-y-3 dark:border-white/10 dark:bg-slate-900/70';
 const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-white/20 dark:bg-slate-950';
 const detail = 'text-xs text-slate-600 dark:text-slate-300';
+// التاريخ بيتنسّق بـ formatDateTime، مش formatNumber: formatNumber بياخد رقم،
+// ولو ادّيته Date بيقرا أرقام نص التاريخ ويطلع رقم ملخبط.
 function when(iso: string) {
   const time = Date.parse(iso);
-  return Number.isFinite(time) ? formatNumber(new Date(time)) : 'لسه مفيش';
+  return Number.isFinite(time) ? formatDateTime(new Date(time)) : 'لسه مفيش';
 }
+// الأرقام جوّه جملة عربية بتتقلب بصريًا مع الأقواس، فبنعزلها في bdi باتجاه LTR
+// عشان «112.5 ميجابايت · 118,000,000 بايت» تتقرا صح.
 function size(bytes: number) {
   if (!bytes) return '';
-  return `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 }).format(bytes / 1048576)} ميجابايت (${formatNumber(bytes)} بايت)`;
+  // الأرقام جوّه جملة عربية بتتقلب بصريًا، فبنحطها بين علامتي عزل LTR (U+2066/U+2069)
+  // عشان «112.5 ميجابايت · 118,000,000 بايت» تتقرا صح.
+  const mb = `\u2066${formatNumber(bytes / 1048576, 1)}\u2069`;
+  const raw = `\u2066${formatNumber(bytes)}\u2069`;
+  return `${mb} ميجابايت · ${raw} بايت`;
 }
 function Counts({ counts }: { counts: BackupCounts }) {
   const items = [['الموكلين', counts.clients], ['القضايا', counts.cases], ['الجلسات', counts.sessions], ['الحركات المالية', counts.finance]] as const;

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { formatNumber } from '../lib/format';
+import { formatDateTime, formatNumber } from '../lib/format';
 import { Activity, Wifi, WifiOff, RefreshCw, Smartphone, Monitor, FolderOpen, ShieldCheck, Clock } from 'lucide-react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { listLawyerDevices } from '../lib/meshLinkClient';
@@ -44,7 +44,7 @@ const formatTime = (value?: string | null) => {
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) return value;
   try {
-    return formatNumber(new Date(ms));
+    return formatDateTime(new Date(ms));
   } catch {
     return value;
   }
