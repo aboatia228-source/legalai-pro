@@ -75,6 +75,7 @@ jobs:
         working-directory: office
         run: npx cap sync android
       - name: استبعاد كوربس المساعد من حزمة التليفون
+        working-directory: office
         run: node scripts/prepare-android-assets.cjs
 
       - name: استعادة مفتاح التوقيع
