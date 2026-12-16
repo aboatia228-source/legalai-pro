@@ -225,13 +225,6 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
           <span className="truncate">{deviceId}</span>
           {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
         </button>
-        <button
-          onClick={() => setShowPairing(true)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400 text-[11px] font-bold hover:bg-white/5"
-        >
-          <Monitor className="w-3.5 h-3.5" />
-          <span>دخول جهاز آخر من هذا المتصفح</span>
-        </button>
         {!state.hubAvailable && (
           <button
             onClick={() => void repairAndReload()}

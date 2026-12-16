@@ -16,6 +16,23 @@ export default defineConfig(() => {
   // نسخة الإصدار اللي بتتبني فعلاً بتيجي من الـworkflow (version_name/version)،
   // مش من package.json، عشان الشاشة ما تقولش 1.2.2 والتطبيق يبقى 1.2.7.
   const releaseVersion = String(process.env.APP_VERSION_NAME || '').trim() || pkgVersion;
+  // نسخة المكتب الرئيسي ما بتحملش شاشات نسخة المساعد خالص: الوحدات دي بتستبدل
+  // بوحدة فاضية وقت البناء، فمافيش نصوصها ولا كودها في الحزمة.
+  const edition = String(process.env.VITE_APP_EDITION || '').toLowerCase();
+  const ASSISTANT_ONLY = /(DesktopPairingForm|PairingSettingsSection|PairingScanner)(\.tsx)?$/;
+  const excludeAssistantEdition = {
+    name: 'exclude-assistant-edition',
+    enforce: 'pre' as const,
+    resolveId(id: string) {
+      if (edition !== 'main') return null;
+      if (!ASSISTANT_ONLY.test(id)) return null;
+      return `\0edition-stub:${id}`;
+    },
+    load(id: string) {
+      if (!id.startsWith('\0edition-stub:')) return null;
+      return 'export const DesktopPairingForm = () => null;\nexport const PairingScanner = () => null;\nexport const PairingSettingsSection = () => null;\nexport default () => null;\n';
+    },
+  };
   return {
     base: './',
     define: {
@@ -23,6 +40,7 @@ export default defineConfig(() => {
       __APP_BUILD__: JSON.stringify(buildNumber),
     },
     plugins: [
+      excludeAssistantEdition,
       {
         name: 'suppress-vite-hmr-noise',
         transformIndexHtml: {
