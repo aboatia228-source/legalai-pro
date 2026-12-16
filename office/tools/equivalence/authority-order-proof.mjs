@@ -21,8 +21,12 @@ fs.writeFileSync(path.join(DIR,'.office_sync_db.json'),JSON.stringify(seed,null,
 const lan=(()=>{for(const l of Object.values(os.networkInterfaces()))for(const i of l||[])if(i.family==='IPv4'&&!i.internal)return i.address;return '';})();
 const child=spawn('npx',['tsx','server.ts'],{cwd:process.cwd(),detached:true,env:{...process.env,PORT:String(PORT),LEGALAI_DATA_DIR:DIR,LEGALAI_ACCESS_MODE:'enforce',LEGALAI_CORE:'new',NODE_ENV:'production'},stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+// قناة كل جهاز في الإثبات: الدفعة بقت لازم تعلنها (المكتب بيرفض دفعة ساكتة).
+const CHANNEL_OF = { pc_local: 'general_manager', mob_g: 'general_manager', mob_b: 'branch_manager', mob_bm: 'branch_manager', mob_a: 'assistant', mob_al: 'assistant', mob_1: 'assistant', mob_2: 'assistant' };
+
 const db=()=>JSON.parse(fs.readFileSync(path.join(DIR,'.office_sync_db.json'),'utf8'));
-const call=async(dev,tok,method,url,body,useLan=true)=>{const r=await fetch(`http://${useLan?lan:'127.0.0.1'}:${PORT}${url}`,{method,headers:{'content-type':'application/json','x-legalai-device-id':dev,authorization:`Bearer ${tok}`},body:body?JSON.stringify(body):undefined});let j=null;try{j=await r.json();}catch{}return{status:r.status,body:j};};
+const call=async(dev,tok,method,url,body,useLan=true)=>{const r=await fetch(`http://${useLan?lan:'127.0.0.1'}:${PORT}${url}`,{method,headers:{'content-type':'application/json','x-legalai-device-id':dev,authorization:`Bearer ${tok}`,...(CHANNEL_OF[dev]?{'x-legalai-channel':CHANNEL_OF[dev]}:{})},body:body?JSON.stringify(body):undefined});let j=null;try{j=await r.json();}catch{}return{status:r.status,body:j};};
 let failures=0;
 const check=(n,ok,d)=>{if(!ok)failures+=1;console.log(`${ok?'PASS':'FAIL'}  ${n}${ok||d===undefined?'':'  -> '+JSON.stringify(d)}`);};
 try{
@@ -70,6 +74,19 @@ try{
  const apr4=(db().pendingApprovals||[]).find(p=>p.recordId==='c4');
  const officeApprove4=await call('pc_local','PCTOKEN','POST',`/api/mesh/approvals/${encodeURIComponent(apr4?.id||'')}/approve`,{},false);
  check('المكتب بيعتمد زي المدير العام وأقوى', officeApprove4.status===200, {status:officeApprove4.status});
+ // ٥ب) السحب مقيّد بالفرع على السيرفر، والمراجعات بتروح لمن يعتمد بس.
+ const pushOther = await call('pc_local','PCTOKEN','POST','/api/sync',{deviceId:'pc_local',payload:{clients:[{id:'cx',name:'موكل فرع تاني',branchId:'other',updated_at:'2026-12-16T10:20:00.000Z'}]}},false);
+ const bmPull = await fetch(`http://${lan||'127.0.0.1'}:${PORT}/api/sync`,{headers:{'x-legalai-device-id':'mob_b',authorization:'Bearer B1','x-legalai-channel':'branch_manager'}});
+ const bmJson = await bmPull.json().catch(()=>null);
+ const bmClients = Array.isArray(bmJson?.clients) ? bmJson.clients : [];
+ const alPull = await fetch(`http://${lan||'127.0.0.1'}:${PORT}/api/sync`,{headers:{'x-legalai-device-id':'mob_a',authorization:'Bearer A1','x-legalai-channel':'assistant'}});
+ const alJson = await alPull.json().catch(()=>null);
+ check('مدير الفرع ما بيستقبلش سجلات فرع تاني',
+  !bmClients.some((c)=>c.id==='cx') && bmClients.every((c)=>String(c.branchId||'main')==='main'),
+  {status:bmPull.status, ids:bmClients.map(c=>c.id)});
+ check('المساعد ما بيستقبلش المراجعات المفتوحة', !('reviews' in (alJson||{})) || (alJson?.reviews||[]).length===0,
+  {hasKey:'reviews' in (alJson||{}), count:(alJson?.reviews||[]).length});
+
  // ٦) رموز الربط: المكتب والمدير العام بس. مدير الفرع والمساعد مالهمش.
  const bmIssue = await call('mob_b','B1','POST','/api/access/pairing-token',{role:'assistant_lawyer',displayName:'من مدير الفرع'});
  const alIssue = await call('mob_a','A1','POST','/api/access/pairing-token',{role:'assistant_lawyer',displayName:'من المساعد'});

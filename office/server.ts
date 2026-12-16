@@ -2764,9 +2764,28 @@ async function startServer() {
       ...deletedBuckets,
       deletedIds: deletedBuckets.deletedIds,
       tombstones: deletedBuckets.tombstones,
-      reviews: (store.reviews || []).filter((r: any) => r.status === 'open'),
       updated_at: store.updated_at || new Date().toISOString(),
     };
+
+    // السحب مقيّد بالفرع على السيرفر نفسه: مدير الفرع والمساعد بياخدوا سجلات
+    // فرعهم بس. المدير العام والمكتب بياخدوا كل حاجة. (قبل كده الفلترة كانت في
+    // الواجهة بس، فسجلات الفروع التانية كانت بتوصل الجهاز مخفية.)
+    const officeReader = isLoopbackRequest(req);
+    const readerRole = String(readerProfile?.role || (officeReader ? 'general_manager' : ''));
+    const readerBranch = String(callerAuth?.device?.branchId || readerProfile?.branchId || 'main');
+    if (!officeReader && readerRole !== 'general_manager') {
+      const scopedKeys = ['cases', 'clients', 'sessions', 'hearings', 'archive', 'documents', 'executions', 'borrowings', 'notes', 'legal_actions', 'document_loans', 'notebook_notes', 'audio_notes', 'fieldExpenses', 'financeTransactions'];
+      for (const key of scopedKeys) {
+        const list = deltaPayload[key];
+        if (!Array.isArray(list)) continue;
+        deltaPayload[key] = list.filter((row: any) => String(row?.branchId || 'main') === readerBranch);
+      }
+    }
+    // المراجعات المفتوحة فيها قيم أجهزة تانية: بتتبعت لمن يقدر يعتمد بس.
+    const readerCanApprove = officeReader || readerRole === 'general_manager' || readerRole === 'branch_manager';
+    if (readerCanApprove) {
+      deltaPayload.reviews = (store.reviews || []).filter((r: any) => r.status === 'open');
+    }
 
     if (isMobileCaller && callerAuth?.device?.deviceId) {
       await attachOutboundWebFileTransfers(deltaPayload, callerAuth.device.deviceId);
@@ -2950,6 +2969,15 @@ async function startServer() {
 
       // قناة الفرز: لو الجهاز بعت على قناة مش قناته، المكتب بيرفض الطلب هنا
       // قبل أي كتابة. القناة من سجل الجهاز، والدور اللي في الجسم مش بيفرق.
+      // القناة إلزامية على كل دفعة من جهاز: المكتب بيرفض دفعة ساكتة عن قناتها،
+      // فمش ممكن جهاز يبعت من غير ما يعلن قناته.
+      if (!isOffice && !declaredSyncChannel(req, rawBody)) {
+        return res.status(400).json({
+          success: false,
+          error: 'CHANNEL_REQUIRED',
+          message: 'الدفعة لازم تعلن قناتها (x-legalai-channel). الطلب ما اتنفذش.',
+        });
+      }
       const wrongChannel = channelRefusal(req, rawBody, deviceRole);
       if (wrongChannel) {
         return res.status(403).json({ success: false, ...wrongChannel });

@@ -50,6 +50,10 @@ let log = '';
 child.stdout.on('data', (d) => (log += d));
 child.stderr.on('data', (d) => (log += d));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// قناة كل جهاز في الإثبات: الدفعة بقت لازم تعلنها (المكتب بيرفض دفعة ساكتة).
+const CHANNEL_OF = { pc_local: 'general_manager', mob_g: 'general_manager', mob_b: 'branch_manager', mob_bm: 'branch_manager', mob_a: 'assistant', mob_al: 'assistant', mob_1: 'assistant', mob_2: 'assistant' };
+
 const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} };
 const db = () => JSON.parse(fs.readFileSync(path.join(DIR, '.office_sync_db.json'), 'utf8'));
 
@@ -57,7 +61,7 @@ const call = async (dev, token, body, { viaLan = true } = {}) => {
   const host = viaLan ? (lan || '127.0.0.1') : '127.0.0.1';
   const res = await fetch(`http://${host}:${PORT}/api/sync`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-legalai-device-id': dev, authorization: `Bearer ${token}`, 'x-client-type': 'mobile' },
+    headers: { 'content-type': 'application/json', 'x-legalai-device-id': dev, authorization: `Bearer ${token}`, 'x-client-type': 'mobile', ...(CHANNEL_OF[dev] ? { 'x-legalai-channel': CHANNEL_OF[dev] } : {}) },
     body: JSON.stringify({ deviceId: dev, payload: body }),
   });
   let json = null;
@@ -67,7 +71,7 @@ const call = async (dev, token, body, { viaLan = true } = {}) => {
 const decide = async (dev, token, approvalId) => {
   const res = await fetch(`http://127.0.0.1:${PORT}/api/mesh/approvals/${encodeURIComponent(approvalId)}/approve`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-legalai-device-id': dev, authorization: `Bearer ${token}` },
+    headers: { 'content-type': 'application/json', 'x-legalai-device-id': dev, authorization: `Bearer ${token}`, ...(CHANNEL_OF[dev] ? { 'x-legalai-channel': CHANNEL_OF[dev] } : {}) },
     body: '{}',
   });
   let json = null;
@@ -137,7 +141,7 @@ try {
 // له صلاحية المالية على حسابه. المصروفات الميدانية بتفضل شغالة.
 const pullRes = await fetch(`http://${lan || '127.0.0.1'}:${PORT}/api/sync`, {
   method: 'GET',
-  headers: { 'x-legalai-device-id': 'mob_al', authorization: 'Bearer ALTOKEN' },
+  headers: { 'x-legalai-device-id': 'mob_al', authorization: 'Bearer ALTOKEN', 'x-legalai-channel': 'assistant' },
 });
 const pullJson = await pullRes.json().catch(() => null);
 check('حسابات المكتب المالية ما بتتبعتش لجهاز المساعد حتى بعد فتح الصلاحية',

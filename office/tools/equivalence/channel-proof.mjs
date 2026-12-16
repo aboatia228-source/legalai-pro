@@ -82,6 +82,13 @@ try{
  out.lie2={status:lie2.status,error:lie2.body?.error};
  check('الدعوة نفسها على قناة المدير العام مرفوضة 403', out.lie2.status===403 && out.lie2.error==='CHANNEL_MISMATCH', out.lie2);
 
+ // ٧ب) دفعة من غير قناة خالص: المكتب بيرفضها، وما بتتكتبش.
+ const noChannel = await call('mob_a','A1','POST','/api/sync',{deviceId:'mob_a',payload:{clients:[{id:'ca5',name:'بدون قناة',branchId:'main',updated_at:'2026-12-15T20:06:00.000Z'}]}});
+ store=db();
+ out.noChannel={status:noChannel.status,error:noChannel.body?.error,written:store.clients.some(c=>c.id==='ca5')||store.pendingApprovals.some(p=>p.recordId==='ca5')};
+ check('دفعة من غير قناة بتترفض 400 CHANNEL_REQUIRED', out.noChannel.status===400 && out.noChannel.error==='CHANNEL_REQUIRED', out.noChannel);
+ check('وما اتكتبش منها حاجة', out.noChannel.written===false, out.noChannel);
+
  // ٨) المكتب بيقرا التفرزة من قناة واحدة.
  const chans=await call('pc_local','PCTOKEN','GET','/api/sync/channels',null,false);
  out.channels={status:chans.status,assistant:chans.body?.channels?.assistant?.pending,general:chans.body?.channels?.general_manager?.pending,branch:chans.body?.channels?.branch_manager?.pending,total:chans.body?.totalPending};
