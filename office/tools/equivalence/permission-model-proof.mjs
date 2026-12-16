@@ -2,6 +2,7 @@
 // الكمبيوتر أو من التليفون. المدير تعديلاته بتتطبق على طول، والمساعد بيستنى
 // اعتماد، والحذف مرفوض من المصدر لأي حد غير المدير العام/المكتب.
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -34,7 +35,22 @@ const seed = {
   meshConfig: { officeName: 'المكتب', requireApproval: true },
   updated_at: '2026-12-15T20:00:00.000Z',
 };
-fs.writeFileSync(path.join(DIR, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+// التوكن بيحمل الدور والفرع ورقم القناة: الإثبات بيوقّع توكنات بنفس مفتاح المكتب.
+const PROOF_TOKEN_KEY = 'proof-token-key';
+const CHANNEL_NUMBER = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const mintToken = (deviceId, uid, role, branchId) => {
+  const payload = { v: 1, d: String(deviceId || ''), u: String(uid || ''), r: String(role || ''), b: String(branchId || 'main'), c: CHANNEL_NUMBER[String(role || '')] || 0, iat: Date.now(), n: 'proof' };
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  return 'lai1.' + body + '.' + crypto.createHmac('sha256', PROOF_TOKEN_KEY).update(body).digest('base64url');
+};
+const TOKENS = {};
+seed.deviceTokenKey = PROOF_TOKEN_KEY;
+for (const dv of (seed.lawyerDevices || [])) {
+  dv.authToken = mintToken(dv.deviceId, dv.uid, dv.role, dv.branchId);
+  dv.sessionToken = dv.authToken;
+  TOKENS[dv.deviceId] = dv.authToken;
+}
+fs.writeFileSync(path.join(DIR,'.office_sync_db.json'),JSON.stringify(seed,null,2));
 
 const lan = (() => {
   for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) return i.address;
@@ -61,7 +77,7 @@ const call = async (dev, token, body, { viaLan = true } = {}) => {
   const host = viaLan ? (lan || '127.0.0.1') : '127.0.0.1';
   const res = await fetch(`http://${host}:${PORT}/api/sync`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-legalai-device-id': dev, authorization: `Bearer ${token}`, 'x-client-type': 'mobile', ...(CHANNEL_OF[dev] ? { 'x-legalai-channel': CHANNEL_OF[dev] } : {}) },
+    headers: { 'content-type': 'application/json', 'x-legalai-device-id': dev, authorization: `Bearer ${TOKENS[dev] || token}`, 'x-client-type': 'mobile', ...(CHANNEL_OF[dev] ? { 'x-legalai-channel': CHANNEL_OF[dev] } : {}) },
     body: JSON.stringify({ deviceId: dev, payload: body }),
   });
   let json = null;
@@ -71,7 +87,7 @@ const call = async (dev, token, body, { viaLan = true } = {}) => {
 const decide = async (dev, token, approvalId) => {
   const res = await fetch(`http://127.0.0.1:${PORT}/api/mesh/approvals/${encodeURIComponent(approvalId)}/approve`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-legalai-device-id': dev, authorization: `Bearer ${token}`, ...(CHANNEL_OF[dev] ? { 'x-legalai-channel': CHANNEL_OF[dev] } : {}) },
+    headers: { 'content-type': 'application/json', 'x-legalai-device-id': dev, authorization: `Bearer ${TOKENS[dev] || token}`, ...(CHANNEL_OF[dev] ? { 'x-legalai-channel': CHANNEL_OF[dev] } : {}) },
     body: '{}',
   });
   let json = null;

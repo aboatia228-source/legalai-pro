@@ -1,6 +1,7 @@
 // إثبات من خلال السيرفر الحقيقي: السجل اللي مالوش معرّف بيترفض وبيرجع في الرد،
 // ومابيتخزنش، والسجل السليم في نفس الطلب بيتخزن.
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,7 +17,22 @@ const seed = {
   pendingConflicts: [], tombstones: {}, deletedIds: {}, pendingApprovals: [], auditLog: [],
   meshConfig: { officeName: 'o', requireApproval: true }, updated_at: '2026-12-15T20:00:00.000Z',
 };
-fs.writeFileSync(path.join(DIR, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+// التوكن بيحمل الدور والفرع ورقم القناة: الإثبات بيوقّع توكنات بنفس مفتاح المكتب.
+const PROOF_TOKEN_KEY = 'proof-token-key';
+const CHANNEL_NUMBER = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const mintToken = (deviceId, uid, role, branchId) => {
+  const payload = { v: 1, d: String(deviceId || ''), u: String(uid || ''), r: String(role || ''), b: String(branchId || 'main'), c: CHANNEL_NUMBER[String(role || '')] || 0, iat: Date.now(), n: 'proof' };
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  return 'lai1.' + body + '.' + crypto.createHmac('sha256', PROOF_TOKEN_KEY).update(body).digest('base64url');
+};
+const TOKENS = {};
+seed.deviceTokenKey = PROOF_TOKEN_KEY;
+for (const dv of (seed.lawyerDevices || [])) {
+  dv.authToken = mintToken(dv.deviceId, dv.uid, dv.role, dv.branchId);
+  dv.sessionToken = dv.authToken;
+  TOKENS[dv.deviceId] = dv.authToken;
+}
+fs.writeFileSync(path.join(DIR,'.office_sync_db.json'),JSON.stringify(seed,null,2));
 const child = spawn('npx', ['tsx', 'server.ts'], {
   cwd: process.cwd(), detached: true,
   env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: DIR, LEGALAI_ACCESS_MODE: 'enforce', LEGALAI_CORE: 'new', NODE_ENV: 'production' },
@@ -29,7 +45,7 @@ try {
   for (let i = 0; i < 60; i++) { try { const r = await fetch(`http://127.0.0.1:${PORT}/api/health`); if (r.status === 200) break; } catch {} await sleep(500); }
   const res = await fetch(`http://127.0.0.1:${PORT}/api/sync`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: 'Bearer PCTOKEN' },
+    headers: { 'content-type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: `Bearer ${TOKENS['pc_local'] || 'PCTOKEN'}` },
     body: JSON.stringify({ deviceId: 'pc_local', payload: { clients: [{ id: 'c_ok', name: 'good' }, { name: 'no id at all' }, { id: '', name: 'empty id' }] } }),
   });
   const body = await res.json();

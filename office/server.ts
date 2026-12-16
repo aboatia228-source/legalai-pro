@@ -1477,7 +1477,13 @@ async function startServer() {
 
       // توكن المزامنة لهذا الجهاز: هو ما يجعل الإلغاء ممكناً.
       const store = ensureStoreInitialized();
-      const authToken = crypto.randomBytes(24).toString('hex');
+      // التوكن بيحمل الدور والفرع ورقم القناة — المصدر الوحيد للتلاتة.
+      const authToken = mintDeviceToken({
+        deviceId,
+        uid: String(user.uid || ''),
+        role: String(user.role || ''),
+        branchId: String(user.branchId || 'main'),
+      });
       const device = {
         deviceId,
         // الحساب والدور والفرع محفوظين على الجهاز نفسه: ده اللي بيخلي المكتب
@@ -2969,13 +2975,21 @@ async function startServer() {
 
       // قناة الفرز: لو الجهاز بعت على قناة مش قناته، المكتب بيرفض الطلب هنا
       // قبل أي كتابة. القناة من سجل الجهاز، والدور اللي في الجسم مش بيفرق.
-      // القناة إلزامية على كل دفعة من جهاز: المكتب بيرفض دفعة ساكتة عن قناتها،
-      // فمش ممكن جهاز يبعت من غير ما يعلن قناته.
-      if (!isOffice && !declaredSyncChannel(req, rawBody)) {
-        return res.status(400).json({
+      // القناة بقت جوّه التوكن: المكتب بيقرا رقمها من التوكن ويصنّف الدفعة بيه.
+      // الجهاز ما بيختارش قناة وما بيعلنش حاجة — ودفعة بتوكن مش حامل رقم قناة
+      // أو بتوكن مش بتاع الجهاز بترفض باسمها قبل أي كتابة.
+      const bearerToken = extractBearerTokenFromReq(req);
+      const tokenRefusal = tokenChannelRefusal(req, deviceRow, bearerToken);
+      if (tokenRefusal) {
+        return res.status(403).json({ success: false, ...tokenRefusal });
+      }
+      const tokenClaims = parseDeviceToken(bearerToken);
+      const tokenChannel = CHANNEL_NAME_BY_NUMBER[Number(tokenClaims?.c || 0)] || '';
+      if (tokenChannel && deviceRole && tokenChannel !== syncChannelOfRole(deviceRole)) {
+        return res.status(403).json({
           success: false,
-          error: 'CHANNEL_REQUIRED',
-          message: 'الدفعة لازم تعلن قناتها (x-legalai-channel). الطلب ما اتنفذش.',
+          error: 'TOKEN_CHANNEL_MISMATCH',
+          message: 'قناة التوكن مش قناة دور الجهاز عند المكتب. الطلب ما اتنفذش.',
         });
       }
       const wrongChannel = channelRefusal(req, rawBody, deviceRole);
@@ -5343,6 +5357,124 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return data;
   }
 
+  // ── التوكن بيحمل الدور والفرع والقناة ────────────────────────────────────
+  // أرقام القنوات: 1 المدير العام، 2 مدير الفرع، 3 المحامي المساعد.
+  // التوكن هو المصدر الوحيد للتلاتة: المكتب بيصدره مرة واحدة عند الربط،
+  // والجهاز ما بيختارش وما بيعلنش حاجة — المكتب بيقرا من التوكن وبيصنّف.
+  const CHANNEL_NUMBER_BY_ROLE: Record<string, number> = {
+    general_manager: 1,
+    branch_manager: 2,
+    assistant_lawyer: 3,
+  };
+  const ROLE_BY_CHANNEL_NUMBER: Record<number, string> = {
+    1: 'general_manager',
+    2: 'branch_manager',
+    3: 'assistant_lawyer',
+  };
+  const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
+    1: 'general_manager',
+    2: 'branch_manager',
+    3: 'assistant',
+  };
+
+  function channelNumberForRole(role: string): number {
+    return CHANNEL_NUMBER_BY_ROLE[String(role || '').trim()] || 0;
+  }
+
+  function deviceTokenSigningKey(): string {
+    const store = ensureStoreInitialized();
+    if (!store.deviceTokenKey) {
+      store.deviceTokenKey = crypto.randomBytes(32).toString('hex');
+      persistOfficeDbStoreSync();
+    }
+    return String(store.deviceTokenKey);
+  }
+
+  /** التوكن: lai1.<payload b64url>.<hmac>. الحمولة فيها الجهاز والحساب والدور والفرع ورقم القناة. */
+  function mintDeviceToken(claims: { deviceId: string; uid: string; role: string; branchId: string }): string {
+    const payload = {
+      v: 1,
+      d: String(claims.deviceId || ''),
+      u: String(claims.uid || ''),
+      r: String(claims.role || ''),
+      b: String(claims.branchId || 'main'),
+      c: channelNumberForRole(claims.role),
+      iat: Date.now(),
+      n: crypto.randomBytes(9).toString('hex'),
+    };
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto.createHmac('sha256', deviceTokenSigningKey()).update(body).digest('base64url');
+    return `lai1.${body}.${sig}`;
+  }
+
+  function parseDeviceToken(token: string): any | null {
+    const raw = String(token || '').trim();
+    if (!raw.startsWith('lai1.')) return null;
+    const parts = raw.split('.');
+    if (parts.length !== 3) return null;
+    const [, body, sig] = parts;
+    const expected = crypto.createHmac('sha256', deviceTokenSigningKey()).update(body).digest('base64url');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    try {
+      const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+      return claims && typeof claims === 'object' ? claims : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * فحص التوكن مقابل سجل الجهاز: القناة لازم تكون جواه ومطابقة لدور الجهاز،
+   * والدور والفرع كمان. أي اختلاف بيترفض باسمه قبل أي كتابة.
+   */
+  function tokenChannelRefusal(
+    req: express.Request,
+    deviceRow: any,
+    token: string
+  ): { error: string; message: string; expected?: number; declared?: number } | null {
+    if (isLoopbackRequest(req) && !token) return null;
+    const claims = parseDeviceToken(token);
+    if (!claims) {
+      return {
+        error: 'TOKEN_INVALID',
+        message: 'توكن الجهاز مش سليم. اربط الجهاز من جديد برمز من المكتب.',
+      };
+    }
+    const number = Number(claims.c || 0);
+    if (!number) {
+      return {
+        error: 'TOKEN_CHANNEL_MISSING',
+        message: 'التوكن مش حامل رقم قناة. اربط الجهاز من جديد برمز من المكتب.',
+      };
+    }
+    const rowRole = String(deviceRow?.role || '');
+    if (rowRole && String(claims.r || '') !== rowRole) {
+      return {
+        error: 'TOKEN_ROLE_MISMATCH',
+        message: 'التوكن بيقول دور غير الدور المسجل للجهاز عند المكتب. الطلب ما اتنفذش.',
+        expected: channelNumberForRole(rowRole),
+        declared: number,
+      };
+    }
+    if (rowRole && number !== channelNumberForRole(rowRole)) {
+      return {
+        error: 'TOKEN_CHANNEL_MISMATCH',
+        message: `قناة التوكن (${number}) مش قناة دور الجهاز (${channelNumberForRole(rowRole)}). الطلب ما اتنفذش.`,
+        expected: channelNumberForRole(rowRole),
+        declared: number,
+      };
+    }
+    if (String(claims.d || '') && deviceRow && String(claims.d) !== String(deviceRow.deviceId || '')) {
+      return {
+        error: 'TOKEN_DEVICE_MISMATCH',
+        message: 'التوكن مش بتاع الجهاز ده. الطلب ما اتنفذش.',
+      };
+    }
+    return null;
+  }
+
   function checkSyncCallerAuth(req: express.Request, parsedBody?: any) {
     const body = parsedBody || req.body || {};
     const token = extractBearerTokenFromReq(req);
@@ -6777,6 +6909,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const wrongPushChannel = channelRefusal(req, rawBody, pushRole);
       if (wrongPushChannel) {
         return res.status(403).json({ success: false, ...wrongPushChannel });
+      }
+      const pushTokenRefusal = tokenChannelRefusal(req, pushDeviceRow, extractBearerTokenFromReq(req));
+      if (pushTokenRefusal) {
+        return res.status(403).json({ success: false, ...pushTokenRefusal });
       }
       const pushChannel = syncChannelOfRole(pushRole) || 'assistant';
       let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
