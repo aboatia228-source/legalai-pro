@@ -1092,6 +1092,48 @@ async function startServer() {
     return { accepted, duplicates, rejected };
   }
 
+  /** هوية ثابتة للمكتب: بتتولد مرة وتفضل، وبيها التليفون يعرف إن الكود من مكتبه. */
+  function officeIdentityId(): string {
+    const store = ensureStoreInitialized();
+    if (!(store as any).officeId) {
+      (store as any).officeId = `office_${crypto.randomBytes(6).toString('hex')}`;
+      persistOfficeDbStoreSync();
+    }
+    return String((store as any).officeId);
+  }
+
+  /** عنوان المكتب على الشبكة المحلية (أول عنوان غير داخلي وغير Tailscale). */
+  function lanPairingAddress(): string {
+    const port = PORT;
+    for (const iface of Object.values(os.networkInterfaces())) {
+      for (const info of iface || []) {
+        if (!info || info.family !== 'IPv4' || info.internal) continue;
+        if (isTailscaleIp(info.address)) continue;
+        return `${info.address}:${port}`;
+      }
+    }
+    return '';
+  }
+
+  function isTailscaleIp(address: string): boolean {
+    const parts = String(address || '').split('.').map((n) => Number(n));
+    if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return false;
+    // نطاق Tailscale (CGNAT) 100.64.0.0/10
+    return parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127;
+  }
+
+  /** عنوان Tailscale للجهاز، لو الشبكة الخاصة شغالة. */
+  function tailscaleAddress(): string {
+    const port = PORT;
+    for (const [name, iface] of Object.entries(os.networkInterfaces())) {
+      for (const info of iface || []) {
+        if (!info || info.family !== 'IPv4' || info.internal) continue;
+        if (/tailscale/i.test(name) || isTailscaleIp(info.address)) return `${info.address}:${port}`;
+      }
+    }
+    return '';
+  }
+
   /** Every address a phone could use to reach this hub, best first, never 169.254. */
   function hubUrlCandidates(): string[] {
     const store = ensureStoreInitialized();
@@ -1299,7 +1341,11 @@ async function startServer() {
       entry.tokenCompact = compactToken;
       const payload = {
         proto: 'legalai-pair-v1',
+        // كل حاجة الجهاز محتاجها للربط، من غير كتابة حرف.
         hub: hubUrl,
+        lan: lanPairingAddress(),
+        tailscale: tailscaleAddress(),
+        officeId: officeIdentityId(),
         ...(candidates.length > 1 ? { hubCandidates: candidates } : {}),
         token: compactToken,
         code: entry.code,

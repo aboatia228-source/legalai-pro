@@ -1,6 +1,8 @@
 import React from 'react';
-import { Link2, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Link2, Loader2, QrCode, RefreshCw, ShieldCheck } from 'lucide-react';
 import { hubPairDevice } from '../auth/hubClient';
+import { parsePairingQr } from '../lib/pairingQr';
+import { scanPairingCode } from '../lib/pairingScan';
 import { setHubBaseUrl } from '../lib/hubEndpoint';
 
 /**
@@ -19,6 +21,38 @@ export const DevicePairingScreen: React.FC<Props> = ({ onLinked }) => {
   const [code, setCode] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // كود الربط بالكاميرا: كل حقل بيروح مكانه من غير كتابة. أي حقل ناقص أو
+  // كود قديم أو من مكتب تاني بيترفض باسمه قبل ما الشاشة تتملى.
+  const scan = async () => {
+    setError(null);
+    const scanned = await scanPairingCode();
+    if (!scanned.ok) {
+      setError(scanned.message);
+      return;
+    }
+    const parsed = parsePairingQr(scanned.text);
+    if (!parsed.ok) {
+      setError(parsed.message);
+      return;
+    }
+    setAddress(parsed.data.hub);
+    setCode(parsed.data.code);
+    setBusy(true);
+    try {
+      setHubBaseUrl(parsed.data.hub);
+      const result = await hubPairDevice({ hubUrl: parsed.data.hub, code: parsed.data.code, deviceName: '' });
+      if (!result.ok) {
+        setError(result.message || 'تعذر ربط الجهاز. اطلب كوداً جديداً من جهاز المكتب.');
+        return;
+      }
+      onLinked();
+    } catch (err) {
+      setError(String((err as Error)?.message || err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -54,6 +88,16 @@ export const DevicePairingScreen: React.FC<Props> = ({ onLinked }) => {
 
   return (
     <form onSubmit={submit} className="space-y-4" dir="rtl">
+      <button
+        type="button"
+        onClick={() => void scan()}
+        disabled={busy}
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-60"
+      >
+        <QrCode className="h-4 w-4" />
+        امسح كود الربط من شاشة المكتب
+      </button>
+
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-100">
         الجهاز ده تابع للمكتب الرئيسي. اطلب من المكتب كود ربط من شاشة «المستخدمون والمزامنة»،
         واكتبه هنا مع عنوان جهاز المكتب. المكتب هو اللي بيحدد دورك وصلاحياتك.
