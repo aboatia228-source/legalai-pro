@@ -21,16 +21,32 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const pairWith = async (hub: string, pairingCode: string) => {
+  /**
+   * الربط بيجرّب عناوين المكتب واحد ورا التاني (اللي جوه الـQR)، وأول عنوان
+   * بيرد هو اللي بيتحفظ. العنوان اللي مش متاح على شبكة التليفون بيترمي بدل
+   * ما الربط كله يفشل عشانه، والفشل النهائي بيسمّي كل عنوان جرّبناه.
+   */
+  const pairWithCandidates = async (candidates: string[], pairingCode: string) => {
     setBusy(true);
+    const tried: string[] = [];
     try {
-      setHubBaseUrl(hub);
-      const result = await hubPairDevice({ hubUrl: hub, code: pairingCode, deviceName: '' });
-      if (!result.ok) {
-        setError(result.message || 'تعذر ربط الجهاز. اطلب كوداً جديداً من جهاز المكتب.');
-        return;
+      for (const hub of candidates) {
+        const target = /^https?:\/\//i.test(hub) ? hub : `http://${hub}`;
+        tried.push(target.replace(/^https?:\/\//i, ''));
+        setHubBaseUrl(target);
+        const result = await hubPairDevice({ hubUrl: target, code: pairingCode, deviceName: '' });
+        if (result.ok) {
+          onPaired();
+          return;
+        }
+        // رفض من المكتب نفسه (كود غلط/منتهي/جهاز محظور) مش مشكلة شبكة:
+        // بنوقف ونقول السبب بدل ما نجرّب عنوان تاني بلا معنى.
+        if (result.status && result.status !== 0) {
+          setError(result.message || 'تعذر ربط الجهاز. اطلب كوداً جديداً من جهاز المكتب.');
+          return;
+        }
       }
-      onPaired();
+      setError(`مفيش عنوان من عناوين المكتب رد على التليفون ده. جرّبنا: ${tried.join(' — ')}. اتأكد إن التليفون والمكتب على نفس الشبكة أو على Tailscale، وإن جدار حماية ويندوز سامح للبرنامج.`);
     } catch (err) {
       setError(String((err as Error)?.message || err));
     } finally {
@@ -50,9 +66,10 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
       setError(parsed.message);
       return;
     }
+    const candidates = parsed.data.candidates.length ? parsed.data.candidates : [`http://${parsed.data.hub}`];
     setAddress(parsed.data.hub);
     setCode(parsed.data.code);
-    await pairWith(parsed.data.hub, parsed.data.code);
+    await pairWithCandidates(candidates, parsed.data.code);
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -68,7 +85,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
       setError('اكتب كود الربط اللي ظاهر على جهاز المكتب.');
       return;
     }
-    await pairWith(hub, pairingCode);
+    await pairWithCandidates([hub], pairingCode);
   };
 
   const field =

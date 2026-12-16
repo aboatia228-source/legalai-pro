@@ -30,3 +30,15 @@
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "legalai-pro"
   !insertmacro legalaiRemoveUninstallKey
 !macroend
+
+; ---------------------------------------------------------------------------
+; قاعدة جدار الحماية: من غيرها ويندوز بيمنع التليفون من إنه يوصل للمكتب،
+; والربط بيفضل يستنى لحد ما المهلة تخلص. القاعدة مربوطة بالبرنامج نفسه
+; (مش بمنفذ مفتوح للجهاز كله) عشان تفضل شغالة بعد أي تحديث.
+; ---------------------------------------------------------------------------
+!macro customInstall
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Legal AI Pro Assistant"'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="Legal AI Pro Assistant" dir=in action=allow program="$INSTDIR\Legal AI Pro Assistant.exe" enable=yes profile=any'
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Legal AI Pro Assistant (port)"'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="Legal AI Pro Assistant (port)" dir=in action=allow protocol=TCP localport=3000 enable=yes profile=private,domain'
+!macroend

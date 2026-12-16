@@ -18,6 +18,8 @@ export interface PairingQrData {
   token: string;
   expiresAt: string;
   officeId: string;
+  /** كل العناوين اللي التليفون ممكن يوصل بيها المكتب، بالترتيب. */
+  candidates: string[];
 }
 
 export type PairingQrResult =
@@ -71,6 +73,22 @@ export function parsePairingQr(raw: string, options?: { now?: number; expectedOf
   if (expiryMs <= now) {
     return { ok: false, error: 'EXPIRED', message: 'كود الربط انتهت صلاحيته. اطلب كود جديد من المكتب.' };
   }
+  // العناوين اللي التليفون هيجرّبها بالترتيب: اللي المكتب شايف إنه الأساسي،
+  // وبعده LAN، وبعده Tailscale، وبعدهم أي مرشحين تانيين. العنوان اللي مش
+  // متاح على تليفونه بيترمي، واللي بيرد هو اللي يتم الربط بيه.
+  const candidates: string[] = [];
+  const pushCandidate = (value: unknown) => {
+    const address = normalizeAddress(value);
+    if (!address) return;
+    const url = /^https?:\/\//i.test(address) ? address : `http://${address}`;
+    if (!candidates.includes(url)) candidates.push(url);
+  };
+  pushCandidate(hub);
+  pushCandidate(lan);
+  pushCandidate(tailscale);
+  if (Array.isArray(payload.hubCandidates)) {
+    for (const entry of payload.hubCandidates) pushCandidate(entry);
+  }
   return {
     ok: true,
     data: {
@@ -82,6 +100,7 @@ export function parsePairingQr(raw: string, options?: { now?: number; expectedOf
       token: String(payload.token || ''),
       expiresAt,
       officeId,
+      candidates,
     },
   };
 }
