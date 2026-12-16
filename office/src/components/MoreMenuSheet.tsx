@@ -6,7 +6,8 @@ import {
 import { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
-import { NAV_ITEMS, MORE_SHEET_IDS } from '../config/navigation';
+import { NAV_ITEMS, MORE_SHEET_IDS, PHONE_HIDDEN_TABS } from '../config/navigation';
+import { isNativeShell } from '../lib/hubEndpoint';
 
 interface MoreSection {
   id: TabId;
@@ -15,7 +16,9 @@ interface MoreSection {
 }
 
 /** الأقسام اللي مش في الشريط السفلي، بأسمائها المختصرة من قائمة التنقل. */
-const SECTIONS: MoreSection[] = MORE_SHEET_IDS.map((id) => {
+// على التليفون: الشاشات اللي مكانها المكتب مش بتظهر في القائمة خالص.
+const VISIBLE_IDS = MORE_SHEET_IDS.filter((id) => !isNativeShell() || !PHONE_HIDDEN_TABS.includes(id));
+const SECTIONS: MoreSection[] = VISIBLE_IDS.map((id) => {
   const entry = NAV_ITEMS.find((item) => item.id === id);
   return { id, label: entry ? entry.shortLabel : id, icon: entry ? entry.icon : Radio };
 });

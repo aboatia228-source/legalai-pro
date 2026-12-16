@@ -167,4 +167,7 @@ export const NAV_ITEMS: NavEntry[] = [
 /** الشاشات اللي بتظهر في شريط «المزيد» على التليفون. */
 export const MORE_SHEET_IDS: TabId[] = ['field-expenses', 'case-document-scanner', 'review-cases', 'notes', 'execution-notices', 'borrowing', 'ai-assistant', 'gov-browser', 'encyclopedia', 'settings', 'users-sync'];
 
+/** شاشات مش بتظهر على التليفون المربوط أصلاً: مكانها المكتب. */
+export const PHONE_HIDDEN_TABS: TabId[] = ['backup'];
+
 export const navById = (id: TabId): NavEntry | undefined => NAV_ITEMS.find((item) => item.id === id);

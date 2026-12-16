@@ -913,9 +913,10 @@ export default function App() {
               <UsersPermissionsTab actor={roleProfile} onNotify={showToast} />
             )}
 
+            {/* النسخ الاحتياطي على جهاز المكتب بس: التليفون مالهوش شاشة نسخ ولا زر. */}
             {activeTab === 'backup' && canAccess('settings') && (
               <div className="p-1">
-                <BackupScreen onNotify={showToast} jsonBackup={{ onBeforeCreateBackup: sync.syncFullSnapshotToDesktopDb, onExport: store.handleExportBackup, onImport: store.handleImportBackup }} />
+                {isNativeShell() ? null : <BackupScreen onNotify={showToast} jsonBackup={{ onBeforeCreateBackup: sync.syncFullSnapshotToDesktopDb, onExport: store.handleExportBackup, onImport: store.handleImportBackup }} />}
               </div>
             )}
 
