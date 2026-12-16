@@ -4,6 +4,7 @@ import type { SessionController } from '../auth/session';
 import { ensureDeviceId } from '../auth/hubClient';
 import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';
 import { APP_VERSION } from '../lib/appVersion';
+import { DevicePairingScreen } from './DevicePairingScreen';
 
 interface Props {
   session: SessionController;
@@ -174,6 +175,11 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
         )}
       </div>
     );
+  }
+
+  // جهاز (موبايل): الربط بالمكتب هو الدخول. من غيره مفيش أي صلاحية.
+  if (isNativeShell()) {
+    return card(<DevicePairingScreen onLinked={() => void run(session.refresh)} />);
   }
 
   // المكتب: مفيش شاشة ربط. لو الحالة مش جاهزة، بنقول السبب وبنعيد المحاولة.

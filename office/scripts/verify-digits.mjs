@@ -63,16 +63,19 @@ if (chrome) {
     await new Promise((resolve) => serve.listen(0, '127.0.0.1', resolve));
     const port = serve.address().port;
     const run = promisify(execFile);
-    const capture = async (tab) => {
-      const { stdout } = await run(chrome, ['--headless=new', '--disable-gpu', '--virtual-time-budget=3000', '--dump-dom', `http://127.0.0.1:${port}/index.html?demo=1&tab=${tab}`], { maxBuffer: 64 * 1024 * 1024 });
+    const capture = async (view) => {
+      const [tab] = view.split('&');
+      const { stdout } = await run(chrome, ['--headless=new', '--disable-gpu', '--virtual-time-budget=3000', '--dump-dom', `http://127.0.0.1:${port}/index.html?demo=1&tab=${view}`], { maxBuffer: 64 * 1024 * 1024 });
       const text = String(stdout).replace(/<script[\s\S]*?<\/script>/g, ' ');
       const match = text.match(new RegExp(`[\\u0660-\\u0669][^<]{0,12}`));
       if (match) problems.push(`شاشة ${tab}: رقم عربي-هندي ظاهر -> ${match[0]}`);
       rendered += 1;
     };
     try {
-      for (let i = 0; i < TABS.length; i += 4) {
-        await Promise.all(TABS.slice(i, i + 4).map(capture));
+      // كل شاشة بتتفحص مرتين: تخطيط الكمبيوتر وتخطيط التليفون.
+      const views = [...TABS, ...TABS.map((tab) => `${tab}&phone=1`)];
+      for (let i = 0; i < views.length; i += 4) {
+        await Promise.all(views.slice(i, i + 4).map(capture));
       }
     } finally {
       serve.close();
