@@ -1054,7 +1054,9 @@ export default function App() {
                 case 'payload':
                   return 'طلب المزامنة كبير';
                 default:
-                  return 'المزامنة ما كملتش';
+                  // مش بنقول «ما كملتش» على انقطاع اتصال: الجهاز لسه مربوط،
+                  // والمحاولة شغالة لوحدها. النص بيقول الحقيقة: بنحاول تاني.
+                  return 'المكتب مش متاح — بنحاول تلقائياً';
               }
             })();
             const officeHost = isOfficeHostEdition();

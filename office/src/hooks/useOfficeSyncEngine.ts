@@ -1953,7 +1953,18 @@ export function useOfficeSyncEngine({
       }
     };
     window.addEventListener('online', handleVisibilityOrOnline);
+    window.addEventListener('focus', handleVisibilityOrOnline);
     document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+    // أندرويد: الرجوع من الخلفية (نفق Tailscale بيرجع مع التطبيق) = محاولة فورية.
+    let appResumeHandle: any = null;
+    try {
+      const capApp = (window as any)?.Capacitor?.Plugins?.App;
+      if (capApp && typeof capApp.addListener === 'function') {
+        appResumeHandle = capApp.addListener('resume', handleVisibilityOrOnline);
+      }
+    } catch {
+      /* بلجن App مش موجود: مفيش حاجة نضيفها */
+    }
 
     return () => {
       unsubs.forEach((fn) => {
@@ -1961,7 +1972,13 @@ export function useOfficeSyncEngine({
       });
       if (pollTimer) clearInterval(pollTimer);
       window.removeEventListener('online', handleVisibilityOrOnline);
+      window.removeEventListener('focus', handleVisibilityOrOnline);
       document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
+      try {
+        void appResumeHandle?.remove?.();
+      } catch {
+        /* already gone */
+      }
     };
   }, [
     borrowingsRef,
