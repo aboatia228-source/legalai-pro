@@ -18,6 +18,7 @@ import {
   Coins,
   Wallet,
   ShieldCheck,
+  Archive,
   FileSearch,
   ScanLine,
   ChevronRight,
@@ -88,7 +89,13 @@ export const Sidebar: React.FC<Props> = ({
     { id: 'gov-browser', label: 'المتصفح الحكومي والنيابة', icon: Landmark },
     { id: 'encyclopedia', label: 'مفاتيح الإجراءات والموسوعة', icon: BookOpen },
     { id: 'settings', label: 'إعدادات المستخدم والواجهة', icon: SlidersHorizontal },
-    { id: 'users-permissions', label: 'المستخدمون والصلاحيات', icon: ShieldCheck },
+    {
+      id: 'users-sync',
+      label: 'المستخدمون والمزامنة',
+      icon: ShieldCheck,
+      badge: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
+    },
+    { id: 'backup', label: 'النسخ الاحتياطي', icon: Archive },
   ];
 
   // Every item passes through the shared matrix, so a role never renders a
@@ -103,12 +110,6 @@ export const Sidebar: React.FC<Props> = ({
     return true;
   });
 
-  const meshActionItem: NavItem = {
-    id: 'mesh-sync',
-    label: 'الربط الشبكي والمزامنة',
-    icon: Radio,
-    badge: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
-  };
 
   return (
     <>
@@ -195,7 +196,9 @@ export const Sidebar: React.FC<Props> = ({
         <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-1.5 py-3 space-y-1.5' : 'px-2 py-2.5 space-y-1'}`}>
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
+            // «المستخدمون والمزامنة» بيفضل مضوّي جوّه أي تبويب من الاتنين.
+            const isActive = activeTab === item.id
+              || (item.id === 'users-sync' && (activeTab === 'users-permissions' || activeTab === 'mesh-sync'));
 
             if (isCollapsed) {
               /* Collapsed item: ONLY Icon with floating tooltip */
@@ -280,80 +283,6 @@ export const Sidebar: React.FC<Props> = ({
               </button>
             );
           })}
-          {/* Standalone Action Button for Network Pairing & Sync placed directly below User & Interface Settings */}
-          {isCollapsed ? (
-            <div className="relative group flex justify-center w-full pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectTab(meshActionItem.id);
-                }}
-                className={`relative w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-150 ${
-                  activeTab === meshActionItem.id
-                    ? isDark
-                      ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-400/50 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
-                      : 'bg-emerald-600 text-white shadow-md'
-                    : isDark
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
-                      : 'bg-emerald-50 text-emerald-700 border border-emerald-300/70 hover:bg-emerald-100'
-                }`}
-                title={meshActionItem.label}
-              >
-                <Radio className="w-5 h-5 shrink-0" />
-                {meshActionItem.badge !== undefined && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-amber-500 text-slate-950 font-black text-[9px] rounded-full flex items-center justify-center border-2 border-slate-900 shadow">
-                    {meshActionItem.badge}
-                  </span>
-                )}
-              </button>
-              <div className="absolute right-full mr-3 top-1/2 -translate-y-1/2 px-3 py-1.5 bg-slate-900/95 text-white text-xs font-bold rounded-xl shadow-2xl whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-all duration-150 z-[999] border border-white/15 backdrop-blur-md">
-                <div className="flex items-center gap-1.5">
-                  <span>{meshActionItem.label}</span>
-                  {meshActionItem.badge !== undefined && (
-                    <span className="px-1.5 py-0.2 bg-amber-400 text-slate-950 rounded-full font-extrabold text-[10px]">
-                      {meshActionItem.badge}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectTab(meshActionItem.id);
-                }}
-                className={`w-full group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer text-right transition-all duration-150 border ${
-                  activeTab === meshActionItem.id
-                    ? isDark
-                      ? 'bg-gradient-to-r from-emerald-500/30 via-emerald-500/15 to-transparent text-emerald-300 border-emerald-400/50 border-r-4 border-r-emerald-400 shadow-[0_4px_14px_rgba(16,185,129,0.2)]'
-                      : 'bg-emerald-600 text-white border-emerald-500 shadow-md'
-                    : isDark
-                      ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300/70'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 truncate">
-                  <Radio className={`w-4 h-4 shrink-0 ${
-                    activeTab === meshActionItem.id
-                      ? isDark ? 'text-emerald-300' : 'text-white'
-                      : isDark ? 'text-emerald-400' : 'text-emerald-600'
-                  }`} />
-                  <span className="truncate">{meshActionItem.label}</span>
-                </div>
-                {meshActionItem.badge !== undefined && (
-                  <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full shrink-0 shadow-sm ${
-                    isDark
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'bg-amber-500 text-white'
-                  }`}>
-                    {meshActionItem.badge}
-                  </span>
-                )}
-              </button>
-            </div>
-          )}
         </nav>
 
         {/* Footer Info */}

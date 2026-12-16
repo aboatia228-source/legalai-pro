@@ -108,6 +108,8 @@ const TAB_LABELS: Record<string, string> = {
   'gov-browser': 'المتصفح الحكومي',
   encyclopedia: 'الموسوعة',
   'mesh-sync': 'الربط والمزامنة',
+  'users-sync': 'المستخدمون والمزامنة',
+  backup: 'النسخ الاحتياطي',
   settings: 'الإعدادات',
 };
 

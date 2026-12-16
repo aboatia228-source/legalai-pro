@@ -48,6 +48,8 @@ export type ModuleKey =
   | 'mesh-sync'
   | 'settings'
   | 'users-permissions'
+  | 'users-sync'
+  | 'backup'
   | 'case-document-scanner'
   | 'review-cases';
 
@@ -67,6 +69,8 @@ export const ALL_MODULES: ModuleKey[] = [
   'mesh-sync',
   'settings',
   'users-permissions',
+  'users-sync',
+  'backup',
   'case-document-scanner',
   'review-cases',
 ];
@@ -95,6 +99,11 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   'mesh-sync': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   settings: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'users-permissions': ['general_manager'],
+  // «المستخدمون والمزامنة»: عنصر واحد بشاشتين. تبويب المستخدمين جواه لسه
+  // للمدير العام فقط، وتبويب المزامنة للجميع زي ما كان.
+  'users-sync': ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  // النسخ الاحتياطي: زي الإعدادات، متاح لكل من يستخدم البرنامج.
+  backup: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   // أدوات عمل على القضايا: متاحة للمحامي المساعد أيضاً
   'case-document-scanner': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'review-cases': ['general_manager', 'branch_manager', 'assistant_lawyer'],

@@ -421,7 +421,9 @@ export type TabId =
   | 'mesh-sync'
   | 'settings'
   | 'users-permissions'
-  | 'field-expenses';
+  | 'field-expenses'
+  | 'users-sync'
+  | 'backup';
 
 export interface MeshConfig {
   meshIp: string;

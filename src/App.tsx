@@ -17,6 +17,7 @@ import { AIAssistantTab } from './components/AIAssistantTab';
 import { GovBrowserTab } from './components/GovBrowserTab';
 import { EncyclopediaTab } from './components/EncyclopediaTab';
 import { SettingsTab } from './components/SettingsTab';
+import { BackupScreen } from './components/BackupScreen';
 import { BackupBanner, useBackupState } from './components/FullBackupPanel';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
 import { ClientModal } from './components/Modals/ClientModal';
@@ -80,6 +81,13 @@ export default function App() {
   // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.
   const [officePairedDevices, setOfficePairedDevices] = useState<number | null>(null);
   const [aiDraftSeed, setAiDraftSeed] = useState<JudicialDraftSeed | null>(null);
+  // «المستخدمون والمزامنة» عنصر واحد في الشريط بتبويبين؛ الحالتين القديمتين
+  // (users-permissions / mesh-sync) لسه بيفتحوا نفس الشاشة على التبويب الصح.
+  const [usersSyncTab, setUsersSyncTab] = useState<'users' | 'sync'>('users');
+  React.useEffect(() => {
+    if (activeTab === 'users-permissions') setUsersSyncTab('users');
+    else if (activeTab === 'mesh-sync') setUsersSyncTab('sync');
+  }, [activeTab]);
 
   const demoMode = isDemoMode();
   const showToast = React.useCallback((msg: string) => {
@@ -868,8 +876,29 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'users-permissions' && canAccess('users-permissions') && (
+            {(activeTab === 'users-sync' || activeTab === 'users-permissions' || activeTab === 'mesh-sync') && (
+              <div role="tablist" dir="rtl" className="mx-1 mb-1 flex items-end gap-1 border-b border-slate-200/70 dark:border-white/10">
+                <button
+                  type="button" role="tab" aria-selected={usersSyncTab === 'users'}
+                  onClick={() => { setUsersSyncTab('users'); setActiveTab('users-sync'); }}
+                  className={`rounded-t-lg px-4 py-2 text-xs font-bold cursor-pointer transition ${usersSyncTab === 'users' ? 'bg-white/10 text-amber-300 ring-1 ring-amber-400/40' : 'text-slate-400 hover:text-slate-200'}`}
+                >المستخدمون والصلاحيات</button>
+                <button
+                  type="button" role="tab" aria-selected={usersSyncTab === 'sync'}
+                  onClick={() => { setUsersSyncTab('sync'); setActiveTab('users-sync'); }}
+                  className={`rounded-t-lg px-4 py-2 text-xs font-bold cursor-pointer transition ${usersSyncTab === 'sync' ? 'bg-white/10 text-amber-300 ring-1 ring-amber-400/40' : 'text-slate-400 hover:text-slate-200'}`}
+                >الربط والمزامنة</button>
+              </div>
+            )}
+
+            {(activeTab === 'users-sync' || activeTab === 'users-permissions') && usersSyncTab === 'users' && canAccess('users-permissions') && (
               <UsersPermissionsTab actor={roleProfile} onNotify={showToast} />
+            )}
+
+            {activeTab === 'backup' && canAccess('settings') && (
+              <div className="p-1">
+                <BackupScreen onNotify={showToast} jsonBackup={{ onBeforeCreateBackup: sync.syncFullSnapshotToDesktopDb, onExport: store.handleExportBackup, onImport: store.handleImportBackup }} />
+              </div>
             )}
 
             {activeTab === 'settings' && canAccess('settings') && (
@@ -914,7 +943,7 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'mesh-sync' && canAccess('mesh-sync') && (
+            {(activeTab === 'users-sync' || activeTab === 'mesh-sync') && usersSyncTab === 'sync' && canAccess('mesh-sync') && (
               <P2pSettingsPanel
                 isPhone={isNativeShell()}
                 phonePairing={{

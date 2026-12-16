@@ -25,8 +25,7 @@ const SECTIONS: MoreSection[] = [
   { id: 'gov-browser', label: 'المتصفح الحكومي والنيابة', icon: Landmark },
   { id: 'encyclopedia', label: 'مفاتيح الإجراءات والموسوعة', icon: BookOpen },
   { id: 'settings', label: 'إعدادات المستخدم', icon: SlidersHorizontal },
-  { id: 'users-permissions', label: 'المستخدمون والصلاحيات', icon: ShieldCheck },
-  { id: 'mesh-sync', label: 'الربط الشبكي والمزامنة', icon: Radio },
+  { id: 'users-sync', label: 'المستخدمون والمزامنة', icon: ShieldCheck },
 ];
 
 const PC_ONLY_MODULES: TabId[] = ['users-permissions'];
