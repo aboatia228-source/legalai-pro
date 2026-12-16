@@ -4,7 +4,7 @@ const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
 const os = require('os');
-const { execFile, execFileSync } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 const aiRuntime = require('./aiRuntime.cjs');
 const QRCode = require('qrcode');
 
@@ -1348,7 +1348,22 @@ const { STATE_DIR: backupStateDir, PENDING: backupPending, JOURNAL: backupJourna
 let backupService;
 function getBackupService() {
   if (process.platform !== 'win32') throw new Error('النسخ الاحتياطي الكامل متاح على تطبيق ويندوز.');
-  return backupService ||= makeBackupService({ appData: app.getPath('appData'), home: app.getPath('home'), storage: safeStorage });
+  return backupService ||= makeBackupService({
+    appData: app.getPath('appData'),
+    home: app.getPath('home'),
+    storage: safeStorage,
+    // النسخة التقيلة بتشتغل في عملية منفصلة: النافذة ما تتجمدش.
+    spawnChild: () => spawn(process.execPath, [path.join(__dirname, 'backupChild.cjs')], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    }),
+    onProgress: (progress) => {
+      try {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('backup:progress', progress);
+      } catch { /* النافذة اتقفلت */ }
+    },
+  });
 }
 function backupHandler(channel, operation) {
   ipcMain.handle(`backup:${channel}`, async (event, payload) => {

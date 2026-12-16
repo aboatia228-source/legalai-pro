@@ -22,7 +22,7 @@ const read = (name, fallback) => {
 const dateKey = (d = new Date()) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const folderAvailable = (name) => { try { return name && fs.statSync(name).isDirectory(); } catch { return false; } };
 
-function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp = false, onProgress = null }) {
+function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp = false, onProgress = null, spawnChild = null }) {
   const root = ensureStateRoot(appData);
   const configPath = path.join(root, 'config.json');
   const statusPath = path.join(root, 'status.json');
@@ -32,7 +32,13 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
   let busy = false;
   // إلغاء النسخة الجارية: بيتشاف بين الملفات، والنسخة القديمة ما بتتلمسش.
   let cancelled = false;
-  const cancel = () => { if (busy) cancelled = true; return { cancelled: busy }; };
+  let activeChild = null;
+  const cancel = () => {
+    if (!busy) return { cancelled: false };
+    cancelled = true;
+    try { activeChild?.kill(); } catch { /* العملية خلصت */ }
+    return { cancelled: true };
+  };
   const cfg = () => ({ ...defaults(), ...read(configPath, {}) });
   const rawStatus = () => {
     const value = read(statusPath, {});
@@ -159,6 +165,53 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     writeAtomic(path.join(stage, MANIFEST_NAME), { ...manifest, mac: signed(JSON.stringify(manifest)) });
     return verifySnapshot(stage, unseal, signed);
   }
+  /**
+   * النسخة بتتنفذ في عملية منفصلة: العملية الرئيسية ما بتعملش أي شغل تقيل،
+   * فالنافذة بتفضل عايشة، والتقدّم بيوصل، والإلغاء بيقتل العملية ويمسح المؤقتات.
+   */
+  async function runLocalInChild({ stage, outPath, work }) {
+    const keys = {};
+    for (const name of BACKUP_FOLDERS) {
+      const keyFile = path.join(appData, name, name === MASTER ? '' : 'LegalAIPro_MasterStorage', KEY_NAME);
+      try {
+        const { enc } = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
+        if (typeof enc !== 'string' || !enc) continue;
+        keys[enc] = unseal(Buffer.from(enc, 'base64'));
+      } catch { /* النسخة دي مش مشفرة أو مش مثبتة */ }
+    }
+    const archiveKeyHex = makeKey().toString('hex');
+    const child = spawnChild();
+    let result = null;
+    let failure = null;
+    let buffer = '';
+    const done = new Promise((resolve) => {
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => {
+        buffer += chunk;
+        let index;
+        while ((index = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, index).trim();
+          buffer = buffer.slice(index + 1);
+          if (!line) continue;
+          let message;
+          try { message = JSON.parse(line); } catch { continue; }
+          if (message.type === 'progress') { try { onProgress?.(message); } catch {} }
+          else if (message.type === 'result') result = message;
+          else if (message.type === 'error') failure = message.message || 'النسخة ما كملتش.';
+        }
+      });
+      child.on('error', (error) => { failure = String((error && error.message) || error); resolve(); });
+      child.on('exit', (code) => { if (!result && !failure) failure = `عملية النسخة خرجت بكود ${code}.`; resolve(); });
+    });
+    child.stdin.end(JSON.stringify({ appData, stage, outPath, work, keys, archiveKeyHex }));
+    activeChild = child;
+    try { await done; } finally { activeChild = null; }
+    if (cancelled) throw new Error('اتلغت النسخة. مفيش ملف اتحفظ، والنسخة القديمة زي ما هي.');
+    if (failure) throw new Error(failure);
+    if (!result) throw new Error('النسخة ما رجّعتش نتيجة.');
+    return result;
+  }
+
   async function run({ force = false, expectedCounts = {} } = {}) {
     if (busy) return state();
     cancelled = false;
@@ -184,21 +237,39 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       localPath = path.join(folder, name);
       if (force || status.local.localDay !== today || !fs.existsSync(localPath)) {
         const stage = fs.mkdtempSync(path.join(work, 'stage-'));
-        // Compare the verified primary store separately from browser profile mirrors; do not double-count sync copies.
-        await snapshot(appData, stage, unseal, expectedCounts, signed, {
-          onProgress: (p) => { try { onProgress?.(p); } catch {} },
-          shouldCancel: () => Boolean(cancelled),
-        });
         localTemporary = path.join(folder, `${name}.pending-${crypto.randomUUID()}`);
-        const bytes = await zip.zipFromDirectory(stage, localTemporary);
-        const verification = await verifyArchive(localTemporary, work);
+        let bytes;
+        let verification;
+        if (spawnChild) {
+          const childResult = await runLocalInChild({ stage, outPath: localTemporary, work });
+          bytes = childResult.bytes;
+          verification = { editions: childResult.editions };
+        } else {
+          // Compare the verified primary store separately from browser profile mirrors; do not double-count sync copies.
+          await snapshot(appData, stage, unseal, expectedCounts, signed, {
+            onProgress: (p) => { try { onProgress?.(p); } catch {} },
+            shouldCancel: () => Boolean(cancelled),
+          });
+          bytes = await zip.zipFromDirectory(stage, localTemporary);
+          verification = await verifyArchive(localTemporary, work);
+        }
         fs.renameSync(localTemporary, localPath);
         localTemporary = undefined;
         status.local = { ...status.local, lastOkAt: stamp, localDay: today, sizeBytes: bytes, file: name,
           counts: verification.editions.find((f) => f.name === MASTER)?.counts ?? verification.editions.find((f) => f.counts)?.counts ?? null, error: '' };
         try { prune(folder, KEEP_LOCAL, ZIP_NAME); } catch { status.local.error = 'النسخة سليمة، لكن حذف النسخ القديمة ما كملش.'; }
       }
-    } catch (e) { status.local.error = errorText(e, 'النسخ أو التحقق ما كملش. آخر نسخة سليمة لسه موجودة.'); localPath = undefined; }
+    } catch (e) {
+      if (cancelled) {
+        // إلغاء مقصود مش عطل: بيقول اتلغت، وما بيسيبش ملف نصه مكتوب.
+        status.local.error = 'اتلغت النسخة. مفيش ملف اتحفظ، والنسخة القديمة زي ما هي.';
+        try { if (localTemporary) fs.rmSync(localTemporary, { force: true }); } catch { /* اتمسح */ }
+        localTemporary = undefined;
+      } else {
+        status.local.error = errorText(e, 'النسخ أو التحقق ما كملش. آخر نسخة سليمة لسه موجودة.');
+      }
+      localPath = undefined;
+    }
     try {
       if (config.offsiteEnabled && localPath) {
         status.offsite.lastRunAt = stamp;
