@@ -290,7 +290,14 @@ class RealDatabaseEngine {
             };
           }
         } catch (parseErr) {
-          console.error('[DB] Primary database parse error:', parseErr.message);
+          // ملف موجود بس مش مقروء: بنقفل الحفظ بدل ما نبدأ فاضي ونكتب فوقه.
+          // نفس قاعدة المخزن: مفيش كتابة لمخزن ما اتحمّلش.
+          this.locked = true;
+          this.lockedReason = `legal_office_database.json: ${parseErr.message}`;
+          console.error(
+            '[DB] Primary database parse error (saving disabled to protect the existing file):',
+            parseErr.message
+          );
         }
       } else {
         this._atomicSaveToDisk();
