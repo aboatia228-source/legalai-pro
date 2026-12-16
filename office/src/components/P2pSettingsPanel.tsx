@@ -55,6 +55,7 @@ import type {
 } from '../types';
 import { syncChannelLabel } from '../config/syncChannels';
 import { PhoneApprovalsCard } from './PhoneApprovalsCard';
+import { PairingForm } from './PairingForm';
 import {
   fetchMeshConfig,
   saveMeshConfig,
@@ -483,10 +484,14 @@ const PhonePairingView: React.FC<{
           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-300 pt-3">
             {paired ? 'ربط بكود جديد (بيستبدل الربط الحالي)' : 'ربط هذا الهاتف بكود من المكتب'}
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
-            امسح كود الربط اللي بيطلع من جهاز المكتب (المستخدمون والصلاحيات ← ربط جهاز)، أو اكتب الكود
-            وعنوان المكتب تحت. الكود فيه عنوان المكتب والمنفذ والتوكن.
-          </p>
+          <PairingForm
+            onPaired={onPaired}
+            intro={
+              <p className="text-[11px] text-slate-500 dark:text-slate-300 leading-relaxed">
+                الكود اللي بيطلع من جهاز المكتب فيه عنوان المكتب والمنفذ وكود الربط — المسح بيعبي الخانات ويربط على طول.
+              </p>
+            }
+          />
           <p className="text-xs text-slate-400">المكتب الرئيسي بيدير الأجهزة من لستة الأجهزة فوق؛ مفيش مسح كود على جهاز المكتب.</p>
         </div>
       </div>
