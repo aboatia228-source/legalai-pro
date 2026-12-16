@@ -140,6 +140,4 @@ jobs:
           name: LegalAI-Pro-Main-Android-APK
           path: office/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-          path: office/android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
           retention-days: 30
