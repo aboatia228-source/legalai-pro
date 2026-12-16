@@ -1321,6 +1321,17 @@ export function useOfficeSyncEngine({
           }
         }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        // المكتب بيرد بنجاح لكن الحفظ على القرص فشل: ده مش نجاح. بنرمي خطأ
+        // بالسبب عشان الشاشة تقول «ما اتحفظش» بدل ما تفتكر إنه اتحفظ.
+        try {
+          const ack = await response.clone().json();
+          if (ack && ack.persisted === false) {
+            throw new Error(ack.persistError || 'المكتب استقبل الدفعة بس ما قدرش يحفظها على القرص');
+          }
+        } catch (ackError) {
+          if (ackError instanceof Error && /القرص|persist/i.test(ackError.message)) throw ackError;
+          /* رد مش JSON: بنكمل، والفحص اللي بعده بيقول */
+        }
         // الصفوف اللي رفعناها بقت مستنية اعتماد المكتب: بنسجّلها، عشان السحب
         // مايغطّيش تعديل المستخدم قبل ما المكتب يحسمه. المكتب نفسه مش محتاجها.
         if (isNativeShell() || getHubBaseUrl() !== '') {
