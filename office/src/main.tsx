@@ -1,4 +1,5 @@
 import { installStorageNamespace } from './lib/storageNamespace';
+import { initSecureStore } from './lib/secureStore';
 import { isDemoMode, seedDemoData } from './demo/demoMode';
 import { installHubFetchRewrite, isNativeShell } from './lib/hubEndpoint';
 import {StrictMode} from 'react';
@@ -15,8 +16,12 @@ if (isDemoMode()) seedDemoData();
 // على التليفون بس: علامة تخلي الشريط العلوي والسفلي بلون التطبيق (شوف index.css).
 if (isNativeShell()) document.documentElement.classList.add('native-shell');
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// التوكن ومعرّف الجهاز بيتحملوا من التخزين المشفّر قبل أول رسم، عشان أي قراءة
+// متزامنة بعد كده تلاقيهم في الذاكرة — ومفيش نسخة منهم في localStorage.
+void initSecureStore().finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});

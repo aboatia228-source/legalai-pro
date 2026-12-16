@@ -62,6 +62,8 @@ dependencies {
     // يشتغل على أرضية التطبيق 22 (أندرويد 5.1) من غير desugaring.
     implementation('com.journeyapps:zxing-android-embedded:4.3.0') { transitive = false }
     implementation 'com.google.zxing:core:3.3.0'
+    // تخزين آمن بمفتاح من Android Keystore (نسخة 1.1.0-alpha06 بتشتغل من API 21).
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

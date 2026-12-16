@@ -10,6 +10,7 @@
  */
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
 import { syncChannelOfRole } from '../config/syncChannels';
+import { clearSecure, isSecureStoreAvailable, readSecure, writeSecure } from '../lib/secureStore';
 import { STORAGE_KEYS } from '../lib/storageKeys';
 
 const DEVICE_ID_KEY = STORAGE_KEYS.deviceId;
@@ -43,6 +44,19 @@ function safeStorage(): Storage | null {
 
 /** Stable per-install device id, created on first use. */
 export function ensureDeviceId(): string {
+  // على التليفون: معرّف الجهاز في التخزين المشفّر (Keystore)، مش في localStorage.
+  if (isSecureStoreAvailable()) {
+    let secureId = readSecure('deviceId');
+    if (!secureId) {
+      const rand =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+          : Math.random().toString(36).slice(2, 18);
+      secureId = `dev_${rand}`;
+      void writeSecure('deviceId', secureId);
+    }
+    return secureId;
+  }
   const storage = safeStorage();
   if (!storage) return '';
   let id = storage.getItem(DEVICE_ID_KEY) || '';
@@ -59,6 +73,7 @@ export function ensureDeviceId(): string {
 
 /** يمسح توكن الربط من الجهاز: بيستخدم لما المكتب يرفض الجهاز (DEVICE_NOT_PAIRED). */
 export function clearHubIdentityToken(): void {
+  if (isSecureStoreAvailable()) void clearSecure('token');
   const storage = safeStorage();
   if (!storage) return;
   for (const key of DEVICE_TOKEN_KEYS) {
@@ -71,9 +86,14 @@ export function clearHubIdentityToken(): void {
 }
 
 export function readHubIdentity(): HubIdentity | null {
+  const deviceId = ensureDeviceId();
+  if (isSecureStoreAvailable()) {
+    const token = readSecure('token');
+    if (!deviceId && !token) return null;
+    return { deviceId, token };
+  }
   const storage = safeStorage();
   if (!storage) return null;
-  const deviceId = ensureDeviceId();
   let token = '';
   for (const key of DEVICE_TOKEN_KEYS) {
     const value = storage.getItem(key);
@@ -490,8 +510,22 @@ export async function hubRunBranchMigration(): Promise<BranchMigrationReport | n
 
 /** Saves the device token the hub issues at pairing; every sync sends it. */
 export function saveDeviceToken(token: string): void {
+  if (!token) return;
+  if (isSecureStoreAvailable()) {
+    // التخزين المشفّر بس: مفيش نسخة في localStorage على التليفون.
+    void writeSecure('token', token);
+    try {
+      const storage = safeStorage();
+      for (const key of DEVICE_TOKEN_KEYS) storage?.removeItem(key);
+      storage?.removeItem(STORAGE_KEYS.syncCursor);
+    } catch {
+      /* ignore */
+    }
+    window.dispatchEvent(new Event('legalai-notice-identity-changed'));
+    return;
+  }
   const storage = safeStorage();
-  if (!storage || !token) return;
+  if (!storage) return;
   try {
     const previous = storage.getItem(DEVICE_TOKEN_KEYS[0]) || '';
     storage.setItem(DEVICE_TOKEN_KEYS[0], token);
@@ -507,15 +541,17 @@ export function saveDeviceToken(token: string): void {
 }
 
 export function clearDeviceToken(): void {
+  if (isSecureStoreAvailable()) void clearSecure('token');
   const storage = safeStorage();
-  if (!storage) return;
-  DEVICE_TOKEN_KEYS.forEach((key) => {
-    try {
-      storage.removeItem(key);
-    } catch {
-      /* ignore */
-    }
-  });
+  if (storage) {
+    DEVICE_TOKEN_KEYS.forEach((key) => {
+      try {
+        storage.removeItem(key);
+      } catch {
+        /* ignore */
+      }
+    });
+  }
   window.dispatchEvent(new Event('legalai-notice-identity-changed'));
 }
 

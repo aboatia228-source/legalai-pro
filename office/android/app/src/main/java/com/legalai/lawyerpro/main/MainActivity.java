@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppBarsPlugin.class);
         registerPlugin(GovBrowserPlugin.class);
         registerPlugin(BarcodeScannerPlugin.class);
+        registerPlugin(SecureStorePlugin.class);
         registerPlugin(OfficeNoticesPlugin.class);
         super.onCreate(savedInstanceState);
     }
