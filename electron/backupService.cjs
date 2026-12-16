@@ -9,12 +9,15 @@ const { ensureStateRoot, tryLock, queueRestore, applyPendingRestore, statusResul
 const winZip = require('./backupZip.cjs');
 const nodeZip = winZip;
 const { digestArchive } = nodeZip;
+const portable = require('./portableArchive.cjs');
 
 const KEEP_LOCAL = 3;
 const KEEP_OFFSITE = 7;
 const HOUR = 3600000;
 const ZIP_NAME = /^LegalAI-Pro-\d{4}-\d{2}-\d{2}\.zip$/;
 const ENCRYPTED_NAME = /^LegalAI-Pro-\d{4}-\d{2}-\d{2}\.zip\.enc$/;
+const PORTABLE_NAME = /^LegalAI-Pro-full-\d{4}-\d{2}-\d{2}\.laip$/;
+const KEEP_PORTABLE = 3;
 const blank = () => ({ lastRunAt: '', lastOkAt: '', localDay: '', sizeBytes: 0, file: '', counts: null, error: '' });
 const defaults = () => ({ localFolder: '', offsiteFolder: '', offsiteEnabled: false, passphraseWarningSeen: false });
 const errorText = (e, fallback) => e && typeof e.message === 'string' && /[\u0600-\u06ff]/.test(e.message) && !/[\r\n]/.test(e.message) ? e.message : fallback;
@@ -32,19 +35,26 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
   const systemKeyPath = path.join(root, 'archive-key.dpapi');
   const selected = new Map();
   let busy = false;
+  // تنظيف المؤقتات اللي فشل: بيتسجل ويتقال، ما بيتسكتش عليه.
+  const tempFailures = [];
+  const dropTemp = (file) => {
+    if (!file) return;
+    try { fs.rmSync(file, { recursive: true, force: true }); }
+    catch (e) { tempFailures.push(`${path.basename(String(file))}: ${e && (e.code || e.message)}`); }
+  };
   // إلغاء النسخة الجارية: بيتشاف بين الملفات، والنسخة القديمة ما بتتلمسش.
   let cancelled = false;
   let activeChild = null;
   const cancel = () => {
     if (!busy) return { cancelled: false };
     cancelled = true;
-    try { activeChild?.kill(); } catch { /* العملية خلصت */ }
+    try { activeChild?.kill(); } catch (e) { tempFailures.push(`kill: ${e && (e.code || e.message)}`); }
     return { cancelled: true };
   };
   const cfg = () => ({ ...defaults(), ...read(configPath, {}) });
   const rawStatus = () => {
     const value = read(statusPath, {});
-    return { local: { ...blank(), ...value.local }, offsite: { ...blank(), ...value.offsite } };
+    return { local: { ...blank(), ...value.local }, offsite: { ...blank(), ...value.offsite }, portable: { ...blank(), ...value.portable } };
   };
   const unseal = (sealed) => storage.decryptString(sealed);
   const makeKey = () => getRootKey(systemKeyPath, storage, true);
@@ -74,6 +84,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       oldLocalCopy: !Number.isFinite(last) || Date.now() - last >= 48 * HOUR,
       oldExternalCopy: Boolean(config.offsiteEnabled && (!Number.isFinite(offsiteLast) || Date.now() - offsiteLast >= 48 * HOUR)),
       restore: statusResult(appData),
+      cleanupWarnings: tempFailures.slice(-5),
     };
   }
   function chooseFolder(kind, folder, allowOnlyKnownDrive = false) {
@@ -130,7 +141,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
    * (لأنه ساعتها بيبقى نسخة صحيحة موقّعة بمفتاحه).
    */
   async function verifyArchive(archive, work) {
-    const { digests, contents } = await digestArchive(archive, { read: [MANIFEST_NAME] });
+    const { digests, contents } = await digestArchive(archive, { read: [MANIFEST_NAME, RECOVERY_NAME] });
     const raw = contents.get(MANIFEST_NAME);
     if (!raw) throw new Error('النسخة مش فيها بيان — مفيش تحقق ممكن.');
     const { mac, ...manifest } = JSON.parse(raw.toString('utf8'));
@@ -148,7 +159,9 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
         expected += 1;
       }
     }
-    if (digests.size !== expected + 1) throw new Error('الأرشيف فيه ملفات مش موجودة في البيان.');
+    // النسخة القابلة للنقل بتحمل ملف مفاتيح الاستعادة جوّاها كمان، فبيتحسب مع البيان.
+    const extra = contents.has(RECOVERY_NAME) ? 2 : 1;
+    if (digests.size !== expected + extra) throw new Error('الأرشيف فيه ملفات مش موجودة في البيان.');
     return manifest;
   }
 
@@ -207,7 +220,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
         const { enc } = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
         if (typeof enc !== 'string' || !enc) continue;
         keys[enc] = unseal(Buffer.from(enc, 'base64'));
-      } catch { /* النسخة دي مش مشفرة أو مش مثبتة */ }
+      } catch (e) { tempFailures.push(`key ${name}: ${e && (e.code || e.message)}`); }
     }
     const archiveKeyHex = makeKey().toString('hex');
     const child = spawnChild();
@@ -225,7 +238,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
           if (!line) continue;
           let message;
           try { message = JSON.parse(line); } catch { continue; }
-          if (message.type === 'progress') { try { onProgress?.(message); } catch {} }
+          if (message.type === 'progress') onProgress?.(message);
           else if (message.type === 'result') result = message;
           else if (message.type === 'error') failure = message.message || 'النسخة ما كملتش.';
         }
@@ -277,7 +290,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
         } else {
           // Compare the verified primary store separately from browser profile mirrors; do not double-count sync copies.
           await snapshot(appData, stage, unseal, expectedCounts, signed, {
-            onProgress: (p) => { try { onProgress?.(p); } catch {} },
+            onProgress: (p) => onProgress?.(p),
             shouldCancel: () => Boolean(cancelled),
           });
           bytes = await zip.zipFromDirectory(stage, localTemporary);
@@ -293,7 +306,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       if (cancelled) {
         // إلغاء مقصود مش عطل: بيقول اتلغت، وما بيسيبش ملف نصه مكتوب.
         status.local.error = 'اتلغت النسخة. مفيش ملف اتحفظ، والنسخة القديمة زي ما هي.';
-        try { if (localTemporary) fs.rmSync(localTemporary, { force: true }); } catch { /* اتمسح */ }
+        if (localTemporary) dropTemp(localTemporary);
         localTemporary = undefined;
       } else {
         status.local.error = errorText(e, 'النسخ أو التحقق ما كملش. آخر نسخة سليمة لسه موجودة.');
@@ -327,11 +340,95 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     } catch (e) { status.offsite.error = errorText(e, 'النسخة المشفرة ما اتحفظتش في المجلد المختار.'); }
     finally {
       busy = false;
-      for (const file of [localTemporary, offsiteTemporary, work]) if (file) try { fs.rmSync(file, { recursive: true, force: true }); } catch {}
+      for (const file of [localTemporary, offsiteTemporary, work]) dropTemp(file);
       try { writeAtomic(statusPath, status); } finally { unlock(); }
     }
     return state();
   }
+  /**
+   * النسخة الكاملة المشفرة بعبارة المرور (بيانات + مستندات السكانر).
+   *
+   * الفرق عن نسخة Google Drive: عبارة المرور بتيجي من الشاشة كل مرة، وما
+   * بتتخزنش في أي صورة — لا مشفرة بحساب ويندوز ولا غيرها. يعني الملف بيفتح
+   * على أي جهاز وحساب ويندوز تاني بالعبارة وحدها، والبرنامج نفسه مش قادر
+   * يفتحه من غيرها.
+   */
+  async function runPortable({ passphrase, force = false } = {}) {
+    if (busy) throw new Error('استنى لحد ما النسخة الحالية تخلص.');
+    if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 512) {
+      throw new Error('عبارة المرور لازم تكون من ١٢ حرف على الأقل، وهي اللي بتفتح النسخة على أي جهاز.');
+    }
+    const config = cfg();
+    // النسخة الكاملة بتروح للمجلد اللي بيتزامن مع Google Drive لو موجود،
+    // وإلا للمجلد المحلي. الاتنين نفس الفكرة: مجلد البرنامج بيكتب فيه بس.
+    const targetFolder = config.offsiteEnabled && folderAvailable(config.offsiteFolder) ? config.offsiteFolder : config.localFolder;
+    if (!targetFolder) throw new Error('اختار مجلد النسخة الأول.');
+    cancelled = false;
+    const unlock = tryLock(root);
+    if (!unlock) throw new Error('فيه نسخة أو استعادة تانية شغالة.');
+    busy = true;
+    const status = rawStatus();
+    const today = dateKey();
+    const stamp = new Date().toISOString();
+    const name = `LegalAI-Pro-full-${today}.laip`;
+    let work;
+    try { work = fs.mkdtempSync(path.join(root, 'portable-work-')); }
+    catch (e) { busy = false; unlock(); throw e; }
+    let pending;
+    try {
+      status.portable.lastRunAt = stamp;
+      const folder = validateDestination(targetFolder);
+      const plain = path.join(work, 'plain.zip');
+      const stage = fs.mkdtempSync(path.join(work, 'stage-'));
+      if (spawnChild) {
+        await runLocalInChild({ stage, outPath: plain, work });
+      } else {
+        await snapshot(appData, stage, unseal, {}, signed, {
+          onProgress: (p) => { try { onProgress?.(p); } catch { /* الشاشة اتقفلت */ } },
+          shouldCancel: () => Boolean(cancelled),
+        });
+        await zip.zipFromDirectory(stage, plain);
+        await verifyArchive(plain, work);
+      }
+      // مفاتيح الاستعادة بتتقفل بالعبارة اللي المستخدم كتبها، مش بمفتاح الجهاز.
+      const portableStage = fs.mkdtempSync(path.join(work, 'portable-'));
+      await zip.expandZipSafely(plain, portableStage);
+      const manifest = verifySnapshot(portableStage, unseal, signed);
+      createRecovery(portableStage, manifest, passphrase);
+      const portableZip = path.join(work, 'portable.zip');
+      await zip.zipFromDirectory(portableStage, portableZip);
+      pending = path.join(folder, `${name}.pending-${crypto.randomUUID()}`);
+      await portable.seal({ zipPath: portableZip, outPath: pending, passphrase,
+        onProgress: (p) => onProgress?.({ ...p, phase: 'seal' }),
+        shouldCancel: () => Boolean(cancelled) });
+      if (cancelled) throw new Error('اتلغت النسخة. مفيش ملف اتحفظ، والنسخة القديمة زي ما هي.');
+      // تحقق من غير فك على القرص: بنفك التشفير لملف مضغوط واحد، وبنقارن
+      // بصمة كل ملف بالبيان. مفيش استخراج ولا تنفيذ لأي حاجة.
+      const checkZip = path.join(work, 'check.zip');
+      await portable.open({ archivePath: pending, outPath: checkZip, passphrase });
+      const check = await verifyArchive(checkZip, work);
+      const bytes = fs.statSync(pending).size;
+      const documents = (check.editions || []).reduce((sum, edition) => sum + (edition.inventory?.files || [])
+        .filter((file) => String(file.path).includes('IndexedDB')).length, 0);
+      fs.renameSync(pending, path.join(folder, name));
+      pending = undefined;
+      status.portable = { ...status.portable, lastOkAt: stamp, localDay: today, sizeBytes: bytes, file: name,
+        counts: check.editions.find((f) => f.name === MASTER)?.counts ?? check.editions.find((f) => f.counts)?.counts ?? null,
+        documents, error: '' };
+      try { prune(folder, KEEP_PORTABLE, PORTABLE_NAME); } catch { status.portable.error = 'النسخة سليمة، لكن حذف النسخ الكاملة القديمة ما كملش.'; }
+    } catch (e) {
+      status.portable.error = cancelled
+        ? 'اتلغت النسخة. مفيش ملف اتحفظ، والنسخة القديمة زي ما هي.'
+        : errorText(e, 'النسخة الكاملة ما اتحفظتش. آخر نسخة سليمة لسه موجودة.');
+      dropTemp(pending);
+    } finally {
+      busy = false;
+      dropTemp(work);
+      try { writeAtomic(statusPath, status); } finally { unlock(); }
+    }
+    return state();
+  }
+
   async function inspect(archive, { passphrase } = {}) {
     if (busy) throw new Error('استنى لحد ما النسخة الحالية تخلص.');
     if (!archive || !fs.lstatSync(archive).isFile()) throw new Error('ملف النسخة مش متاح.');
@@ -340,6 +437,16 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     try {
       let source = archive;
       let unlockPhrase;
+      const sealedPortable = source.toLowerCase().endsWith('.laip');
+      if (sealedPortable) {
+        if (typeof passphrase !== 'string' || passphrase.length < 12) {
+          throw new Error('النسخة الكاملة دي مشفرة بعبارة مرور. اكتب العبارة اللي عملت بيها النسخة.');
+        }
+        const inner = path.join(work, 'inner.zip');
+        await portable.open({ archivePath: archive, outPath: inner, passphrase });
+        source = inner;
+        unlockPhrase = passphrase;
+      }
       if (source.toLowerCase().endsWith('.zip.enc')) {
         source = path.join(work, 'recovered.zip');
         unlockPhrase = passphrase || autoPassphrase();
@@ -353,7 +460,10 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       selected.clear();
       const ticket = crypto.randomUUID();
       selected.set(ticket, stage);
-      return { ticket, createdAt: m.createdAt, editions: m.editions.map(({ name, counts }) => ({ name, counts })), file: path.basename(archive) };
+      const documents = m.editions.reduce((sum, edition) => sum + (edition.inventory?.files || [])
+        .filter((file) => String(file.path).includes('IndexedDB')).length, 0);
+      return { ticket, createdAt: m.createdAt, editions: m.editions.map(({ name, counts }) => ({ name, counts })), file: path.basename(archive),
+        sealed: sealedPortable, documents };
     } catch (e) {
       fs.rmSync(stage, { recursive: true, force: true });
       throw e;
@@ -372,7 +482,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       return result;
     } finally { unlock(); }
   }
-  return { state, chooseFolder, setOffsiteEnabled, setPassphrase, run, cancel, inspect, authorizeRestore,
+  return { state, chooseFolder, setOffsiteEnabled, setPassphrase, run, runPortable, cancel, inspect, authorizeRestore,
     apply: (beforeSwap) => {
       const unlock = tryLock(root);
       if (!unlock) throw new Error('فيه نسخ أو استعادة تانية شغالة.');

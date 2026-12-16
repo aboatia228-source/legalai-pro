@@ -315,6 +315,10 @@ async function startServer() {
     const key = `${String(req.method || '').toUpperCase()} ${String(req.path || '')}`;
     if (MESH_CONNECT_ROUTES.has(key)) return next();
     if (isDeviceOwnedMeshRoute(req)) return next();
+    // قائمة الأجهزة: الجهاز المربوط بيشوف صفّه هو بس (عشان الشاشة على التليفون
+    // تعرف إنها مربوطة)، والمدير العام بيشوف المكتب كله. القراءة بس؛ أي تعديل
+    // عليها لسه للمدير العام.
+    if (key === 'GET /devices') return next();
     return requireMeshAdmin(req, res, next);
   });
 
@@ -5379,7 +5383,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  app.get('/api/mesh/devices', (_req, res) => {
+  app.get('/api/mesh/devices', (req, res) => {
     const devices = listNormalizedWebDevices();
     // سجل الأجهزة اللي بتبعت نبضة للمكتب (اسم الجهاز، النظام، آخر ظهور) كان
     // بيتكتب في المخزن المحلي وما كانش بيتقرأ هنا خالص، فالعداد كان بيفضل صفر
@@ -5408,7 +5412,17 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     } catch {
       /* لو قراءة سجل النبضات فشلت: نرجّع الأجهزة المربوطة زي ما هي */
     }
-    return res.json({ success: true, devices });
+    // المدير العام بيشوف المكتب كله. أي حساب تاني بيشوف صفّه هو، وبيتعرف
+    // عليه من التوكن أو من معرّف الجهاز اللي في الطلب.
+    const actorProfile = (req as any).legalaiActor?.profile || null;
+    const isOfficeManager = !actorProfile || actorProfile.role === 'general_manager';
+    if (isOfficeManager) return res.json({ success: true, devices, scope: 'office' });
+    const ownId = String((req as any).legalaiActor?.deviceId || reqDeviceId(req) || '').trim();
+    // التوكن ما بيرجعش في الرد: الجهاز عنده توكنه بالفعل، ومش محتاج حد يبعتهوله.
+    const mine = devices
+      .filter((device: any) => String(device?.deviceId || '') === ownId)
+      .map(({ authToken, sessionToken, revokedToken, ...rest }: any) => rest);
+    return res.json({ success: true, devices: mine, scope: 'own' });
   });
 
   app.post('/api/mesh/devices', async (req, res) => {

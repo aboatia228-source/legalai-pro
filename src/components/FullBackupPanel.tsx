@@ -7,18 +7,19 @@ export type BackupCounts = { clients: number; cases: number; sessions: number; f
 type CopyStatus = { lastOkAt: string; lastRunAt: string; sizeBytes: number; counts: BackupCounts | null; error: string };
 export type BackupState = {
   config: { localFolder: string; offsiteFolder: string; offsiteEnabled: boolean; passphraseSet: boolean; passphraseWarningSeen: boolean };
-  status: { local: CopyStatus; offsite: CopyStatus };
+  status: { local: CopyStatus; offsite: CopyStatus; portable: CopyStatus & { documents?: number } };
   busy: boolean; driveSuggestion: string; sameVolume: boolean;
   localUnavailable: boolean; offsiteUnavailable: boolean; oldLocalCopy: boolean; oldExternalCopy: boolean;
   restore: null | { ok: boolean; setAside?: string; message?: string };
 };
-type RestorePreview = { ticket: string; createdAt: string; file: string; editions: { name: string; counts: BackupCounts | null }[] };
+type RestorePreview = { ticket: string; createdAt: string; file: string; sealed?: boolean; documents?: number; editions: { name: string; counts: BackupCounts | null }[] };
 export type FullBackupAPI = {
   state(): Promise<BackupState>;
   chooseFolder(payload: { kind: 'local' | 'offsite'; suggested?: boolean }): Promise<BackupState>;
   externalEnabled(enabled: boolean): Promise<BackupState>;
   passphrase(payload: { passphrase: string; acknowledge: boolean }): Promise<BackupState>;
   runNow(): Promise<BackupState>;
+  runPortable(payload: { passphrase: string }): Promise<BackupState>;
   inspect(payload?: { passphrase?: string; retry?: boolean }): Promise<RestorePreview | null>;
   restore(payload: { ticket: string }): Promise<{ queued: boolean }>;
 };
@@ -70,6 +71,9 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
   const [phrase, setPhrase] = useState('');
   const [again, setAgain] = useState('');
   const [restorePass, setRestorePass] = useState('');
+  const [archivePass, setArchivePass] = useState('');
+  const [archiveAgain, setArchiveAgain] = useState('');
+  const [archiveAck, setArchiveAck] = useState(false);
   const [preview, setPreview] = useState<RestorePreview | null>(null);
   const enabled = !(busy || state?.busy);
   // سقف لكل عملية: لو النسخة اتأخرت، الشاشة تفك وحدها وتقول إنها لسه شغالة،
@@ -121,10 +125,26 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
         </div>}
       </div>
     </div>
+    <div className={`${targetBox} mt-3`}>
+      <h4 className="font-bold">نسخة كاملة مشفرة: بيانات + مستندات السكانر</h4>
+      <p className={detail}>بتروح لمجلد Google Drive اللي اخترته فوق (أو المجلد المحلي لو مفيش مجلد Drive). المجلد ده هو اللي بتخلّي Google Drive يزامنه، والملف اللي بيتحفظ فيه مشفر بعبارة المرور، فآمن إنه يترفع زي ما هو. البرنامج ما بيرفعش بنفسه؛ Drive للكمبيوتر هو اللي بيرفع.</p>
+      <p className={detail}>النسخة دي هي اللي بتفتح على جهاز تاني أو حساب ويندوز تاني بعبارة المرور وحدها، لأنها فيها المستندات ومفاتيح الاستعادة. عبارة المرور ما بتتخزنش في البرنامج بأي صورة تقدر تفتح بيها النسخة، فلو ضاعت مفيش حد يقدر يفتح الملف، ولا إحنا.</p>
+      <label className="block text-xs">عبارة المرور للنسخة الكاملة<input className={field} type="password" autoComplete="new-password" value={archivePass} onChange={(e) => setArchivePass(e.target.value)} /></label>
+      <label className="block text-xs">كرر عبارة المرور<input className={field} type="password" autoComplete="new-password" value={archiveAgain} onChange={(e) => setArchiveAgain(e.target.value)} /></label>
+      <label className="flex gap-2 text-xs"><input type="checkbox" checked={archiveAck} onChange={(e) => setArchiveAck(e.target.checked)} /> فاهم إن النسخة دي لو ضاعت عبارتها مش هتفتح، لا عندي ولا عند أي حد.</label>
+      <button type="button" className={cta} disabled={!enabled || !(config.localFolder || config.offsiteFolder) || archivePass.length < 12 || archivePass !== archiveAgain || !archiveAck}
+        onClick={async () => { if (await run(() => api.runPortable({ passphrase: archivePass }))) { setArchivePass(''); setArchiveAgain(''); setArchiveAck(false); } }}>اعمل النسخة الكاملة دلوقتي</button>
+      <p className={detail}>آخر نسخة كاملة: {when(status.portable?.lastOkAt || '')}{status.portable?.sizeBytes ? ` · ${size(status.portable.sizeBytes)}` : ''}{status.portable?.documents ? ` · ${formatNumber(status.portable.documents)} ملف مستندات` : ''}</p>
+      {status.portable?.counts && <Counts counts={status.portable.counts} />}
+      {status.portable?.lastOkAt && Date.now() - Date.parse(status.portable.lastOkAt) >= 48 * 3600000 && <p className="text-xs text-amber-800 dark:text-amber-300">آخر نسخة كاملة بقالها أكتر من ٤٨ ساعة. لو المجلد اتغير أو Drive وقف، ده بيبان من التاريخ ده.</p>}
+      {status.portable?.error && <p className="text-xs text-red-700 dark:text-red-300">{status.portable.error}</p>}
+      <p className={detail}>بنحتفظ بآخر ٣ نسخ كاملة في المجلد، والأقدم بيتحذف تلقائيًا عشان المجلد ما يتكومش.</p>
+    </div>
     <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={cta} disabled={!enabled || !config.localFolder || state.localUnavailable} onClick={() => void run(() => api.runNow())}><HardDriveDownload className="ms-1 inline size-4" /> {busy || state.busy ? 'جاري التشغيل…' : 'اعمل نسخة دلوقتي'}</button><button type="button" className={cta} disabled={!enabled} onClick={() => void inspect()}>اختار نسخة للاستعادة</button></div>
     {state.restore && <p className="mt-3 text-xs" role="status">{state.restore.ok ? <>تمت الاستعادة. البيانات السابقة موجودة في: <bdi>{state.restore.setAside}</bdi></> : state.restore.message}</p>}
     {feedback && !preview && <div className="mt-3 max-w-sm"><label className="block text-xs">عبارة المرور لو الملف مشفر بيها<input className={field} type="password" autoComplete="off" value={restorePass} onChange={(e) => setRestorePass(e.target.value)} /></label><button type="button" className={`${cta} mt-2`} disabled={!enabled || !restorePass} onClick={() => void inspect(true)}>افتح نفس النسخة بالعبارة</button></div>}
     {preview && <div className={`${targetBox} mt-4`}><h4 className="font-bold">معاينة قبل الاستعادة</h4><p className="break-all text-xs"><bdi>{preview.file}</bdi> · {when(preview.createdAt)}</p>
+      <p className={detail}>{preview.sealed ? 'دي نسخة كاملة مشفرة: فيها البيانات والمستندات، ومحتاجة عبارة المرور اللي عملتها بيها.' : 'دي النسخة اليومية: فيها البيانات، ومستندات السكانر مش جوّاها.'}</p>
       {preview.editions.map((item) => <div key={item.name}><p className={detail}>{item.name === 'LegalAIPro_MasterStorage' ? 'قاعدة المكتب' : item.name.endsWith('Main') ? 'بيانات نسخة المكتب' : 'بيانات نسخة المساعد'}</p>{item.counts && <Counts counts={item.counts} />}</div>)}
       <p className={detail}>اقفل النسخة التانية الأول. البرنامج هيركن البيانات الحالية في مجلد منفصل، وبعدها يستعيد النسخة ويعيد التشغيل.</p>
       <button type="button" className={cta} disabled={!enabled} onClick={async () => { setBusy(true); try { await api.restore({ ticket: preview.ticket }); } catch (e) { setFeedback(String((e as Error).message).replace(/^Error invoking remote method [^:]*: (Error: )?/, '')); } finally { setBusy(false); } }}>استعادة النسخة دي</button>

@@ -895,6 +895,7 @@ export default function App() {
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, title)}
                 onResetAllData={store.handleResetAllData}
                 onNotify={showToast}
+                jsonBackup={{ onBeforeCreateBackup: sync.syncFullSnapshotToDesktopDb, onExport: store.handleExportBackup, onImport: store.handleImportBackup }}
                 pairing={{
                   paired: Boolean(session.state.profile && !session.state.localOnly),
                   hubUrl: getHubBaseUrl(),
@@ -958,6 +959,7 @@ export default function App() {
                 officeName={settings.profile.title || settings.profile.name || 'مكتب المحامي الرقمي'}
                 onIngestMeshRecords={sync.handleIngestMeshRecords}
                 onOpenUsersPermissions={() => setActiveTab('users-permissions')}
+                onOpenBackupScreen={() => setActiveTab('settings')}
                 onApprovalsListChange={sync.syncPendingApprovalsState}
                 onBeforeCreateBackup={sync.syncFullSnapshotToDesktopDb}
                 onTriggerSync={sync.handleManualSync}

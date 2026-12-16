@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     externalEnabled: (enabled) => ipcRenderer.invoke('backup:external-enabled', enabled),
     passphrase: (payload) => ipcRenderer.invoke('backup:passphrase', payload),
     runNow: () => ipcRenderer.invoke('backup:run-now'),
+    runPortable: (payload) => ipcRenderer.invoke('backup:run-portable', payload),
     inspect: (payload) => ipcRenderer.invoke('backup:inspect', payload),
     restore: (payload) => ipcRenderer.invoke('backup:restore', payload),
   },

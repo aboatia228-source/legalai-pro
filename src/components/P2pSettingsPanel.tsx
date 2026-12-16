@@ -118,6 +118,7 @@ interface Props {
   onExportJsonBackup?: () => void;
   onImportJsonBackup?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onOpenUsersPermissions?: () => void;
+  onOpenBackupScreen?: () => void;
   /** الدور الحالي: عمليات الإدارة تظهر للمدير العام فقط. */
   viewerRole?: UserRole;
   viewerBranchId?: string;
@@ -528,6 +529,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   onExportJsonBackup,
   onImportJsonBackup,
   onOpenUsersPermissions,
+  onOpenBackupScreen,
   viewerRole = 'general_manager',
   viewerBranchId = 'main',
   isPhone = false,
@@ -1970,227 +1972,10 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         </div>
 
         {isBackupsExpanded && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.03] p-4">
-              <div className="min-w-0 flex-1 text-xs text-slate-500 dark:text-slate-300">
-                <div className="font-semibold">مسار حفظ النسخ الاحتياطية الكاملة</div>
-                <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  ملف ذاكرة واحد شامل (الموكلون، الجلسات، القضايا، الحسابات، وإعدادات المكتب والواجهة) • الإبقاء على أحدث نسختين فقط وحذف الأقدم تلقائياً
-                </div>
-                <div className="mt-1 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">
-                  {config.backupDirectory || 'المسار الداخلي الافتراضي للتطبيق (يمكنك اختيار مجلد دائم خارج التثبيت)'}
-                </div>
-                {config.lastExternalBackupAt && <div className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">آخر نسخة في المسار المحدد: {formatNumber(new Date(config.lastExternalBackupAt))}</div>}
-                {config.lastBackupError && <div className="mt-1 text-[11px] text-rose-300">فشل آخر نسخ تلقائي: {config.lastBackupError}</div>}
-              </div>
-              <button type="button" onClick={handleChooseBackupDirectory} disabled={choosingBackupDir} className="rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 cursor-pointer disabled:opacity-50">{choosingBackupDir ? 'جارِ حفظ المسار...' : 'اختيار مجلد الحفظ'}</button>
-              <button type="button" onClick={async () => { try { const result = await openBackupDirectory(); if (!result.success) onNotify?.(result.error || 'تعذر فتح مجلد النسخ'); } catch (error: any) { onNotify?.(error?.message || 'تعذر فتح مجلد النسخ'); } }} className="rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 text-xs font-semibold text-slate-200 cursor-pointer">فتح مجلد النسخ</button>
-              <button type="button" onClick={handleRestoreExternalBackup} disabled={restoringId === 'external' || inspectingBackup} className="rounded-lg border border-sky-400/30 bg-sky-500/20 hover:bg-sky-500/30 px-3.5 py-2 text-xs font-semibold text-sky-200 cursor-pointer disabled:opacity-50">{restoringId === 'external' ? 'جارِ الاستعادة...' : inspectingBackup ? 'جارِ فحص النسخة...' : 'استعراض نسخة واستعادتها'}</button>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={config.autoBackupHours}
-                  onChange={(e) => {
-                    const hours = Number(e.target.value);
-                    setConfig((prev) => ({ ...prev, autoBackupHours: hours }));
-                    saveMeshConfig({ autoBackupHours: hours }).catch(() => {});
-                  }}
-                  className="liquid-glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer"
-                >
-                  <option value={0} className="bg-slate-900">يدوي فقط</option>
-                  <option value={1} className="bg-slate-900">تلقائي كل ساعة</option>
-                  <option value={24} className="bg-slate-900">تلقائي يومياً</option>
-                </select>
-
-                <button
-                  type="button"
-                  onClick={handleCreateBackup}
-                  disabled={creatingBackup}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer transition disabled:opacity-50 whitespace-nowrap shrink-0"
-                >
-                  <HardDriveDownload className="w-3.5 h-3.5" />
-                  <span>{creatingBackup ? 'جارِ الحفظ...' : 'إنشاء نسخة احتياطية الآن'}</span>
-                </button>
-
-                <input
-                  type="file"
-                  ref={importJsonInputRef}
-                  accept=".json,application/json"
-                  className="hidden"
-                  onChange={(e) => {
-                    onImportJsonBackup?.(e);
-                    e.target.value = '';
-                  }}
-                />
-
-                {onExportJsonBackup && (
-                  <button
-                    type="button"
-                    onClick={onExportJsonBackup}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
-                    title="تحميل نسخة JSON فورية للبيانات كاملة"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>تصدير JSON فوري</span>
-                  </button>
-                )}
-
-                {onImportJsonBackup && (
-                  <button
-                    type="button"
-                    onClick={() => importJsonInputRef.current?.click()}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-bold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
-                    title="استيراد واسترجاع نسخة JSON"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>استيراد JSON</span>
-                  </button>
-                )}
-              </div>
-
-              {backups.length > 0 && (
-                <div>
-                  {confirmDeleteAllBackups ? (
-                    <div className="flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2.5 py-1 text-xs">
-                      <span className="text-rose-200 font-semibold">حذف جميع النسخ ({backups.length})؟</span>
-                      <button
-                        type="button"
-                        disabled={deletingAllBackups}
-                        onClick={handleDeleteAllBackups}
-                        className="px-2.5 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold cursor-pointer disabled:opacity-50"
-                      >
-                        {deletingAllBackups ? 'جارِ الحذف...' : 'نعم، احذف الكل'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingAllBackups}
-                        onClick={() => setConfirmDeleteAllBackups(false)}
-                        className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer disabled:opacity-50"
-                      >
-                        إلغاء
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteAllBackups(true)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold text-xs cursor-pointer transition whitespace-nowrap shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>حذف كل النسخ الاحتياطية</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {backups.length === 0 ? (
-              <div className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
-                لا توجد نسخ احتياطية محفوظة بعد. اضغط على «إنشاء نسخة احتياطية الآن» لحفظ لقطة محلية كاملة.
-              </div>
-            ) : (
-              <div className="divide-y divide-white/10 pr-1">
-                {backups.map((b) => {
-                  const isRestoring = restoringId === b.fileName;
-                  const isDeleting = deletingBackupId === b.fileName;
-                  const isConfirmingDelete = confirmDeleteBackupId === b.fileName;
-
-                  return (
-                    <div key={b.fileName} className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div className="space-y-0.5">
-                        <div className="font-mono font-semibold text-slate-200" dir="ltr">
-                          {b.fileName}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums flex flex-wrap gap-3">
-                          <span>التاريخ: {formatNumber(new Date(b.createdAt))}</span>
-                          <span>الحجم: {formatBytes(b.sizeBytes)}</span>
-                          <span className="text-sky-300">{b.hasUiSettings ? 'ذاكرة كاملة (مع إعدادات الواجهة)' : 'نسخة كاملة'}</span>
-                          <span className={b.integrityStatus === 'invalid' ? 'text-rose-300' : b.integrityStatus === 'verified' ? 'text-emerald-300' : 'text-amber-300'}>
-                            {b.integrityStatus === 'verified' ? 'سلامة النسخة: متحقق منها' : b.integrityStatus === 'invalid' ? 'سلامة النسخة: فشل التحقق' : 'نسخة قديمة بلا بصمة'}
-                          </span>
-                          {b.counts && (
-                            <span>
-                              ({b.counts.clients} موكل • {b.counts.cases} قضية • {b.counts.sessions} جلسة
-                              {typeof b.counts.documents === 'number' ? ` • ${b.counts.documents} مستند` : ''}
-                              {typeof b.counts.financeTransactions === 'number' ? ` • ${b.counts.financeTransactions} حركة مالية` : ''})
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {confirmRestoreBackupName === b.fileName ? (
-                          <div className="flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/30 rounded-lg px-2 py-1">
-                            <span className="text-[11px] text-amber-200 font-semibold">استعادة هذه النسخة؟</span>
-                            <button
-                              type="button"
-                              disabled={isRestoring}
-                              onClick={() => handleRestoreBackup(b.fileName)}
-                              className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              {isRestoring ? 'جارِ...' : 'تأكيد'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isRestoring}
-                              onClick={() => setConfirmRestoreBackupName(null)}
-                              className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] cursor-pointer disabled:opacity-50"
-                            >
-                              إلغاء
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmRestoreBackupName(b.fileName)}
-                            disabled={isRestoring || isDeleting || b.integrityStatus === 'invalid'}
-                            title={b.integrityStatus === 'invalid' ? 'فشل التحقق من سلامة هذه النسخة، لذلك تم إيقاف الاستعادة.' : 'استعادة النسخة'}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition disabled:opacity-50 whitespace-nowrap shrink-0"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                            <span>{isRestoring ? 'جارِ الاستعادة...' : 'استعادة'}</span>
-                          </button>
-                        )}
-
-                        {isConfirmingDelete ? (
-                          <div className="flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2 py-1">
-                            <span className="text-[11px] text-rose-200 font-semibold">تأكيد الحذف؟</span>
-                            <button
-                              type="button"
-                              disabled={isDeleting}
-                              onClick={() => handleDeleteBackup(b.fileName)}
-                              className="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-slate-950 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              {isDeleting ? 'جارِ الحذف...' : 'حذف نهائي'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isDeleting}
-                              onClick={() => setConfirmDeleteBackupId(null)}
-                              className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] cursor-pointer disabled:opacity-50"
-                            >
-                              إلغاء
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteBackupId(b.fileName)}
-                            disabled={isRestoring || isDeleting}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold text-xs cursor-pointer transition disabled:opacity-50 whitespace-nowrap shrink-0"
-                            title="حذف هذه النسخة الاحتياطية"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>حذف</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.03] p-4 text-xs text-slate-500 dark:text-slate-300">
+            <p className="font-semibold text-slate-200">النسخ الاحتياطي بقى في مكان واحد</p>
+            <p className="mt-1">النسخة السريعة (JSON) والنسخة الكاملة المشفرة اللي فيها مستندات السكانر، مع آخر نسخة وامتى وحجمها والاستعادة، كلهم في تبويب الإعدادات ← النسخ الاحتياطي.</p>
+            <button type="button" onClick={() => onOpenBackupScreen?.()} className="mt-2 rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 font-semibold text-slate-200 cursor-pointer">افتح شاشة النسخ الاحتياطي</button>
           </div>
         )}
       </div>

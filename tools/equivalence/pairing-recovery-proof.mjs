@@ -68,15 +68,14 @@ check('the re-paired device is recognised again', who3.body?.authenticated === t
 const sync3 = await call('POST', '/api/sync', { clients: [{ id: 'c1', name: 'موكل', updated_at: new Date().toISOString() }] }, deviceHeaders('dev-phone', token));
 check('and it can sync', sync3.status === 200, sync3.status);
 
-// ٣ب) بعد الفصل: الجهاز ما يفضلش في اللستة النشطة
-const afterRevoke = await call('GET', '/api/mesh/devices', null, deviceHeaders('dev-phone', token));
-const stillListed = (Array.isArray(afterRevoke.body?.devices) ? afterRevoke.body.devices : []).filter(
-  (d) => d && d.deviceId === 'dev-phone' && d.isActive !== false && d.status !== 'revoked'
-);
-check('a revoked device leaves the active list', stillListed.length === 0, stillListed.length);
-
 // ٤) الجار: جهاز مفصول عمدًا ما يرجعش من غير رمز جديد
 await call('DELETE', '/api/access/devices/dev-phone');
+// ٤ب) المكتب بيشوف اللستة كاملة، والجهاز المفصول ما يفضلش فيها نشط
+const officeView = await call('GET', '/api/mesh/devices', null, {});
+const stillListed = (Array.isArray(officeView.body?.devices) ? officeView.body.devices : []).filter(
+  (d) => d && d.deviceId === 'dev-phone' && d.isActive !== false && d.status !== 'revoked'
+);
+check('a revoked device leaves the office active list', officeView.status === 200 && stillListed.length === 0, { status: officeView.status, stillListed: stillListed.length });
 const who4 = await call('GET', '/api/access/whoami', null, deviceHeaders('dev-phone', token));
 check('a deliberately disconnected device stays out', who4.body?.authenticated === false || who4.body?.revoked === true, who4.body);
 const sync4 = await call('POST', '/api/sync', { clients: [] }, deviceHeaders('dev-phone', token));

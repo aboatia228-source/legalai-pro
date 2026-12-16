@@ -1404,12 +1404,13 @@ backupHandler('choose-folder', async (backup, { kind, suggested = false } = {}) 
 backupHandler('external-enabled', (backup, enabled) => backup.setOffsiteEnabled(enabled));
 backupHandler('passphrase', (backup, settings) => backup.setPassphrase(settings));
 backupHandler('run-now', (backup) => backup.run({ force: true }));
+backupHandler('run-portable', (backup, { passphrase } = {}) => backup.runPortable({ passphrase }));
 let backupChosenRestorePath = '';
 backupHandler('inspect', async (backup, { passphrase, retry = false } = {}) => {
   if (!retry || !backupChosenRestorePath) {
     const result = await dialog.showOpenDialog(mainWindow, {
       title: 'اختار ملف النسخة للاستعادة', properties: ['openFile'],
-      filters: [{ name: 'Legal AI Pro Backup', extensions: ['zip', 'enc'] }],
+      filters: [{ name: 'Legal AI Pro Backup', extensions: ['zip', 'enc', 'laip'] }],
       ...(backup.state().config.localFolder ? { defaultPath: backup.state().config.localFolder } : {}),
     });
     if (result.canceled) return null;
