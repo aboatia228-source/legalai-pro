@@ -1,4 +1,5 @@
 'use strict';
+const S = require('./strings.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +13,7 @@ const TAG_SIZE = 16;
 const META_SIZE = MAGIC.length + 1 + SALT_SIZE + IV_SIZE;
 
 function getRootKey(keyPath, storage, create = false) {
-  if (!storage?.isEncryptionAvailable()) throw new Error('حماية مفاتيح ويندوز مش متاحة.');
+  if (!storage?.isEncryptionAvailable()) throw new Error(S.t03);
   if (!fs.existsSync(keyPath)) {
     if (!create) throw new Error('مفتاح النسخة غير متاح لحساب ويندوز الحالي.');
     fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 });

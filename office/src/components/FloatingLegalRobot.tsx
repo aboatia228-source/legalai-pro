@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney, formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
@@ -107,7 +108,7 @@ const TAB_LABELS: Record<string, string> = {
   'gov-browser': 'المتصفح الحكومي',
   encyclopedia: 'الموسوعة',
   'mesh-sync': 'الربط والمزامنة',
-  'users-sync': 'المستخدمون والمزامنة',
+  'users-sync': UI.t13,
   backup: 'النسخ الاحتياطي',
   settings: 'الإعدادات',
 };

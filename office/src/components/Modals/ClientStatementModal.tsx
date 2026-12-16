@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useRef } from 'react';
 import { formatNumber, formatDate } from '../../lib/format';
 import { computeFinanceTotals, toAmount } from '../../lib/financeTotals';
@@ -137,7 +138,7 @@ export const ClientStatementModal: React.FC<Props> = ({
             <div className="flex justify-between items-start">
               <div>
                 <h1 className="text-xl font-black text-slate-900 tracking-wide">
-                  {profile.name || 'مكتب المحاماة والاستشارات القانونية'}
+                  {profile.name || UI.t35}
                 </h1>
                 <p className="text-xs font-bold text-amber-800 mt-0.5">
                   {profile.title || 'محامٍ بالنقض والدستورية والإدارية العليا'}

@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React from 'react';
 import { TabId, ThemeMode } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
@@ -52,7 +53,7 @@ interface NavItem {
 export const Sidebar: React.FC<Props> = ({
   activeTab,
   onSelectTab,
-  brandTitle = 'إدارة مكاتب المحاماة',
+  brandTitle = UI.t02,
   tomorrowSessionCount,
   reviewCasesCount = 0,
   pendingApprovalsCount = 0,

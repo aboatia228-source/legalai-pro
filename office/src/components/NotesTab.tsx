@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useMemo } from 'react';
 import { formatDate } from '../lib/format';
 import {
@@ -384,7 +385,7 @@ export const NotesTab: React.FC<Props> = ({
                                 ? 'text-amber-400 hover:text-amber-300 bg-amber-400/10'
                                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-200 hover:bg-white/10'
                             }`}
-                            title={note.isPinned ? 'إلغاء التثبيت' : 'تثبيت الملاحظة بالقمة'}
+                            title={note.isPinned ? 'إلغاء التثبيت' : UI.t14}
                           >
                             {note.isPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
                           </button>

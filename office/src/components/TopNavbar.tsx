@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import { AndroidNoticeDrawer } from './AndroidNoticeDrawer';
 import type { OfficeNoticesUI } from '../lib/officeNotices';
 import React, { useState, useRef, useEffect } from 'react';
@@ -38,7 +39,7 @@ const ENTITY_LABELS: Record<string, string> = {
   session: 'جلسة',
   document: 'مستند',
   archive: 'أرشيف',
-  execution: 'إعلان / تنفيذ / خبراء',
+  execution: UI.t05,
   borrow: 'إعارة مستند',
   note: 'ملاحظة',
   audio_note: 'تسجيل صوتي',

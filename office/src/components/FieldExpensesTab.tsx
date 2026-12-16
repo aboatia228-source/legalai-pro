@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useMemo, useState } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
@@ -16,8 +17,8 @@ interface Props {
 
 const FIELD_CATEGORIES: TransactionCategory[] = [
   'انتقالات وبدل سفر',
-  'مصاريف قضائية ورسوم محكمة',
-  'مصاريف خبراء ومحضرين',
+  UI.t33,
+  UI.t32,
   'أخرى',
 ];
 

@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -72,7 +73,7 @@ export const TransactionModal: React.FC<Props> = ({
     } else {
       const generatedNo = `${type === 'income' ? 'REC' : 'EXP'}-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
       setType(initialType);
-      setCategory(initialType === 'income' ? 'أتعاب محاماة' : 'مصاريف قضائية ورسوم محكمة');
+      setCategory(initialType === 'income' ? 'أتعاب محاماة' : UI.t33);
       setAmount('');
       setDate(new Date().toISOString().split('T')[0]);
       setPaymentMethod('نقداً');
@@ -249,7 +250,7 @@ export const TransactionModal: React.FC<Props> = ({
                 type="button"
                 onClick={() => {
                   setType('expense');
-                  if (!category.includes('مصاريف')) setCategory('مصاريف قضائية ورسوم محكمة');
+                  if (!category.includes('مصاريف')) setCategory(UI.t33);
                 }}
                 className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                   type === 'expense'
@@ -316,20 +317,20 @@ export const TransactionModal: React.FC<Props> = ({
                     <option value="أتعاب محاماة">أتعاب محاماة كاملة</option>
                     <option value="دفعة مقدمة أتعاب">دفعة مقدمة أتعاب</option>
                     <option value="مؤخر أتعاب">مؤخر أتعاب / قسط</option>
-                    <option value="أتعاب استشارة قانونية">أتعاب استشارة وصياغة عقود</option>
+                    <option value={UI.t01}>أتعاب استشارة وصياغة عقود</option>
                     <option value="أخرى">أخرى (دخل متنوع)</option>
                   </>
                 ) : (
                   <>
-                    <option value="مصاريف قضائية ورسوم محكمة">مصاريف قضائية ورسوم محكمة</option>
-                    <option value="مصاريف خبراء ومحضرين">أمانة خبير / مصاريف محضرين</option>
+                    <option value={UI.t33}>مصاريف قضائية ورسوم محكمة</option>
+                    <option value={UI.t32}>أمانة خبير / مصاريف محضرين</option>
                     <option value="انتقالات وبدل سفر">انتقالات وبدل سفر وإجراءات</option>
                     <option value="تصوير">تصوير ومستندات</option>
                     <option value="دمغات">دمغات وطوابع</option>
                     <option value="مواصلات">مواصلات وانتقالات ميدانية</option>
                     <option value="رسوم">رسوم إدارية وقضائية</option>
                     <option value="ضيافة">ضيافة ومصروفات جانبية</option>
-                    <option value="إداريات ومصروفات مكتب">إداريات ومصروفات مكتبية</option>
+                    <option value={UI.t03}>إداريات ومصروفات مكتبية</option>
                     <option value="أخرى">أخرى (مصروفات عامة)</option>
                   </>
                 )}
@@ -338,16 +339,16 @@ export const TransactionModal: React.FC<Props> = ({
                     'أتعاب محاماة',
                     'دفعة مقدمة أتعاب',
                     'مؤخر أتعاب',
-                    'أتعاب استشارة قانونية',
-                    'مصاريف قضائية ورسوم محكمة',
-                    'مصاريف خبراء ومحضرين',
+                    UI.t01,
+                    UI.t33,
+                    UI.t32,
                     'انتقالات وبدل سفر',
                     'تصوير',
                     'دمغات',
                     'مواصلات',
                     'رسوم',
                     'ضيافة',
-                    'إداريات ومصروفات مكتب',
+                    UI.t03,
                     'أخرى',
                   ].includes(category) && <option value={category}>{category}</option>}
               </select>

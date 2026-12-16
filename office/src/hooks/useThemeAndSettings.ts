@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import {
@@ -58,7 +59,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   const [welcomeRole, setWelcomeRole] = useState<string>(() => {
     return (
       readOfficeCache('app_welcome_role') ||
-      'محطة التحكم المركزية للمكتب — متابعة الموكلين، الجلسات، الإعلانات، الخبراء، والتوكيلات.'
+      UI.t30
     );
   });
 

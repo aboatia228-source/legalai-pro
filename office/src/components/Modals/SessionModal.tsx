@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
@@ -392,9 +393,9 @@ export const SessionModal: React.FC<Props> = ({
         action: action.trim(),
         status: status.trim() || 'متداولة',
         notes: notes.trim() || undefined,
-        created_by: sessionToEdit?.created_by || 'كمبيوتر المكتب الرئيسي',
+        created_by: sessionToEdit?.created_by || UI.t24,
         device_type: sessionToEdit?.device_type || 'desktop',
-        device_name: sessionToEdit?.device_name || 'كمبيوتر المكتب الرئيسي',
+        device_name: sessionToEdit?.device_name || UI.t24,
         updated_at: new Date().toISOString(),
       },
       sessionToEdit ? sessionToEdit.id : undefined,
@@ -752,7 +753,7 @@ export const SessionModal: React.FC<Props> = ({
                 type="text"
                 value={court}
                 onChange={(e) => setCourt(e.target.value)}
-                placeholder="مثال: محكمة استئناف القاهرة"
+                placeholder={UI.t29}
                 className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none transition-all"
               />
             </div>
@@ -763,7 +764,7 @@ export const SessionModal: React.FC<Props> = ({
                 type="text"
                 value={chamber}
                 onChange={(e) => setChamber(e.target.value)}
-                placeholder="مثال: الدائرة 14 مدني مستأنف"
+                placeholder={UI.t28}
                 className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none transition-all"
               />
             </div>
@@ -805,7 +806,7 @@ export const SessionModal: React.FC<Props> = ({
                 <option value="تأجيل">تأجيل (فتح جلسات متتالية تلقائياً)</option>
                 <option value="حجز للحكم">حجز للحكم</option>
                 <option value="مرافعة ومذكرات">مرافعة ومذكرات</option>
-                <option value="مؤجلة للإعلان / مستندات">مؤجلة للإعلان / مستندات</option>
+                <option value={UI.t27}>مؤجلة للإعلان / مستندات</option>
                 <option value="ورود تقرير الخبراء">ورود تقرير الخبراء</option>
                 <option value="تحقيق وسماع شهود">تحقيق وسماع شهود</option>
                 <option value="محكوم فيها">محكوم فيها</option>
@@ -929,7 +930,7 @@ export const SessionModal: React.FC<Props> = ({
                           >
                             <option value="متداولة">متداولة</option>
                             <option value="تأجيل">تأجيل</option>
-                            <option value="مؤجلة للإعلان / مستندات">مؤجلة للإعلان</option>
+                            <option value={UI.t27}>مؤجلة للإعلان</option>
                             <option value="مرافعة ومذكرات">مرافعة ومذكرات</option>
                             <option value="ورود تقرير الخبراء">تقرير خبراء</option>
                             <option value="تحقيق وسماع شهود">تحقيق وشهود</option>

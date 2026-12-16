@@ -1,3 +1,5 @@
+const SHARED = require('../shared/ui-strings.json');
+const S = require('./strings.cjs');
 /**
  * ==============================================================================
  * LegalAI Pro - Electron IPC Handlers (CommonJS)
@@ -37,7 +39,7 @@ function registerIpcHandlers(customIpcMain, getMainWindow = null, options = {}) 
   const db = getDatabaseEngine(storageDir);
   const meshCfg = db.getMeshConfig();
   const port = options.port || meshCfg.port || 5050;
-  const officeName = options.officeName || meshCfg.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro';
+  const officeName = options.officeName || meshCfg.officeName || SHARED.t02;
 
   const cryptoManager = getCryptoManager(storageDir);
   const qrService = getQrPairingService({ port, cryptoManager });
@@ -229,7 +231,7 @@ function registerIpcHandlers(customIpcMain, getMainWindow = null, options = {}) 
     } catch (err) {
       return {
         success: false,
-        error: err.message || 'فشل توليد رمز الربط الشبكي',
+        error: err.message || S.t06,
       };
     }
   });
@@ -270,7 +272,7 @@ function registerIpcHandlers(customIpcMain, getMainWindow = null, options = {}) 
         success: true,
         deviceId,
         revokedAt: new Date().toISOString(),
-        message: 'تم إيقاف صلاحية الجهاز بنجاح مع الإبقاء على سجله في القائمة',
+        message: S.t01,
       };
     } catch (err) {
       console.error('[p2p:revoke-device] Error:', err);

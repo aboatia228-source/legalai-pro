@@ -1,3 +1,4 @@
+import { UI } from './uiText';
 /**
  * محرك صياغة صحف الدعاوى والعرائض والإعلانات القضائية المصرية
  * يلتزم بالتنسيق الرسمي المعتمد للمحاكم المصرية وإعلانات المحضرين على ورق A4:
@@ -236,7 +237,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
   const lawyerTitle = (data?.lawyerTitle || 'المحامي').trim();
   const lawyerAddress = (data?.lawyerAddress || '...........................................').trim();
   const officeTitle = (data?.officeTitle || 'مكتب الأستاذ').trim();
-  const officeSubtitleAr = (data?.officeSubtitleAr || 'للمحاماة والاستشارات القانونية').trim();
+  const officeSubtitleAr = (data?.officeSubtitleAr || UI.t26).trim();
   const officePhone = (data?.officePhone || '').trim();
   const officeNameEn =
     (data?.officeNameEn || '').trim() ||
@@ -317,7 +318,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
     textToMatch.includes('إعادة إعلان') ||
     textToMatch.includes('اعادة الاعلان')
   ) {
-    docTitle = type || 'إعادة إعلان بصحيفة الدعوى والتكليف بالحضور';
+    docTitle = type || UI.t04;
     marginDocTitleLines = data?.marginTitle?.trim()
       ? splitMarginTitleLines(data.marginTitle)
       : ['إعادة', 'إعلان', 'بصحيفة', 'الدعوى'];
@@ -341,7 +342,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
     textToMatch.includes('تصحيح شكل') ||
     textToMatch.includes('تعديل الطلبات')
   ) {
-    docTitle = type || 'إعلان بتصحيح شكل الدعوى وتعديل الطلبات الختامية';
+    docTitle = type || UI.t09;
     marginDocTitleLines = data?.marginTitle?.trim()
       ? splitMarginTitleLines(data.marginTitle)
       : ['إعلان', 'بتصحيح', 'شكل', 'الدعوى'];
@@ -366,7 +367,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
     textToMatch.includes('بالتجديد من الشطب') ||
     textToMatch.includes('الشطب')
   ) {
-    docTitle = type || 'إعلان بالتجديد من الشطب';
+    docTitle = type || UI.t07;
     marginDocTitleLines = data?.marginTitle?.trim()
       ? splitMarginTitleLines(data.marginTitle)
       : ['إعلان', 'بالتجديد', 'من', 'الشطب'];
@@ -390,7 +391,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
     textToMatch.includes('التعجيل من الوقف') ||
     textToMatch.includes('تعجيل من الوقف')
   ) {
-    docTitle = type || 'إعلان بالتعجيل من الوقف';
+    docTitle = type || UI.t08;
     marginDocTitleLines = data?.marginTitle?.trim()
       ? splitMarginTitleLines(data.marginTitle)
       : ['إعلان', 'بالتعجيل', 'من', 'الوقف'];
@@ -434,7 +435,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
     textToMatch.includes('أصل صحيفة') ||
     textToMatch.includes('اصل الصحيفة')
   ) {
-    docTitle = type || 'إعلان بأصل صحيفة الدعوى والتكليف بالحضور';
+    docTitle = type || UI.t06;
     marginDocTitleLines = data?.marginTitle?.trim()
       ? splitMarginTitleLines(data.marginTitle)
       : ['إعلان', 'بأصل', 'الصحيفة'];
@@ -457,7 +458,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
     textToMatch.includes('انذار رسمي') ||
     textToMatch.includes('تكليف بالوفاء')
   ) {
-    docTitle = type || 'إنذار رسمي على يد محضر';
+    docTitle = type || UI.t10;
     marginDocTitleLines = data?.marginTitle?.trim()
       ? splitMarginTitleLines(data.marginTitle)
       : ['إنذار', 'رسمي', 'على يد', 'محضر'];
@@ -479,7 +480,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
     textToMatch.includes('منقوالت') ||
     textToMatch.includes('مصاغ')
   ) {
-    docTitle = type || 'دعوى تسليم منقولات زوجية ومصاغ ذهبي';
+    docTitle = type || UI.t16;
     marginDocTitleLines = data?.marginTitle?.trim()
       ? splitMarginTitleLines(data.marginTitle)
       : ['دعوى', 'تسليم', 'منقولات', 'ومصاغ', 'ذهبي'];

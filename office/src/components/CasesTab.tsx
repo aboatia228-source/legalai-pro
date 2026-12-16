@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
@@ -261,7 +262,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       type="button"
                       onClick={() => onOpenCaseDetails?.(cs)}
                       className="group flex w-[104px] flex-col items-start gap-0.5 overflow-hidden text-right font-bold cursor-pointer sm:w-[150px]"
-                      title="عرض تفاصيل القضية وخط سير الجلسات"
+                      title={UI.t20}
                     >
                       <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 group-hover:text-amber-700 dark:group-hover:text-amber-300 group-hover:underline tabular-nums">
                         <Briefcase className="w-3 h-3 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity" />
@@ -468,7 +469,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                         title={`خيارات قضية: ${cs.no}`}
                         onEdit={() => onEditCase(cs)}
                         onOpenFolder={() => onOpenFolder(cs.dir, cs.no)}
-                        folderLabel="فتح مجلد مستندات القضية"
+                        folderLabel={UI.t22}
                         onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
                         onCopyText={{ label: 'نسخ رقم القضية', text: cs.no }}
                         onCopyFull={{ label: 'نسخ بطاقة القضية كاملة', text: caseFullText }}

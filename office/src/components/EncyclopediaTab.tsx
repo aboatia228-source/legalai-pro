@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, ChevronRight, Library, Search, Sparkles, AlertTriangle, ExternalLink } from 'lucide-react';
 import { CaseItem, ExecutionItem, LawyerProfile } from '../types';
@@ -242,7 +243,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio }) => {
               المستندات جوه التطبيق. افتح، اقرأ، وابحث من غير شبكة.
             </p>
           </div>
-          <button onClick={() => onOpenAIStudio?.('civil', 'دعوى صحة ونفاذ عقد بيع')}
+          <button onClick={() => onOpenAIStudio?.('civil', UI.t17)}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black shadow-md shadow-amber-500/25 cursor-pointer active:scale-95 self-start">
             <Sparkles className="w-4 h-4" /><span>صياغة عريضة (AI)</span>
           </button>

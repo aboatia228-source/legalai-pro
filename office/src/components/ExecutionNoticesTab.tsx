@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState } from 'react';
 import { Stamp, Plus, Smartphone, Laptop, Scroll, Gavel, UserCheck, Scale, Edit3 } from 'lucide-react';
 import { ExecutionItem, ExecutionType, Client } from '../types';
@@ -36,7 +37,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
     switch (type) {
       case 'إعلان قضائي':
         return 'bg-blue-500/15 text-blue-400 border-blue-500/30';
-      case 'صيغة تنفيذية / توكيل':
+      case UI.t18:
         return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
       case 'جلسة خبراء':
         return 'bg-purple-500/15 text-purple-400 border-purple-500/30';
@@ -88,9 +89,9 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           <span>إعلانات المحضرين</span>
         </button>
         <button
-          onClick={() => setActiveFilter('صيغة تنفيذية / توكيل')}
+          onClick={() => setActiveFilter(UI.t18)}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
-            activeFilter === 'صيغة تنفيذية / توكيل'
+            activeFilter === UI.t18
               ? 'bg-rose-400 text-slate-950 font-bold shadow-[0_0_12px_rgba(251,113,133,0.4)]'
               : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}

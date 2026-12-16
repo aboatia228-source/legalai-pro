@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 /**
  * ==============================================================================
  * LegalAI Pro - Unified Android <-> Desktop Data Normalizer & Sorting Engine
@@ -280,7 +281,7 @@ export function normalizeClientRecord(raw: any, sourceHint?: 'mobile' | 'desktop
     isDeleted,
     created_by:
       raw?.created_by ||
-      (deviceType === 'mobile' ? meshMeta.submitted_by_lawyer_name || raw?.device_name || 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي'),
+      (deviceType === 'mobile' ? meshMeta.submitted_by_lawyer_name || raw?.device_name || 'تطبيق الأندرويد' : UI.t24),
     created_at: createdIso,
     updated_at: updatedIso,
     updatedAt: updatedMs,
@@ -391,11 +392,11 @@ export function normalizeCaseRecord(raw: any, sourceHint?: 'mobile' | 'desktop')
     next_session_date: String(raw?.next_session_date ?? raw?.nextSessionDate ?? '').trim(),
     notes: String(raw?.notes ?? '').trim(),
     device_type: deviceType,
-    device_name: raw?.device_name || (deviceType === 'mobile' ? 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي'),
+    device_name: raw?.device_name || (deviceType === 'mobile' ? 'تطبيق الأندرويد' : UI.t24),
     isDeleted,
     created_by:
       raw?.created_by ||
-      (deviceType === 'mobile' ? meshMeta.submitted_by_lawyer_name || raw?.device_name || 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي'),
+      (deviceType === 'mobile' ? meshMeta.submitted_by_lawyer_name || raw?.device_name || 'تطبيق الأندرويد' : UI.t24),
     created_at: createdIso,
     updated_at: updatedIso,
     updatedAt: updatedMs,
@@ -510,11 +511,11 @@ export function normalizeSessionRecord(
     notes: String(raw?.notes ?? '').trim(),
     status: raw?.status || 'متداولة',
     device_type: deviceType,
-    device_name: raw?.device_name || (deviceType === 'mobile' ? 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي'),
+    device_name: raw?.device_name || (deviceType === 'mobile' ? 'تطبيق الأندرويد' : UI.t24),
     isDeleted,
     created_by:
       raw?.created_by ||
-      (deviceType === 'mobile' ? meshMeta.submitted_by_lawyer_name || raw?.device_name || 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي'),
+      (deviceType === 'mobile' ? meshMeta.submitted_by_lawyer_name || raw?.device_name || 'تطبيق الأندرويد' : UI.t24),
     created_at: createdIso,
     updated_at: updatedIso,
     updatedAt: updatedMs,
@@ -642,7 +643,7 @@ export function normalizeDocumentRecord(raw: any, sourceHint?: 'mobile' | 'deskt
 }
 
 const EXEC_TYPE_NOTICE = 'إعلان قضائي';
-const EXEC_TYPE_EXECUTION = 'صيغة تنفيذية / توكيل';
+const EXEC_TYPE_EXECUTION = UI.t18;
 const EXEC_TYPE_EXPERT = 'جلسة خبراء';
 const EXEC_TYPE_SALE = 'جلسة بيوع عقارية';
 const EXEC_TYPES = [EXEC_TYPE_NOTICE, EXEC_TYPE_EXECUTION, EXEC_TYPE_EXPERT, EXEC_TYPE_SALE];
@@ -676,12 +677,12 @@ function commonSyncMeta(raw: any, sourceHint?: 'mobile' | 'desktop', extraAndroi
   const updatedMs = toEpochMs(raw.updatedAt ?? raw.updated_at, Date.now());
   const updatedIso = toIsoTimestamp(updatedMs);
   const isDeleted = Boolean(raw.isDeleted ?? raw.is_deleted ?? (raw.deleted === true));
-  const deviceName = raw.device_name || (deviceType === 'mobile' ? 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي');
+  const deviceName = raw.device_name || (deviceType === 'mobile' ? 'تطبيق الأندرويد' : UI.t24);
   const createdBy =
     raw.created_by ||
     (deviceType === 'mobile'
       ? meshMeta.submitted_by_lawyer_name || raw.device_name || 'تطبيق الأندرويد'
-      : 'كمبيوتر المكتب الرئيسي');
+      : UI.t24);
   return { deviceType, meshMeta, updatedMs, updatedIso, isDeleted, deviceName, createdBy };
 }
 
@@ -1024,10 +1025,10 @@ export function normalizeFieldExpenseRecord(
     caseNo,
     case_no: caseNo,
     device_type: raw.device_type === 'mobile' || raw.device_type === 'desktop' ? raw.device_type : (fromMobile ? 'mobile' : 'desktop'),
-    device_name: raw.device_name || (fromMobile ? (meshMeta.submitted_by_lawyer_name || 'تطبيق الأندرويد') : 'كمبيوتر المكتب الرئيسي'),
+    device_name: raw.device_name || (fromMobile ? (meshMeta.submitted_by_lawyer_name || 'تطبيق الأندرويد') : UI.t24),
     created_by:
       raw.created_by ||
-      (fromMobile ? meshMeta.submitted_by_lawyer_name || raw.device_name || 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي'),
+      (fromMobile ? meshMeta.submitted_by_lawyer_name || raw.device_name || 'تطبيق الأندرويد' : UI.t24),
     created_at: raw.created_at ? toIsoTimestamp(raw.created_at) : updatedIso,
     updated_at: updatedIso,
     updatedAt: updatedMs,

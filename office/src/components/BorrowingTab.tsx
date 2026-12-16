@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState } from 'react';
 import { FileSignature, Plus, CheckCircle2, RotateCcw, Edit3 } from 'lucide-react';
 import { BorrowItem, Client } from '../types';
@@ -88,7 +89,7 @@ export const BorrowingTab: React.FC<Props> = ({
               const displayStatus = b.status || b.loan_status || 'قيد الإعارة';
               const isReturned = displayStatus === 'تم الاسترداد' || b.loan_status === 'تم الاسترداد';
               const isOverdue = displayStatus === 'متأخر الاسترداد';
-              const isAtCourt = displayStatus === 'مسلّم بالمحكمة / الخبير';
+              const isAtCourt = displayStatus === UI.t31;
               const itemType = b.itemType || b.item_type;
               const poaNumber = b.poaNumber || b.poa_number;
               const returnedDate = b.returnedDate || b.returned_date;

@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals, computeClientBalance, toAmount } from '../lib/financeTotals';
@@ -980,7 +981,7 @@ export const FinanceTab: React.FC<Props> = ({
                 'أتعاب محاماة',
                 'دفعة مقدمة أتعاب',
                 'مؤخر أتعاب',
-                'أتعاب استشارة قانونية',
+                UI.t01,
                 'أخرى',
               ].map((cat) => {
                 const catTotal = activeTransactions

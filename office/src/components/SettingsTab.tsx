@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useRef, useEffect } from 'react';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { readReminderSettings, writeReminderSettings, DEFAULT_REMINDER_SETTINGS } from '../lib/sessionReminders';
@@ -541,7 +542,7 @@ export const SettingsTab: React.FC<Props> = ({
                 type="button"
                 onClick={() => basePathPickerRef.current?.click()}
                 className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 rounded-lg text-xs font-bold border border-amber-400/30 transition-all cursor-pointer"
-                title="استعراض مجلد من الجهاز"
+                title={UI.t11}
               >
                 <FolderSearch className="w-3.5 h-3.5" />
                 <span>استعراض...</span>
@@ -560,7 +561,7 @@ export const SettingsTab: React.FC<Props> = ({
                   type="button"
                   onClick={() => onOpenFolder(bPath, 'المسار الرئيسي للموسوعة')}
                   className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 rounded-lg text-xs font-medium border border-sky-400/20 transition-all cursor-pointer"
-                  title="فتح المجلد على الجهاز"
+                  title={UI.t21}
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
                   <span>فتح المجلد</span>
@@ -602,7 +603,7 @@ export const SettingsTab: React.FC<Props> = ({
                 type="button"
                 onClick={() => clientsPathPickerRef.current?.click()}
                 className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 rounded-lg text-xs font-bold border border-amber-400/30 transition-all cursor-pointer"
-                title="استعراض مجلد من الجهاز"
+                title={UI.t11}
               >
                 <FolderSearch className="w-3.5 h-3.5" />
                 <span>استعراض...</span>
@@ -621,7 +622,7 @@ export const SettingsTab: React.FC<Props> = ({
                   type="button"
                   onClick={() => onOpenFolder(cPath, 'مسار ملفات الموكلين')}
                   className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 rounded-lg text-xs font-medium border border-sky-400/20 transition-all cursor-pointer"
-                  title="فتح المجلد على الجهاز"
+                  title={UI.t21}
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
                   <span>فتح المجلد</span>
@@ -736,7 +737,7 @@ export const SettingsTab: React.FC<Props> = ({
               type="text"
               value={prof.officeSubtitleAr || ''}
               onChange={(e) => setProf({ ...prof, officeSubtitleAr: e.target.value })}
-              placeholder="للمحاماة والاستشارات القانونية"
+              placeholder={UI.t26}
               className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-100 focus:outline-none transition-all"
             />
           </div>

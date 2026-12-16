@@ -1,3 +1,5 @@
+const SHARED = require('../../shared/ui-strings.json');
+const S = require('../strings.cjs');
 const { STORAGE_KEYS } = require('./storageKeys.cjs');
 /**
  * ==============================================================================
@@ -205,7 +207,7 @@ class QrPairingService {
     const netInfo = this.getNetworkInterfacesInfo();
     const meshIp = (options.meshIp || options.mesh_ip || netInfo.dedicatedMeshIp || netInfo.localIp || '100.64.0.1').trim();
     const port = Number(options.port) > 0 ? Number(options.port) : (this.port || 5050);
-    const officeName = options.officeName || options.office_name || 'المكتب القانوني الرئيسي - LegalAI Pro';
+    const officeName = options.officeName || options.office_name || SHARED.t02;
     const officeId = options.officeId || options.office_id || STORAGE_KEYS.masterOffice;
 
     const payload = {
@@ -270,7 +272,7 @@ class QrPairingService {
         port,
       });
 
-      const officeName = customOptions.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro';
+      const officeName = customOptions.officeName || SHARED.t02;
       const officeId = customOptions.officeId || identity.deviceId || STORAGE_KEYS.masterOffice;
 
       const payload = {
@@ -315,7 +317,7 @@ class QrPairingService {
       return {
         success: false,
         error: 'QR_GENERATION_FAILED',
-        message: err.message || 'فشل توليد رمز الربط الشبكي',
+        message: err.message || S.t06,
       };
     }
   }

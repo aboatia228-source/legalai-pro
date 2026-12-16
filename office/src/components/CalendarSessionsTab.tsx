@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   CalendarDays,
@@ -176,7 +177,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
     if (act.includes('خبير') || act.includes('خبراء')) return 'ورود تقرير الخبراء';
     if (act.includes('تحقيق') || act.includes('شهود')) return 'تحقيق وسماع شهود';
     if (act.includes('مرافعة') || act.includes('مذكرات')) return 'مرافعة ومذكرات';
-    if (act.includes('تأجيل') || act.includes('إعلان') || act.includes('إعادة')) return 'مؤجلة للإعلان / مستندات';
+    if (act.includes('تأجيل') || act.includes('إعلان') || act.includes('إعادة')) return UI.t27;
     return 'متداولة';
   }, [cases]);
 
@@ -206,7 +207,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
     'تأجيل',
     'حجز للحكم',
     'مرافعة ومذكرات',
-    'مؤجلة للإعلان / مستندات',
+    UI.t27,
     'ورود تقرير الخبراء',
     'تحقيق وسماع شهود',
     'محكوم فيها',
@@ -343,7 +344,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
       case 'مرافعة ومذكرات':
         return 'bg-purple-500/15 text-purple-300 border-purple-400/40';
       case 'تأجيل':
-      case 'مؤجلة للإعلان / مستندات':
+      case UI.t27:
         return 'bg-sky-500/15 text-sky-300 border-sky-400/40';
       case 'ورود تقرير الخبراء':
         return 'bg-orange-500/15 text-orange-300 border-orange-400/40';
@@ -701,7 +702,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 });
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer bg-amber-500/20 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 border-amber-400/40 shadow-xs"
-              title="معاينة وطباعة رول جلسات الغد"
+              title={UI.t34}
             >
               <Printer className="w-3.5 h-3.5" />
               <span>معاينة وطباعة رول الغد</span>
@@ -737,7 +738,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                   ? 'bg-amber-500 text-slate-950 font-bold border-amber-400 shadow-[0_0_15px_var(--accent-glow)]'
                   : 'liquid-glass-btn bg-white dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 border-slate-300 dark:border-white/10'
               }`}
-              title={isFullscreenTable ? 'تصغير وخروج من العرض الكامل (Esc)' : 'عرض السجل الكامل بملء الشاشة'}
+              title={isFullscreenTable ? 'تصغير وخروج من العرض الكامل (Esc)' : UI.t19}
             >
               {isFullscreenTable ? <Minimize2 className="w-4 h-4 text-slate-900" /> : <Maximize2 className="w-4 h-4" />}
               <span className="hidden sm:inline whitespace-nowrap">{isFullscreenTable ? 'تصغير السجل' : 'عرض السجل الكامل'}</span>

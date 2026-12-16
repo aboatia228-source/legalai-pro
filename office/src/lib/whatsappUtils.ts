@@ -1,3 +1,4 @@
+import { UI } from './uiText';
 import { CaseItem, Client, Session } from '../types';
 import { getCaseClientsList, getCaseOpponentsList, formatPartiesSummary } from './folderUtils';
 import {
@@ -147,7 +148,7 @@ export function buildCaseWhatsAppSummary(
   msg += `• الجلسة القادمة: ${
     nextSession
       ? `*${nextSession.date}* (${getArabicDayName(nextSession.date)}) — المطلوب: ${nextSession.action || 'متابعة'}`
-      : 'لا توجد جلسات قادمة محددة'
+      : UI.t25
   }\n\n`;
 
   msg += `📅 *خط سير الجلسات والقرارات:*\n`;

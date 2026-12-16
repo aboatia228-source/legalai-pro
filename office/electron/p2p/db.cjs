@@ -1,3 +1,5 @@
+const SHARED = require('../../shared/ui-strings.json');
+const S = require('../strings.cjs');
 /**
  * ==============================================================================
  * LegalAI Pro - Real Production Persistent Database & Storage Engine (CommonJS)
@@ -132,7 +134,7 @@ class RealDatabaseEngine {
       pending_approvals: [],
       nonces: {},
       settings: {
-        office_name: 'المكتب القانوني الرئيسي - LegalAI Pro',
+        office_name: SHARED.t02,
         version: '2.0.0',
         last_sync: new Date().toISOString(),
         mesh_config: {
@@ -1574,7 +1576,7 @@ class RealDatabaseEngine {
       backupDirectory: current.backupDirectory || '',
       lastExternalBackupAt: current.lastExternalBackupAt || null,
       lastBackupError: current.lastBackupError || null,
-      officeName: (this.state.settings && this.state.settings.office_name) || 'المكتب القانوني الرئيسي - LegalAI Pro',
+      officeName: (this.state.settings && this.state.settings.office_name) || SHARED.t02,
     };
   }
 
@@ -1877,7 +1879,7 @@ class RealDatabaseEngine {
             error: 'DEVICE_REVOKED',
             accessStatus: 'revoked',
             device: byDevice,
-            message: 'تم إيقاف صلاحية هذا الجهاز من الإدارة. لا يمكنه الاتصال أو المزامنة.',
+            message: S.t02,
           };
         }
         if (byDevice.status === 'blocked' && byDevice.blockedUntil) {
@@ -1923,7 +1925,7 @@ class RealDatabaseEngine {
         statusCode: 401,
         error: 'MISSING_AUTH_TOKEN',
         accessStatus: 'unauthorized',
-        message: 'رمز التحقق (Bearer Token) مطلوب للوصول إلى شبكة المكتب.',
+        message: S.t04,
       };
     }
 
@@ -1941,7 +1943,7 @@ class RealDatabaseEngine {
         error: 'DEVICE_REVOKED',
         accessStatus: 'revoked',
         device: revokedMatch,
-        message: 'تم إيقاف صلاحية هذا الجهاز من الإدارة. لا يمكنه الاتصال أو المزامنة.',
+        message: S.t02,
       };
     }
 
@@ -1960,7 +1962,7 @@ class RealDatabaseEngine {
         statusCode: 401,
         error: 'INVALID_OR_REVOKED_TOKEN',
         accessStatus: 'revoked',
-        message: 'رمز التحقق غير صالح أو تم إيقاف صلاحية هذا الجهاز.',
+        message: S.t05,
       };
     }
 
@@ -2916,7 +2918,7 @@ class RealDatabaseEngine {
     }
 
     const nextSettings = {
-      office_name: restoredSettings.office_name || this.state.settings.office_name || 'المكتب القانوني الرئيسي - LegalAI Pro',
+      office_name: restoredSettings.office_name || this.state.settings.office_name || SHARED.t02,
       version: restoredSettings.version || this.state.settings.version || '2.0.0',
       last_sync: restoredSettings.last_sync || new Date().toISOString(),
       ...restoredSettings,

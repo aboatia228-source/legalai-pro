@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -338,7 +339,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
             {caseContext && (
               <div className="pt-1 space-y-1">
                 <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                  {caseContext.subject || 'موضوع الدعوى غير محدد'}
+                  {caseContext.subject || UI.t36}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                   <span>{caseContext.court || 'محكمة غير محددة'}</span>

@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useState, useEffect } from 'react';
 import { X, Stamp, Edit3, FolderOpen, Sparkles, CheckCircle2, User } from 'lucide-react';
 import { ExecutionItem, ExecutionType, Client, CaseItem } from '../../types';
@@ -139,7 +140,7 @@ export const ExecutionModal: React.FC<Props> = ({
     const derivedCategory =
       type === 'جلسة خبراء'
         ? 'خبراء'
-        : type === 'صيغة تنفيذية / توكيل' || type === 'جلسة بيوع عقارية'
+        : type === UI.t18 || type === 'جلسة بيوع عقارية'
         ? 'تنفيذ'
         : 'إعلان';
     const subTypeVal = caseType.trim() || (type === 'جلسة بيوع عقارية' ? 'جلسة بيوع عقارية' : undefined);
@@ -175,9 +176,9 @@ export const ExecutionModal: React.FC<Props> = ({
         action: action.trim() || trimmedStatus,
         status: trimmedStatus || undefined,
         notes: notes.trim() || undefined,
-        created_by: executionToEdit?.created_by || 'كمبيوتر المكتب الرئيسي',
+        created_by: executionToEdit?.created_by || UI.t24,
         device_type: executionToEdit?.device_type || 'desktop',
-        device_name: executionToEdit?.device_name || 'كمبيوتر المكتب الرئيسي',
+        device_name: executionToEdit?.device_name || UI.t24,
         updated_at: new Date().toISOString(),
       },
       executionToEdit ? executionToEdit.id : undefined
@@ -253,7 +254,7 @@ export const ExecutionModal: React.FC<Props> = ({
           <div>
             <label className="block text-slate-300 font-medium mb-1.5">نوع الإجراء القضائي *</label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(['إعلان قضائي', 'جلسة خبراء', 'جلسة بيوع عقارية', 'صيغة تنفيذية / توكيل'] as ExecutionType[]).map((t) => (
+              {(['إعلان قضائي', 'جلسة خبراء', 'جلسة بيوع عقارية', UI.t18] as ExecutionType[]).map((t) => (
                 <button
                   key={t}
                   type="button"

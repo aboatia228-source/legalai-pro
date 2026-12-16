@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useState, useMemo } from 'react';
 import { formatDate } from '../../lib/format';
 import { isNativeShell } from '../../lib/hubEndpoint';
@@ -626,7 +627,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                                 <button
                                   onClick={() => onSelectCase(cs)}
                                   className="px-2 py-1 bg-amber-500/15 hover:bg-amber-400 text-amber-700 dark:text-amber-300 hover:text-slate-950 rounded-lg text-[10px] font-bold transition-all border border-amber-400/20 cursor-pointer"
-                                  title="عرض تفاصيل القضية وخط سير الجلسات"
+                                  title={UI.t20}
                                 >
                                   خط السير
                                 </button>
@@ -641,7 +642,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                               <button
                                 onClick={() => onOpenFolder(cs.dir || oppDir, cs.no)}
                                 className="px-2 py-1 bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/[0.12] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg text-[10px] font-medium transition-all border border-slate-200 dark:border-white/10 cursor-pointer"
-                                title="فتح مجلد مستندات القضية"
+                                title={UI.t22}
                               >
                                 القضية
                               </button>

@@ -1,3 +1,5 @@
+import SHARED from '../../shared/ui-strings.json';
+import { UI } from './uiText';
 import {
   CaseItem,
   Client,
@@ -36,7 +38,7 @@ export { escapeHtml };
 
 
 function getLetterheadHtml(profile?: LawyerProfile, docTitle?: string, metaRight?: string): string {
-  const officeTitle = profile?.name?.trim() || 'مكتب المحاماة والاستشارات القانونية';
+  const officeTitle = profile?.name?.trim() || UI.t35;
   const subTitle = profile?.title?.trim() || 'نظام إدارة مكاتب المحاماة الذكي';
   const contactParts = [
     profile?.union ? `قيد نقابي: ${escapeHtml(profile.union)}` : '',
@@ -330,10 +332,10 @@ export async function printHtmlDocument({
         onNotify?.('📄 تم تصدير ملف PDF وفتحه في عارض الجهاز');
         return true;
       }
-      onNotify?.(res?.error || 'تعذر تصدير وفتح ملف PDF');
+      onNotify?.(res?.error || SHARED.t03);
       return false;
     } catch {
-      onNotify?.('تعذر تصدير وفتح ملف PDF');
+      onNotify?.(SHARED.t03);
       return false;
     }
   }
@@ -1233,7 +1235,7 @@ export async function printRenderedElementPdf({
 export async function printReviewCasesReportPdf({
   items,
   profile,
-  reportTitle = 'تقرير قضايا قيد الاطلاع',
+  reportTitle = UI.t15,
   onNotify,
 }: {
   items: ReviewCaseItem[];

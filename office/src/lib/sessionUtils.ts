@@ -1,3 +1,4 @@
+import { UI } from './uiText';
 import { Session, CaseItem, LitigationDegree } from '../types';
 
 /**
@@ -292,7 +293,7 @@ export function generateCaseTimelineReport(caseItem: CaseItem, sessions: Session
 📊 *إحصائية الجلسات:*
 • إجمالي الجلسات: ${total} (أول درجة: ${firstInstanceCount} • استئناف: ${appealCount})
 • الجلسات المنتهية (المؤرشفة تلقائياً): ${endedCount}
-• الجلسة القادمة: ${nextSession ? `${nextSession.date} (${getArabicDayName(nextSession.date)}) - المطلوب: ${nextSession.action}` : 'لا توجد جلسات قادمة محددة'}
+• الجلسة القادمة: ${nextSession ? `${nextSession.date} (${getArabicDayName(nextSession.date)}) - المطلوب: ${nextSession.action}` : UI.t25}
 
 📅 *خط سير الجلسات والقرارات التراكمي:*
 `;

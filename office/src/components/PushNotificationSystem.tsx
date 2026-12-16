@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { formatTime } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
@@ -21,7 +22,7 @@ const ENTITY_LABELS: Record<string, string> = {
   session: 'جلسة',
   document: 'مستند',
   archive: 'أرشيف',
-  execution: 'إعلان / تنفيذ / خبراء',
+  execution: UI.t05,
   borrow: 'إعارة مستند',
   note: 'ملاحظة',
   audio_note: 'تسجيل صوتي',

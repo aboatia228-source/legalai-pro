@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useState, useEffect } from 'react';
 import { X, StickyNote, Edit3, FolderOpen, Pin, Tag } from 'lucide-react';
 import { NoteItem, CaseItem, Client } from '../../types';
@@ -144,7 +145,7 @@ export const NoteModal: React.FC<Props> = ({
         attachToDesktopNotebook,
         attach_to_desktop_notebook: attachToDesktopNotebook,
         updated_at: new Date().toISOString(),
-        device_name: noteToEdit?.device_name || 'كمبيوتر المكتب الرئيسي',
+        device_name: noteToEdit?.device_name || UI.t24,
       },
       noteToEdit ? noteToEdit.id : undefined
     );
@@ -206,7 +207,7 @@ export const NoteModal: React.FC<Props> = ({
                     ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_12px_var(--accent-glow)]'
                     : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
                 }`}
-                title={isPinned ? 'مثبتة في القمة' : 'تثبيت الملاحظة بالقمة'}
+                title={isPinned ? 'مثبتة في القمة' : UI.t14}
               >
                 <Pin className={`w-4 h-4 ${isPinned ? 'fill-current' : ''}`} />
                 <span className="max-sm:hidden">{isPinned ? 'مثبتة' : 'تثبيت'}</span>

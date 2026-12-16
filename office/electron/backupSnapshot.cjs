@@ -1,4 +1,5 @@
 'use strict';
+const S = require('./strings.cjs');
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -320,7 +321,7 @@ function copyAndDigest(source, target) {
 function verifySnapshot(stage, unseal, authorize, { recovery = false } = {}) {
   const { mac, ...manifest } = JSON.parse(fs.readFileSync(path.join(stage, MANIFEST_NAME), 'utf8'));
   if (typeof mac !== 'string' || !/^[a-f0-9]{64}$/.test(mac) || !authorize?.(JSON.stringify(manifest), mac)) {
-    throw new Error('مش ممكن التحقق من مصدر النسخة.');
+    throw new Error(S.t07);
   }
   if (manifest.version !== FILE_VERSION || !Array.isArray(manifest.editions) || !manifest.editions.length ||
       Number.isNaN(Date.parse(manifest.createdAt))) throw new Error('صيغة النسخة غير مدعومة.');

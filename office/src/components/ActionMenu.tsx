@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useRef, useEffect } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
@@ -45,7 +46,7 @@ export const ActionMenu: React.FC<Props> = ({
   items,
   onEdit,
   onOpenFolder,
-  folderLabel = 'فتح المجلد على الجهاز',
+  folderLabel = UI.t21,
   onOpenDossier,
   onWhatsApp,
   onCopyText,

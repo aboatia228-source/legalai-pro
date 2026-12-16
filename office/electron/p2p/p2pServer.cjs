@@ -1,3 +1,5 @@
+const SHARED = require('../../shared/ui-strings.json');
+const S = require('../strings.cjs');
 const { STORAGE_KEYS } = require('./storageKeys.cjs');
 /**
  * ==============================================================================
@@ -117,7 +119,7 @@ class P2pServer {
     this.getTrustedDevices = options.getTrustedDevices || (() => this.db.getTrustedDevices());
     this.saveTrustedDevices = options.saveTrustedDevices || ((devices) => this.db.saveTrustedDevices(devices));
     this.getMainWindow = options.getMainWindow || (() => null);
-    this.officeName = options.officeName || savedConfig.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro';
+    this.officeName = options.officeName || savedConfig.officeName || SHARED.t02;
     this.officeId = options.officeId || STORAGE_KEYS.masterOffice;
 
     this.app = express();
@@ -253,12 +255,12 @@ class P2pServer {
     }
 
     if (!token) {
-      throw { status: 401, error: 'MISSING_AUTH_TOKEN', message: 'رمز التحقق (Bearer Token) مطلوب للوصول إلى شبكة المكتب.' };
+      throw { status: 401, error: 'MISSING_AUTH_TOKEN', message: S.t04 };
     }
     const allDevices = this.getTrustedDevices() || [];
     const matched = allDevices.find((d) => d && (d.authToken || d.sessionToken) === token && (!deviceId || d.deviceId === deviceId));
     if (!matched) {
-      throw { status: 401, error: 'INVALID_OR_REVOKED_TOKEN', message: 'رمز التحقق غير صالح أو تم إيقاف صلاحية هذا الجهاز.' };
+      throw { status: 401, error: 'INVALID_OR_REVOKED_TOKEN', message: S.t05 };
     }
     if (matched.isActive === false || matched.status === 'revoked') {
       throw { status: 401, error: 'DEVICE_REVOKED', accessStatus: 'revoked', message: 'تم إيقاف صلاحية هذا الجهاز من الإدارة.' };
@@ -876,7 +878,7 @@ class P2pServer {
         status: 401,
         error: 'DEVICE_REVOKED',
         accessStatus: 'revoked',
-        message: 'تم إيقاف صلاحية هذا الجهاز من الإدارة. لا يمكنه الاتصال أو المزامنة.',
+        message: S.t02,
       };
     }
 

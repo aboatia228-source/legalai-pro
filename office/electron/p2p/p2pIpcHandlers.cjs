@@ -1,3 +1,5 @@
+const SHARED = require('../../shared/ui-strings.json');
+const S = require('../strings.cjs');
 /**
  * ==============================================================================
  * LegalAI Pro - P2P Electron Main Process IPC Handlers (CommonJS)
@@ -42,7 +44,7 @@ function registerP2pIpcHandlers(ipcMain, getMainWindow, options = {}) {
     getTrustedDevices: loadTrustedDevices,
     saveTrustedDevices: saveTrustedDevices,
     getMainWindow,
-    officeName: options.officeName || meshCfg.officeName || 'المكتب القانوني الرئيسي',
+    officeName: options.officeName || meshCfg.officeName || SHARED.t01,
   });
 
   try {
@@ -233,7 +235,7 @@ function registerP2pIpcHandlers(ipcMain, getMainWindow, options = {}) {
         port: customOptions.port || currentCfg.port || 5050,
         meshIp: customOptions.meshIp || customOptions.ipAddress || currentCfg.meshIp,
         ipAddress: customOptions.ipAddress || currentCfg.meshIp,
-        officeName: customOptions.officeName || currentCfg.officeName || 'المكتب القانوني الرئيسي',
+        officeName: customOptions.officeName || currentCfg.officeName || SHARED.t01,
         lawyerId: customOptions.lawyerId,
         lawyerName: customOptions.lawyerName,
         deviceId: customOptions.deviceId,
@@ -252,7 +254,7 @@ function registerP2pIpcHandlers(ipcMain, getMainWindow, options = {}) {
     } catch (err) {
       return {
         success: false,
-        error: err.message || 'فشل توليد رمز الربط الشبكي',
+        error: err.message || S.t06,
       };
     }
   });
@@ -295,7 +297,7 @@ function registerP2pIpcHandlers(ipcMain, getMainWindow, options = {}) {
         success: true,
         deviceId,
         revokedAt: new Date().toISOString(),
-        message: 'تم إيقاف صلاحية الجهاز بنجاح مع الإبقاء على سجله في القائمة',
+        message: S.t01,
       };
     } catch (err) {
       console.error('[p2p:revoke-device] Error:', err);

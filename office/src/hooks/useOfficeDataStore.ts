@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { formatDate } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
@@ -338,7 +339,7 @@ export function useOfficeDataStore({
   }, [financeTransactions]);
 
   const currentDeviceType: 'desktop' | 'mobile' = 'desktop';
-  const currentDeviceName: string = welcomeUser || 'كمبيوتر المكتب الرئيسي';
+  const currentDeviceName: string = welcomeUser || UI.t24;
 
   const collectSyncedDocumentsList = useCallback(
     (scannedList: DocumentItem[], phoneList: DocumentItem[]) => {
@@ -715,7 +716,7 @@ export function useOfficeDataStore({
       sub: newCase.sub || 'دعوى قضائية جديدة',
       court: newCase.court || 'المحكمة المختصة',
       dir: newCase.dir || `${basePath}\\قضايا المكتب`,
-      status: newCase.status || 'قيد الإجراء والإعلان',
+      status: newCase.status || UI.t23,
       chamber: newCase.chamber,
     } as Omit<CaseItem, 'id'>);
   }, [basePath, handleSaveCase]);
@@ -1442,7 +1443,7 @@ export function useOfficeDataStore({
     const all = [...sessions, ...cases, ...executions, ...borrowings];
 
     all.forEach((item) => {
-      const name = item.created_by || 'كمبيوتر المكتب الرئيسي';
+      const name = item.created_by || UI.t24;
       const type = item.device_type === 'mobile' ? 'mobile' : 'desktop';
       const time = item.updated_at || '';
 
@@ -1457,8 +1458,8 @@ export function useOfficeDataStore({
       }
     });
 
-    if (!map.has('كمبيوتر المكتب الرئيسي')) {
-      map.set('كمبيوتر المكتب الرئيسي', { type: 'desktop', last: new Date().toISOString(), count: 0 });
+    if (!map.has(UI.t24)) {
+      map.set(UI.t24, { type: 'desktop', last: new Date().toISOString(), count: 0 });
     }
 
     return Array.from(map.entries()).map(([name, val]) => ({

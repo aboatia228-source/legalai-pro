@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { isNativeShell } from '../../lib/hubEndpoint';
 import {
@@ -372,9 +373,9 @@ export const CaseModal: React.FC<Props> = ({
         next_session_date: nextSessionDate.trim() || undefined,
         notes: notes.trim() || undefined,
         dir: computedDir,
-        created_by: caseToEdit?.created_by || 'كمبيوتر المكتب الرئيسي',
+        created_by: caseToEdit?.created_by || UI.t24,
         device_type: caseToEdit?.device_type || 'desktop',
-        device_name: caseToEdit?.device_name || 'كمبيوتر المكتب الرئيسي',
+        device_name: caseToEdit?.device_name || UI.t24,
         updated_at: new Date().toISOString(),
       },
       caseToEdit ? caseToEdit.id : undefined
@@ -506,7 +507,7 @@ export const CaseModal: React.FC<Props> = ({
                     type="text"
                     value={appealCourt}
                     onChange={(e) => setAppealCourt(e.target.value)}
-                    placeholder="مثال: محكمة استئناف القاهرة"
+                    placeholder={UI.t29}
                     className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none transition-all"
                   />
                 </div>
@@ -519,7 +520,7 @@ export const CaseModal: React.FC<Props> = ({
                     type="text"
                     value={appealChamber}
                     onChange={(e) => setAppealChamber(e.target.value)}
-                    placeholder="مثال: الدائرة 14 مدني مستأنف"
+                    placeholder={UI.t28}
                     className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none transition-all"
                   />
                 </div>
@@ -1094,12 +1095,12 @@ export const CaseModal: React.FC<Props> = ({
                 className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 focus:outline-none cursor-pointer"
               >
                 <option value="متداولة">متداولة</option>
-                <option value="قيد الإجراء والإعلان">قيد الإجراء والإعلان</option>
+                <option value={UI.t23}>قيد الإجراء والإعلان</option>
                 <option value="حجز للحكم">حجز للحكم</option>
                 <option value="محكوم فيها">محكوم فيها</option>
                 <option value="مستأنفة">مستأنفة</option>
                 <option value="مؤرشفة / منتهية">مؤرشفة / منتهية</option>
-                {status && !['متداولة', 'قيد الإجراء والإعلان', 'حجز للحكم', 'محكوم فيها', 'مستأنفة', 'مؤرشفة / منتهية'].includes(status) && (
+                {status && !['متداولة', UI.t23, 'حجز للحكم', 'محكوم فيها', 'مستأنفة', 'مؤرشفة / منتهية'].includes(status) && (
                   <option value={status}>{status}</option>
                 )}
               </select>
@@ -1138,7 +1139,7 @@ export const CaseModal: React.FC<Props> = ({
                   type="button"
                   onClick={handleBrowseDir}
                   className="flex items-center gap-1 px-2 py-0.5 liquid-glass-btn bg-amber-500/20 hover:bg-amber-500 text-amber-800 dark:text-amber-300 hover:text-slate-950 rounded-lg text-[10px] font-bold border border-amber-400/30 transition-all cursor-pointer"
-                  title="استعراض مجلد من الجهاز"
+                  title={UI.t11}
                 >
                   <FolderSearch className="w-3 h-3" />
                   <span>استعراض...</span>

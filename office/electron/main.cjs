@@ -1,3 +1,5 @@
+const SHARED = require('../shared/ui-strings.json');
+const S = require('./strings.cjs');
 const { app, BrowserWindow, ipcMain, shell, Menu, session, dialog, Tray, Notification, nativeImage, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -1116,7 +1118,7 @@ function backupTaskList() {
 }
 backupHandler('state', (backup) => backup.state());
 backupHandler('choose-folder', async (backup, { kind, suggested = false } = {}) => {
-  if (!['local', 'offsite'].includes(kind)) throw new Error('وجهة النسخة غير معروفة.');
+  if (!['local', 'offsite'].includes(kind)) throw new Error(S.t08);
   if (suggested) return backup.chooseFolder(kind, backup.state().driveSuggestion, true);
   const result = await dialog.showOpenDialog(mainWindow, {
     title: kind === 'local' ? 'اختار مجلد النسخ المحلية' : 'اختار مجلد Google Drive',
@@ -1473,7 +1475,7 @@ ipcMain.handle('open-pdf', async (_event, payload = {}) => {
     }
     return { success: true, filePath: pdfPath };
   } catch (err) {
-    return { success: false, error: err?.message || 'تعذر تصدير وفتح ملف PDF' };
+    return { success: false, error: err?.message || SHARED.t03 };
   }
 });
 

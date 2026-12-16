@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileSearch,
@@ -172,7 +173,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
       profile,
       reportTitle: trimmed
         ? `تقرير قضايا قيد الاطلاع (نتائج البحث: ${targetItems.length})`
-        : 'تقرير قضايا قيد الاطلاع',
+        : UI.t15,
       onNotify,
     });
   };

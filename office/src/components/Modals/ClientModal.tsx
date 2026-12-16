@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useState, useEffect, useRef } from 'react';
 import { isNativeShell } from '../../lib/hubEndpoint';
 import { X, UserPlus, FolderOpen, RefreshCw, FolderSearch, Edit3 } from 'lucide-react';
@@ -269,7 +270,7 @@ export const ClientModal: React.FC<Props> = ({
                   type="button"
                   onClick={handleBrowseFolder}
                   className="flex items-center gap-1 px-2 py-0.5 liquid-glass-btn bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 rounded-lg text-[10px] font-bold border border-amber-400/30 transition-all cursor-pointer"
-                  title="استعراض مجلد من الجهاز"
+                  title={UI.t11}
                 >
                   <FolderSearch className="w-3 h-3" />
                   <span>استعراض...</span>

@@ -1,3 +1,5 @@
+import SHARED from '../shared/ui-strings.json';
+import { UI } from './lib/uiText';
 import React, { useState, useEffect } from 'react';
 import { formatDate } from './lib/format';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
@@ -457,7 +459,7 @@ export default function App() {
         <Sidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
-          brandTitle={settings.profile.name || 'إدارة مكاتب المحاماة'}
+          brandTitle={settings.profile.name || UI.t02}
           tomorrowSessionCount={store.tomorrowCount}
           reviewCasesCount={store.reviewCases.length}
           pendingApprovalsCount={sync.pendingMeshApprovalsCount}
@@ -813,7 +815,7 @@ export default function App() {
                 onAddSession={(sessionData) => store.handleSaveSession(sessionData)}
                 onAddNote={(noteData) => store.handleSaveNote(noteData)}
                 onNotify={showToast}
-                officeName={settings.profile?.name || 'المكتب القانوني الرئيسي'}
+                officeName={settings.profile?.name || SHARED.t01}
               />
             )}
 

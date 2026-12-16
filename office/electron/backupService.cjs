@@ -1,4 +1,5 @@
 'use strict';
+const S = require('./strings.cjs');
 
 const fs = require('node:fs');
 const { readJson } = require('./jsonFile.cjs');
@@ -94,7 +95,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     };
   }
   function chooseFolder(kind, folder, allowOnlyKnownDrive = false) {
-    if (!['local', 'offsite'].includes(kind)) throw new Error('وجهة النسخة غير معروفة.');
+    if (!['local', 'offsite'].includes(kind)) throw new Error(S.t08);
     if (typeof folder !== 'string' || !folderAvailable(folder)) throw new Error('المجلد اللي اخترته مش متاح.');
     if (allowOnlyKnownDrive && !driveCandidates().includes(folder)) throw new Error('مجلد Google Drive المقترح مش متاح.');
     const resolved = assertOutsideProfiles(appData, folder);
@@ -119,7 +120,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     const config = cfg();
     if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 512) throw new Error('عبارة المرور لازم تكون من ١٢ حرف على الأقل.');
     if (!config.passphraseWarningSeen && acknowledge !== true) throw new Error('اقرأ تنبيه فقدان عبارة المرور الأول.');
-    if (!storage?.isEncryptionAvailable()) throw new Error('حماية مفاتيح ويندوز مش متاحة.');
+    if (!storage?.isEncryptionAvailable()) throw new Error(S.t03);
     const temp = path.join(root, `passphrase-${crypto.randomUUID()}.tmp`);
     try {
       fs.writeFileSync(temp, storage.encryptString(passphrase), { flag: 'wx', mode: 0o600 });
@@ -152,7 +153,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     if (!raw) throw new Error('النسخة مش فيها بيان — مفيش تحقق ممكن.');
     const { mac, ...manifest } = JSON.parse(raw.toString('utf8'));
     if (typeof mac !== 'string' || !signed(JSON.stringify(manifest), mac)) {
-      throw new Error('مش ممكن التحقق من مصدر النسخة.');
+      throw new Error(S.t07);
     }
     let expected = 0;
     for (const edition of manifest.editions || []) {

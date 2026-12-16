@@ -1,3 +1,4 @@
+import { UI } from '../../lib/uiText';
 import React, { useState, useMemo } from 'react';
 import { formatNumber } from '../../lib/format';
 import { computeFinanceTotals } from '../../lib/financeTotals';
@@ -426,7 +427,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
               </h2>
               {/* سطر الموضوع/المحكمة في سطر واحد */}
               <p className="text-[11px] md:text-xs text-slate-900/80 mt-0.5 font-medium truncate whitespace-nowrap">
-                {caseItem.sub || 'موضوع الدعوى غير محدد'} • {caseItem.court || 'المحكمة غير محددة'}
+                {caseItem.sub || UI.t36} • {caseItem.court || 'المحكمة غير محددة'}
                 {caseItem.chamber ? ` (${caseItem.chamber})` : ''}
                 {caseItem.appealNo && caseItem.appealCourt ? ` · استئناف: ${caseItem.appealCourt}` : ''}
               </p>
@@ -730,7 +731,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                         type="text"
                         value={appealCourtInput}
                         onChange={(e) => setAppealCourtInput(e.target.value)}
-                        placeholder="مثال: محكمة استئناف القاهرة"
+                        placeholder={UI.t29}
                         className="w-full liquid-glass-input rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
                       />
                     </div>
@@ -742,7 +743,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                         type="text"
                         value={appealChamberInput}
                         onChange={(e) => setAppealChamberInput(e.target.value)}
-                        placeholder="مثال: الدائرة 14 مدني مستأنف"
+                        placeholder={UI.t28}
                         className="w-full liquid-glass-input rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
                       />
                     </div>

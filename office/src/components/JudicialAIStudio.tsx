@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
@@ -205,7 +206,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   const [category, setCategory] = useState<JudicialCategory>(initialCategory);
   const [activePresetId, setActivePresetId] = useState<string>('re-notice');
   const [lawsuitType, setLawsuitType] = useState<string>(
-    initialType || 'إعادة إعلان بصحيفة الدعوى والتكليف بالحضور'
+    initialType || UI.t04
   );
   const [marginTitle, setMarginTitle] = useState<string>('إعادة إعلان بصحيفة الدعوى');
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
@@ -240,7 +241,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   const [lawyerName, setLawyerName] = useState<string>(profile?.name || savedPrefs.lawyerName || '');
   const [lawyerTitle, setLawyerTitle] = useState<string>(profile?.title || savedPrefs.lawyerTitle || 'المحامي');
   const [officeSubtitleAr, setOfficeSubtitleAr] = useState<string>(
-    profile?.officeSubtitleAr || savedPrefs.officeSubtitleAr || 'للمحاماة والاستشارات القانونية'
+    profile?.officeSubtitleAr || savedPrefs.officeSubtitleAr || UI.t26
   );
   const [officePhone, setOfficePhone] = useState<string>(profile?.phone || savedPrefs.officePhone || '');
   const [lawyerAddress, setLawyerAddress] = useState<string>(profile?.address || savedPrefs.lawyerAddress || '');
@@ -371,7 +372,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         category: 'notices',
         shortLabel: 'إعادة إعلان',
         marginLabel: 'إعادة إعلان بصحيفة الدعوى',
-        title: 'إعادة إعلان بصحيفة الدعوى والتكليف بالحضور',
+        title: UI.t04,
         court: 'محكمة بلقاس الجزئية - الدائرة المدنية',
         courtAddress: 'مبنى محكمة بلقاس الجزئية',
         caseTypeLabel: 'مدني جزئي',
@@ -392,7 +393,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         category: 'notices',
         shortLabel: 'تصحيح شكل الدعوى',
         marginLabel: 'إعلان بتصحيح شكل الدعوى',
-        title: 'إعلان بتصحيح شكل الدعوى وتعديل الطلبات الختامية',
+        title: UI.t09,
         court: 'محكمة دكرنس الكلية - الدائرة المدنية',
         courtAddress: 'مبنى محكمة دكرنس الكلية',
         caseTypeLabel: 'مدني كلي',
@@ -412,7 +413,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         id: 'renew-struck',
         category: 'notices',
         shortLabel: 'التجديد من الشطب',
-        marginLabel: 'إعلان بالتجديد من الشطب',
+        marginLabel: UI.t07,
         title: 'إعلان بالتجديد من الشطب (مادة 82 مرافعات)',
         court: 'محكمة شمال القاهرة الابتدائية - الدائرة المدنية',
         courtAddress: 'مجمع المحاكم',
@@ -433,7 +434,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         id: 'resume-suspension',
         category: 'notices',
         shortLabel: 'تعجيل من الوقف',
-        marginLabel: 'إعلان بالتعجيل من الوقف',
+        marginLabel: UI.t08,
         title: 'إعلان بالتعجيل من الوقف واستئناف السير في الدعوى',
         court: 'محكمة جنوب القاهرة الابتدائية - الدائرة المدنية',
         courtAddress: 'مجمع المحاكم',
@@ -476,7 +477,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         category: 'notices',
         shortLabel: 'إعلان أصل الصحيفة',
         marginLabel: 'إعلان بأصل الصحيفة',
-        title: 'إعلان بأصل صحيفة الدعوى والتكليف بالحضور',
+        title: UI.t06,
         court: 'محكمة القاهرة الجديدة الابتدائية',
         courtAddress: 'مجمع المحاكم',
         caseTypeLabel: 'مدني كلي',
@@ -495,7 +496,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         id: 'bailiff-warning',
         category: 'notices',
         shortLabel: 'إنذار على يد محضر',
-        marginLabel: 'إنذار رسمي على يد محضر',
+        marginLabel: UI.t10,
         title: 'إنذار رسمي على يد محضر بالتكليف بالوفاء',
         court: 'قلم محضري المحكمة المختصة',
         courtAddress: 'مقر المحكمة المختصة',
@@ -518,7 +519,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         id: 'sale-validity',
         category: 'civil',
         shortLabel: 'صحة ونفاذ عقار',
-        marginLabel: 'دعوى صحة ونفاذ عقد بيع',
+        marginLabel: UI.t17,
         title: 'دعوى صحة ونفاذ عقد بيع عقار',
         court: 'محكمة شمال القاهرة الابتدائية - الدائرة المدنية الكلية',
         courtAddress: 'مجمع محاكم شمال القاهرة',
@@ -622,7 +623,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         category: 'family',
         shortLabel: 'تسليم منقولات ومصاغ',
         marginLabel: 'دعوى تسليم منقولات ومصاغ ذهبي',
-        title: 'دعوى تسليم منقولات زوجية ومصاغ ذهبي',
+        title: UI.t16,
         court: 'محكمة أسرة بلقاس',
         courtAddress: 'مجمع محاكم بلقاس',
         caseTypeLabel: 'أسرة / منقولات',
@@ -1349,7 +1350,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
       sub: lawsuitType || 'دعوى / إعلان قضائي',
       court,
       chamber: caseTypeLabel || (category === 'family' ? 'أسرة' : category === 'criminal' ? 'جنح' : 'مدني'),
-      status: 'قيد الإجراء والإعلان',
+      status: UI.t23,
     });
 
     onNotify?.(`تم حفظ الملف في قضايا المكتب: "${lawsuitType}"`);
@@ -1489,7 +1490,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 type="text"
                 value={officeSubtitleAr}
                 onChange={(e) => setOfficeSubtitleAr(e.target.value)}
-                placeholder="للمحاماة والاستشارات القانونية"
+                placeholder={UI.t26}
                 className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"
               />
             </div>

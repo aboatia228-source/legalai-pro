@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useState, useEffect } from 'react';
 import { formatNumber } from '../lib/format';
 import { formatDateAr } from '../lib/dateFormat';
@@ -143,7 +144,7 @@ export const DashboardTab: React.FC<Props> = ({
                 })
               }
               className="flex items-center gap-1.5 px-2.5 py-1 bg-white/90 hover:bg-white text-slate-950 rounded-lg text-xs font-extrabold transition-colors cursor-pointer shadow-xs"
-              title="معاينة وطباعة رول جلسات الغد"
+              title={UI.t34}
             >
               <Printer className="w-3.5 h-3.5" />
               <span>معاينة وطباعة رول الغد</span>
@@ -171,7 +172,7 @@ export const DashboardTab: React.FC<Props> = ({
             {welcomeUser || profile.name ? `مرحباً بك، ${welcomeUser || profile.name}` : 'مرحباً بك في نظام إدارة المكتب الرقمي'}
           </h2>
           <p className="text-xs text-slate-800 dark:text-slate-300/80 font-medium mt-1 max-w-2xl leading-relaxed break-words [overflow-wrap:anywhere]">
-            {welcomeRole || 'محطة التحكم المركزية للمكتب — متابعة الموكلين، الجلسات، الإعلانات، الخبراء، والتوكيلات.'}
+            {welcomeRole || UI.t30}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -371,7 +372,7 @@ export const DashboardTab: React.FC<Props> = ({
                   ? 'bg-amber-500 text-slate-950 border-amber-400'
                   : 'liquid-glass-btn bg-white/[0.04] hover:bg-white/[0.1] text-amber-400 hover:text-amber-300 border-slate-200/70 dark:border-white/10'
               }`}
-              title={isAgendaFullscreen ? 'إنهاء العرض الكامل (Esc)' : 'عرض السجل الكامل بملء الشاشة'}
+              title={isAgendaFullscreen ? 'إنهاء العرض الكامل (Esc)' : UI.t19}
             >
               {isAgendaFullscreen ? <Minimize2 className="w-3.5 h-3.5 text-slate-950" /> : <Maximize2 className="w-3.5 h-3.5" />}
               <span>{isAgendaFullscreen ? 'تصغير السجل' : 'عرض السجل الكامل'}</span>

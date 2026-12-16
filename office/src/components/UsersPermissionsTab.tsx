@@ -1,3 +1,4 @@
+import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatDateTime, formatNumber } from '../lib/format';
 import {
@@ -70,7 +71,7 @@ const MODULE_LABELS: Record<string, string> = {
   cases: 'القضايا',
   'case-document-scanner': 'ماسح مستندات القضية',
   'review-cases': 'مراجعة القضايا',
-  finance: 'المالية وحسابات الموكلين',
+  finance: UI.t12,
   'field-expenses': 'المصروفات الميدانية',
   notes: 'المفكرة والملاحظات',
   'execution-notices': 'الإعلانات والتنفيذ',

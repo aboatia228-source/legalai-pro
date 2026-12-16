@@ -1,3 +1,5 @@
+import SHARED from '../../shared/ui-strings.json';
+import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatDateTime, formatTime } from '../lib/format';
 import { formatNumber } from '../lib/format';
@@ -140,7 +142,7 @@ const ENTITY_LABELS: Record<string, string> = {
   session: 'جلسة',
   document: 'مستند',
   archive: 'أرشيف',
-  execution: 'إعلان / تنفيذ / خبراء',
+  execution: UI.t05,
   borrow: 'إعارة مستند',
   note: 'ملاحظة',
   audio_note: 'تسجيل صوتي',
@@ -517,7 +519,7 @@ function describeRestoreFailure(res: { error?: string; details?: string; rollbac
 
 export const P2pSettingsPanel: React.FC<Props> = ({
   onNotify,
-  officeName = 'المكتب القانوني الرئيسي - LegalAI Pro',
+  officeName = SHARED.t02,
   onIngestMeshRecords,
   onApprovalsCountChange,
   onApprovalsListChange,
