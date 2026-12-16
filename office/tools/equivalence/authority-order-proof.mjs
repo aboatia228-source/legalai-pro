@@ -6,11 +6,13 @@ const DIR='/tmp/hubAuth'; const PORT=4600 + (process.pid % 200);
 fs.rmSync(DIR,{recursive:true,force:true}); fs.mkdirSync(DIR,{recursive:true});
 const seed={users:[
   {uid:'u',email:'gm@o',displayName:'المدير العام',role:'general_manager',branchId:'main',deviceIds:['pc_local','mob_g']},
-  {uid:'u2',email:'al@o',displayName:'مساعد',role:'assistant_lawyer',branchId:'main',deviceIds:['mob_a']}],
+  {uid:'u2',email:'al@o',displayName:'مساعد',role:'assistant_lawyer',branchId:'main',deviceIds:['mob_a']},
+  {uid:'u3',email:'bm@o',displayName:'مدير فرع',role:'branch_manager',branchId:'main',deviceIds:['mob_b']}],
  lawyerDevices:[
   {deviceId:'pc_local',uid:'u',role:'general_manager',branchId:'main',lawyerId:'u',authToken:'PCTOKEN',sessionToken:'PCTOKEN',isActive:true,status:'active'},
   {deviceId:'mob_g',uid:'u',role:'general_manager',branchId:'main',lawyerId:'u',authToken:'G1',sessionToken:'G1',isActive:true,status:'active'},
   {deviceId:'mob_a',uid:'u2',role:'assistant_lawyer',branchId:'main',lawyerId:'u2',authToken:'A1',sessionToken:'A1',isActive:true,status:'active'},
+  {deviceId:'mob_b',uid:'u3',role:'branch_manager',branchId:'main',lawyerId:'u3',authToken:'B1',sessionToken:'B1',isActive:true,status:'active'},
   {deviceId:'mob_old',uid:'u2',role:'assistant_lawyer',branchId:'main',lawyerId:'u2',authToken:'OLD',sessionToken:'OLD',isActive:false,status:'revoked',revokedAt:'2026-12-15T10:00:00.000Z'}],
  clients:[{id:'c1',name:'حي',branchId:'main',updated_at:'2026-12-15T20:00:00.000Z'}],
  cases:[],sessions:[],hearings:[],documents:[],notes:[],executions:[],borrowings:[],archive:[],audio_notes:[],reviewCases:[],financeTransactions:[],
@@ -68,6 +70,15 @@ try{
  const apr4=(db().pendingApprovals||[]).find(p=>p.recordId==='c4');
  const officeApprove4=await call('pc_local','PCTOKEN','POST',`/api/mesh/approvals/${encodeURIComponent(apr4?.id||'')}/approve`,{},false);
  check('المكتب بيعتمد زي المدير العام وأقوى', officeApprove4.status===200, {status:officeApprove4.status});
+ // ٦) رموز الربط: المكتب والمدير العام بس. مدير الفرع والمساعد مالهمش.
+ const bmIssue = await call('mob_b','B1','POST','/api/access/pairing-token',{role:'assistant_lawyer',displayName:'من مدير الفرع'});
+ const alIssue = await call('mob_a','A1','POST','/api/access/pairing-token',{role:'assistant_lawyer',displayName:'من المساعد'});
+ const gmIssue = await call('mob_g','G1','POST','/api/access/pairing-token',{role:'assistant_lawyer',displayName:'من تليفون المدير'});
+ const officeIssue = await call('pc_local','PCTOKEN','POST','/api/access/pairing-token',{role:'assistant_lawyer',displayName:'من المكتب'},false);
+ check('مدير الفرع ما بيصدرش رمز ربط', bmIssue.status===403 && bmIssue.body?.error==='PAIRING_REQUIRES_GENERAL_MANAGER', {status:bmIssue.status, err:bmIssue.body?.error});
+ check('المساعد ما بيصدرش رمز ربط', alIssue.status===403, {status:alIssue.status});
+ check('تليفون المدير العام بيصدر رمز ربط', gmIssue.status===200 && Boolean(gmIssue.body?.pairing?.code), {status:gmIssue.status});
+ check('المكتب بيصدر رمز ربط', officeIssue.status===200 && Boolean(officeIssue.body?.pairing?.code), {status:officeIssue.status});
 } finally { try{process.kill(-child.pid,'SIGKILL');}catch{} }
 console.log(failures===0?'ALL PASS':`${failures} FAILED`);
 process.exit(failures===0?0:1);

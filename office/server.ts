@@ -1212,12 +1212,14 @@ async function startServer() {
   app.post('/api/access/pairing-token', async (req, res) => {
     try {
       const { profile } = hubActorOf(req);
-      const isBranchPairingAllowed = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
-      if (!isBranchPairingAllowed) {
+      // ترتيب السلطة: رموز الربط للمكتب الرئيسي أو جهاز المدير العام بس.
+      // مدير الفرع والمحامي المساعد مالهمش رموز ربط خالص.
+      const isPairingIssuer = Boolean(profile && profile.role === 'general_manager');
+      if (!isPairingIssuer && !isLoopbackRequest(req)) {
         return res.status(403).json({
           success: false,
-          error: 'FORBIDDEN',
-          message: 'إصدار رموز الربط للمدير العام أو مدير الفرع.',
+          error: 'PAIRING_REQUIRES_GENERAL_MANAGER',
+          message: 'إصدار رموز الربط للمدير العام أو المكتب الرئيسي فقط.',
         });
       }
       const isBranchScoped = profile?.role === 'branch_manager';
@@ -1332,9 +1334,9 @@ async function startServer() {
 
   app.get('/api/access/pairing-tokens', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+    const canPair = Boolean(profile && profile.role === 'general_manager') || isLoopbackRequest(req);
     if (!canPair) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'رموز الربط للمدير العام أو مدير الفرع.' });
+      return res.status(403).json({ success: false, error: 'PAIRING_REQUIRES_GENERAL_MANAGER', message: 'رموز الربط للمدير العام أو المكتب الرئيسي فقط.' });
     }
     const branchFilter = profile?.role === 'branch_manager' ? String(profile.branchId || 'main') : '';
     const active = hubPairingTokens()
