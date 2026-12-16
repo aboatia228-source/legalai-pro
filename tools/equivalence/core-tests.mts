@@ -1,4 +1,4 @@
-import { decideDirection, mergeStore, decideReview, decideRowWinner } from '../../src/core/authority/merge';
+import { decideDirection, mergeStore, decideReview, decideRowWinner, decidePullApply } from '../../src/core/authority/merge';
 import { buildSeed } from './scenarios.mjs';
 
 let failures = 0;
@@ -87,6 +87,16 @@ check('an identical row changes nothing', decideRowWinner({ id: 'x', version: 2,
 check('a higher version wins', decideRowWinner({ id: 'x', version: 1, name: 'a' }, { id: 'x', version: 3, name: 'b' }).applyRemote);
 check('a lower version never overwrites', !decideRowWinner({ id: 'x', version: 3, name: 'a' }, { id: 'x', version: 1, name: 'b' }).applyRemote);
 check('the same version with different content takes the office copy', decideRowWinner({ id: 'x', version: 2, name: 'a' }, { id: 'x', version: 2, name: 'b' }).applyRemote);
+
+// 8. على الجهاز: تعديل لسه مرفوع مايتغطّاش بسحب أحدث
+const localEdit = { id: 'c9', version: 1, name: 'تعديل الميدان', updatedAt: 2000 };
+const officeOld = { id: 'c9', version: 3, name: 'نسخة المكتب القديمة', updatedAt: 1000 };
+check('a pending local edit is kept on screen', !decidePullApply({ local: localEdit, remote: officeOld, pendingIds: ['c9'] }).applyRemote);
+check('and the reason is named', decidePullApply({ local: localEdit, remote: officeOld, pendingIds: ['c9'] }).reason === 'pending-local-edit');
+check('a pending edit is not overwritten even by a higher version', !decidePullApply({ local: localEdit, remote: { ...officeOld, version: 4 }, pendingIds: ['c9'] }).applyRemote);
+check('once the office has settled it, the higher version lands', decidePullApply({ local: localEdit, remote: { ...officeOld, version: 4 }, pendingIds: [] }).applyRemote);
+check('a row with no pending edit follows the version rule', decidePullApply({ local: localEdit, remote: officeOld, pendingIds: [] }).applyRemote);
+check('an identical row changes nothing even when pending', !decidePullApply({ local: localEdit, remote: { ...localEdit }, pendingIds: ['c9'] }).applyRemote);
 
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
 process.exitCode = failures === 0 ? 0 : 1;

@@ -147,6 +147,33 @@ export function decideRowWinner(
   return { applyRemote: true, reason: 'same-version' };
 }
 
+/**
+ * هل نستبدل صف الجهاز بنسخة المكتب؟
+ *
+ * القاعدة على جهاز: صف عدّله المستخدم ولسه المكتب مااعتمدوش مايتغطّاش بسحب
+ * أحدث — وإلا تعديله في الميدان يختفي من الشاشة قبل ما المكتب يشوفه. الصف
+ * بيتغطّى لما المكتب يرجّعه بنسخة أعلى (يعني حسمه)، أو لما المحتوى يبقى نفسه.
+ */
+export function decidePullApply(params: {
+  local: Row | null | undefined;
+  remote: Row | null | undefined;
+  pendingIds?: Set<string> | string[];
+}): { applyRemote: boolean; reason: 'new' | 'identical' | 'pending-local-edit' | 'newer-version' | 'older-version' | 'same-version' } {
+  const pending = params.pendingIds instanceof Set ? params.pendingIds : new Set(params.pendingIds || []);
+  const { local, remote } = params;
+  if (!remote || typeof remote !== 'object') return { applyRemote: false, reason: 'identical' };
+  const id = String((remote as Row).id || '');
+  const base = decideRowWinner(local, remote);
+  if (!local) return { applyRemote: true, reason: 'new' };
+  if (base.reason === 'identical') return base;
+  // تعديل محلي لسه مرفوع ومستني: مايتغطّاش بأي نسخة، لحد ما المكتب يحسمه
+  // (والحسم بيشيل المعرّف من قائمة المنتظر في المحرّك).
+  if (id && pending.has(id)) {
+    return { applyRemote: false, reason: 'pending-local-edit' };
+  }
+  return base;
+}
+
 /** A deletion is a fact with a time; it wins over anything older and is never undone by a stale row. */
 export function applyDeletions(
   tombstones: Record<string, any>,
