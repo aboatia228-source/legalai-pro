@@ -129,15 +129,28 @@ export async function testMeshConnection(target: { meshIp: string; port: number 
   return readJsonSafe(resp);
 }
 
+/**
+ * الأجهزة المربوطة: المصدر الواحد هو مخزن المكتب (store.lawyerDevices) اللي
+ * الربط بيكتب فيه. قبل كده تطبيق سطح المكتب كان بيقرا مخزن إلكترون المنفصل،
+ * فالقائمة كانت تفضل فاضية والتليفون مربوط فعلاً. لو المكتب مش متاح (مش في
+ * تطبيق المكتب)، بنرجع لمخزن إلكترون كاحتياطي.
+ */
 export async function listLawyerDevices(): Promise<LawyerDeviceCredential[]> {
+  try {
+    const resp = await meshFetch('/api/mesh/devices');
+    if (resp && resp.ok) {
+      const json = await readJsonSafe(resp);
+      if (Array.isArray(json?.devices)) return json.devices;
+    }
+  } catch {
+    /* المكتب مش متاح: بنجرّب مخزن إلكترون تحت */
+  }
   const electronMesh = getElectronMesh();
   if (electronMesh) {
     const res = await electronMesh.listDevices();
     return res.devices || [];
   }
-  const resp = await meshFetch('/api/mesh/devices');
-  const json = await readJsonSafe(resp);
-  return json.devices || [];
+  return [];
 }
 
 export async function issueLawyerDevice(options: {
@@ -162,12 +175,18 @@ export async function issueLawyerDevice(options: {
 export async function revokeLawyerDevice(
   deviceId: string
 ): Promise<{ success: boolean; device?: LawyerDeviceCredential; error?: string }> {
+  // الفصل لازم يستهدف نفس الصف اللي الربط كتبه: مخزن المكتب أولاً.
+  try {
+    const resp = await meshFetch(`/api/mesh/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
+    if (resp && resp.ok) return readJsonSafe(resp);
+  } catch {
+    /* بنجرّب مخزن إلكترون تحت */
+  }
   const electronMesh = getElectronMesh();
   if (electronMesh) {
     return electronMesh.revokeDevice(deviceId);
   }
-  const resp = await meshFetch(`/api/mesh/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
-  return readJsonSafe(resp);
+  return { success: false, error: 'المكتب مش متاح، ومفيش مخزن محلي للفصل.' };
 }
 
 export async function activateLawyerDevice(
