@@ -87,13 +87,14 @@ jobs:
           if (-not (Test-Path $exe)) { Write-Error "مفيش ملف تنفيذي محزوم"; exit 1 }
           $info = (Get-Item $exe).VersionInfo
           Write-Host "ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion) والمطلوب=$pkgVersion"
-          if ($info.ProductVersion -ne $pkgVersion) { Write-Error "نسخة الملف التنفيذي ($($info.ProductVersion)) مش نسخة package.json ($pkgVersion)"; exit 1 }
+          # ويندوز بيرجع أربع خانات (1.2.26.0) لنفس الرقم (1.2.26): بنقارن بالجذر.
+          if (-not ($info.ProductVersion -eq $pkgVersion -or $info.ProductVersion -like "$pkgVersion.*")) { Write-Error "نسخة الملف التنفيذي ($($info.ProductVersion)) مش نسخة package.json ($pkgVersion)"; exit 1 }
           if ($info.FileVersion -ne $pkgVersion) { Write-Error "FileVersion ($($info.FileVersion)) مش نسخة package.json ($pkgVersion)"; exit 1 }
           $installer = Get-ChildItem 'release/main/*.exe' | Where-Object { $_.Name -like 'LegalAI-Pro-Setup-*' } | Select-Object -First 1
           if (-not $installer) { Write-Error "مفيش مثبّت في release/main"; exit 1 }
           if ($installer.Name -notlike "*$pkgVersion*") { Write-Error "اسم المثبّت ($($installer.Name)) مش فيه النسخة ($pkgVersion)"; exit 1 }
           $installerVersion = (Get-Item $installer.FullName).VersionInfo.ProductVersion
-          if ($installerVersion -ne $pkgVersion) { Write-Error "نسخة المثبّت ($installerVersion) مش نسخة package.json ($pkgVersion)"; exit 1 }
+          if (-not ($installerVersion -eq $pkgVersion -or $installerVersion -like "$pkgVersion.*")) { Write-Error "نسخة المثبّت ($installerVersion) مش نسخة package.json ($pkgVersion)"; exit 1 }
           Write-Host "VERSION_OK: الملف التنفيذي والمثبّت بيقولوا $pkgVersion."
 
       - name: إثبات إلغاء التثبيت (تثبيت → بيانات → إلغاء → إعادة تثبيت)
