@@ -6,7 +6,9 @@ const crypto = require('node:crypto');
 const { MASTER, MANIFEST_NAME, RECOVERY_NAME, KEY_NAME, assertOutsideProfiles, fileDigest, inventory, snapshot, verifySnapshot, rebaseScannerAssets } = require('./backupSnapshot.cjs');
 const { getRootKey, writeEncrypted, readEncrypted, manifestMac, wrapRecovery, unwrapRecovery } = require('./backupCrypto.cjs');
 const { ensureStateRoot, tryLock, queueRestore, applyPendingRestore, statusResult, writeAtomic } = require('./backupRestore.cjs');
-const winZip = require('./backupZipWin.cjs');
+const winZip = require('./backupZip.cjs');
+const nodeZip = winZip;
+const { digestArchive } = nodeZip;
 
 const KEEP_LOCAL = 3;
 const KEEP_OFFSITE = 7;
@@ -117,11 +119,39 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     const files = fs.readdirSync(folder, { withFileTypes: true }).filter((e) => e.isFile() && pattern.test(e.name)).map((e) => e.name).sort().reverse();
     for (const name of files.slice(keep)) fs.unlinkSync(path.join(folder, name));
   }
+  /**
+   * فحص الأرشيف من غير فك على القرص: بنقرا كل مدخل ونقارن بصمته بالبصمة اللي
+   * اتسجلت وقت النسخ، وبنقرا البيان (manifest) ونتحقق من توقيعه.
+   *
+   * اللي مش بيتفحص هنا: إعادة عدّ السجلات من قاعدة البيانات جوّا الأرشيف —
+   * العدّ اتعمل وقت النسخ، والبصمة بتربط الأرشيف باللقطة اللي اتعدّت. يعني
+   * الأرشيف مطابق للقطة، واللقطة اتعدّت وقتها. أي فساد في البايتات بيتمسك؛
+   * تعديل متعمّد في الأرشيف + البيان مع بعض ومعاه مفتاح الأرشيف مش بيتمسك
+   * (لأنه ساعتها بيبقى نسخة صحيحة موقّعة بمفتاحه).
+   */
   async function verifyArchive(archive, work) {
-    const verify = fs.mkdtempSync(path.join(work, 'verify-'));
-    await zip.expandZipSafely(archive, verify);
-    return verifySnapshot(verify, unseal, signed);
+    const { digests, contents } = await digestArchive(archive, { read: [MANIFEST_NAME] });
+    const raw = contents.get(MANIFEST_NAME);
+    if (!raw) throw new Error('النسخة مش فيها بيان — مفيش تحقق ممكن.');
+    const { mac, ...manifest } = JSON.parse(raw.toString('utf8'));
+    if (typeof mac !== 'string' || !signed(JSON.stringify(manifest), mac)) {
+      throw new Error('مش ممكن التحقق من مصدر النسخة.');
+    }
+    let expected = 0;
+    for (const edition of manifest.editions || []) {
+      for (const file of edition.inventory?.files || []) {
+        const key = `${edition.name}/${file.path}`;
+        const found = digests.get(key);
+        if (!found || found.sha256 !== file.sha256 || found.bytes !== file.bytes) {
+          throw new Error(`الأرشيف مش مطابق للبيان: ${key}`);
+        }
+        expected += 1;
+      }
+    }
+    if (digests.size !== expected + 1) throw new Error('الأرشيف فيه ملفات مش موجودة في البيان.');
+    return manifest;
   }
+
   function createRecovery(stage, manifest, passphrase) {
     const rootKey = readKey();
     try {

@@ -213,8 +213,13 @@ function rebaseScannerAssets(stage, appData, manifest, unseal, authorize) {
 function countRecords(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('ملف بيانات التطبيق غير صالح.');
   const out = {};
+  // المالية بتتكتب في المخزن باسم financeTransactions، وفي تصدير النسخة
+  // finance_transactions — الاتنين مقبولين، وإلا النسخة ترفض على مكتب حقيقي.
+  const ALIASES = { finance_transactions: ['finance_transactions', 'financeTransactions'] };
   for (const [key, table] of Object.entries(CATEGORIES)) {
-    const rows = data[table];
+    const candidates = ALIASES[table] || [table];
+    const found = candidates.find((name) => data[name] && typeof data[name] === 'object');
+    const rows = found ? data[found] : undefined;
     if (!rows || typeof rows !== 'object') throw new Error('مش ممكن التحقق من كل سجلات النسخة.');
     out[key] = Object.values(rows).filter((r) => r && typeof r === 'object' && !r.isDeleted && !r.is_deleted).length;
   }

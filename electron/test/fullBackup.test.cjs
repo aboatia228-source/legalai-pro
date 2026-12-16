@@ -86,25 +86,7 @@ test('AES-256-GCM works with a stable system key and passphrase; wrong passphras
 const { makeBackupService } = require('../backupService.cjs');
 const { zipFromDirectory, expandZipSafely } = require('../backupZipWin.cjs');
 const isWin = process.platform === 'win32';
-const testArchive = isWin ? { zipFromDirectory, expandZipSafely } : {
-  async zipFromDirectory(folder, file) {
-    const find = (p, rel = '') => fs.readdirSync(p, { withFileTypes: true }).flatMap((e) => {
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      const abs = path.join(p, e.name);
-      return e.isDirectory() ? [[r + '/', ''], ...find(abs, r)] : [[r, fs.readFileSync(abs).toString('base64')]];
-    });
-    fs.writeFileSync(file, JSON.stringify(find(folder)), { flag: 'wx' });
-    return fs.statSync(file).size;
-  },
-  async expandZipSafely(file, dest) {
-    const entries = JSON.parse(fs.readFileSync(file, 'utf8'));
-    for (const [rel, b64] of entries) {
-      const p = path.join(dest, rel);
-      if (rel.endsWith('/')) fs.mkdirSync(p, { recursive: true });
-      else fs.writeFileSync(p, Buffer.from(b64, 'base64'), { flag: 'wx' });
-    }
-  },
-};
+const testArchive = require('../backupZip.cjs'); // الأرشيف الحقيقي: مفيش PowerShell خلاص
 const testStorage = (label) => ({
   isEncryptionAvailable: () => true,
   encryptString: (value) => Buffer.from(`${label}|${value}`),
