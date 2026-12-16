@@ -9,7 +9,7 @@ on:
         default: '1.2.21'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   main-office:
@@ -173,6 +173,19 @@ jobs:
             Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue
             Remove-Item -Recurse -Force $new -ErrorAction SilentlyContinue
           }
+
+      - name: نشر الإصدار على GitHub
+        working-directory: office
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "نشر v$VERSION"
+          gh release create "v$VERSION" "release/main/LegalAI-Pro-Setup-$VERSION.exe" \
+            --title "Legal AI Pro — Windows $VERSION" \
+            --notes "نسخة ويندوز $VERSION للمكتب الرئيسي. المثبّت بيشيل البرنامج وبياناته بالكامل عند إلغاء التثبيت، وبياناته بتتشال معاه." \
+            || gh release upload "v$VERSION" "release/main/LegalAI-Pro-Setup-$VERSION.exe" --clobber
 
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7
