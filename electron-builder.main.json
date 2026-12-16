@@ -67,6 +67,16 @@
     {
       "from": "dist/data",
       "to": "data"
+    },
+    {
+      "from": "build/edition-main.json",
+      "to": "edition.json"
+    }
+  ],
+  "extraFiles": [
+    {
+      "from": "build/edition-main.txt",
+      "to": "edition.txt"
     }
   ]
 }

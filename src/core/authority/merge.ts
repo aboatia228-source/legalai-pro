@@ -56,26 +56,78 @@ export interface MergeOptions {
   at?: string;
 }
 
-const INCOME_CATEGORIES = new Set(['اتعاب محصلة', 'أتعاب محصلة', 'اتعاب', 'أتعاب']);
-const EXPENSE_CATEGORIES = new Set(['مصروفات مكتب عمومية', 'رسوم', 'رسوم قضائية', 'مصروفات']);
+/** التصنيف مطبّع: الهمزات والمسافات والألف المقصورة مش بتفرق. */
+const normalizeCategory = (value: unknown): string =>
+  String(value ?? '')
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /**
- * Direction is decided here and only here. The category is the fact; the stored
- * `type` is a cache of that fact and is never trusted over it. A field expense is
- * a disbursement by definition, whatever the device sent.
+ * تصنيفات البرنامج نفسه (من فورم سند القبض والصرف). المجموعتين دول مش
+ * تخمين: أي تصنيف تاني بيتقرر بالنوع اللي المكتب بعته، ولو مفيش نوع بيبقى
+ * السجل «غير مصنّف» ومبيتحسبش، ومبيتحولش لمصروف.
+ */
+const INCOME_CATEGORY_WORDS = ['اتعاب', 'قبض', 'دخل', 'ايراد'];
+const EXPENSE_CATEGORY_WORDS = ['مصاريف', 'مصروفات', 'رسوم', 'دمغات', 'تصوير', 'ضيافة', 'اداريات', 'مواصلات', 'انتقالات'];
+const INCOME_CATEGORY_EXACT = new Set(
+  ['اتعاب محاماه', 'دفعه مقدمه اتعاب', 'مؤخر اتعاب', 'اتعاب استشاره قانونيه', 'اتعاب محصله'].map(normalizeCategory)
+);
+const EXPENSE_CATEGORY_EXACT = new Set(
+  [
+    'مصاريف قضائيه ورسوم محكمه',
+    'مصاريف خبراء ومحضرين',
+    'انتقالات وبدل سفر',
+    'اداريات ومصروفات مكتب',
+    'مصروفات مكتب عموميه',
+  ].map(normalizeCategory)
+);
+
+function categoryDirection(category: unknown): 'income' | 'expense' | '' {
+  const normalized = normalizeCategory(category);
+  if (!normalized) return '';
+  if (INCOME_CATEGORY_EXACT.has(normalized)) return 'income';
+  if (EXPENSE_CATEGORY_EXACT.has(normalized)) return 'expense';
+  if (INCOME_CATEGORY_WORDS.some((word) => normalized.includes(word))) return 'income';
+  if (EXPENSE_CATEGORY_WORDS.some((word) => normalized.includes(word))) return 'expense';
+  return '';
+}
+
+/**
+ * الاتجاه بيتقرر هنا ومالوش مكان تاني.
+ *
+ * 1) المصروف الميداني مصروف بتعريفه.
+ * 2) النوع اللي المكتب بعته هو السلطة: لو السجل جاي بنوع صريح، بنحترمه.
+ * 3) لو مفيش نوع، بنستنتج من التصنيف بكلمات البرنامج نفسه.
+ * 4) ولو مفيش نوع ولا تصنيف معروف، ما بنخمّنش: السجل بيتعلّم «غير مصنّف»
+ *    وبيتقال في تقرير المزامنة بمعرّفه وتصنيفه، بدل ما يتحول مصروف في السكوت.
  */
 export function decideDirection(row: Row, previous?: Row | null): Row {
   if (!row || typeof row !== 'object') return row;
-  const category = String(row.category ?? previous?.category ?? '').trim();
-  let type = String(row.type ?? previous?.type ?? '').trim();
-  if (String(row.scope ?? previous?.scope ?? '') === 'field') {
-    type = 'expense';
-  } else if (INCOME_CATEGORIES.has(category)) {
-    type = 'income';
-  } else if (EXPENSE_CATEGORIES.has(category)) {
-    type = 'expense';
+  const scope = String(row.scope ?? previous?.scope ?? '');
+  if (scope === 'field') {
+    return row.type === 'expense' && row.direction_unclassified !== true ? row : { ...row, type: 'expense', direction_unclassified: false };
   }
-  return type && type !== row.type ? { ...row, type } : row;
+  const explicit = String(row.type ?? '').trim().toLowerCase();
+  const category = row.category ?? previous?.category;
+  const normalized = normalizeCategory(category);
+  // تصنيف معروف بالحرف بيصحّح نوع غلط (سجل مكتوب مصروف وهو أتعاب، أو العكس).
+  // غير كده النوع اللي المكتب بعته هو السلطة.
+  if (INCOME_CATEGORY_EXACT.has(normalized)) {
+    return row.type === 'income' && !row.direction_unclassified ? row : { ...row, type: 'income', direction_unclassified: false };
+  }
+  if (EXPENSE_CATEGORY_EXACT.has(normalized)) {
+    return row.type === 'expense' && !row.direction_unclassified ? row : { ...row, type: 'expense', direction_unclassified: false };
+  }
+  if (explicit === 'income' || explicit === 'expense') {
+    return row.direction_unclassified ? { ...row, direction_unclassified: false } : row;
+  }
+  const derived = categoryDirection(category);
+  if (derived) return { ...row, type: derived, direction_unclassified: false };
+  return { ...row, type: '', direction_unclassified: true };
 }
 
 const versionOf = (row: Row | null | undefined): number => {

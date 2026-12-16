@@ -76,6 +76,20 @@ export interface FinanceApplyTrace {
   screenStoreCount: number;
   screenStoreIncome: number;
   screenStoreExpense: number;
+  /**
+   * تقرير اتجاه المالية: المكتب فيه كام قبض وكام صرف، والتليفون استقبل كام
+   * منهم صح. أي فرق بين الاتنين بيتقال هنا باسمه، ومش بيتسكت عليه.
+   */
+  directionReport: {
+    officeIncome: number;
+    officeExpense: number;
+    appliedIncome: number;
+    appliedExpense: number;
+    /** سجلات جت من غير نوع ولا تصنيف معروف: بتتقال بمعرّفها وتصنيفها. */
+    unclassified: Array<{ id: string; category: string }>;
+    /** نص المشكلة بالعربي، فاضي لو مفيش مشكلة. */
+    problem: string;
+  };
 }
 
 export const financeApplyTrace: FinanceApplyTrace = {
@@ -92,6 +106,7 @@ export const financeApplyTrace: FinanceApplyTrace = {
   screenStoreCount: 0,
   screenStoreIncome: 0,
   screenStoreExpense: 0,
+  directionReport: { officeIncome: 0, officeExpense: 0, appliedIncome: 0, appliedExpense: 0, unclassified: [], problem: '' },
 };
 
 export function resetFinanceApplyTrace(): void {
@@ -109,6 +124,7 @@ export function resetFinanceApplyTrace(): void {
     screenStoreCount: 0,
     screenStoreIncome: 0,
     screenStoreExpense: 0,
+    directionReport: { officeIncome: 0, officeExpense: 0, appliedIncome: 0, appliedExpense: 0, unclassified: [], problem: '' },
   });
 }
 

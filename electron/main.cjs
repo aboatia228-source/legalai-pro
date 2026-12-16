@@ -19,13 +19,19 @@ const APP_ICON_PATH = path.join(__dirname, 'assets', process.platform === 'win32
 // كل نسخة ليها مجلد بيانات خاص بيها، فمفيش تعارض ولا نسخة بتفتح جوه التانية.
 // ============================================================================
 function readEdition() {
-  try {
-    const pkg = require(path.join(app.getAppPath(), 'package.json'));
-    const ed = String(pkg?.edition || process.env.LEGALAI_EDITION || 'main').toLowerCase();
-    return ed === 'assistant' ? 'assistant' : 'main';
-  } catch {
-    return process.env.LEGALAI_EDITION === 'assistant' ? 'assistant' : 'main';
-  }
+  const { decideEdition } = require('./edition.cjs');
+  const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+  let pkg = null;
+  try { pkg = require(path.join(app.getAppPath(), 'package.json')); } catch { pkg = null; }
+  let editionText = '';
+  try { editionText = fs.readFileSync(path.join(path.dirname(process.execPath), 'edition.txt'), 'utf8'); } catch { editionText = ''; }
+  return decideEdition({
+    editionText,
+    marker: readJson(path.join(process.resourcesPath || '', 'edition.json')),
+    pkg,
+    execPath: process.execPath,
+    env: process.env.LEGALAI_EDITION,
+  });
 }
 const APP_EDITION = readEdition();
 const IS_ASSISTANT = APP_EDITION === 'assistant';

@@ -960,7 +960,11 @@ export function normalizeAudioNoteRecord(raw: any, sourceHint?: 'mobile' | 'desk
   };
 }
 
-export function normalizeFieldExpenseRecord(raw: any, sourceHint?: 'mobile' | 'desktop'): (FinanceTransaction & Record<string, any>) | null {
+export function normalizeFieldExpenseRecord(
+  raw: any,
+  sourceHint?: 'mobile' | 'desktop',
+  options: { forceExpense?: boolean } = {}
+): (FinanceTransaction & Record<string, any>) | null {
   raw = expandSyncExtraFields(raw);
   if (!raw || typeof raw !== 'object') return null;
   const fromMobile =
@@ -992,7 +996,14 @@ export function normalizeFieldExpenseRecord(raw: any, sourceHint?: 'mobile' | 'd
     office_id: String(raw.office_id || raw.officeId || 'office_main'),
     lawyer_id: String(raw.lawyer_id || raw.lawyerId || meshMeta.lawyer_id || ''),
     device_id: String(raw.device_id || raw.deviceId || meshMeta.submitted_device_id || ''),
-    type: 'expense',
+    // النوع مايتفرضش على صف مالية جاي من المكتب: المكتب هو السلطة وهو بيبعت
+    // النوع بنفسه. الفرض بيحصل بس للمصروف الميداني، لأنه مصروف بتعريفه.
+    // ولو مفيش نوع أصلاً، بنسيبه فاضي عشان الاتجاه يعلّمه «غير مصنّف» ويتقال
+    // في تقرير المزامنة — بدل ما يتحول مصروف في السكوت.
+    type: options.forceExpense ? 'expense' : (raw.type === 'income' || raw.type === 'expense' ? raw.type : ''),
+    // المصروف الميداني بيتعلّم scope=field، وده اللي بيخلي الاتجاه مصروف دايمًا
+    // حتى لو جاله تصنيف أتعاب بالغلط.
+    scope: options.forceExpense ? 'field' : (raw.scope || undefined),
     category,
     amount,
     date,

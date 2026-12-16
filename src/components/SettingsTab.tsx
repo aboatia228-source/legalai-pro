@@ -45,6 +45,10 @@ import { PairingScanner } from './PairingScanner';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { FullBackupPanel } from './FullBackupPanel';
 import { BackupScreen } from './BackupScreen';
+import { PairingSettingsSection } from './PairingSettingsSection';
+
+// نسخة المكتب الرئيسي ما بتحملش شاشات الربط خالص: القسم بيتشال وقت البناء.
+const MAIN_EDITION_BUILD = (import.meta as any).env?.VITE_APP_EDITION === 'main';
 
 interface Props {
   themeMode: ThemeMode;
@@ -803,69 +807,17 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 4b. الربط والمزامنة: اختياري، من هنا فقط */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-            <RefreshCw className="w-4 h-4 text-amber-400" />
-            <span>4. الربط والمزامنة مع جهاز المكتب</span>
-          </h3>
-          <span
-            className={`text-[11px] px-2.5 py-0.5 rounded-full border font-bold ${
-              pairing?.paired
-                ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
-                : 'bg-white/5 text-slate-500 dark:text-slate-400 border-slate-200/70 dark:border-white/10'
-            }`}
-          >
-            {pairing?.paired ? 'مربوط' : 'غير مربوط — يعمل محلياً'}
-          </span>
-        </div>
-
-        <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
-          التطبيق يعمل بالكامل على هذا الجهاز بقاعدة بياناته المحلية، والربط بجهاز المكتب اختياري: لما تربط
-          يبقى الدور والصلاحيات من المكتب، وتتزامن السجلات مع باقي الأجهزة. لو المكتب مش متاح، البرنامج يفضل
-          شغال محلياً ويكمّل أول ما يرجع.
-        </p>
-
-        {pairing?.hubUrl && (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400" dir="ltr">
-            hub: {pairing.hubUrl}
-          </p>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPairing((v) => !v)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 transition-all cursor-pointer"
-          >
-            <Monitor className="w-4 h-4" />
-            <span>{showPairing ? 'إخفاء شاشة الربط' : 'ربط هذا الجهاز بجهاز المكتب'}</span>
-          </button>
-          {pairing?.canManageMesh && pairing?.onOpenMeshPanel && (
-            <button
-              type="button"
-              onClick={pairing.onOpenMeshPanel}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-slate-200 text-xs font-bold hover:bg-white/5 transition-all cursor-pointer"
-            >
-              <ShieldAlert className="w-4 h-4 text-amber-400" />
-              <span>لوحة الربط الشبكي والمزامنة</span>
-            </button>
-          )}
-        </div>
-
-        {showPairing && (
-          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3">
-            <PairingScanner
-              initialHubUrl={pairing?.hubUrl || ''}
-              onPaired={() => {
-                setShowPairing(false);
-                pairing?.onPaired();
-              }}
-            />
-          </div>
-        )}
-      </div>
+      {/* 4b. الربط بالمكتب: مش موجود على نسخة المكتب الرئيسي خالص.
+          البناء الرئيسي (VITE_APP_EDITION=main) بيشيل القسم من الحزمة نفسها،
+          والمكوّن كمان بيرجّع null لو اتنادى على النسخة الرئيسية. */}
+      {!MAIN_EDITION_BUILD && <PairingSettingsSection
+        edition={isOfficeHostEdition() ? 'main' : 'assistant'}
+        hubUrl={pairing?.hubUrl}
+        paired={pairing?.paired}
+        canManageMesh={pairing?.canManageMesh}
+        onPaired={pairing?.onPaired}
+        onOpenMeshPanel={pairing?.onOpenMeshPanel}
+      />}
 
       {/* 5. Database Reset & Blank Slate Initiation */}
       <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-rose-500/20 shadow-xl">

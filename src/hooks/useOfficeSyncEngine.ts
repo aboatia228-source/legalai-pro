@@ -870,7 +870,7 @@ export function useOfficeSyncEngine({
       // مصروفات الميدان تفضل اتجاه واحد: من الجهاز للمكتب.
       const incomingFieldExpenses = sourceHint === 'mobile' && rawFieldExpensesArr
         ? filterAllowed(rawFieldExpensesArr, 'expense')
-            .map((raw) => normalizeFieldExpenseRecord(raw, 'mobile'))
+            .map((raw) => normalizeFieldExpenseRecord(raw, 'mobile', { forceExpense: true }))
             .filter((x): x is FinanceTransaction => Boolean(x))
         : [];
       // أما مالية المكتب وحسابات الموكلين فبتنزل للجهاز المربوط اللي حسابه بيفتح
@@ -928,6 +928,42 @@ export function useOfficeSyncEngine({
           setFinanceTransactions(resFin.merged);
           writeOfficeCache('pro_finance_transactions', resFin.merged);
           changedCount += 1;
+        }
+        // حارس الاتجاه: المكتب عنده قبض والتليفون استلمه مصروف — الحالة اللي
+        // حصلت فعلًا. الفحص على النوع اللي المكتب بعته، مش على عدد الصفوف،
+        // عشان «استلم 13 صف» مش معناها إنه استلمهم صح.
+        try {
+          const directionOf = (row: any) => {
+            const decided = decideDirection(row) as any;
+            return String(decided?.type || '');
+          };
+          const officeIncome = incomingSnapshotFinance.filter((row) => directionOf(row) === 'income').length;
+          const officeExpense = incomingSnapshotFinance.filter((row) => directionOf(row) === 'expense').length;
+          const appliedIncome = resFin.merged.filter((row: any) => String(row?.type || '') === 'income').length;
+          const appliedExpense = resFin.merged.filter((row: any) => String(row?.type || '') === 'expense').length;
+          const unclassified = resFin.merged
+            .filter((row: any) => row?.direction_unclassified === true)
+            .map((row: any) => ({ id: String(row?.id || ''), category: String(row?.category || '') }));
+          const parts: string[] = [];
+          if (officeIncome > 0 && appliedIncome === 0) {
+            parts.push(`المكتب فيه ${officeIncome} سند قبض والتليفون مسجلش ولا واحد منهم قبض`);
+          } else if (officeIncome > appliedIncome) {
+            parts.push(`المكتب فيه ${officeIncome} سند قبض والتليفون سجل ${appliedIncome} منهم بس`);
+          }
+          if (unclassified.length > 0) {
+            const sample = unclassified.slice(0, 3).map((item) => `${item.id} (${item.category || 'بدون تصنيف'})`).join('، ');
+            parts.push(`${unclassified.length} سجل مالي وصل من غير نوع ولا تصنيف معروف: ${sample}`);
+          }
+          financeApplyTrace.directionReport = {
+            officeIncome, officeExpense, appliedIncome, appliedExpense, unclassified,
+            problem: parts.join(' — '),
+          };
+          if (parts.length > 0) console.warn('[finance-direction]', financeApplyTrace.directionReport.problem);
+        } catch (directionError) {
+          financeApplyTrace.directionReport = {
+            ...financeApplyTrace.directionReport,
+            problem: `تعذر فحص اتجاه المالية: ${String((directionError as Error)?.message || directionError)}`,
+          };
         }
         // نموذج واحد من الرد ومن الجهاز لنفس المعرّف: بيوضح لو النوع أو
         // وقت التحديث اختلفوا بين الاتنين.

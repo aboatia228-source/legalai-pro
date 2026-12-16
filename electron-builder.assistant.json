@@ -63,6 +63,16 @@
     {
       "from": "dist/data",
       "to": "data"
+    },
+    {
+      "from": "build/edition-assistant.json",
+      "to": "edition.json"
+    }
+  ],
+  "extraFiles": [
+    {
+      "from": "build/edition-assistant.txt",
+      "to": "edition.txt"
     }
   ]
 }
