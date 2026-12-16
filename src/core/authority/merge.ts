@@ -125,6 +125,28 @@ export function mergeCollection(
   return [...byId.values()];
 }
 
+/**
+ * أي نسخة من صفين بتاخد مكانها. نفس القاعدة اللي الدمج الكامل بيستخدمها،
+ * بس لصف واحد — عشان الجهاز مايبقاش عنده حكم تاني (وقت التحديث) غير حكم المكتب.
+ */
+export function decideRowWinner(
+  current: Row | null | undefined,
+  incoming: Row | null | undefined,
+): { applyRemote: boolean; reason: 'new' | 'identical' | 'newer-version' | 'older-version' | 'same-version' } {
+  if (!incoming || typeof incoming !== 'object') return { applyRemote: false, reason: 'identical' };
+  if (!current) return { applyRemote: true, reason: 'new' };
+  const incomingVersion = versionOf(incoming);
+  const currentVersion = versionOf(current);
+  const identical = Object.keys(incoming).every((k) => k === 'version' || JSON.stringify(incoming[k]) === JSON.stringify((current as Row)[k]))
+    && Object.keys(current).every((k) => k === 'version' || k in incoming);
+  if (identical) return { applyRemote: false, reason: 'identical' };
+  if (incomingVersion > currentVersion) return { applyRemote: true, reason: 'newer-version' };
+  if (incomingVersion < currentVersion) return { applyRemote: false, reason: 'older-version' };
+  // نفس رقم النسخة ومحتوى مختلف = تعديلان من نفس القاعدة. المكتب بيحوّلها
+  // لمراجعة؛ على الجهاز بناخد نسخة المكتب لأنه هو اللي حسمها.
+  return { applyRemote: true, reason: 'same-version' };
+}
+
 /** A deletion is a fact with a time; it wins over anything older and is never undone by a stale row. */
 export function applyDeletions(
   tombstones: Record<string, any>,

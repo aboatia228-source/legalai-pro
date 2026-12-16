@@ -1,4 +1,4 @@
-import { decideDirection, mergeStore, decideReview } from '../../src/core/authority/merge';
+import { decideDirection, mergeStore, decideReview, decideRowWinner } from '../../src/core/authority/merge';
 import { buildSeed } from './scenarios.mjs';
 
 let failures = 0;
@@ -80,6 +80,13 @@ const pushed = mergeStore(seed, {
 const stored = pushed.store.financeTransactions.filter((f: any) => f.id.startsWith('f_field_x') || f.id.startsWith('f_wrong_x'));
 check('a field expense is stored as an expense', stored.find((f: any) => f.id === 'f_field_x')?.type === 'expense', stored);
 check('a mislabelled office expense is stored as an expense', stored.find((f: any) => f.id === 'f_wrong_x')?.type === 'expense', stored);
+
+// 7. حكم الصف الواحد: نفس القاعدة اللي الدمج الكامل بيستخدمها
+check('a new row is applied', decideRowWinner(null, { id: 'x' }).applyRemote);
+check('an identical row changes nothing', decideRowWinner({ id: 'x', version: 2, name: 'a' }, { id: 'x', version: 2, name: 'a' }).reason === 'identical');
+check('a higher version wins', decideRowWinner({ id: 'x', version: 1, name: 'a' }, { id: 'x', version: 3, name: 'b' }).applyRemote);
+check('a lower version never overwrites', !decideRowWinner({ id: 'x', version: 3, name: 'a' }, { id: 'x', version: 1, name: 'b' }).applyRemote);
+check('the same version with different content takes the office copy', decideRowWinner({ id: 'x', version: 2, name: 'a' }, { id: 'x', version: 2, name: 'b' }).applyRemote);
 
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
 process.exitCode = failures === 0 ? 0 : 1;
