@@ -2277,7 +2277,7 @@ async function startServer() {
   }
 
   // API Route: Get / Pull Synced Office Data (for Mobile & Desktop)
-  app.get(['/api/sync', '/api/p2p/sync', '/sync', '/api/p2p/sync/pull', '/sync/pull'], async (req, res) => {
+  app.get('/api/sync', async (req, res) => {
     const callerAuth = checkSyncCallerAuth(req);
     if (callerAuth && !callerAuth.valid) {
       return res.status(callerAuth.statusCode || 401).json({
@@ -2462,7 +2462,7 @@ async function startServer() {
       ...deletedBuckets,
       deletedIds: deletedBuckets.deletedIds,
       tombstones: deletedBuckets.tombstones,
-      ...(AUTHORITY_CORE_ENABLED ? { reviews: (store.reviews || []).filter((r: any) => r.status === 'open') } : {}),
+      reviews: (store.reviews || []).filter((r: any) => r.status === 'open'),
       updated_at: store.updated_at || new Date().toISOString(),
     };
 
@@ -2508,10 +2508,6 @@ async function startServer() {
   // LEGALAI_CORE=new: كل كتابة على المكتب بتمر من mergeStore في src/core/authority/merge.ts
   // — مكان واحد يقرر مين بيكسب، وإيه اتجاه السجل، وإيه معنى الحذف، وإيه معنى التكرار.
   // القديم بيفضل متاح لحد ما الاختبار المزدوج (القديم مقابل الجديد على نفس المدخلات) يخلص.
-  // النواة الواحدة هي المسار الافتراضي. LEGALAI_CORE=legacy بيفضل متاح لمقارنة
-  // القديم بالجديد على نفس المدخلات، وبيتشال لما التبديل يخلص.
-  const AUTHORITY_CORE_ENABLED = String(process.env.LEGALAI_CORE || 'new').toLowerCase() !== 'legacy';
-
   const handleSyncViaAuthorityCore = (req: express.Request, res: express.Response) => {
     try {
       let rawBody = req.body;
@@ -2693,8 +2689,7 @@ async function startServer() {
   };
 
   // قرار المدير العام على تعديلين متعارضين: يعتمد واحد، أو يرفض الاتنين.
-  app.get(['/api/sync/reviews'], (req, res) => {
-    if (!AUTHORITY_CORE_ENABLED) return res.status(404).json({ error: 'not enabled' });
+  app.get('/api/sync/reviews', (req, res) => {
     try {
       const store = ensureStoreInitialized();
       const open = (store.reviews || []).filter((r: any) => r.status === 'open');
@@ -2704,8 +2699,7 @@ async function startServer() {
     }
   });
 
-  app.post(['/api/sync/reviews/decide'], (req, res) => {
-    if (!AUTHORITY_CORE_ENABLED) return res.status(404).json({ error: 'not enabled' });
+  app.post('/api/sync/reviews/decide', (req, res) => {
     try {
       const body = req.body || {};
       const collection = String(body.collection || '');
@@ -2726,520 +2720,9 @@ async function startServer() {
   });
 
   // API Route: Save / Push Office Data to Server (normalizes & merges Android + Desktop payloads cleanly)
-  app.post(['/api/sync', '/api/p2p/sync', '/sync', '/api/p2p/sync/push', '/sync/push'], (req, res) => {
-    // جهاز مربوط = نسخة من المكتب. تعديلاته بتوصل كطلبات يعتمدها المكتب،
-    // ومش بتتكتب فوق سجله. الطلبات الجاية من نفس الجهاز (loopback) هي المكتب
-    // نفسه، فبتتطبق مباشرة.
-    if (AUTHORITY_CORE_ENABLED) {
-      return handleSyncViaAuthorityCore(req, res);
-    }
-    if (!isLoopbackRequest(req)) {
-      return handleDeviceProposalPush(req, res);
-    }
-    try {
-      let rawBody = req.body;
-      if (typeof rawBody === 'string') {
-        try {
-          rawBody = JSON.parse(rawBody);
-        } catch {
-          // ignore
-        }
-      }
-      if (!rawBody || typeof rawBody !== 'object') {
-        return res.status(400).json({ error: 'بيانات غير صالحة' });
-      }
-
-      const callerAuth = checkSyncCallerAuth(req, rawBody);
-      if (callerAuth && !callerAuth.valid) {
-        return res.status(callerAuth.statusCode || 401).json({
-          success: false,
-          error: callerAuth.error,
-          message: callerAuth.message,
-          access_status: callerAuth.accessStatus || undefined,
-          blocked_until: callerAuth.blockedUntil || undefined,
-          block_reason: callerAuth.blockReason || undefined,
-        });
-      }
-
-      let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
-
-      // سلطة جهاز المكتب: لا يُخزَّن أي سجل لا يملكه صاحبه (الفرع/الدور).
-      const pushed = accessControl.sanitizePush(req, data);
-      if (pushed.dropped > 0) {
-        console.warn('[access] dropped', pushed.dropped, 'records from an unauthorized push');
-      }
-      data = pushed.data;
-      data = stampBranchOnPush(req, data);
-
-      // دمج النسخ: النسخة الأحدث تفوز، والتعارض ينتظر قرار المدير العام.
-      const versioned = applyVersionGuard(
-        officeDbStore && typeof officeDbStore === 'object' ? officeDbStore : {},
-        data,
-        reqDeviceId(req),
-        hubActorOf(req).profile?.uid || '',
-        // النداء الجاي من نفس الجهاز (loopback) هو المكتب بيبعت سجله لنفسه،
-        // مش جهاز خارجي — فمايتحولش لتعارض مع نفسه.
-        { officeLocal: isLoopbackRequest(req) }
-      );
-      data = versioned.data;
-      const store = ensureStoreInitialized();
-      // الحذف الوارد بيتسجل كـtombstone قبل الدمج: السجل اللي لسه حي في المخزن
-      // كان بيتجاهل الحذف ويرجع في أول سحب، فيفضل فرق بين المصروفات والرصيد.
-      const incomingDeleteMap: Record<string, any> = {};
-      const deleteTypeByKey: Record<string, string> = {
-        clients: 'client', cases: 'case', sessions: 'session', hearings: 'session',
-        documents: 'document', notes: 'note', executions: 'execution',
-        borrowings: 'borrow', financeTransactions: 'expense', archive: 'archive',
-        reviewCases: 'review_case',
-      };
-      for (const [key, entityType] of Object.entries(deleteTypeByKey)) {
-        const list = (data as any)?.[key];
-        if (!Array.isArray(list)) continue;
-        for (const row of list) {
-          if (row && row.id && (row.isDeleted === true || row.is_deleted === true)) {
-            incomingDeleteMap[String(row.id)] = {
-              id: String(row.id),
-              type: entityType,
-              deletedAt: row.deletedAt || row.deleted_at || row.updated_at || row.updatedAt || new Date().toISOString(),
-            };
-          }
-        }
-      }
-      if (Object.keys(incomingDeleteMap).length > 0) {
-        applyDeletedIdsToStore(store, incomingDeleteMap);
-      }
-      if (callerAuth?.device?.deviceId) {
-        data = resolveIncomingWebFileTransfers(data, callerAuth.device.deviceId);
-      }
-
-      const mergedDeletedIds: Record<string, string> = extractDeletedIdsMap(store, 0);
-      const mergedTombstones: Record<string, any> = { ...(store.tombstones || {}) };
-      const deleteTypeAliases: Record<string, string[]> = {
-        session: ['session', 'hearing'], execution: ['execution', 'legal_action'],
-        borrow: ['borrow', 'document_loan'], note: ['note', 'notebook_note'],
-        expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        finance: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        field_expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        review_case: ['review_case', 'record'],
-      };
-      const tombstoneAffectsEntity = (id: string, entityType: string) => {
-        const tombType = String(mergedTombstones[id]?.type || '').toLowerCase();
-        return !tombType || tombType === 'record' || (deleteTypeAliases[entityType] || [entityType]).includes(tombType);
-      };
-      const extractedDeletes = extractTypedDeletionsFromPayload(data);
-      for (const [delId, val] of extractedDeletes) {
-        if (!delId) continue;
-        let deleteType = String(val?.type || 'record').toLowerCase();
-        if (!deleteType || deleteType === 'record') {
-          const collectionTypes: Record<string, string> = {
-            cases: 'case', clients: 'client', sessions: 'session', hearings: 'session',
-            archive: 'archive', documents: 'document', executions: 'execution',
-            borrowings: 'borrow', notes: 'note', audio_notes: 'audio_note',
-            financeTransactions: 'expense', reviewCases: 'review_case',
-          };
-          const matches = new Set(
-            STORE_COLLECTION_KEYS.filter((key) =>
-              Array.isArray(store[key]) && store[key].some((item: any) => item && String(item.id) === delId)
-            ).map((key) => collectionTypes[key]).filter(Boolean)
-          );
-          if (matches.size !== 1) continue;
-          deleteType = Array.from(matches)[0];
-        }
-        const isFinancialDelete = ['expense', 'finance', 'field_expense', 'field_expenses'].includes(deleteType);
-        if (isFinancialDelete && !(callerAuth?.valid && callerAuth.device?.deviceId)) continue;
-        const delMs = toEpochMs(val?.updatedAt ?? val?.deletedAt, Date.now());
-        const prevMs = tombstoneAffectsEntity(delId, deleteType) && mergedDeletedIds[delId] ? toEpochMs(mergedDeletedIds[delId], 0) : 0;
-        if (delMs >= prevMs) {
-          const iso = toIsoTimestamp(delMs);
-          mergedDeletedIds[delId] = iso;
-          mergedTombstones[delId] = { id: delId, type: val?.type || mergedTombstones[delId]?.type || 'record', deletedAt: iso, updatedAt: delMs };
-        }
-      }
-
-      const sourceHint: 'mobile' | 'desktop' | undefined =
-        callerAuth || req.headers['x-device-id'] || data.office_id || rawBody.office_id ? 'mobile' : undefined;
-      const lawyerName = callerAuth?.device?.lawyerName || callerAuth?.device?.deviceName || (sourceHint === 'mobile' ? 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي');
-      const lawyerId = callerAuth?.lawyerId || callerAuth?.device?.lawyerId || '';
-      const deviceId = callerAuth?.device?.deviceId || '';
-
-      const firstList = (...lists: any[]) => lists.find((l) => Array.isArray(l) && l.length > 0) || [];
-
-      const existingClients = Array.isArray(store.clients) ? store.clients : [];
-      const existingCases = Array.isArray(store.cases) ? store.cases : [];
-      const existingSessions = Array.isArray(store.sessions || store.hearings)
-        ? store.sessions || store.hearings
-        : [];
-      const existingArchive = Array.isArray(store.archive) ? store.archive : [];
-      const existingDocuments = Array.isArray(store.documents) ? store.documents : [];
-      const existingAudioNotes = Array.isArray(store.audio_notes) ? store.audio_notes : [];
-
-      const incomingClients = firstList(data.clients, data.client_list);
-      const incomingCases = firstList(data.cases, data.case_list, data.casesList);
-      const incomingSessions = firstList(data.sessions, data.hearings, data.session_list, data.hearing_list);
-      const incomingArchive = firstList(data.archive, data.archive_list);
-      const incomingDocuments = firstList(data.documents, data.document_list);
-      const incomingExecutions = firstList(data.legal_actions, data.legalActions, data.executions);
-      const incomingBorrowings = firstList(data.document_loans, data.documentLoans, data.borrowings);
-      const incomingNotesRaw = firstList(data.notebook_notes, data.notebookNotes, data.notes);
-      const incomingNotes = incomingNotesRaw.filter(
-        (n: any) => !(n && (n.attach_to_desktop_notebook === false || n.attachToDesktopNotebook === false))
-      );
-      const incomingAudioNotes = firstList(data.audio_notes, data.audioNotes);
-      // الأتعاب والدخل (مالية المكتب) للمدير العام فقط: تُقبل من جهاز مدير عام
-      // موثّق، أو من جهاز المكتب المحلي (بدون توكن). أي دور آخر لا يرفعها ولا يستلمها.
-      const callerProfileForFinance = hubActorOf(req).profile;
-      const financeCallerIsGeneralManager =
-        !callerAuth || canAccessModule(callerProfileForFinance, 'finance');
-      // Only a paired/authenticated Android device may submit field expenses.
-      const incomingFieldExpenses = callerAuth?.valid && callerAuth.device?.deviceId
-        ? firstList(data.field_expenses, data.fieldExpenses).map((e: any) =>
-            normalizeFieldExpenseRecord(
-              {
-                ...e,
-                device_name: e?.device_name || lawyerName,
-                created_by: e?.created_by || lawyerName,
-                lawyer_id: e?.lawyer_id || lawyerId,
-                device_id: e?.device_id || deviceId,
-              },
-              'mobile'
-            )
-          ).filter(Boolean)
-        : [];
-      const incomingOfficeFinance = financeCallerIsGeneralManager
-        ? firstList(data.financeTransactions, data.finance_transactions, data.office_finance).filter(
-            (row: any) => row && typeof row === 'object' && row.id
-          )
-        : [];
-      const incomingFinance = [...incomingFieldExpenses, ...incomingOfficeFinance];
-      const incomingReviewCases = Array.isArray(data.reviewCases) ? data.reviewCases : [];
-
-      const batchTypePairs: Array<[any[], string]> = [
-        [incomingClients, 'client'],
-        [incomingCases, 'case'],
-        [incomingSessions, 'session'],
-        [incomingArchive, 'archive'],
-        [incomingDocuments, 'document'],
-        [incomingExecutions, 'execution'],
-        [incomingBorrowings, 'borrow'],
-        [incomingNotes, 'note'],
-        [incomingAudioNotes, 'audio_note'],
-        [incomingFinance, 'expense'],
-        [incomingReviewCases, 'record'],
-      ];
-      for (const [batch, entityType] of batchTypePairs) {
-        for (const item of batch) {
-          if (item && item.id && (item.isDeleted === true || item.is_deleted === true)) {
-            const delId = String(item.id);
-            const delMs = toEpochMs(item.deletedAt ?? item.deleted_at ?? item.updatedAt ?? item.updated_at, Date.now());
-            const prevMs = tombstoneAffectsEntity(delId, entityType) && mergedDeletedIds[delId] ? toEpochMs(mergedDeletedIds[delId], 0) : 0;
-            if (delMs >= prevMs) {
-              const iso = toIsoTimestamp(delMs);
-              mergedDeletedIds[delId] = iso;
-              mergedTombstones[delId] = { id: delId, type: entityType, deletedAt: iso, updatedAt: delMs };
-            }
-          }
-        }
-      }
-
-      const activeOnly = (arr: any[]) => arr.filter((x) => x && x.id && x.isDeleted !== true && x.is_deleted !== true);
-
-      const clientsMerge = mergeSortedLists(
-        activeOnly(existingClients).map((c: any) => normalizeClientRecord(c)),
-        activeOnly(incomingClients),
-        (raw) => normalizeClientRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const casesMerge = mergeSortedLists(
-        activeOnly(existingCases).map((c: any) => normalizeCaseRecord(c)),
-        activeOnly(incomingCases),
-        (raw) => normalizeCaseRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const sessionsMerge = mergeSortedLists(
-        activeOnly(existingSessions).map((s: any) => normalizeSessionRecord(s, casesMerge.merged)),
-        activeOnly(incomingSessions),
-        (raw) => normalizeSessionRecord(raw, casesMerge.merged, sourceHint),
-        sortSessionsByDateDesc
-      );
-
-      const archiveMerge = mergeSortedLists(
-        activeOnly(existingArchive).map((a: any) => normalizeArchiveRecord(a)).filter(Boolean) as any[],
-        activeOnly(incomingArchive),
-        (raw) => normalizeArchiveRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const documentsMerge = mergeSortedLists(
-        activeOnly(existingDocuments).map((d: any) => normalizeDocumentRecord(d)).filter(Boolean) as any[],
-        activeOnly(incomingDocuments).filter((d: any) => d && d.syncWithMobile !== false),
-        (raw) => normalizeDocumentRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const executionsMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.executions) ? store.executions : []).map((x: any) => normalizeExecutionRecord(x)).filter(Boolean) as any[],
-        activeOnly(incomingExecutions),
-        (raw) => normalizeExecutionRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-      const borrowingsMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.borrowings) ? store.borrowings : []).map((x: any) => normalizeBorrowRecord(x)).filter(Boolean) as any[],
-        activeOnly(incomingBorrowings),
-        (raw) => normalizeBorrowRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-      const notesMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.notes) ? store.notes : []).map((x: any) => normalizeNoteRecord(x)).filter(Boolean) as any[],
-        activeOnly(incomingNotes),
-        (raw) => normalizeNoteRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-      const audioNotesMerge = mergeSortedLists(
-        activeOnly(existingAudioNotes).map((x: any) => normalizeAudioNoteRecord(x)).filter(Boolean) as any[],
-        activeOnly(incomingAudioNotes),
-        (raw) => normalizeAudioNoteRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-      // اتجاه الحركة المالية (قبض/صرف) هو اللي بيحدد المقبوضات والمصروفات،
-      // فمينفعش يضيع في أي مسار. المسار القديم كان بيعتبر أي سجل جاي من
-      // التليفون «مصروف ميداني» ويحط نوعه مصروف، فسندات القبض اللي بتترفع من
-      // التليفون كانت بتتخزن مصروف. النوع الصريح بقى هو المرجع، والسجل المكتبي
-      // الموجود على المكتب هو صاحب الكلمة الأخيرة في اتجاهه.
-      const storedFinanceById = new Map<string, any>(
-        (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
-          .filter((row: any) => row && row.id)
-          .map((row: any) => [String(row.id), row])
-      );
-      const financeMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.financeTransactions) ? store.financeTransactions : []),
-        activeOnly(incomingFinance),
-        (raw) => {
-          if (!raw || !raw.id) return null;
-          const explicitType = String(raw?.type || raw?.transaction_type || '').toLowerCase();
-          const storedRow = storedFinanceById.get(String(raw.id));
-          const storedType = String(storedRow?.type || '').toLowerCase();
-          // اتجاه السجل المكتبي مايتغيرش من أي جهاز، ولا حتى لو الجهاز باعت
-          // السجل على إنه «مصروف ميداني»: ده كان الباب اللي التليفون دخل منه
-          // وقلب سندات القبض في المكتب. الميداني يتسجل كسجل جديد بمعرّفه،
-          // وأي سجل موجود على المكتب بيفضل باتجاهه ومجال عمله.
-          const keepStoredDirection = storedType === 'income' || storedType === 'expense';
-          let normalized: any;
-          if (sourceHint === 'mobile' || raw.type === 'expense') {
-            normalized = normalizeFieldExpenseRecord(raw, sourceHint);
-          } else {
-            const updMs = toEpochMs(raw.updatedAt ?? raw.updated_at, Date.now());
-            normalized = {
-              ...raw,
-              id: String(raw.id),
-              device_type: raw.device_type || 'desktop',
-              isDeleted: Boolean(raw.isDeleted ?? raw.is_deleted ?? false),
-              updatedAt: updMs,
-              updated_at: toIsoTimestamp(updMs),
-            };
-          }
-          if (!normalized) return null;
-          if (keepStoredDirection) {
-            return { ...normalized, type: storedType, scope: storedRow?.scope || normalized.scope };
-          }
-          if (explicitType === 'income' || explicitType === 'expense') return { ...normalized, type: explicitType };
-          return normalized;
-        },
-        sortByUpdatedDesc
-      );
-      const reviewCasesMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.reviewCases) ? store.reviewCases : []).map((r: any) => normalizeReviewCaseRecord(r)).filter(Boolean) as any[],
-        activeOnly(incomingReviewCases),
-        (raw) => normalizeReviewCaseRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const reconcileSoftDeletedCollection = <T extends { id: string; updated_at?: string; updatedAt?: number | string; isDeleted?: boolean }>(
-        mergedActive: T[],
-        previousRaw: any[],
-        incomingRaw: any[],
-        entityType: string
-      ): T[] => {
-        const resultMap = new Map<string, any>();
-        for (const item of mergedActive) {
-          if (!item || !item.id) continue;
-          const delTime = tombstoneAffectsEntity(item.id, entityType) && mergedDeletedIds[item.id] ? toEpochMs(mergedDeletedIds[item.id], 0) : 0;
-          const itemTime = toEpochMs(item.updatedAt ?? item.updated_at, 0);
-          if (delTime > 0 && itemTime <= delTime) {
-            const delIso = toIsoTimestamp(delTime);
-            resultMap.set(item.id, {
-              ...item,
-              isDeleted: true,
-              is_deleted: true,
-              deletedAt: delIso,
-              updatedAt: delTime,
-              updated_at: delIso,
-            });
-          } else {
-            if (delTime > 0 && itemTime > delTime) {
-              if (tombstoneAffectsEntity(item.id, entityType)) {
-                delete mergedDeletedIds[item.id];
-                delete mergedTombstones[item.id];
-              }
-            }
-            resultMap.set(item.id, { ...item, isDeleted: false, is_deleted: false });
-          }
-        }
-
-        for (const source of [...previousRaw, ...incomingRaw]) {
-          if (!source || !source.id) continue;
-          const sid = String(source.id);
-          if (resultMap.has(sid)) {
-            // السجل موجود وحي في المخزن، والنسخة الواردة بتقول إنه محذوف:
-            // الحذف بيتطبق لو وقت الحذف أحدث من آخر تحديث للسجل. من غير ده
-            // كان الحذف بيضيع والسجل بيرجع في أول سحب — وده اللي كان بيسيب
-            // فرق بين المصروفات والرصيد.
-            if (source.isDeleted === true || source.is_deleted === true) {
-              const srcTime = toEpochMs(source.updatedAt ?? source.updated_at ?? source.deletedAt, 0);
-              const current = resultMap.get(sid);
-              const currentTime = toEpochMs(current?.updatedAt ?? current?.updated_at, 0);
-              if (srcTime >= currentTime) {
-                const finalMs = Math.max(srcTime, Date.now());
-                const finalIso = toIsoTimestamp(finalMs);
-                mergedDeletedIds[sid] = finalIso;
-                mergedTombstones[sid] = { id: sid, type: entityType, deletedAt: finalIso, updatedAt: finalMs };
-                resultMap.set(sid, {
-                  ...current,
-                  ...source,
-                  id: sid,
-                  isDeleted: true,
-                  is_deleted: true,
-                  deletedAt: finalIso,
-                  updatedAt: finalMs,
-                  updated_at: finalIso,
-                });
-              }
-            }
-            continue;
-          }
-          const delTime = tombstoneAffectsEntity(sid, entityType) && mergedDeletedIds[sid] ? toEpochMs(mergedDeletedIds[sid], 0) : 0;
-          if (delTime > 0 || source.isDeleted === true || source.is_deleted === true) {
-            const srcTime = toEpochMs(source.updatedAt ?? source.updated_at, 0);
-            const finalMs = Math.max(delTime, srcTime, Date.now());
-            const finalIso = toIsoTimestamp(finalMs);
-            if (!mergedDeletedIds[sid] || finalMs > toEpochMs(mergedDeletedIds[sid], 0)) {
-              mergedDeletedIds[sid] = finalIso;
-              mergedTombstones[sid] = { id: sid, type: entityType, deletedAt: finalIso, updatedAt: finalMs };
-            }
-            resultMap.set(sid, {
-              ...source,
-              id: sid,
-              isDeleted: true,
-              is_deleted: true,
-              deletedAt: finalIso,
-              updatedAt: finalMs,
-              updated_at: finalIso,
-            });
-          }
-        }
-
-        return Array.from(resultMap.values());
-      };
-
-      const storedClients = reconcileSoftDeletedCollection(clientsMerge.merged, existingClients, incomingClients, 'client');
-      const storedCases = reconcileSoftDeletedCollection(casesMerge.merged, existingCases, incomingCases, 'case');
-      const storedSessions = reconcileSoftDeletedCollection(sessionsMerge.merged, existingSessions, incomingSessions, 'session');
-      const storedArchive = reconcileSoftDeletedCollection(archiveMerge.merged, existingArchive, incomingArchive, 'archive');
-      const storedDocuments = reconcileSoftDeletedCollection(documentsMerge.merged, existingDocuments, incomingDocuments, 'document');
-      const storedAudioNotes = reconcileSoftDeletedCollection(audioNotesMerge.merged, existingAudioNotes, incomingAudioNotes, 'audio_note');
-
-      officeDbStore = {
-        ...store,
-        cases: storedCases,
-        sessions: storedSessions,
-        hearings: storedSessions,
-        clients: storedClients,
-        archive: storedArchive,
-        documents: storedDocuments,
-        audio_notes: storedAudioNotes,
-        executions: reconcileSoftDeletedCollection(executionsMerge.merged, store.executions || [], incomingExecutions, 'execution'),
-        borrowings: reconcileSoftDeletedCollection(borrowingsMerge.merged, store.borrowings || [], incomingBorrowings, 'borrow'),
-        notes: reconcileSoftDeletedCollection(notesMerge.merged, store.notes || [], incomingNotes, 'note'),
-        financeTransactions: reconcileSoftDeletedCollection(financeMerge.merged, store.financeTransactions || [], incomingFinance, 'expense'),
-        reviewCases: reconcileSoftDeletedCollection(reviewCasesMerge.merged, store.reviewCases || [], incomingReviewCases, 'review_case'),
-        deletedIds: mergedDeletedIds,
-        tombstones: mergedTombstones,
-        auditLog: appendAuditLog((store as any).auditLog, versioned.superseded),
-        pendingConflicts: appendConflicts((store as any).pendingConflicts, versioned.conflicts),
-        updated_at: new Date().toISOString(),
-      };
-
-      try {
-        fs.writeFileSync(DB_STORAGE_PATH, JSON.stringify(officeDbStore, null, 2), 'utf-8');
-      } catch (err) {
-        console.error('Failed to write office sync DB to disk:', err);
-      }
-
-      const recordsReceived =
-        clientsMerge.addedCount +
-        clientsMerge.updatedCount +
-        casesMerge.addedCount +
-        casesMerge.updatedCount +
-        sessionsMerge.addedCount +
-        sessionsMerge.updatedCount +
-        archiveMerge.addedCount +
-        archiveMerge.updatedCount +
-        documentsMerge.addedCount +
-        documentsMerge.updatedCount +
-        executionsMerge.addedCount +
-        executionsMerge.updatedCount +
-        borrowingsMerge.addedCount +
-        borrowingsMerge.updatedCount +
-        notesMerge.addedCount +
-        notesMerge.updatedCount +
-        audioNotesMerge.addedCount +
-        audioNotesMerge.updatedCount +
-        financeMerge.addedCount +
-        financeMerge.updatedCount;
-
-      const acceptedIds = Array.from(
-        new Set([
-          ...incomingClients.map((x: any) => x?.id).filter(Boolean),
-          ...incomingCases.map((x: any) => x?.id).filter(Boolean),
-          ...incomingSessions.map((x: any) => x?.id).filter(Boolean),
-          ...incomingArchive.map((x: any) => x?.id).filter(Boolean),
-          ...incomingDocuments.map((x: any) => x?.id).filter(Boolean),
-          ...incomingExecutions.map((x: any) => x?.id).filter(Boolean),
-          ...incomingBorrowings.map((x: any) => x?.id).filter(Boolean),
-          ...incomingNotesRaw.map((x: any) => x?.id).filter(Boolean),
-          ...incomingAudioNotes.map((x: any) => x?.id).filter(Boolean),
-          ...incomingFinance.map((x: any) => x?.id).filter(Boolean),
-          ...Object.keys(mergedDeletedIds),
-        ])
-      );
-
-      const onlyNonDeleted = (arr: any[]) => arr.filter((x) => !x.isDeleted && !x.is_deleted);
-
-      return res.json({
-        success: true,
-        message: 'تم استقبال ودمج وفرز البيانات بنجاح',
-        recordsReceived,
-        acceptedIds,
-        casesMerged: casesMerge.addedCount + casesMerge.updatedCount,
-        clientsMerged: clientsMerge.addedCount + clientsMerge.updatedCount,
-        sessionsMerged: sessionsMerge.addedCount + sessionsMerge.updatedCount,
-        documentsMerged: documentsMerge.addedCount + documentsMerge.updatedCount,
-        audioNotesMerged: audioNotesMerge.addedCount + audioNotesMerge.updatedCount,
-        cases: onlyNonDeleted(storedCases),
-        sessions: onlyNonDeleted(storedSessions),
-        hearings: onlyNonDeleted(storedSessions),
-        clients: onlyNonDeleted(storedClients),
-        archive: onlyNonDeleted(storedArchive),
-        documents: onlyNonDeleted(storedDocuments),
-        audio_notes: onlyNonDeleted(storedAudioNotes),
-        deletedIds: mergedDeletedIds,
-        updated_at: officeDbStore.updated_at,
-        serverTimestamp: Date.now(),
-      });
-    } catch (e: any) {
-      return res.status(e?.status || 500).json({ success: false, error: e?.error || e?.message || 'SERVER_SYNC_ERROR', message: e?.message });
-    }
+  app.post('/api/sync', (req, res) => {
+    // مسار واحد للكتابة على المكتب. مفيش مسار تاني ومفيش نواة تانية.
+    return handleSyncViaAuthorityCore(req, res);
   });
 
   // API Route: Network Info (for direct Wi-Fi linking between Android & PC)
@@ -6366,7 +5849,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
 
     const item = store.pendingApprovals[idx];
-    if (AUTHORITY_CORE_ENABLED) {
+    {
       // الاعتماد بيمر من نفس النواة: اتجاه السجل وحذفه وقراره بيتطبقوا وقت
       // الاعتماد، مش بس وقت الاستلام.
       const at = new Date().toISOString();
@@ -7154,7 +6637,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   };
 
-  app.post(['/api/mesh/sync/push', '/api/mesh/sync/propose'], handleDeviceProposalPush);
+  // مسار واحد للدفع من جهاز: /api/sync. المسارات القديمة (p2p/sync, /sync, /sync/push,
+  // mesh/sync/push|propose) اتشالت — مفيش نسخة قديمة محتاجة تتوافق معاها.
+  app.post('/api/mesh/sync/push', handleDeviceProposalPush);
 
   app.get('/api/mesh/sync/pull', async (req, res) => {
     const auth = authenticateMeshReq(req);
