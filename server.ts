@@ -6229,7 +6229,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
       const firstList = (...lists: any[]) => lists.find((l) => Array.isArray(l) && l.length > 0) || [];
 
-      if (store.meshConfig.requireApproval !== false) {
         const queuedItems: any[] = [];
         const acceptedIds: string[] = [...directIngest.acceptedIds];
         const deduplicatedIds: string[] = [];
@@ -6509,125 +6508,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           fieldExpensesMerged: directIngest.expenseRecords.length,
           timestamp: now,
         });
-      }
 
-      // Direct merge when requireApproval === false (soft delete in place, no physical purging)
-      const directSoftDeletes: Record<string, any> = {};
-      for (const [k, v] of extractTypedDeletionsFromPayload(cleanData)) {
-        if (k) directSoftDeletes[k] = v;
-      }
-      const splitIncoming = (list: any[]) => {
-        const active: any[] = [];
-        for (const item of list) {
-          if (!item || (!item.id && !item.uuid)) continue;
-          const sid = String(item.id || item.uuid);
-          if (item.isDeleted === true || item.is_deleted === true) {
-            directSoftDeletes[sid] = item.deletedAt || item.deleted_at || item.updatedAt || item.updated_at || now;
-          } else {
-            active.push(item);
-          }
-        }
-        return active;
-      };
-      const directClientsIn = splitIncoming(firstList(cleanData.clients, cleanData.client_list));
-      const directCasesIn = splitIncoming(firstList(cleanData.cases, cleanData.case_list, cleanData.casesList));
-      const directSessionsIn = splitIncoming(firstList(cleanData.sessions, cleanData.hearings, cleanData.session_list, cleanData.hearing_list));
-      const directArchiveIn = splitIncoming(firstList(cleanData.archive, cleanData.archive_list));
-      const directDocsIn = splitIncoming(firstList(cleanData.documents, cleanData.document_list));
-      const directExecutionsIn = splitIncoming(firstList(cleanData.legal_actions, cleanData.legalActions, cleanData.executions));
-      const directBorrowingsIn = splitIncoming(firstList(cleanData.document_loans, cleanData.documentLoans, cleanData.borrowings));
-      const directNotesRaw = firstList(cleanData.notebook_notes, cleanData.notebookNotes, cleanData.notes);
-      const directNotesIn = splitIncoming(
-        directNotesRaw.filter((n: any) => !(n && (n.attach_to_desktop_notebook === false || n.attachToDesktopNotebook === false)))
-      );
-
-      applyDeletedIdsToStore(store, directSoftDeletes);
-      const activeDeleted = extractDeletedIdsMap(store, 0);
-
-      const mergePreservingSoftDeleted = <T extends { id: string; updated_at?: string; updatedAt?: number | string; isDeleted?: boolean }>(
-        prevList: any[],
-        incomingActive: any[],
-        normalizer: (r: any) => T | null,
-        sorter: (l: T[]) => T[]
-      ) => {
-        const prevSoftDeleted = prevList.filter((x) => x && (x.isDeleted === true || x.is_deleted === true));
-        const prevActive = prevList.filter((x) => x && x.isDeleted !== true && x.is_deleted !== true);
-        const mergedActive = mergeSortedLists(prevActive, incomingActive, normalizer, sorter).merged;
-        const outMap = new Map<string, any>();
-        for (const item of mergedActive) {
-          const delTs = activeDeleted[item.id];
-          const delMs = delTs ? toEpochMs(delTs, 0) : 0;
-          const itemMs = toEpochMs(item.updatedAt ?? item.updated_at, 0);
-          if (delMs > 0 && itemMs <= delMs) {
-            const delIso = toIsoTimestamp(delMs);
-            outMap.set(item.id, { ...item, isDeleted: true, is_deleted: true, deletedAt: delIso, updatedAt: delMs, updated_at: delIso });
-          } else {
-            if (delMs > 0 && itemMs > delMs && store.deletedIds) {
-              delete store.deletedIds[item.id];
-            }
-            outMap.set(item.id, { ...item, isDeleted: false, is_deleted: false });
-          }
-        }
-        for (const sd of prevSoftDeleted) {
-          if (!sd || !sd.id || outMap.has(sd.id)) continue;
-          outMap.set(sd.id, sd);
-        }
-        return Array.from(outMap.values());
-      };
-
-      const mergedClients = mergePreservingSoftDeleted(store.clients || [], directClientsIn, (r) => normalizeClientRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedCases = mergePreservingSoftDeleted(store.cases || [], directCasesIn, (r) => normalizeCaseRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedSessions = mergePreservingSoftDeleted(store.sessions || [], directSessionsIn, (r) => normalizeSessionRecord({ ...r, device_name: r.device_name || lawyerName }, mergedCases, 'mobile'), sortSessionsByDateDesc);
-      const mergedArchive = mergePreservingSoftDeleted(store.archive || [], directArchiveIn, (r) => normalizeArchiveRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedDocs = mergePreservingSoftDeleted(store.documents || [], directDocsIn, (r) => normalizeDocumentRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedExecs = mergePreservingSoftDeleted(store.executions || [], directExecutionsIn, (r) => normalizeExecutionRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedLoans = mergePreservingSoftDeleted(store.borrowings || [], directBorrowingsIn, (r) => normalizeBorrowRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedNotes = mergePreservingSoftDeleted(store.notes || [], directNotesIn, (r) => normalizeNoteRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-
-      store.clients = mergedClients;
-      store.cases = mergedCases;
-      store.sessions = mergedSessions;
-      store.hearings = mergedSessions;
-      store.archive = mergedArchive;
-      store.documents = mergedDocs;
-      store.executions = mergedExecs;
-      store.borrowings = mergedLoans;
-      store.notes = mergedNotes;
-      auth.device.lastSyncAt = now;
-      auth.device.isOnline = true;
-      persistOfficeDbStoreSync();
-      return res.json({
-        success: true,
-        approval_mode: 'direct_merged',
-        recordsReceived:
-          directClientsIn.length +
-          directCasesIn.length +
-          directSessionsIn.length +
-          directArchiveIn.length +
-          directDocsIn.length +
-          directExecutionsIn.length +
-          directBorrowingsIn.length +
-          directNotesIn.length +
-          directIngest.audioRecords.length +
-          directIngest.expenseRecords.length,
-        audioNotesMerged: directIngest.audioRecords.length,
-        fieldExpensesMerged: directIngest.expenseRecords.length,
-        acceptedIds: Array.from(
-          new Set([
-            ...directIngest.acceptedIds,
-            ...directClientsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directCasesIn.map((x: any) => x?.id).filter(Boolean),
-            ...directSessionsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directArchiveIn.map((x: any) => x?.id).filter(Boolean),
-            ...directDocsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directExecutionsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directBorrowingsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directNotesRaw.map((x: any) => x?.id).filter(Boolean),
-            ...Object.keys(directSoftDeletes),
-          ])
-        ),
-        timestamp: now,
-      });
     } catch (err: any) {
       return res.status(err?.status || 500).json({
         success: false,
