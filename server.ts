@@ -4470,7 +4470,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // ============================================================================
   // MESH VPN HUB-AND-SPOKE ROUTES (Config, Probe, Lawyer Tokens, Approvals, Backups)
   // ============================================================================
-  const BACKUPS_DIR = path.join(process.cwd(), '.office_sync_backups');
+  // مجلد النسخ جوه مجلد بيانات المكتب، مش في مجلد التشغيل: النسخ ما تضيعش
+  // لو البرنامج اتشغّل من مكان تاني.
+  const BACKUPS_DIR = path.join(DATA_DIR, '.office_sync_backups');
   if (!fs.existsSync(BACKUPS_DIR)) {
     try { fs.mkdirSync(BACKUPS_DIR, { recursive: true }); } catch {}
   }
