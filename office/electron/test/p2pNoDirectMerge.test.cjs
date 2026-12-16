@@ -3,8 +3,8 @@
 const assert = require('node:assert');
 const { P2pServer } = require('../p2p/p2pServer.cjs');
 
-let failures = 0;
-const check = (n, ok, d) => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${ok || d === undefined ? '' : '  -> ' + JSON.stringify(d)}`); };
+const { makeCheck } = require('./helpers.cjs');
+const { check, failures } = makeCheck();
 const proto = P2pServer.prototype;
 
 function server(db) {
@@ -48,5 +48,5 @@ if (engine && typeof engine.getMeshConfig === 'function') {
   console.log('SKIP  database engine not available in this process');
 }
 
-console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(failures() === 0 ? 'ALL PASS' : `${failures()} FAILED`);
+process.exit(failures() === 0 ? 0 : 1);

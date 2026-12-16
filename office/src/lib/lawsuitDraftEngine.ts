@@ -6,6 +6,7 @@
  * - تقسيم (((الموضوع))) و (((بناءً عليه))) وطلبات نقطية، مع دعم كامل لإعادة الإعلان وتصحيح الشكل والتجديد من الشطب.
  */
 import { APP_LOGO_PRINT_DATA_URI } from './appLogo';
+import { escapeHtml } from './htmlEscape';
 
 export interface CourtDocumentDefendant {
   name: string;
@@ -155,14 +156,6 @@ function splitMarginTitleLines(title: string): string[] {
   return lines.slice(0, 6);
 }
 
-function escapeHtml(val: unknown): string {
-  return String(val ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function cleanPrefix(name: string): string {
   return name.replace(/^(السيد|السيدة|الأستاذ|الأستاذة)\s*\/\s*/u, '').trim();

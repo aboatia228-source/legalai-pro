@@ -76,3 +76,25 @@ export function formatDateTime(value: unknown): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** حجم ملف مقروء: "112.5 ميجابايت". الأرقام معزولة LTR جوّه الجملة العربية. */
+export function formatFileSize(bytes: number): string {
+  if (!bytes) return '';
+  const value = bytes < 1048576 ? bytes / 1024 : bytes / 1048576;
+  const unit = bytes < 1048576 ? 'كيلوبايت' : 'ميجابايت';
+  return `\u2066${formatNumber(value, 1)}\u2069 ${unit}`;
+}
+
+/** وقت النسخة كما بتعرضه شاشات النسخ الاحتياطي: التاريخ الكامل أو «لسه مفيش». */
+export function formatWhen(iso?: string): string {
+  const time = Date.parse(iso || '');
+  return Number.isFinite(time) ? formatDateTime(new Date(time)) : 'لسه مفيش';
+}
+
+/** وقت آخر مزامنة: التاريخ الكامل، أو النص الخام لو القيمة مش تاريخ. */
+export function formatSyncTime(value?: string | null): string {
+  if (!value) return 'غير مسجّلة على المكتب';
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return value;
+  return formatDateTime(new Date(ms));
+}

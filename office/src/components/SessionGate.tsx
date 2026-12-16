@@ -30,16 +30,9 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   };
 
   const deviceId = ensureDeviceId();
-  // A desktop install can be started as a branch (no local hub). The desktop shell
-  // marks that with legalai_branch_mode, so the pairing screen opens instead of the
-  // "this browser is the office" claim screen.
-  const branchMode =
-    typeof localStorage !== 'undefined' && localStorage.getItem('legalai_branch_mode') === '1';
   // شجرة المكتب: مفيش نسخة تانية ومفيش ربط بجهاز مكتب — الجهاز ده هو المكتب.
-  const isMainEdition = true;
-  const isAssistantEdition = false;
-  // المكتب: هو نفسه السلطة، فمافيش «دخول جهاز» ولا «أول مرة» بحساب.
-  const isOfficePc = !isNativeShell() && !branchMode && !getHubBaseUrl();
+  // المكتب هو نفسه السلطة، فمافيش «دخول جهاز» ولا «أول مرة» بحساب.
+  const isOfficePc = !isNativeShell() && !getHubBaseUrl();
 
   /** Clears a stale service worker + caches, then reloads: the usual fix for a
    *  browser that is still showing an older shell than the hub it talks to. */
@@ -72,9 +65,8 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     }
   };
 
-  // على الكمبيوتر (نسخة المساعد): ربط بالتلات قيم أو ملف — مفيش كاميرا ولا QR.
-  // قاعدة صلبة: نسخة المكتب الرئيسي ما بتعرضش شاشة ربط عميل أبداً — مهما كانت
-  // حالة الجلسة. هي المكتب، فبتجهّز نفسها مديراً عاماً.
+  // قاعدة صلبة: نسخة المكتب ما بتعرضش شاشة ربط عميل أبداً — مهما كانت حالة
+  // الجلسة. هي المكتب، فبتجهّز نفسها مديراً عاماً.
   const card = (children: React.ReactNode) => (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#030712] text-slate-100" dir="rtl">
       <div className="w-full max-w-lg liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-2xl p-6 space-y-5">
@@ -149,7 +141,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   }
 
   // Office PC: no scanning needed, the machine itself is the authority.
-  if (isOfficePc && (!showPairing || isMainEdition)) {
+  if (isOfficePc) {
     return card(
       <div className="space-y-4">
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-100 leading-relaxed">

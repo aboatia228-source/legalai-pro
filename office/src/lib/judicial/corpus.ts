@@ -107,7 +107,7 @@ export function corpusStats() {
   };
 }
 
-function snippet(text: string, terms: string[]): string {
+export function snippet(text: string, terms: string[]): string {
   const normalised = normalise(text);
   let at = -1;
   for (const term of terms) {

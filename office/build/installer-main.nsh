@@ -11,7 +11,6 @@
 ; ---------------------------------------------------------------------------
 !macro legalaiListDataPaths
   StrCpy $0 "$APPDATA\LegalAIPro-Main"
-  StrCpy $1 "$APPDATA\LegalAIPro-Assistant"
   StrCpy $2 "$APPDATA\legalai-pro"
   StrCpy $3 "$APPDATA\Legal AI Pro"
   StrCpy $4 "$LOCALAPPDATA\Programs\Legal AI Pro"
@@ -21,7 +20,6 @@
   FileOpen $9 "$TEMP\LegalAI-uninstall-paths.txt" w
   FileWrite $9 "Legal AI Pro - what this uninstall removes:$\r$\n"
   FileWrite $9 "$APPDATA\LegalAIPro-Main$\r$\n"
-  FileWrite $9 "$APPDATA\LegalAIPro-Assistant$\r$\n"
   FileWrite $9 "$APPDATA\legalai-pro (older builds)$\r$\n"
   FileWrite $9 "$APPDATA\Legal AI Pro (older builds)$\r$\n"
   FileWrite $9 "$LOCALAPPDATA\Programs\Legal AI Pro$\r$\n"
@@ -47,7 +45,6 @@
     ; مفتاح التشغيل التلقائي (Electron بيكتبه باسم التطبيق)
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Legal AI Pro"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "legalai-pro"
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Legal AI Pro Assistant"
 
   legalaiSkipData:
 !macroend

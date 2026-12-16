@@ -14,6 +14,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { normalise, stem, stripAl, tokenise, STOP } from './normalise';
 import { retrieve } from './retriever';
+import { snippet } from './corpus';
 import { ISSUE_BY_ID } from './lexicon';
 import { DEADLINE_FAMILIES } from './deadlines';
 import type { DeadlineFamily } from './deadlines';
@@ -187,17 +188,6 @@ export function questionTerms(question: string, limit = 12): string[] {
   return out.sort((a, b) => b.length - a.length).slice(0, limit);
 }
 
-function snippet(text: string, terms: string[]): string {
-  const normalised = normalise(text);
-  let at = -1;
-  for (const term of terms) {
-    const found = normalised.indexOf(term);
-    if (found >= 0 && (at < 0 || found < at)) at = found;
-  }
-  if (at < 0) return text.slice(0, 220);
-  const start = Math.max(0, at - 80);
-  return (start ? '…' : '') + text.slice(start, start + 240) + '…';
-}
 
 /** The one call the app and the phone both make. */
 export function searchLegalCorpus(

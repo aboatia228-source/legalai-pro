@@ -157,7 +157,8 @@ function wiaScriptPath() {
   return file;
 }
 
-function parseJsonOutput(stdout) {
+/** آخر سطر JSON في مخرجات PowerShell — مختلف عن تحليل رد الموديل. */
+function parsePowerShellJson(stdout) {
   const lines = String(stdout || '')
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -178,7 +179,7 @@ async function runWia(args) {
     ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', wiaScriptPath(), ...args],
     LIST_TIMEOUT_MS
   );
-  const parsed = parseJsonOutput(res.stdout);
+  const parsed = parsePowerShellJson(res.stdout);
   if (parsed) return parsed;
   const reason = (res.stderr || res.stdout || '').trim().split(/\r?\n/).slice(-3).join(' ');
   return { ok: false, devices: [], files: [], error: reason || 'WIA_FAILED' };

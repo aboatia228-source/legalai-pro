@@ -28,7 +28,7 @@ const SECTIONS: MoreSection[] = [
   { id: 'users-sync', label: 'المستخدمون والمزامنة', icon: ShieldCheck },
 ];
 
-const PC_ONLY_MODULES: TabId[] = ['users-permissions'];
+const PC_ONLY_MODULES: TabId[] = [];
 
 interface Props {
   open: boolean;
@@ -85,7 +85,7 @@ export const MoreMenuSheet: React.FC<Props> = ({
             const Icon = item.icon;
             const badge =
               item.id === 'review-cases' ? reviewCasesCount
-              : item.id === 'mesh-sync' ? pendingApprovalsCount
+              : item.id === 'users-sync' ? pendingApprovalsCount
               : 0;
             return (
               <button

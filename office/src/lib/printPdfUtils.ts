@@ -30,15 +30,10 @@ import {
   isSessionEndedOrArchived,
 } from './sessionUtils';
 import { APP_LOGO_PRINT_DATA_URI } from './appLogo';
+import { escapeHtml } from './htmlEscape';
 
-export function escapeHtml(val: unknown): string {
-  return String(val ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+export { escapeHtml };
+
 
 function getLetterheadHtml(profile?: LawyerProfile, docTitle?: string, metaRight?: string): string {
   const officeTitle = profile?.name?.trim() || 'مكتب المحاماة والاستشارات القانونية';

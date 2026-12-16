@@ -9,8 +9,9 @@
  * later moves to Firestore or another backend, replace this module.
  */
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
+import { STORAGE_KEYS } from '../lib/storageKeys';
 
-const DEVICE_ID_KEY = 'legalai_device_id';
+const DEVICE_ID_KEY = STORAGE_KEYS.deviceId;
 const DEVICE_TOKEN_KEYS = ['legalai_device_token', 'legalai_auth_token', 'legalai_mesh_token'];
 
 export interface HubIdentity {
@@ -425,7 +426,7 @@ export function saveDeviceToken(token: string): void {
     // ربط جديد = سحبة كاملة: مؤشر المزامنة القديم يتمسح عشان الجهاز ما يبدأش
     // بـ«فرق» على بيانات مش موجودة عنده.
     if (previous !== token) {
-      storage.removeItem('legalai_sync_cursor');
+      storage.removeItem(STORAGE_KEYS.syncCursor);
     }
   } catch {
     /* storage is best-effort */

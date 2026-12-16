@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { withCeiling } from '../lib/withCeiling';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatFileSize as size, formatWhen as when, formatNumber } from '../lib/format';
 import { Archive, FolderOpen, ShieldAlert } from 'lucide-react';
 
 export type BackupCounts = { clients: number; cases: number; sessions: number; finance: number };
@@ -34,21 +34,7 @@ const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text
 const detail = 'text-xs text-slate-600 dark:text-slate-300';
 const HOURS_48 = 48 * 3600000;
 
-// التاريخ بيتنسّق بـ formatDateTime، مش formatNumber: formatNumber بياخد رقم،
-// ولو ادّيته Date بيقرا أرقام نص التاريخ ويطلع رقم ملخبط.
-function when(iso?: string) {
-  const time = Date.parse(iso || '');
-  return Number.isFinite(time) ? formatDateTime(new Date(time)) : 'لسه مفيش';
-}
-// الأرقام جوّه جملة عربية بتتقلب بصريًا، فبنحطها بين علامتي عزل LTR (U+2066/U+2069).
-function size(bytes: number) {
-  if (!bytes) return '';
-  // رقم واحد لكل حجم، بالكيلو للملفات الصغيرة والميجا للكبيرة، عشان ما يبقاش
-  // لنفس الملف رقمين مختلفين على الشاشة.
-  const value = bytes < 1048576 ? bytes / 1024 : bytes / 1048576;
-  const unit = bytes < 1048576 ? 'كيلوبايت' : 'ميجابايت';
-  return `\u2066${formatNumber(value, 1)}\u2069 ${unit}`;
-}
+
 function stale(iso?: string) {
   const time = Date.parse(iso || '');
   return !Number.isFinite(time) || Date.now() - time >= HOURS_48;
@@ -152,7 +138,7 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
       {preview && <div className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-white/20">
         <p className="break-all text-xs"><bdi>{preview.file}</bdi> · {when(preview.createdAt)}</p>
         <p className={detail}>{preview.sealed ? 'نسخة كاملة مشفرة: فيها البيانات والمستندات، ومحتاجة عبارة المرور اللي عملتها بيها.' : 'نسخة سريعة: فيها البيانات، ومستندات السكانر مش جوّاها.'}</p>
-        {preview.editions.map((item) => <div key={item.name}><p className={detail}>{item.name === 'LegalAIPro_MasterStorage' ? 'قاعدة المكتب' : item.name.endsWith('Main') ? 'بيانات نسخة المكتب' : 'بيانات نسخة المساعد'}</p>{item.counts && <Counts counts={item.counts} />}</div>)}
+        {preview.editions.map((item) => <div key={item.name}><p className={detail}>{item.name === 'LegalAIPro_MasterStorage' ? 'قاعدة المكتب' : 'بيانات المكتب'}</p>{item.counts && <Counts counts={item.counts} />}</div>)}
         <p className={detail}>اقفل النسخة التانية الأول. البرنامج هيركن البيانات الحالية في مجلد منفصل، وبعدها يستعيد النسخة ويعيد التشغيل.</p>
         <button type="button" className={cta} disabled={!enabled} onClick={async () => { setBusy(true); try { await api.restore({ ticket: preview.ticket }); } catch (e) { setFeedback(String((e as Error).message).replace(/^Error invoking remote method [^:]*: (Error: )?/, '')); } finally { setBusy(false); } }}>استعادة النسخة دي</button>
       </div>}

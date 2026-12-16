@@ -43,7 +43,6 @@ import { PALETTE_CONFIGS, THEME_ORDER } from '../config/themePalettes';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { FullBackupPanel } from './FullBackupPanel';
-import { BackupScreen } from './BackupScreen';
 
 // نسخة المكتب الرئيسي ما بتحملش شاشات الربط خالص: القسم بيتشال وقت البناء.
 
@@ -76,11 +75,6 @@ interface Props {
   };
   onResetAllData?: () => void;
   onNotify?: (msg: string) => void;
-  jsonBackup?: {
-    onBeforeCreateBackup?: () => Promise<unknown> | unknown;
-    onExport?: () => void;
-    onImport?: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  };
   clients?: Client[];
   cases?: CaseItem[];
   sessions?: Session[];
@@ -112,7 +106,6 @@ export const SettingsTab: React.FC<Props> = ({
   pairing,
   onResetAllData,
   onNotify,
-  jsonBackup,
 }) => {
   const phoneNoPaths = isNativeShell();
   const backupApi = window.electronAPI?.platform === 'win32' ? window.electronAPI.backup : undefined;
@@ -224,7 +217,6 @@ export const SettingsTab: React.FC<Props> = ({
         multiple
       />
 
-      <BackupScreen onNotify={onNotify} jsonBackup={jsonBackup} />
       {/* 1. Appearance & Customization */}
       <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">

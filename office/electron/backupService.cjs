@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const { readJson } = require('./jsonFile.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { MASTER, MANIFEST_NAME, RECOVERY_NAME, KEY_NAME, assertOutsideProfiles, fileDigest, inventory, snapshot, verifySnapshot, rebaseScannerAssets } = require('./backupSnapshot.cjs');
@@ -21,9 +22,7 @@ const KEEP_PORTABLE = 3;
 const blank = () => ({ lastRunAt: '', lastOkAt: '', localDay: '', sizeBytes: 0, file: '', counts: null, error: '' });
 const defaults = () => ({ localFolder: '', offsiteFolder: '', offsiteEnabled: false, passphraseWarningSeen: false });
 const errorText = (e, fallback) => e && typeof e.message === 'string' && /[\u0600-\u06ff]/.test(e.message) && !/[\r\n]/.test(e.message) ? e.message : fallback;
-const read = (name, fallback) => {
-  try { return JSON.parse(fs.readFileSync(name, 'utf8')); } catch { return fallback; }
-};
+
 const dateKey = (d = new Date()) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const folderAvailable = (name) => { try { return name && fs.statSync(name).isDirectory(); } catch { return false; } };
 
@@ -51,9 +50,9 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     try { activeChild?.kill(); } catch (e) { tempFailures.push(`kill: ${e && (e.code || e.message)}`); }
     return { cancelled: true };
   };
-  const cfg = () => ({ ...defaults(), ...read(configPath, {}) });
+  const cfg = () => ({ ...defaults(), ...readJson(configPath, {}) });
   const rawStatus = () => {
-    const value = read(statusPath, {});
+    const value = readJson(statusPath, {});
     return { local: { ...blank(), ...value.local }, offsite: { ...blank(), ...value.offsite }, portable: { ...blank(), ...value.portable } };
   };
   const unseal = (sealed) => storage.decryptString(sealed);
@@ -180,7 +179,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
         const rel = edition.name === MASTER ? KEY_NAME : `LegalAIPro_MasterStorage/${KEY_NAME}`;
         if (!edition.inventory.files.some((file) => file.path === rel)) continue;
         const keyPath = path.join(stage, edition.name, ...rel.split('/'));
-        const sealed = read(keyPath, {}).enc;
+        const sealed = readJson(keyPath, {}).enc;
         if (typeof sealed !== 'string') throw new Error('مفتاح قاعدة البيانات مش قابل للنسخ للاستعادة.');
         const unwrapped = unseal(Buffer.from(sealed, 'base64'));
         if (!/^[a-fA-F0-9]{64}$/.test(unwrapped)) throw new Error('مفتاح قاعدة البيانات غير صالح.');
@@ -191,7 +190,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     } finally { rootKey.fill(0); }
   }
   function rekeyPortableStage(stage, passphrase) {
-    const escrow = unwrapRecovery(passphrase, read(path.join(stage, RECOVERY_NAME), {}));
+    const escrow = unwrapRecovery(passphrase, readJson(path.join(stage, RECOVERY_NAME), {}));
     if (!/^[a-fA-F0-9]{64}$/.test(escrow.archiveRoot) || !escrow.databaseKeys || typeof escrow.databaseKeys !== 'object') {
       throw new Error('مفاتيح استعادة النسخة غير صالحة.');
     }
@@ -206,7 +205,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       const rel = edition.name === MASTER ? KEY_NAME : `LegalAIPro_MasterStorage/${KEY_NAME}`;
       if (!edition.inventory.files.some((f) => f.path === rel)) continue;
       const file = path.join(stage, edition.name, ...rel.split('/'));
-      const original = read(file, {});
+      const original = readJson(file, {});
       const recovered = unsealEscrow(Buffer.from(original.enc || '', 'base64'));
       writeAtomic(file, { ...original, enc: storage.encryptString(recovered).toString('base64') });
       edition.inventory = inventory(path.join(stage, edition.name));

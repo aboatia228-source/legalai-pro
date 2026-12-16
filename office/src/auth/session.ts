@@ -11,6 +11,7 @@ import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } fro
 import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
+import { STORAGE_KEYS } from '../lib/storageKeys';
 
 export type SessionStatus =
   | 'loading'
@@ -83,7 +84,7 @@ const EMPTY_STATE: SessionState = {
 function buildLocalProfile(): RoleProfile {
   let deviceId = '';
   try {
-    deviceId = localStorage.getItem('legalai_device_id') || '';
+    deviceId = localStorage.getItem(STORAGE_KEYS.deviceId) || '';
   } catch {
     /* storage is best-effort */
   }

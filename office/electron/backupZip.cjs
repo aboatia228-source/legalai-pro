@@ -11,20 +11,8 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 
-const CRC_TABLE = (() => {
-  const table = new Int32Array(256);
-  for (let i = 0; i < 256; i += 1) {
-    let c = i;
-    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[i] = c;
-  }
-  return table;
-})();
-function crc32(buffer) {
-  let crc = -1;
-  for (let i = 0; i < buffer.length; i += 1) crc = CRC_TABLE[(crc ^ buffer[i]) & 0xff] ^ (crc >>> 8);
-  return (crc ^ -1) >>> 0;
-}
+// CRC32 من zlib نفسها: مفيش جدول محلي يتكرر في ملف تاني.
+const crcOf = (buffer) => zlib.crc32(buffer) >>> 0;
 
 function walk(root, rel = '') {
   const out = [];
@@ -59,7 +47,7 @@ async function zipFromDirectory(source, output, options = {}) {
       const body = useDeflate ? deflated : data;
       const method = useDeflate ? 8 : 0;
       const name = Buffer.from(rel, 'utf8');
-      const crc = crc32(data);
+      const crc = crcOf(data);
       const local = Buffer.alloc(30);
       local.writeUInt32LE(0x04034b50, 0);
       local.writeUInt16LE(20, 4);
@@ -164,7 +152,7 @@ async function digestArchive(archive, options = {}) {
       fs.readSync(fd, compressed, 0, compressedSize, dataStart);
       const data = method === 8 ? zlib.inflateRawSync(compressed) : compressed;
       if (data.length !== uncompressedSize) throw new Error(`حجم غير مطابق داخل الأرشيف: ${name}`);
-      if (crc32(data) !== crc) throw new Error(`بصمة CRC غير مطابقة داخل الأرشيف: ${name}`);
+      if (crcOf(data) !== crc) throw new Error(`بصمة CRC غير مطابقة داخل الأرشيف: ${name}`);
       digests.set(name, { bytes: data.length, sha256: crypto.createHash('sha256').update(data).digest('hex') });
       if (wanted.has(name)) contents.set(name, data);
       if (i % 32 === 31) {

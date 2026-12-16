@@ -1,8 +1,8 @@
 /**
  * Single role & permission module for LegalAI Pro.
  *
- * One codebase, four builds (central EXE, branch EXE, manager APK, assistant APK).
- * The builds differ only by the role of the signed-in user, never by code.
+ * نسخة المكتب الرئيسي: كل الشاشات بتقرا صلاحياتها من هنا، والدور هو اللي
+ * بيحدد اللي بيتشاف، مش نسخة تانية من الكود.
  * Every screen reads its permissions from here, and `firestore.rules` mirrors
  * this matrix so hiding a tab is never the only protection.
  */

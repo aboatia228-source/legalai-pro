@@ -51,6 +51,7 @@ import {
   sortSessionsByDateDesc,
 } from '../utils/syncNormalizer';
 import { clearAllLocalPdfBlobs, deleteLocalPdfBlob } from '../utils/documentScanner/localPdfStore';
+import { STORAGE_KEYS } from '../lib/storageKeys';
 
 export interface SnapshotOverride {
   cases?: CaseItem[];
@@ -284,7 +285,7 @@ export function useOfficeDataStore({
   });
   const [scannedCaseDocuments, setScannedCaseDocuments] = useState<DocumentItem[]>(() => {
     try {
-      const raw = readOfficeCache('legalai_scanned_case_documents');
+      const raw = readOfficeCache(STORAGE_KEYS.scannedCaseDocuments);
       const parsed = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(parsed)) return [];
       const tombstones = getLocalTombstones();
@@ -327,7 +328,7 @@ export function useOfficeDataStore({
   useEffect(() => { writeOfficeCache('pro_notes', notes); }, [notes]);
   useEffect(() => { writeOfficeCache('pro_audio_notes', audioNotes); }, [audioNotes]);
   useEffect(() => { writeOfficeCache('pro_phone_documents', phoneDocuments); }, [phoneDocuments]);
-  useEffect(() => { writeOfficeCache('legalai_scanned_case_documents', scannedCaseDocuments); }, [scannedCaseDocuments]);
+  useEffect(() => { writeOfficeCache(STORAGE_KEYS.scannedCaseDocuments, scannedCaseDocuments); }, [scannedCaseDocuments]);
   useEffect(() => { writeOfficeCache('pro_review_cases', reviewCases); }, [reviewCases]);
   // المكتب مابيكتبش نسخة كاش من ماليته في المتصفح: مخزنه هو الأصل، والكاش
   // ده كان بيلفّ ويرجّع أرقام قديمة قبل ما المخزن يتقرأ.
@@ -384,7 +385,7 @@ export function useOfficeDataStore({
       ];
       scannedCaseDocumentsRef.current = nextScanned;
       setScannedCaseDocuments(nextScanned);
-      writeOfficeCache('legalai_scanned_case_documents', nextScanned);
+      writeOfficeCache(STORAGE_KEYS.scannedCaseDocuments, nextScanned);
 
       if (normalized.syncWithMobile !== false) {
         const syncedDocs = collectSyncedDocumentsList(nextScanned, phoneDocumentsRef.current);
@@ -403,7 +404,7 @@ export function useOfficeDataStore({
       phoneDocumentsRef.current = nextPhone;
       setScannedCaseDocuments(nextScanned);
       setPhoneDocuments(nextPhone);
-      writeOfficeCache('legalai_scanned_case_documents', nextScanned);
+      writeOfficeCache(STORAGE_KEYS.scannedCaseDocuments, nextScanned);
       writeOfficeCache('pro_phone_documents', nextPhone);
       void deleteLocalPdfBlob(id);
       const syncedDocs = collectSyncedDocumentsList(nextScanned, nextPhone);
@@ -1332,15 +1333,15 @@ export function useOfficeDataStore({
       'pro_notes',
       'pro_audio_notes',
       'pro_phone_documents',
-      'legalai_scanned_case_documents',
+      STORAGE_KEYS.scannedCaseDocuments,
       'pro_review_cases',
       'pro_finance_transactions',
       'pro_client_agreed_fees',
       'pro_client_settlements',
       'app_lawyer_profile',
       'app_welcome_user',
-      'legalai_last_sync_time',
-      'legalai_last_sync_error',
+      STORAGE_KEYS.lastSyncTime,
+      STORAGE_KEYS.lastSyncError,
     ]) {
       localStorage.removeItem(key);
     }

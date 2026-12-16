@@ -17,7 +17,7 @@ const storage = {
   encryptString: (value) => Buffer.from(`dpapi:${Buffer.from(value, 'utf8').toString('base64')}`),
   decryptString: (buffer) => Buffer.from(String(buffer).replace(/^dpapi:/, ''), 'base64').toString('utf8'),
 };
-function seed(root) {
+function seedDestinationProfiles(root) {
   for (const edition of EDITIONS) {
     const dir = path.join(root, edition, 'Local Storage', 'leveldb');
     fs.mkdirSync(dir, { recursive: true });
@@ -26,7 +26,7 @@ function seed(root) {
   fs.mkdirSync(path.join(root, MASTER), { recursive: true });
   fs.writeFileSync(path.join(root, MASTER, 'legal_office_database.json'), JSON.stringify({ clients: { a: {} }, cases: {}, sessions: {}, finance_transactions: {} }));
 }
-function setup(t) {
+function setupDestination(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'legal-dest-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const appData = path.join(root, 'appdata');
@@ -35,12 +35,12 @@ function setup(t) {
   fs.mkdirSync(appData, { recursive: true });
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(folder, { recursive: true });
-  seed(appData);
+  seedDestinationProfiles(appData);
   return { root, appData, folder, service: makeBackupService({ appData, home, storage, isolatedApp: true }) };
 }
 
 test('a fresh install has no destination, says so, and writes no backup anywhere', async (t) => {
-  const { root, folder, service } = setup(t);
+  const { root, folder, service } = setupDestination(t);
   const fresh = service.state();
   assert.equal(fresh.destination.chosen, false);
   assert.equal(fresh.destination.folder, '');
@@ -53,7 +53,7 @@ test('a fresh install has no destination, says so, and writes no backup anywhere
 });
 
 test('choosing a folder puts the archive inside it, and removing it is a named failure', async (t) => {
-  const { folder, service } = setup(t);
+  const { folder, service } = setupDestination(t);
   service.chooseFolder('local', folder);
   const chosen = service.state();
   assert.equal(chosen.destination.chosen, true);

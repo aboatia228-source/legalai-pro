@@ -10,8 +10,8 @@ const { writeEncrypted, readEncrypted, manifestMac } = require('../backupCrypto.
 const { ensureStateRoot, queueRestore, applyPendingRestore } = require('../backupRestore.cjs');
 
 const makeKey = () => Buffer.alloc(32, 7);
-const authorize = (body, expected) => manifestMac(makeKey, body, expected);
-const unseal = () => { throw new Error('Synthetic DB is plain JSON'); };
+const authorizeManifest = (body, expected) => manifestMac(makeKey, body, expected);
+const refuseUnseal = () => { throw new Error('Synthetic DB is plain JSON'); };
 const dummyDb = {
   clients: { a: { id: 'a' }, b: { id: 'b', isDeleted: true } },
   cases: { c: { id: 'c' } }, sessions: { d: { id: 'd' }, e: { id: 'e' } },
@@ -44,12 +44,12 @@ test('backup captures active master rows and both edition profiles; restore sets
   fs.writeFileSync(unrelated, 'unrelated');
   const original = path.join(target, MASTER, 'legal_office_database.json');
   fs.writeFileSync(original, '{"old":"retained before restore"}');
-  const m = await snapshot(source, stage, unseal, {}, authorize);
+  const m = await snapshot(source, stage, refuseUnseal, {}, authorizeManifest);
   assert.deepEqual(m.editions.find((item) => item.name === MASTER).counts, { clients: 1, cases: 1, sessions: 2, finance: 1 });
   assert.deepEqual(m.editions.map((e) => e.name), [...EDITIONS, MASTER]);
   assert.ok(m.editions[0].inventory.files.some((f) => f.path === '.extra_setting'));
-  queueRestore(target, stage, unseal, authorize);
-  const result = applyPendingRestore(target, unseal, authorize);
+  queueRestore(target, stage, refuseUnseal, authorizeManifest);
+  const result = applyPendingRestore(target, refuseUnseal, authorizeManifest);
   assert.equal(result.ok, true);
   assert.deepEqual(JSON.parse(fs.readFileSync(original, 'utf8')), dummyDb);
   assert.equal(fs.readFileSync(path.join(result.setAside, MASTER, 'legal_office_database.json'), 'utf8'), '{"old":"retained before restore"}');
@@ -58,12 +58,12 @@ test('backup captures active master rows and both edition profiles; restore sets
 
 test('copy is rejected if live counts disagree; tampering is rejected before restore', async (t) => {
   const { source, target, stage } = fixtures(t);
-  await assert.rejects(() => snapshot(source, stage, unseal, { [MASTER]: { clients: 99 } }, authorize), /مش متطابقة/);
+  await assert.rejects(() => snapshot(source, stage, refuseUnseal, { [MASTER]: { clients: 99 } }, authorizeManifest), /مش متطابقة/);
   const retry = fs.mkdtempSync(path.join(ensureStateRoot(target), 'incoming-'));
-  await snapshot(source, retry, unseal, {}, authorize);
+  await snapshot(source, retry, refuseUnseal, {}, authorizeManifest);
   fs.writeFileSync(path.join(retry, EDITIONS[0], '.extra_setting'), 'tampered');
-  assert.throws(() => verifySnapshot(retry, unseal, authorize), /غير مطابقة/);
-  assert.throws(() => queueRestore(target, retry, unseal, authorize), /غير مطابقة/);
+  assert.throws(() => verifySnapshot(retry, refuseUnseal, authorizeManifest), /غير مطابقة/);
+  assert.throws(() => queueRestore(target, retry, refuseUnseal, authorizeManifest), /غير مطابقة/);
 });
 
 test('AES-256-GCM works with a stable system key and passphrase; wrong passphrase leaves no output', async (t) => {
@@ -84,7 +84,7 @@ test('AES-256-GCM works with a stable system key and passphrase; wrong passphras
 });
 
 const { makeBackupService } = require('../backupService.cjs');
-const { zipFromDirectory, expandZipSafely } = require('../backupZipWin.cjs');
+const { zipFromDirectory, expandZipSafely } = require('../backupZip.cjs');
 const isWin = process.platform === 'win32';
 const testArchive = require('../backupZip.cjs'); // الأرشيف الحقيقي: مفيش PowerShell خلاص
 const testStorage = (label) => ({

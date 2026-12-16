@@ -28,7 +28,7 @@ const dummyDb = {
   sessions: { d: { id: 'd' } },
   finance_transactions: { f: { id: 'f' } },
 };
-function seed(root) {
+function seedMergeProfiles(root) {
   for (const edition of EDITIONS) {
     const dir = path.join(root, edition, 'Local Storage', 'leveldb');
     fs.mkdirSync(dir, { recursive: true });
@@ -41,21 +41,21 @@ function seed(root) {
   fs.mkdirSync(master, { recursive: true });
   fs.writeFileSync(path.join(master, 'legal_office_database.json'), JSON.stringify(dummyDb));
 }
-function setup(t) {
+function setupMerge(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'legal-merge-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const appData = path.join(root, 'appdata');
   const home = path.join(root, 'home');
   const folder = path.join(root, 'backups');
   fs.mkdirSync(appData, { recursive: true }); fs.mkdirSync(home, { recursive: true }); fs.mkdirSync(folder, { recursive: true });
-  seed(appData);
+  seedMergeProfiles(appData);
   const service = makeBackupService({ appData, home, storage, isolatedApp: true });
   service.chooseFolder('local', folder);
   return { root, appData, folder, service };
 }
 
 test('the quick copy and the full encrypted archive both work, independently, in one run', async (t) => {
-  const { folder, service } = setup(t);
+  const { folder, service } = setupMerge(t);
   const quick = await service.run({ force: true });
   const quickFile = path.join(folder, quick.status.local.file);
   assert.ok(fs.existsSync(quickFile), 'النسخة السريعة لازم تكون موجودة');
@@ -94,7 +94,7 @@ test('the quick copy and the full encrypted archive both work, independently, in
 });
 
 test('the full archive refuses to run without a passphrase and keeps the old one on cancel', async (t) => {
-  const { folder, service } = setup(t);
+  const { folder, service } = setupMerge(t);
   await assert.rejects(() => service.runPortable({ passphrase: 'قصيرة' }), /١٢ حرف/);
   assert.equal(fs.readdirSync(folder).filter((name) => name.endsWith('.laip')).length, 0);
 });

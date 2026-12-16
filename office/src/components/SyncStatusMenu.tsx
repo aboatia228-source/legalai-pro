@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatNumber, formatSyncTime } from '../lib/format';
 import { Activity, Wifi, WifiOff, RefreshCw, Smartphone, Monitor, FolderOpen, ShieldCheck, Clock } from 'lucide-react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { listLawyerDevices } from '../lib/meshLinkClient';
@@ -39,16 +39,7 @@ const statusLabel: Record<string, string> = {
   error: 'تعذرت المزامنة',
 };
 
-const formatTime = (value?: string | null) => {
-  if (!value) return 'غير مسجّلة على المكتب';
-  const ms = Date.parse(value);
-  if (!Number.isFinite(ms)) return value;
-  try {
-    return formatDateTime(new Date(ms));
-  } catch {
-    return value;
-  }
-};
+
 
 export const SyncStatusMenu: React.FC<Props> = ({
   syncStatus = 'synced',
@@ -160,7 +151,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-600 dark:text-slate-400">آخر مزامنة</span>
-              <span className="text-slate-900 dark:text-slate-200 font-mono">{lastSyncTime || formatTime(null)}</span>
+              <span className="text-slate-900 dark:text-slate-200 font-mono">{lastSyncTime || formatSyncTime(null)}</span>
             </div>
             {pendingApprovalsCount > 0 && (
               <div className="flex items-center justify-between">
@@ -214,7 +205,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
                     </span>
                     <span className="flex items-center gap-1 text-[10px] text-slate-600 dark:text-slate-400 font-mono shrink-0">
                       <Clock className="w-3 h-3" />
-                      {formatTime(device.lastSyncAt)}
+                      {formatSyncTime(device.lastSyncAt)}
                     </span>
                   </div>
                 ))}

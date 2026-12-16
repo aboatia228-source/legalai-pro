@@ -1,3 +1,4 @@
+const { STORAGE_KEYS } = require('./storageKeys.cjs');
 /**
  * ==============================================================================
  * LegalAI Pro - Mesh VPN Interface Detection & Provisioning QR Service (CommonJS)
@@ -205,7 +206,7 @@ class QrPairingService {
     const meshIp = (options.meshIp || options.mesh_ip || netInfo.dedicatedMeshIp || netInfo.localIp || '100.64.0.1').trim();
     const port = Number(options.port) > 0 ? Number(options.port) : (this.port || 5050);
     const officeName = options.officeName || options.office_name || 'المكتب القانوني الرئيسي - LegalAI Pro';
-    const officeId = options.officeId || options.office_id || 'legalai_master_office';
+    const officeId = options.officeId || options.office_id || STORAGE_KEYS.masterOffice;
 
     const payload = {
       proto: 'legalai-mesh-v1',
@@ -270,7 +271,7 @@ class QrPairingService {
       });
 
       const officeName = customOptions.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro';
-      const officeId = customOptions.officeId || identity.deviceId || 'legalai_master_office';
+      const officeId = customOptions.officeId || identity.deviceId || STORAGE_KEYS.masterOffice;
 
       const payload = {
         proto: 'legalai-mesh-v1',

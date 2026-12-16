@@ -11,6 +11,8 @@ const REPORT_ONLY = process.argv.includes('--report');
 const DIRS = ['src', 'electron', 'server'];
 const EXTS = new Set(['.ts', '.tsx', '.cjs', '.mjs', '.js']);
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'release', '.git']);
+// ملفات مولّدة من مصدر واحد: مش نسخة تانية من الكود.
+const GENERATED = new Set(['electron/p2p/normalizer.cjs']);
 const ALLOWLIST_PATH = path.join(ROOT, 'scripts', 'duplication-allowlist.json');
 
 const allow = fs.existsSync(ALLOWLIST_PATH)
@@ -28,7 +30,8 @@ const walk = (dir, out = []) => {
   return out;
 };
 
-const files = DIRS.flatMap((d) => (fs.existsSync(path.join(ROOT, d)) ? walk(path.join(ROOT, d)) : []));
+const files = DIRS.flatMap((d) => (fs.existsSync(path.join(ROOT, d)) ? walk(path.join(ROOT, d)) : []))
+  .filter((f) => !GENERATED.has(path.relative(ROOT, f).split(path.sep).join('/')));
 const rel = (f) => path.relative(ROOT, f).split(path.sep).join('/');
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 const source = new Map(files.map((f) => [f, fs.readFileSync(f, 'utf8')]));
@@ -80,9 +83,10 @@ for (const [name, homes] of rendered) {
 // ٣) المسارات: نفس مسار السيرفر متعرّف مرتين.
 const routeHomes = new Map();
 for (const [file, text] of source) {
-  for (const m of text.matchAll(/app\.(?:get|post|put|patch|delete|all)\(\s*['"]([^'"]+)['"]/g)) {
-    if (!routeHomes.has(m[1])) routeHomes.set(m[1], []);
-    routeHomes.get(m[1]).push(`${rel(file)}:${lineOf(text, m.index)}`);
+  for (const m of text.matchAll(/app\.(get|post|put|patch|delete|all)\(\s*['"]([^'"]+)['"]/g)) {
+    const key = m[1].toUpperCase() + ' ' + m[2];
+    if (!routeHomes.has(key)) routeHomes.set(key, []);
+    routeHomes.get(key).push(`${rel(file)}:${lineOf(text, m.index)}`);
   }
 }
 for (const [route, homes] of routeHomes) {

@@ -1,3 +1,4 @@
+const { STORAGE_KEYS } = require('./storageKeys.cjs');
 /**
  * ==============================================================================
  * LegalAI Pro - Mesh VPN Hub HTTP Listener & Sync Engine (CommonJS)
@@ -117,7 +118,7 @@ class P2pServer {
     this.saveTrustedDevices = options.saveTrustedDevices || ((devices) => this.db.saveTrustedDevices(devices));
     this.getMainWindow = options.getMainWindow || (() => null);
     this.officeName = options.officeName || savedConfig.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro';
-    this.officeId = options.officeId || 'legalai_master_office';
+    this.officeId = options.officeId || STORAGE_KEYS.masterOffice;
 
     this.app = express();
     this.httpServer = null;

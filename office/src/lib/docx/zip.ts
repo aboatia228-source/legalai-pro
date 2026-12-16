@@ -36,7 +36,7 @@ function dosDateTime(d: Date): { time: number; date: number } {
   return { time, date };
 }
 
-const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s);
+export const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s);
 
 export function zipStore(entries: ZipEntry[]): Uint8Array {
   const { time, date } = dosDateTime(new Date());

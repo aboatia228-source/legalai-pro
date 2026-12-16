@@ -13,6 +13,7 @@ import { buildFirstPageHeader, buildDefaultHeader, MARGIN_TRIO } from './letterh
 import type { LetterheadValues } from './letterhead';
 import { DEFAULT_DESIGN } from './design';
 import type { PleadingDesign } from './design';
+import { utf8 } from './zip';
 
 export interface PleadingDocxInput {
   /** The body, exactly as the in-app editor holds it (contentEditable HTML). */
@@ -42,7 +43,7 @@ const PAGE_SIZES = {
   a4: { w: 11906, h: 16838 },
 } as const;
 
-const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s);
+
 
 function relsXml(entries: Array<{ id: string; type: string; target: string }>): string {
   return (

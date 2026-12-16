@@ -31,6 +31,7 @@ import {
   Download,
 } from 'lucide-react';
 import { isNativeShell } from '../../lib/hubEndpoint';
+import { isSafeMediaUrl } from '../../lib/mediaUrl';
 import { CaseItem, Session, Client, NoteItem, AudioNoteItem, ExecutionItem, LawyerProfile, DocumentItem, FinanceTransaction, LitigationDegree, APPEAL_PARTY_ROLES } from '../../types';
 import { getCaseClientsList, getCaseOpponentsList, normalizePartyName } from '../../lib/folderUtils';
 import { 
@@ -45,11 +46,6 @@ import {
 import { buildCaseWhatsAppSummary, openWhatsApp } from '../../lib/whatsappUtils';
 import { printCaseSummaryPdf } from '../../lib/printPdfUtils';
 
-const isSafeMediaUrl = (url?: string): boolean => {
-  if (!url) return false;
-  const trimmed = url.trim();
-  return /^(https?:\/\/|data:(audio|image|application\/pdf)|blob:|\/)/i.test(trimmed);
-};
 
 const formatAudioDuration = (seconds?: number): string => {
   const total = Math.max(0, Math.floor(Number(seconds) || 0));

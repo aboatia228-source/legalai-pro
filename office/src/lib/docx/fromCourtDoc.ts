@@ -8,12 +8,8 @@
 
 import type { CourtDocumentData } from '../lawsuitDraftEngine';
 import type { LetterheadValues } from './letterhead';
+import { escapeHtml } from '../htmlEscape';
 
-export const escapeHtml = (value: string): string =>
-  String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 
 const cleanPartyPrefix = (name: string): string =>
   String(name || '')

@@ -1,40 +1,52 @@
-// نسخة المكتب الرئيسي ما بتعرضش شاشة ربط بالمكتب، ونسخة المساعد بتعرضها بحالتها.
+// الفصل: شجرة المكتب مفيهاش أي مكوّن من نسخة المساعد ولا أي بوابة نسخة.
 import assert from 'node:assert/strict';
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { PairingSettingsSection } from '../../src/components/PairingSettingsSection';
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 let failures = 0;
 const check = (name: string, fn: () => void) => {
   try { fn(); console.log('PASS ', name); }
   catch (error) { failures += 1; console.log('FAIL ', name, '->', (error as Error).message); }
 };
-const html = (props: any) => renderToStaticMarkup(React.createElement(PairingSettingsSection, props));
 
-check('the main office edition renders no linking screen at all', () => {
-  const out = html({ edition: 'main', hubUrl: 'http://office:5050', paired: false });
-  assert.equal(out, '', 'main edition rendered something');
+const FORBIDDEN = ['DesktopPairingForm', 'PairingScanner', 'PairingSettingsSection'];
+const walk = (dir: string, out: string[] = []) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else out.push(full);
+  }
+  return out;
+};
+const files = ['src', 'electron', 'server'].flatMap((d) => walk(path.join(ROOT, d)));
+
+check('no assistant-edition component file exists', () => {
+  for (const name of FORBIDDEN) {
+    assert.equal(files.some((f) => path.basename(f).includes(name)), false, `found ${name}`);
+  }
 });
 
-check('the assistant edition renders the screen with its state', () => {
-  const idle = html({ edition: 'assistant', hubUrl: 'http://office:5050', paired: false });
-  assert.ok(idle.includes('الربط بجهاز المكتب'), 'no heading');
-  assert.ok(idle.includes('لسه ما اتصلش بالمكتب'), 'no idle state');
-  assert.ok(idle.includes('http://office:5050'), 'address not shown');
-  const connected = html({ edition: 'assistant', hubUrl: 'http://office:5050', paired: true });
-  assert.ok(connected.includes('مربوط بالمكتب'), 'no connected state');
+check('nothing in the tree imports an assistant-edition component', () => {
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const name of FORBIDDEN) assert.equal(text.includes(name), false, `${path.relative(ROOT, file)} mentions ${name}`);
+  }
 });
 
-check('the phone edition renders the linking screen too', () => {
-  const out = html({ edition: 'phone', hubUrl: 'http://office:5050' });
-  assert.ok(out.includes('الربط بجهاز المكتب'));
+check('settings carries no pairing section at all', () => {
+  const settings = fs.readFileSync(path.join(ROOT, 'src/components/SettingsTab.tsx'), 'utf8');
+  assert.equal(settings.includes('PairingSettingsSection'), false);
+  assert.equal(settings.includes('الربط بجهاز المكتب'), false);
 });
 
-check('the settings screen gates the section on the build edition as well as the runtime edition', () => {
-  const src = fs.readFileSync(new URL('../../src/components/SettingsTab.tsx', import.meta.url), 'utf8');
-  assert.ok(/VITE_APP_EDITION === 'main'/.test(src), 'no build-time edition gate');
-  assert.ok(/\{!MAIN_EDITION_BUILD && <PairingSettingsSection/.test(src), 'section not gated at build time');
+check('no edition env key or build-time edition gate survives', () => {
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    assert.equal(/VITE_APP_EDITION|LEGALAI_EDITION/.test(text), false, path.relative(ROOT, file));
+  }
 });
 
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);

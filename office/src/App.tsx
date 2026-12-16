@@ -81,13 +81,8 @@ export default function App() {
   // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.
   const [officePairedDevices, setOfficePairedDevices] = useState<number | null>(null);
   const [aiDraftSeed, setAiDraftSeed] = useState<JudicialDraftSeed | null>(null);
-  // «المستخدمون والمزامنة» عنصر واحد في الشريط بتبويبين؛ الحالتين القديمتين
-  // (users-permissions / mesh-sync) لسه بيفتحوا نفس الشاشة على التبويب الصح.
+  // «المستخدمون والمزامنة» عنصر واحد في الشريط بمعرّف واحد وتبويبين جوّاه.
   const [usersSyncTab, setUsersSyncTab] = useState<'users' | 'sync'>('users');
-  React.useEffect(() => {
-    if (activeTab === 'users-permissions') setUsersSyncTab('users');
-    else if (activeTab === 'mesh-sync') setUsersSyncTab('sync');
-  }, [activeTab]);
 
   const demoMode = isDemoMode();
   const showToast = React.useCallback((msg: string) => {
@@ -358,7 +353,7 @@ export default function App() {
     'finance',
     'encyclopedia',
     'field-expenses',
-    'users-permissions',
+    'users-sync',
   ];
 
   // نعيد المزامنة عند تغيّر الصلاحيات كذلك: أول ما تتفتح صلاحية شاشة،
@@ -876,7 +871,7 @@ export default function App() {
               />
             )}
 
-            {(activeTab === 'users-sync' || activeTab === 'users-permissions' || activeTab === 'mesh-sync') && (
+            {activeTab === 'users-sync' && (
               <div role="tablist" dir="rtl" className="mx-1 mb-1 flex items-end gap-1 border-b border-slate-200/70 dark:border-white/10">
                 <button
                   type="button" role="tab" aria-selected={usersSyncTab === 'users'}
@@ -891,7 +886,7 @@ export default function App() {
               </div>
             )}
 
-            {(activeTab === 'users-sync' || activeTab === 'users-permissions') && usersSyncTab === 'users' && canAccess('users-permissions') && (
+            {activeTab === 'users-sync' && usersSyncTab === 'users' && canAccess('users-permissions') && (
               <UsersPermissionsTab actor={roleProfile} onNotify={showToast} />
             )}
 
@@ -924,7 +919,6 @@ export default function App() {
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, title)}
                 onResetAllData={store.handleResetAllData}
                 onNotify={showToast}
-                jsonBackup={{ onBeforeCreateBackup: sync.syncFullSnapshotToDesktopDb, onExport: store.handleExportBackup, onImport: store.handleImportBackup }}
                 pairing={{
                   paired: Boolean(session.state.profile && !session.state.localOnly),
                   hubUrl: getHubBaseUrl(),
@@ -932,7 +926,7 @@ export default function App() {
                   onPaired: () => {
                     void session.refresh();
                   },
-                  onOpenMeshPanel: () => setActiveTab('mesh-sync'),
+                  onOpenMeshPanel: () => { setUsersSyncTab('sync'); setActiveTab('users-sync'); },
                 }}
                 clients={visibleClients}
                 cases={visibleCases}
@@ -943,7 +937,7 @@ export default function App() {
               />
             )}
 
-            {(activeTab === 'users-sync' || activeTab === 'mesh-sync') && usersSyncTab === 'sync' && canAccess('mesh-sync') && (
+            {activeTab === 'users-sync' && usersSyncTab === 'sync' && canAccess('mesh-sync') && (
               <P2pSettingsPanel
                 isPhone={isNativeShell()}
                 phonePairing={{
@@ -987,8 +981,8 @@ export default function App() {
                 onNotify={showToast}
                 officeName={settings.profile.title || settings.profile.name || 'مكتب المحامي الرقمي'}
                 onIngestMeshRecords={sync.handleIngestMeshRecords}
-                onOpenUsersPermissions={() => setActiveTab('users-permissions')}
-                onOpenBackupScreen={() => setActiveTab('settings')}
+                onOpenUsersPermissions={() => { setUsersSyncTab('users'); setActiveTab('users-sync'); }}
+                onOpenBackupScreen={() => setActiveTab('backup')}
                 onApprovalsListChange={sync.syncPendingApprovalsState}
                 onBeforeCreateBackup={sync.syncFullSnapshotToDesktopDb}
                 onTriggerSync={sync.handleManualSync}

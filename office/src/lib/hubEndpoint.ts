@@ -22,15 +22,12 @@ export function normalizeHubUrl(value: string): string {
 }
 
 /**
- * جهاز المكتب الرئيسي هو اللي بيخدم الواجهة بنفسه: أي عنوان متخزّن عليه
- * (من محاولة ربط قديمة أو إدخال يدوي) بيتجاهَل، وكل النداءات تروح للـloopback.
- * نسخة المساعد بتحترم العنوان المتخزّن لأنها عميل.
+ * جهاز المكتب هو اللي بيخدم الواجهة بنفسه: أي عنوان متخزّن عليه (من محاولة
+ * ربط قديمة أو إدخال يدوي) بيتجاهَل، وكل النداءات تروح للـloopback.
  */
 export function isOfficeHostEdition(): boolean {
   if (typeof window === 'undefined') return false;
-  const api = (window as any).electronAPI;
-  if (!api?.isElectron) return false;
-  return String(api.edition || 'main') !== 'assistant';
+  return Boolean((window as any).electronAPI?.isElectron);
 }
 
 export function getHubBaseUrl(): string {

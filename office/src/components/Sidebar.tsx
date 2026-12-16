@@ -100,8 +100,8 @@ export const Sidebar: React.FC<Props> = ({
 
   // Every item passes through the shared matrix, so a role never renders a
   // module it cannot use. The hub enforces the same matrix server-side.
-  const PC_ONLY_MODULES = ['users-permissions'];
-  // «المستخدمون والصلاحيات»: على الكمبيوتر كالمعتاد، وعلى التليفون للمدير العام فقط.
+  // «المستخدمون والمزامنة» عنصر واحد؛ جوّاه تبويب المستخدمين للمدير العام فقط.
+  const PC_ONLY_MODULES: string[] = [];
   const navItems: NavItem[] = allNavItems.filter((item) => {
     if (!canAccessModule(profile, item.id)) return false;
     if (hidePcOnly && PC_ONLY_MODULES.includes(item.id)) {
@@ -196,9 +196,7 @@ export const Sidebar: React.FC<Props> = ({
         <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-1.5 py-3 space-y-1.5' : 'px-2 py-2.5 space-y-1'}`}>
           {navItems.map((item) => {
             const Icon = item.icon;
-            // «المستخدمون والمزامنة» بيفضل مضوّي جوّه أي تبويب من الاتنين.
-            const isActive = activeTab === item.id
-              || (item.id === 'users-sync' && (activeTab === 'users-permissions' || activeTab === 'mesh-sync'));
+            const isActive = activeTab === item.id;
 
             if (isCollapsed) {
               /* Collapsed item: ONLY Icon with floating tooltip */

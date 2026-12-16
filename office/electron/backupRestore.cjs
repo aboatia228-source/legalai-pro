@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const { readJson } = require('./jsonFile.cjs');
 const path = require('node:path');
 const { BACKUP_FOLDERS, verifySnapshot } = require('./backupSnapshot.cjs');
 
@@ -21,7 +22,7 @@ function writeAtomic(file, value) {
     fs.renameSync(temp, file);
   } finally { fs.rmSync(temp, { force: true }); }
 }
-function read(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
+
 function area(root, name, prefix) {
   if (typeof name !== 'string' || !name.startsWith(prefix) || !/^[A-Za-z0-9-]+$/.test(name)) throw new Error('مسار الاستعادة غير صالح.');
   return path.join(root, name);
@@ -58,7 +59,7 @@ function tryLock(root) {
 }
 function statusResult(appData) {
   const file = path.join(appData, STATE_DIR, 'restore-result.json');
-  try { return read(file); } catch { return null; }
+  try { return readJson(file); } catch { return null; }
 }
 function queueRestore(appData, verifiedStage, unseal, authorize) {
   const root = ensureStateRoot(appData);
@@ -79,7 +80,7 @@ function applyPendingRestore(appData, unseal, authorize, beforeSwap = () => {}) 
   const requestPath = path.join(root, PENDING);
   const resultPath = path.join(root, 'restore-result.json');
   if (fs.existsSync(journalPath)) {
-    const stale = read(journalPath);
+    const stale = readJson(journalPath);
     if (!stale.finished) rollback(appData, root, stale);
     fs.rmSync(requestPath, { force: true });
     fs.rmSync(journalPath, { force: true });
@@ -90,7 +91,7 @@ function applyPendingRestore(appData, unseal, authorize, beforeSwap = () => {}) 
     return status;
   }
   if (!fs.existsSync(requestPath)) return null;
-  const { incoming } = read(requestPath);
+  const { incoming } = readJson(requestPath);
   const staged = area(root, incoming, 'incoming-');
   const manifest = verifySnapshot(staged, unseal, authorize);
   beforeSwap();

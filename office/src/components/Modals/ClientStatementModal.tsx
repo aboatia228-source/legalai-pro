@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { formatNumber, formatDate } from '../../lib/format';
-import { computeFinanceTotals } from '../../lib/financeTotals';
+import { computeFinanceTotals, toAmount } from '../../lib/financeTotals';
 import {
   X,
   Printer,
@@ -31,10 +31,6 @@ interface Props {
   receiptTransaction?: FinanceTransaction | null; // If viewing a single receipt
 }
 
-const toAmount = (value: unknown): number => {
-  const amount = Number(value);
-  return Number.isFinite(amount) ? amount : 0;
-};
 
 export const ClientStatementModal: React.FC<Props> = ({
   isOpen,

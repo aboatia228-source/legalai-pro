@@ -13,23 +13,16 @@ const QRCode = require('qrcode');
 const APP_ICON_PATH = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
 // ============================================================================
-// نسختان مستقلتان من نفس الكود:
-//   main      = جهاز المكتب: بيشغّل سيرفر المكتب ويملك قاعدة البيانات
-//   assistant = عميل فقط: مفيش قاعدة مكتب ومفيش سيرفر — بيتصل بجهاز المكتب
-// كل نسخة ليها مجلد بيانات خاص بيها، فمفيش تعارض ولا نسخة بتفتح جوه التانية.
+// نسخة واحدة: جهاز المكتب. بيشغّل سيرفر المكتب ويملك قاعدة البيانات.
+// الثابت هنا هو المصدر الوحيد لهوية النسخة — مفيش قراءة من متغير بيئة ولا
+// من package.json، فمافيش طريق تقرا بيه نفسها نسخة تانية.
 // ============================================================================
-function readEdition() {
-  // شجرة المكتب الرئيسي: النسخة مكتب، وخلاص. مفيش قراءة من متغير بيئة ولا
-  // من package.json — عشان ما يبقاش فيه أي طريق تقرا بيه نفسها مساعد.
-  return 'main';
-}
-const APP_EDITION = readEdition();
-const IS_ASSISTANT = APP_EDITION === 'assistant';
+const APP_EDITION = 'main';
 
-// مجلد بيانات مستقل لكل نسخة — لازم يتظبط قبل طلب قفل النسخة الواحدة،
-// لأن القفل مربوط بمجلد البيانات: بكده المكتب والمساعد ليهم قفلين منفصلين.
+// مجلد بيانات المكتب — لازم يتظبط قبل طلب قفل النسخة الواحدة، لأن القفل
+// مربوط بمجلد البيانات.
 try {
-  const dataRoot = path.join(app.getPath('appData'), IS_ASSISTANT ? 'LegalAIPro-Assistant' : 'LegalAIPro-Main');
+  const dataRoot = path.join(app.getPath('appData'), 'LegalAIPro-Main');
   fs.mkdirSync(dataRoot, { recursive: true });
   app.setPath('userData', dataRoot);
 } catch (error) {
@@ -37,16 +30,13 @@ try {
 }
 
 // ============================================================================
-// نسخة واحدة لكل منتج: الضغط على الأيقونة تاني بيفوّس النافذة الموجودة
-// بدل ما يفتح نسخة جديدة (وبدل ما يشغّل سيرفر مكتب تاني على نفس المنفذ).
-// القفل مربوط بمجلد بيانات النسخة، والنسختين ليهم مجلدين مختلفين،
-// فقفل المكتب الرئيسي ما بيمنعش المساعد والعكس.
+// نسخة واحدة: الضغط على الأيقونة تاني بيفوّس النافذة الموجودة بدل ما يفتح
+// نسخة جديدة (وبدل ما يشغّل سيرفر مكتب تاني على نفس المنفذ).
 // ============================================================================
-// منافذ منفصلة لكل منتج، وقابلة للتغيير من ملف الإعدادات أو متغير بيئة.
-// مفيش رجوع صامت لمنفذ تاني: لو المنفذ مشغول النسخة بتفشل بوضوح بدل ما
-// تتشارك origin مع النسخة التانية.
+// منافذ المكتب، وقابلة للتغيير من ملف الإعدادات أو متغير بيئة.
+// مفيش رجوع صامت لمنفذ تاني: لو المنفذ مشغول النسخة بتفشل بوضوح.
 function resolveEditionPorts() {
-  const defaults = IS_ASSISTANT ? { hub: 3100, ui: 3101 } : { hub: 3000, ui: 3001 };
+  const defaults = { hub: 3000, ui: 3001 };
   let cfg = {};
   try {
     const cfgPath = path.join(app.getPath('userData'), 'ports.json');
@@ -96,7 +86,7 @@ if (!singleInstanceLock) {
   });
 }
 try {
-  const dataRoot = path.join(app.getPath('appData'), IS_ASSISTANT ? 'LegalAIPro-Assistant' : 'LegalAIPro-Main');
+  const dataRoot = path.join(app.getPath('appData'), 'LegalAIPro-Main');
   fs.mkdirSync(dataRoot, { recursive: true });
   app.setPath('userData', dataRoot);
 } catch (error) {
@@ -297,9 +287,7 @@ async function startEmbeddedHub() {
     hubStartupError = '';
     // محرك الذكاء المحلي بيجهز في الخلفية بعد ما الواجهة تفتح: أول مرة بينزّل
     // الموديل مرة واحدة، وبعدها بيشغّله. مش بنستناه عشان البرنامج يفتح فورًا.
-    if (!IS_ASSISTANT) {
-      aiRuntime.start().catch((err) => console.warn('[ai] runtime start failed:', err?.message || err));
-    }
+    aiRuntime.start().catch((err) => console.warn('[ai] runtime start failed:', err?.message || err));
     return hubPort;
   } catch (err) {
     hubStartupError = String((err && err.message) || err);
@@ -308,49 +296,6 @@ async function startEmbeddedHub() {
   }
 }
 
-
-// ---------- Desktop role: office hub (centre) or branch ----------
-// Stored once per install in the user data folder. A branch install never starts
-// the local hub: it serves the same UI, opens the pairing screen, stores the
-// office address and works from local data until the office answers again.
-const APP_MODE_FILE_NAME = 'app-mode.json';
-
-function appModeFilePath() {
-  try {
-    return path.join(app.getPath('userData'), APP_MODE_FILE_NAME);
-  } catch {
-    return null;
-  }
-}
-
-function readAppMode() {
-  const file = appModeFilePath();
-  if (!file) return null;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (parsed && (parsed.mode === 'hub' || parsed.mode === 'branch')) return parsed;
-  } catch {}
-  return null;
-}
-
-function writeAppMode(mode) {
-  const file = appModeFilePath();
-  if (!file) return;
-  try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ mode, savedAt: new Date().toISOString() }, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Could not save the desktop mode:', err && err.message);
-  }
-}
-
-/**
- * النسخة (main / assistant) هي اللي تحدد الدور. مفيش أي نافذة تسأل المستخدم
- * «جهاز مكتب ولا فرع؟» — القرار ثابت في الكود، والشاشة الأولى بقت للربط فقط.
- */
-async function askDesktopMode() {
-  return { mode: IS_ASSISTANT ? 'branch' : 'hub' };
-}
 
 function buildHubFailurePage(reason, logPath) {
   let logTail = '';
@@ -478,92 +423,6 @@ async function analyzeScannedDocument(req, res) {
 
 // Built-in lightweight HTTP server to serve dist/ over http://localhost:PORT
 // The embedded local server hosts the built application and document analysis endpoint
-function startLocalStaticServer(distDir) {
-  return new Promise((resolve) => {
-    const mimeTypes = {
-      '.html': 'text/html; charset=utf-8',
-      '.js': 'text/javascript; charset=utf-8',
-      '.mjs': 'text/javascript; charset=utf-8',
-      '.css': 'text/css; charset=utf-8',
-      '.json': 'application/json',
-      '.png': 'image/png',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.svg': 'image/svg+xml',
-      '.ico': 'image/x-icon',
-      '.woff': 'font/woff',
-      '.woff2': 'font/woff2',
-      '.ttf': 'font/ttf',
-      '.webmanifest': 'application/manifest+json',
-    };
-
-    staticServer = http.createServer((req, res) => {
-      let reqPath = (req.url || '/').split('?')[0];
-
-      if (req.method === 'POST' && reqPath === '/api/ai/analyze-document') {
-        analyzeScannedDocument(req, res);
-        return;
-      }
-
-      if (reqPath.startsWith('/api/')) {
-        res.writeHead(404, {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'no-cache',
-        });
-        res.end(JSON.stringify({ success: false, error: 'API route not served by desktop static host' }));
-        return;
-      }
-
-      if (reqPath === '/' || !reqPath) reqPath = '/index.html';
-
-      let filePath = path.join(distDir, reqPath);
-      // SPA Fallback: If file doesn't exist, serve index.html
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        filePath = path.join(distDir, 'index.html');
-      }
-
-      const ext = path.extname(filePath).toLowerCase();
-      const contentType = mimeTypes[ext] || 'application/octet-stream';
-
-      fs.readFile(filePath, (err, content) => {
-        if (err) {
-          res.writeHead(404);
-          res.end('Not found');
-          return;
-        }
-        res.writeHead(200, {
-          'Content-Type': contentType,
-          'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'no-cache',
-        });
-        res.end(content);
-      });
-    });
-
-    staticServer.once('error', (err) => {
-      console.error('Static server error:', err);
-      resolve(null);
-    });
-
-    findFreePort(UI_PORT)
-      .then((port) => {
-        staticServer.listen(port, '127.0.0.1', () => {
-          staticServerPort = staticServer.address().port;
-          if (staticServerPort !== UI_PORT) {
-            console.warn(`[ui] port ${UI_PORT} busy, using ${staticServerPort}`);
-          }
-          console.log(`Embedded static server running on http://localhost:${staticServerPort}`);
-          resolve(staticServerPort);
-        });
-      })
-      .catch((err) => {
-        console.error('Static server port selection failed:', err);
-        resolve(null);
-      });
-  });
-}
-
 const DEFAULT_UI_ZOOM = 0.85;
 const MIN_UI_ZOOM = 0.7;
 const MAX_UI_ZOOM = 1.15;
@@ -591,71 +450,6 @@ function getSavedUiZoom() {
 }
 
 /** سيرفر ستاتيك بسيط لنسخة المساعد: يخدم الواجهة بس، ومفيش فيه أي /api. */
-function startStaticOnlyServer(distDir) {
-  return new Promise((resolve, reject) => {
-    try {
-      const http = require('http');
-      const mime = {
-        '.html': 'text/html; charset=utf-8',
-        '.js': 'text/javascript; charset=utf-8',
-        '.css': 'text/css; charset=utf-8',
-        '.json': 'application/json; charset=utf-8',
-        '.png': 'image/png',
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg',
-        '.svg': 'image/svg+xml',
-        '.ico': 'image/x-icon',
-        '.woff': 'font/woff',
-        '.woff2': 'font/woff2',
-        '.ttf': 'font/ttf',
-        '.webp': 'image/webp',
-        '.map': 'application/json; charset=utf-8',
-      };
-      const server = http.createServer((req, res) => {
-        try {
-          const urlPath = decodeURIComponent(String(req.url || '/').split('?')[0]);
-          if (urlPath.startsWith('/api/')) {
-            res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ success: false, error: 'ASSISTANT_EDITION_NO_LOCAL_API' }));
-            return;
-          }
-          const safe = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
-          let filePath = path.join(distDir, safe);
-          if (!filePath.startsWith(distDir)) {
-            res.writeHead(403); res.end('forbidden'); return;
-          }
-          if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-            filePath = path.join(distDir, 'index.html');
-          }
-          const ext = path.extname(filePath).toLowerCase();
-          res.writeHead(200, { 'content-type': mime[ext] || 'application/octet-stream' });
-          fs.createReadStream(filePath).pipe(res);
-        } catch {
-          res.writeHead(500); res.end('error');
-        }
-      });
-      server.on('error', reject);
-      findFreePort(UI_PORT)
-        .then((wanted) => {
-          server.listen(wanted, '127.0.0.1', () => {
-            const port = server.address().port;
-            if (port !== UI_PORT) {
-              console.warn(`[assistant] UI port ${UI_PORT} busy, using ${port}`);
-            }
-            console.log(`[assistant] UI served on http://localhost:${port} (no office database)`);
-            resolve(port);
-          });
-        })
-        .catch((err) => {
-          console.error('[assistant] UI port selection failed:', err);
-          reject(err);
-        });
-    } catch (error) {
-      reject(error);
-    }
-  });
-}
-
 // ============================================================================
 // تشغيل مع الويندوز + أيقونة في شريط المهام (Tray) + تنبيهات النظام
 // الهدف: تنبيهات الجلسات توصل والتطبيق «مقفول» من وجهة نظر المستخدم.
@@ -683,7 +477,7 @@ function buildTray() {
     let image = nativeImage.createFromPath(APP_ICON_PATH);
     if (image.isEmpty()) image = nativeImage.createEmpty();
     tray = new Tray(image);
-    tray.setToolTip(IS_ASSISTANT ? 'Legal AI Pro Assistant' : 'Legal AI Pro');
+    tray.setToolTip('Legal AI Pro');
     const menu = Menu.buildFromTemplate([
       { label: 'فتح البرنامج', click: () => showMainWindow() },
       { label: 'تنبيهات الجلسات شغالة في الخلفية', enabled: false },
@@ -727,7 +521,7 @@ function showNativeNotification(payload = {}) {
   try {
     if (!Notification.isSupported()) return false;
     const notification = new Notification({
-      title: String(payload.title || (IS_ASSISTANT ? 'Legal AI Pro Assistant' : 'Legal AI Pro')),
+      title: String(payload.title || 'Legal AI Pro'),
       body: String(payload.body || ''),
       icon: APP_ICON_PATH,
       silent: false,
@@ -758,11 +552,10 @@ async function createWindow() {
     height: 860,
     minWidth: 1024,
     minHeight: 700,
-    title: IS_ASSISTANT ? 'Legal AI Pro Assistant' : 'Legal AI Pro',
+    title: 'Legal AI Pro',
     backgroundColor: '#f8fafc',
     webPreferences: {
-      // قسم جلسة مستقل لكل منتج: كوكيز و localStorage منفصلين فعلياً.
-      partition: IS_ASSISTANT ? 'persist:legalai-assistant' : 'persist:legalai-main',
+      partition: 'persist:legalai-main',
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
@@ -918,58 +711,6 @@ async function createWindow() {
   // In production, start the embedded localhost server to load dist/ with an authorized HTTP origin
   const distDir = getDistDirectory();
   const indexPath = path.join(distDir, 'index.html');
-
-  // قاعدة ثابتة: النسخة هي اللي تحدد الدور، مفيش سؤال للمستخدم.
-  //   main      → جهاز المكتب (سيرفر + قاعدة بيانات)
-  //   assistant → عميل فقط (واجهة + ربط بجهاز المكتب)
-  const desktopMode = { mode: IS_ASSISTANT ? 'branch' : 'hub' };
-
-  if (fs.existsSync(indexPath) && IS_ASSISTANT) {
-    // نسخة المساعد: واجهة فقط على منفذ محلي، بدون أي قاعدة بيانات مكتب وبدون أي سؤال.
-    try {
-      const port = await startStaticOnlyServer(distDir);
-      mainWindow.loadURL(`http://localhost:${port}`);
-      return;
-    } catch (error) {
-      console.warn('[assistant] static server failed:', error?.message || error);
-      mainWindow.loadFile(indexPath);
-      return;
-    }
-  }
-
-  if (fs.existsSync(indexPath) && desktopMode.mode === 'branch') {
-    // Branch: no local hub. The UI is served locally, the pairing screen collects
-    // the office address, and everything else runs from local storage.
-    const port = await startLocalStaticServer(distDir);
-    if (port) {
-      mainWindow.loadURL(`http://localhost:${port}`);
-      mainWindow.webContents.once('did-finish-load', () => {
-        mainWindow.webContents
-          .executeJavaScript("try{localStorage.setItem('legalai_branch_mode','1')}catch(e){}", true)
-          .then(() => mainWindow.webContents.reload())
-          .catch(() => {});
-      });
-      return;
-    }
-    mainWindow.loadURL(
-      'data:text/html;charset=utf-8,' +
-        encodeURIComponent(buildHubFailurePage('تعذر تشغيل واجهة التطبيق على هذا الجهاز.', hubLogPath))
-    );
-    return;
-  }
-
-  if (IS_ASSISTANT) {
-    // نسخة المساعد: واجهة فقط على منفذ محلي، بدون أي قاعدة بيانات مكتب.
-    try {
-      const port = await startStaticOnlyServer(distDir);
-      mainWindow.loadURL(`http://localhost:${port}`);
-      return;
-    } catch (error) {
-      console.warn('[assistant] static server failed:', error?.message || error);
-      mainWindow.loadFile(indexPath);
-      return;
-    }
-  }
 
   if (fs.existsSync(indexPath)) {
     try {
@@ -1370,20 +1111,8 @@ function backupTaskList() {
   if (!app.isPackaged) throw new Error('الاستعادة محتاجة نسخة ويندوز المثبتة.');
   const out = execFileSync('tasklist.exe', ['/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
   return out.split(/\r?\n/).map((line) => line.match(/^"([^"\r\n]+)","(\d+)"/)).filter(Boolean)
-    .filter((match) => /^Legal AI Pro(?: Assistant)?[.]exe$/i.test(match[1]) || match[1].toLowerCase() === path.basename(process.execPath).toLowerCase())
+    .filter((match) => /^Legal AI Pro[.]exe$/i.test(match[1]) || match[1].toLowerCase() === path.basename(process.execPath).toLowerCase())
     .map((match) => Number(match[2]));
-}
-function assertOtherEditionClosed() {
-  // During an ordinary running session this edition may have renderer, utility and hub processes.
-  // Require the other edition's executable to be absent; during early startup require all other
-  // app processes to be gone, including child processes from the just-closed edition.
-  const ownName = path.basename(process.execPath).toLowerCase();
-  if (!app.isPackaged) throw new Error('الاستعادة محتاجة نسخة ويندوز المثبتة.');
-  const out = execFileSync('tasklist.exe', ['/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
-  const counterpart = ownName === 'legal ai pro.exe' ? 'legal ai pro assistant.exe' : 'legal ai pro.exe';
-  if (out.split(/\r?\n/).some((line) => line.toLowerCase().startsWith(`"${counterpart}",`))) {
-    throw new Error('اقفل النسخة التانية من البرنامج قبل الاستعادة.');
-  }
 }
 backupHandler('state', (backup) => backup.state());
 backupHandler('choose-folder', async (backup, { kind, suggested = false } = {}) => {
@@ -1430,7 +1159,6 @@ backupHandler('inspect', async (backup, { passphrase, retry = false } = {}) => {
   return backup.inspect(backupChosenRestorePath, { passphrase });
 });
 backupHandler('restore', async (backup, { ticket } = {}) => {
-  assertOtherEditionClosed();
   const result = await dialog.showMessageBox(mainWindow, {
     type: 'warning', title: 'استعادة النسخة', message: 'تستعيد النسخة دي وتعيد تشغيل البرنامج؟',
     detail: 'البرنامج هينحّي البيانات الحالية الأول ومش هيمسحها. اقفل النسخة التانية، واحفظ أي شغل مفتوح قبل المتابعة.',
@@ -1494,7 +1222,7 @@ ipcMain.handle('open-gov-window', async (event, url) => {
       height: 850,
       minWidth: 1000,
       minHeight: 650,
-      title: `متصفح المنصات الحكومية والقضائية • ${IS_ASSISTANT ? 'Legal AI Pro Assistant' : 'Legal AI Pro'}`,
+      title: 'متصفح المنصات الحكومية والقضائية • Legal AI Pro',
       backgroundColor: '#f8fafc',
       autoHideMenuBar: false,
       webPreferences: {
@@ -1578,7 +1306,7 @@ ipcMain.handle('app:show-window', () => {
   return { success: true };
 });
 ipcMain.handle('app:get-ports', () => ({
-  edition: IS_ASSISTANT ? 'assistant' : 'main',
+  edition: 'main',
   hub: hubPort || HUB_PORT,
   ui: staticServerPort || UI_PORT,
 }));
@@ -1784,16 +1512,6 @@ const userDataDir = (app && typeof app.getPath === 'function')
 const masterStorageDir = path.join(userDataDir, 'LegalAIPro_MasterStorage');
 if (!fs.existsSync(masterStorageDir)) {
   try { fs.mkdirSync(masterStorageDir, { recursive: true, mode: 0o700 }); } catch {}
-}
-
-// ==============================================================================
-// P2P Local & Mesh Connectivity IPC Handlers (Guaranteed Top-Level Registration)
-// ==============================================================================
-function safeHandle(channel, handler) {
-  try {
-    ipcMain.removeHandler(channel);
-  } catch {}
-  ipcMain.handle(channel, handler);
 }
 
 let p2pContext = null;

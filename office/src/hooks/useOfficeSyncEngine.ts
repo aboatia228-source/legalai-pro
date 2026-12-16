@@ -42,6 +42,7 @@ import {
   getLocalTombstones,
   mergeWithOptimisticLocking,
 } from '../renderer/core/syncCore';
+import { STORAGE_KEYS } from '../lib/storageKeys';
 import {
   toEpochMs,
   normalizeClientRecord,
@@ -67,7 +68,7 @@ import type { SnapshotOverride } from './useOfficeDataStore';
  * لأن كل سحبة بتنزّل نفس الحجم. المؤشر بيتقدّم بعد كل سحبة ناجحة، مع تأخير
  * 5 دقايق (المكتب نفسه بيوسّع النافذة) عشان ما نضيّعش تعديل بسبب فرق ساعة.
  */
-const SYNC_CURSOR_KEY = 'legalai_sync_cursor';
+const SYNC_CURSOR_KEY = STORAGE_KEYS.syncCursor;
 
 // صفوف عدّلها المستخدم على الجهاز ومستنية اعتماد المكتب (بالمعرّف).
 // بتتشال لما المكتب يرجّع نسخة مختلفة عن اللي معانا — يعني حسمها.
@@ -142,7 +143,8 @@ function readSyncRecord(): string {
 
 const SYNC_JSON_MAX_DEPTH = 6;
 
-function safeJsonStringify(value: any): string {
+/** تحويل آمن لحمولة المزامنة: بيشيل المراجع الدائرية تمامًا. */
+function toWireJson(value: any): string {
   const seen = new WeakSet<object>();
   const stack: any[] = [];
   try {
@@ -286,7 +288,7 @@ export function useOfficeSyncEngine({
   // سبب آخر فشل مزامنة — بيظهر للمستخدم بدل ما يشوف «مشكلة في المزامنة» وبس.
   const [syncErrorDetail, setSyncErrorDetail] = useState<string>(() => {
     try {
-      return readOfficeCache('legalai_last_sync_error') || '';
+      return readOfficeCache(STORAGE_KEYS.lastSyncError) || '';
     } catch {
       return '';
     }
@@ -298,14 +300,14 @@ export function useOfficeSyncEngine({
     const text = String(message || '').trim();
     setSyncErrorDetail(text);
     try {
-      if (text) localStorage.setItem('legalai_last_sync_error', text);
-      else removeOfficeCache('legalai_last_sync_error');
+      if (text) localStorage.setItem(STORAGE_KEYS.lastSyncError, text);
+      else removeOfficeCache(STORAGE_KEYS.lastSyncError);
     } catch {
       /* التخزين مش متاح */
     }
   }, []);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => {
-    return readOfficeCache('legalai_last_sync_time') || null;
+    return readOfficeCache(STORAGE_KEYS.lastSyncTime) || null;
   });
   const [autoPullSecondsLeft, setAutoPullSecondsLeft] = useState<number>(20);
   const [isPullingNow, setIsPullingNow] = useState(false);
@@ -633,7 +635,7 @@ export function useOfficeSyncEngine({
 
         const nowStr = formatTime(Date.now());
         setLastSyncTime(nowStr);
-        localStorage.setItem('legalai_last_sync_time', nowStr);
+        localStorage.setItem(STORAGE_KEYS.lastSyncTime, nowStr);
         return nextCases.length + nextClients.length + nextSessions.length + nextFinance.length + nextAudioNotes.length + 1;
       }
 
@@ -765,7 +767,7 @@ export function useOfficeSyncEngine({
         if (prunedScanned.length !== scannedCaseDocumentsRef.current.length) {
           scannedCaseDocumentsRef.current = prunedScanned;
           setScannedCaseDocuments(prunedScanned);
-          writeOfficeCache('legalai_scanned_case_documents', prunedScanned);
+          writeOfficeCache(STORAGE_KEYS.scannedCaseDocuments, prunedScanned);
           changedCount += 1;
         }
       }
@@ -993,7 +995,7 @@ export function useOfficeSyncEngine({
       if (changedCount > 0) {
         const nowStr = formatTime(Date.now());
         setLastSyncTime(nowStr);
-        localStorage.setItem('legalai_last_sync_time', nowStr);
+        localStorage.setItem(STORAGE_KEYS.lastSyncTime, nowStr);
         if (options?.notifyOnNew) {
           showToast(`📲 تم تطبيق ${changedCount} تحديث من المكتب على القوائم`);
         }
@@ -1260,7 +1262,7 @@ export function useOfficeSyncEngine({
         const init: RequestInit = {
           method: 'POST',
           headers: syncAuthHeaders(),
-          body: safeJsonStringify(
+          body: toWireJson(
             scopedBody({
               cases: nextCasesForPush,
               sessions: nextSessionsForPush,
@@ -1691,7 +1693,7 @@ export function useOfficeSyncEngine({
         setSyncErrorKind(null);
         rememberSyncError('');
         setLastSyncTime(nowStr);
-        localStorage.setItem('legalai_last_sync_time', nowStr);
+        localStorage.setItem(STORAGE_KEYS.lastSyncTime, nowStr);
 
         if (isManual) {
           showToast(

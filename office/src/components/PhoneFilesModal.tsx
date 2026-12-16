@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { formatTime } from '../lib/format';
+import { isSafeMediaUrl } from '../lib/mediaUrl';
 import {
   FileText,
   Smartphone,
@@ -17,10 +18,6 @@ import {
 } from 'lucide-react';
 import { AudioNoteItem, DocumentItem } from '../types';
 
-const isSafeMediaUrl = (url?: string): boolean => {
-  if (!url) return false;
-  return /^(https?:\/\/|data:(audio|image|application\/pdf)|blob:|\/)/i.test(url.trim());
-};
 
 const formatDuration = (sec?: number): string => {
   const total = Math.max(0, Math.floor(Number(sec) || 0));

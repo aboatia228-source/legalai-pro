@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const { snapshot, verifySnapshot } = require('./backupSnapshot.cjs');
 const { manifestMac } = require('./backupCrypto.cjs');
-const { zipFromDirectory, expandZipSafely } = require('./backupZipWin.cjs');
+const { zipFromDirectory, expandZipSafely } = require('./backupZip.cjs');
 
 const say = (value) => { process.stdout.write(JSON.stringify(value) + '\n'); };
 

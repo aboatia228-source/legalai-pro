@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatNumber } from '../lib/format';
-import { computeFinanceTotals, computeClientBalance } from '../lib/financeTotals';
+import { computeFinanceTotals, computeClientBalance, toAmount } from '../lib/financeTotals';
 import {
   Plus,
   ArrowDownLeft,
@@ -37,10 +37,6 @@ import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
 
 const PAGE_SIZE = 50;
-const toAmount = (value: unknown): number => {
-  const amount = Number(value);
-  return Number.isFinite(amount) ? amount : 0;
-};
 
 interface Props {
   clients?: Client[];

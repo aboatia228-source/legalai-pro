@@ -5,7 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const MASTER = 'LegalAIPro_MasterStorage';
-const EDITIONS = ['LegalAIPro-Main', 'LegalAIPro-Assistant'];
+const EDITIONS = ['LegalAIPro-Main'];
 const BACKUP_FOLDERS = [...EDITIONS, MASTER];
 const DB_NAME = 'legal_office_database.json';
 const KEY_NAME = 'db_data_key.json';
