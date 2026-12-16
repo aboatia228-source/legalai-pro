@@ -1,0 +1,653 @@
+/**
+ * Client for the office hub (the embedded server on the office PC).
+ *
+ * The hub is the authority on roles: every install asks it "who am I?", caches
+ * the answer locally, and re-checks on every sync. When the hub is unreachable
+ * the cached role is used, so the app keeps working offline.
+ *
+ * This file is the only place that knows the hub's HTTP shape. If enforcement
+ * later moves to Firestore or another backend, replace this module.
+ */
+import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
+
+const DEVICE_ID_KEY = 'legalai_device_id';
+const DEVICE_TOKEN_KEYS = ['legalai_device_token', 'legalai_auth_token', 'legalai_mesh_token'];
+
+export interface HubIdentity {
+  deviceId: string;
+  token: string;
+}
+
+export interface HubWhoami {
+  available: boolean;
+  authenticated: boolean;
+  claimed: boolean;
+  mode: string;
+  profile: RoleProfile | null;
+  modules: string[];
+  /** true when the manager revoked this device from the office screen. */
+  revoked: boolean;
+  /** true when the account itself is stopped — a different message from "not paired". */
+  disabled: boolean;
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stable per-install device id, created on first use. */
+export function ensureDeviceId(): string {
+  const storage = safeStorage();
+  if (!storage) return '';
+  let id = storage.getItem(DEVICE_ID_KEY) || '';
+  if (!id) {
+    const rand =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        : Math.random().toString(36).slice(2, 18);
+    id = `dev_${rand}`;
+    storage.setItem(DEVICE_ID_KEY, id);
+  }
+  return id;
+}
+
+/** يمسح توكن الربط من الجهاز: بيستخدم لما المكتب يرفض الجهاز (DEVICE_NOT_PAIRED). */
+export function clearHubIdentityToken(): void {
+  const storage = safeStorage();
+  if (!storage) return;
+  for (const key of DEVICE_TOKEN_KEYS) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export function readHubIdentity(): HubIdentity | null {
+  const storage = safeStorage();
+  if (!storage) return null;
+  const deviceId = ensureDeviceId();
+  let token = '';
+  for (const key of DEVICE_TOKEN_KEYS) {
+    const value = storage.getItem(key);
+    if (value) {
+      token = value;
+      break;
+    }
+  }
+  if (!deviceId && !token) return null;
+  return { deviceId, token };
+}
+
+export function hubHeaders(identity: HubIdentity | null): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (identity?.deviceId) {
+    headers['x-legalai-device-id'] = identity.deviceId;
+    headers['x-device-id'] = identity.deviceId;
+  }
+  if (identity?.token) headers['Authorization'] = `Bearer ${identity.token}`;
+  return headers;
+}
+
+function isHttpRuntime(): boolean {
+  return typeof window !== 'undefined' && window.location.protocol.startsWith('http');
+}
+
+async function request(path: string, init?: RequestInit, timeoutMs = 2500): Promise<any | null> {
+  if (!isHttpRuntime()) return null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(path, {
+      ...init,
+      signal: controller ? controller.signal : undefined,
+      headers: { ...hubHeaders(readHubIdentity()), ...(init?.headers as Record<string, string> | undefined) },
+    });
+    if (!res.ok) return { __status: res.status };
+    // لو الخادم رد بصفحة HTML بدل JSON، الجهاز بيكلم حاجة مش الـAPI (نسخة مكتب
+    // قديمة أو عنوان غلط) — منرجّع علامة واضحة بدل ما نكسر JSON.
+    const type = String(res.headers.get('content-type') || '').toLowerCase();
+    if (!type.includes('json')) {
+      try {
+        const text = await res.text();
+        const head = text.trim().slice(0, 80).toLowerCase();
+        if (head.startsWith('<!doctype') || head.startsWith('<html')) return { __html: true, __path: path };
+      } catch {
+        /* ignore */
+      }
+      return null;
+    }
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export interface HubHealth {
+  available: boolean;
+  apiVersion: number;
+  capabilities: string[];
+  claimed: boolean;
+  mode: string;
+  status: number;
+}
+
+/** Fast, uncached probe: is the hub up, and which routes does this build have? */
+export async function hubHealth(): Promise<HubHealth> {
+  const { status, body } = await rawRequest('/api/health', { method: 'GET' }, 8000);
+  if (body && body.__html) {
+    // العنوان بيرد بصفحة الواجهة: المكتب شغّال لكن نسخته قديمة (مفيهاش /api/health).
+    return { available: true, apiVersion: 0, capabilities: [], claimed: false, mode: 'off', status };
+  }
+  if (status !== 200 || !body || body.success === false) {
+    return { available: false, apiVersion: 0, capabilities: [], claimed: false, mode: 'off', status };
+  }
+  return {
+    available: true,
+    apiVersion: Number(body.apiVersion || 0),
+    capabilities: Array.isArray(body.capabilities) ? body.capabilities.map(String) : [],
+    claimed: Boolean(body.claimed),
+    mode: String(body.mode || 'warn'),
+    status,
+  };
+}
+
+export async function hubWhoami(): Promise<HubWhoami> {
+  const identity = readHubIdentity();
+  let body = await request('/api/access/whoami', undefined, 8000);
+  if (!body || body.__status) {
+    // A cold hub on a slow disk can miss the first call; one retry is enough.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    body = await request('/api/access/whoami', undefined, 8000);
+  }
+  if (!body || body.__status) {
+    return { available: false, authenticated: false, claimed: false, mode: 'off', profile: null, modules: [], revoked: false, disabled: false };
+  }
+  const role = normalizeRole(body.role);
+  const modules = Array.isArray(body.modules) ? body.modules.map(String) : null;
+  // الحساب الموقوف: البروفايل بيوصل عشان الشاشة تقول «موقوف»، بس مش بيتحسب
+  // مستخدم نشط في أي مكان.
+  const accountDisabled = Boolean(body.disabled) || Boolean(body.profile?.disabled);
+  const profile: RoleProfile | null =
+    (body.authenticated || accountDisabled) && role
+      ? {
+          uid: String(body.uid || identity?.deviceId || ''),
+          email: String(body.email || ''),
+          displayName: body.displayName || undefined,
+          role,
+          branchId: String(body.branchId || DEFAULT_BRANCH_ID),
+          disabled: accountDisabled,
+          ...(modules ? { modules: modules as any } : {}),
+        }
+      : null;
+  return {
+    available: true,
+    authenticated: Boolean(profile),
+    claimed: Boolean(body.claimed),
+    mode: String(body.mode || 'warn'),
+    profile,
+    modules: Array.isArray(body.modules) ? body.modules : [],
+    revoked: Boolean(body.revoked),
+    disabled: accountDisabled,
+  };
+}
+
+export interface BindOwnerResult {
+  ok: boolean;
+  status: number;
+  error?: string;
+  message?: string;
+}
+
+/** Office PC only: binds this browser (loopback) to the general manager. */
+export async function hubBindLocalOwner(): Promise<BindOwnerResult> {
+  const { status, body } = await rawRequest('/api/access/bind-local-owner', {
+    method: 'POST',
+    body: JSON.stringify({ deviceId: ensureDeviceId() }),
+  });
+  if (status === 200 && body?.success) return { ok: true, status };
+  if (status === 404) {
+    return {
+      ok: false,
+      status,
+      error: 'HUB_OUTDATED',
+      message:
+        'نسخة جهاز المكتب أقدم من نسخة الواجهة (المسار غير موجود). شغّل نسخة المكتب الجديدة أو حدّث الصفحة بعد مسح الكاش.',
+    };
+  }
+  return {
+    ok: false,
+    status,
+    error: body?.error ? String(body.error) : 'BIND_FAILED',
+    message: body?.message
+      ? String(body.message)
+      : status === 0
+      ? 'تعذر الوصول إلى جهاز المكتب. تأكد أن البرنامج يعمل على الجهاز وأن العنوان صحيح.'
+      : `تعذر ربط جهاز المكتب (رمز الخطأ ${status}).`,
+  };
+}
+
+export async function hubClaimOwner(input: { displayName?: string; email?: string }): Promise<BindOwnerResult> {
+  const { status, body } = await rawRequest('/api/access/claim-owner', {
+    method: 'POST',
+    body: JSON.stringify({ ...input, deviceId: readHubIdentity()?.deviceId || ensureDeviceId() }),
+  });
+  if (status === 200 && body?.success) return { ok: true, status };
+  return {
+    ok: false,
+    status,
+    error: body?.error ? String(body.error) : 'CLAIM_FAILED',
+    message: body?.message
+      ? String(body.message)
+      : status === 0
+      ? 'تعذر الوصول إلى جهاز المكتب.'
+      : `تعذر تعيين المدير العام (رمز الخطأ ${status}).`,
+  };
+}
+
+/** رسالة مفهومة لأي رفض من المكتب، بدل «تعذر…» العامة. */
+export function describeAccessError(status: number, body: any): string {
+  const serverMessage = body?.message ? String(body.message) : '';
+  if (status === 401) {
+    return (
+      serverMessage ||
+      'هذا الجهاز غير مربوط بحساب على المكتب. اربطه أولاً: من جهاز المكتب نفسه اضغط «ربط هذا المتصفح بالمدير العام»، أو امسح رمز ربط من شاشة المستخدمين.'
+    );
+  }
+  if (status === 403) {
+    return serverMessage
+      ? `${serverMessage} — لو أنت المدير العام، اربط هذا الجهاز بحسابك على المكتب أولاً.`
+      : 'هذه العملية للمدير العام على جهاز المكتب، وهذا الجهاز غير مربوط بحسابه.';
+  }
+  if (status === 404) return serverMessage || 'المسار غير موجود على نسخة المكتب. حدّث نسخة المكتب.';
+  if (status === 0) return 'تعذر الوصول إلى جهاز المكتب. تأكد أنه يعمل وأن الاتصال بالشبكة سليم.';
+  return serverMessage || `تعذر تنفيذ العملية (رمز ${status}).`;
+}
+
+export interface AccessActionResult {
+  ok: boolean;
+  status: number;
+  message: string;
+}
+
+/** إنشاء/تحديث حساب على المكتب، مع رسالة الرفض الحقيقية. */
+export async function hubUpsertUserResult(record: HubUserRecord): Promise<AccessActionResult> {
+  const { status, body } = await rawRequest('/api/access/users', {
+    method: 'POST',
+    body: JSON.stringify(record),
+  });
+  if (status === 200 && body?.success) return { ok: true, status, message: '' };
+  return { ok: false, status, message: describeAccessError(status, body) };
+}
+
+/** إلغاء ربط جهاز على المكتب، مع رسالة الرفض الحقيقية. */
+export async function hubUnbindDeviceResult(deviceId: string): Promise<AccessActionResult> {
+  const { status, body } = await rawRequest(`/api/access/devices/${encodeURIComponent(deviceId)}`, {
+    method: 'DELETE',
+  });
+  if (status === 200 && body?.success) return { ok: true, status, message: '' };
+  return { ok: false, status, message: describeAccessError(status, body) };
+}
+
+export interface HubUserRecord {
+  uid?: string;
+  /** هوية الحساب: اسم مستخدم زي lawyer1. البريد بقى اختياري. */
+  username?: string;
+  email?: string;
+  displayName?: string;
+  role: UserRole;
+  branchId: string;
+  disabled?: boolean;
+  deviceId?: string;
+}
+
+export async function hubUpsertUser(record: HubUserRecord): Promise<boolean> {
+  const body = await request('/api/access/users', { method: 'POST', body: JSON.stringify(record) });
+  return Boolean(body && body.success);
+}
+
+export async function hubListUsers(): Promise<HubUserRecord[] | null> {
+  const body = await request('/api/access/users');
+  if (!body || body.__status || !Array.isArray(body.users)) return null;
+  return body.users;
+}
+
+export async function hubBindDevice(uid: string, deviceId: string): Promise<boolean> {
+  const body = await request('/api/access/bind-device', {
+    method: 'POST',
+    body: JSON.stringify({ uid, deviceId }),
+  });
+  return Boolean(body && body.success);
+}
+
+export async function hubListBranches(): Promise<{ id: string; name: string }[] | null> {
+  const body = await request('/api/access/branches');
+  if (!body || body.__status || !Array.isArray(body.branches)) return null;
+  return body.branches.map((b: any) => ({ id: String(b.id || ''), name: String(b.name || b.id || '') }));
+}
+
+export async function hubCreateBranch(name: string): Promise<boolean> {
+  const body = await request('/api/access/branches', { method: 'POST', body: JSON.stringify({ name }) });
+  return Boolean(body && body.success);
+}
+
+export interface PendingConflictRecord {
+  id: string;
+  collection: string;
+  recordId: string;
+  createdAt: string;
+  deviceId: string;
+  reason: 'concurrent-edit' | 'stale-edit' | 'sensitive-record';
+  existing: Record<string, any>;
+  incoming: Record<string, any>;
+}
+
+export async function hubListConflicts(): Promise<PendingConflictRecord[] | null> {
+  const body = await request('/api/access/conflicts');
+  if (!body || body.__status || !Array.isArray(body.conflicts)) return null;
+  return body.conflicts as PendingConflictRecord[];
+}
+
+export async function hubResolveConflict(
+  id: string,
+  decision: 'incoming' | 'existing'
+): Promise<boolean> {
+  const body = await request('/api/access/conflicts/resolve', {
+    method: 'POST',
+    body: JSON.stringify({ id, decision }),
+  });
+  return Boolean(body && body.success);
+}
+
+export interface OfficeResetReport {
+  success: boolean;
+  cleared: Record<string, number>;
+  total: number;
+  snapshotPath: string;
+  snapshotBytes: number;
+  persistedEmpty: boolean;
+  kept: { devices: number; users: number };
+  failed: string[];
+}
+
+/**
+ * تفريغ سجل المكتب فعلياً: الخادم بياخد نسخة كاملة الأول، وبعدين بيمسح
+ * المجموعات ودفتر المزامنة. بيرجّع عدّ اللي اتشال واللي فشل، عشان الرسالة
+ * تقول الحقيقة بدل «تم».
+ */
+export async function hubResetOfficeStore(): Promise<OfficeResetReport | null> {
+  const body = await request(
+    '/api/office/reset-all',
+    { method: 'POST', body: JSON.stringify({ confirm: 'RESET_ALL_OFFICE_DATA' }) },
+    30000
+  );
+  if (!body || body.__status || body.__html) return null;
+  return body as OfficeResetReport;
+}
+
+export interface BranchMigrationReport {
+  at: string;
+  targetBranch: string;
+  total: number;
+  counts: Record<string, number>;
+}
+
+export async function hubBranchMigration(): Promise<BranchMigrationReport | null> {
+  const body = await request('/api/access/branch-migration');
+  if (!body || body.__status || !body.report) return null;
+  return body.report as BranchMigrationReport;
+}
+
+export async function hubRunBranchMigration(): Promise<BranchMigrationReport | null> {
+  const body = await request('/api/access/migrate-branches', {
+    method: 'POST',
+    body: JSON.stringify({ branchId: 'main' }),
+  });
+  if (!body || body.__status || !body.report) return null;
+  return body.report as BranchMigrationReport;
+}
+
+/** Saves the device token the hub issues at pairing; every sync sends it. */
+export function saveDeviceToken(token: string): void {
+  const storage = safeStorage();
+  if (!storage || !token) return;
+  try {
+    const previous = storage.getItem(DEVICE_TOKEN_KEYS[0]) || '';
+    storage.setItem(DEVICE_TOKEN_KEYS[0], token);
+    window.dispatchEvent(new Event('legalai-notice-identity-changed'));
+    // ربط جديد = سحبة كاملة: مؤشر المزامنة القديم يتمسح عشان الجهاز ما يبدأش
+    // بـ«فرق» على بيانات مش موجودة عنده.
+    if (previous !== token) {
+      storage.removeItem('legalai_sync_cursor');
+    }
+  } catch {
+    /* storage is best-effort */
+  }
+}
+
+export function clearDeviceToken(): void {
+  const storage = safeStorage();
+  if (!storage) return;
+  DEVICE_TOKEN_KEYS.forEach((key) => {
+    try {
+      storage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  });
+  window.dispatchEvent(new Event('legalai-notice-identity-changed'));
+}
+
+export interface ModuleOverrideResult {
+  ok: boolean;
+  status: number;
+  modules?: string[];
+  custom?: boolean;
+  message?: string;
+}
+
+/** General manager only: set (or reset) one account's module list. */
+export async function hubSetUserModules(uid: string, modules: string[] | null): Promise<ModuleOverrideResult> {
+  const { status, body } = await rawRequest(`/api/access/users/${encodeURIComponent(uid)}/modules`, {
+    method: 'PATCH',
+    body: JSON.stringify({ modules }),
+  });
+  if (status === 200 && body?.success) {
+    return {
+      ok: true,
+      status,
+      modules: Array.isArray(body.modules) ? body.modules.map(String) : [],
+      custom: Boolean(body.custom),
+    };
+  }
+  return {
+    ok: false,
+    status,
+    message: body?.message ? String(body.message) : `تعذر حفظ الصلاحيات (رمز ${status}).`,
+  };
+}
+
+export interface DeleteUserResult {
+  ok: boolean;
+  status: number;
+  error?: string;
+  message?: string;
+  revokedDevices?: number;
+}
+
+/** General manager only: deletes the account and revokes its paired devices. */
+export async function hubDeleteUser(uid: string): Promise<DeleteUserResult> {
+  const { status, body } = await rawRequest(`/api/access/users/${encodeURIComponent(uid)}`, { method: 'DELETE' });
+  if (status === 200 && body?.success) {
+    return { ok: true, status, revokedDevices: Number(body.revokedDevices || 0), message: body.message };
+  }
+  return {
+    ok: false,
+    status,
+    error: body?.error ? String(body.error) : 'DELETE_FAILED',
+    message: body?.message ? String(body.message) : `تعذر حذف الحساب (رمز ${status}).`,
+  };
+}
+
+export interface PairingOffer {
+  code: string;
+  role: UserRole;
+  branchId: string;
+  displayName?: string;
+  email?: string;
+  uid?: string;
+  hubUrl: string;
+  expiresAt: string;
+}
+
+export interface PairingResult {
+  ok: boolean;
+  status: number;
+  error?: string;
+  message?: string;
+  profile?: RoleProfile;
+  deviceToken?: string;
+  hubUrl?: string;
+}
+
+async function rawRequest(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = 12000
+): Promise<{ status: number; body: any }> {
+  if (!isHttpRuntime()) {
+    return { status: 0, body: { message: 'التطبيق يعمل بدون اتصال شبكي.' } };
+  }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(path, {
+      ...init,
+      signal: controller ? controller.signal : undefined,
+      headers: { ...hubHeaders(readHubIdentity()), ...(init?.headers as Record<string, string> | undefined) },
+    });
+    let body: any = null;
+    try {
+      const type = String(res.headers.get('content-type') || '').toLowerCase();
+      if (type.includes('json')) {
+        body = await res.json();
+      } else {
+        const text = await res.text();
+        const head = text.trim().slice(0, 80).toLowerCase();
+        // صفحة HTML معناها إن اللي رد هو الواجهة مش الـAPI: نسخة مكتب قديمة أو عنوان غلط.
+        body = head.startsWith('<!doctype') || head.startsWith('<html') ? { __html: true } : null;
+      }
+    } catch {
+      body = null;
+    }
+    return { status: res.status, body };
+  } catch (err: any) {
+    const timedOut = err?.name === 'AbortError';
+    return {
+      status: 0,
+      body: {
+        message: timedOut
+          ? 'انتهت مهلة الاتصال بجهاز المكتب. تأكد أن المكتب يعمل وأن Tailscale متصل.'
+          : 'تعذر الوصول إلى جهاز المكتب. تحقق من العنوان ومن اتصال Tailscale.',
+      },
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Office PC: issues a short-lived pairing QR + code for one device. */
+export async function hubCreatePairingToken(input: {
+  role: UserRole;
+  branchId: string;
+  displayName?: string;
+  email?: string;
+  /** Target account. When set the hub issues the code with that account's own role and branch. */
+  uid?: string;
+  hubUrl?: string;
+}): Promise<{ pairing: PairingOffer; qrDataUrl: string } | null> {
+  const { status, body } = await rawRequest('/api/access/pairing-token', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  if (status !== 200 || !body?.success) return null;
+  return { pairing: body.pairing as PairingOffer, qrDataUrl: String(body.qrDataUrl || '') };
+}
+
+export async function hubListPairingTokens(): Promise<PairingOffer[] | null> {
+  const { status, body } = await rawRequest('/api/access/pairing-tokens');
+  if (status !== 200 || !body?.success || !Array.isArray(body.tokens)) return null;
+  return body.tokens as PairingOffer[];
+}
+
+export async function hubRevokePairingToken(code: string): Promise<boolean> {
+  const { status, body } = await rawRequest(`/api/access/pairing-tokens/${encodeURIComponent(code)}`, {
+    method: 'DELETE',
+  });
+  return status === 200 && Boolean(body?.success);
+}
+
+/** Office PC: unbinds a device and stops its token. */
+export async function hubUnbindDevice(deviceId: string): Promise<boolean> {
+  const { status, body } = await rawRequest(`/api/access/devices/${encodeURIComponent(deviceId)}`, {
+    method: 'DELETE',
+  });
+  return status === 200 && Boolean(body?.success);
+}
+
+/**
+ * Phone: the scan (or the typed code) is the login. The hub binds this device
+ * to the role and branch inside the token and hands back the device token.
+ */
+export async function hubPairDevice(input: {
+  hubUrl?: string;
+  token?: string;
+  code?: string;
+  deviceName?: string;
+}): Promise<PairingResult> {
+  const deviceId = ensureDeviceId();
+  const payload = {
+    deviceId,
+    token: input.token || '',
+    code: input.code || '',
+    deviceName: input.deviceName || '',
+  };
+  const { status, body } = await rawRequest('/api/access/pair-device', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (status === 200 && body?.success) {
+    if (body.deviceToken) saveDeviceToken(String(body.deviceToken));
+    const profileBody = body.profile || {};
+    const role = normalizeRole(profileBody.role);
+    return {
+      ok: true,
+      status,
+      deviceToken: body.deviceToken ? String(body.deviceToken) : '',
+      hubUrl: body.hubUrl ? String(body.hubUrl) : input.hubUrl || '',
+      profile: role
+        ? {
+            uid: String(profileBody.uid || ''),
+            email: String(profileBody.email || ''),
+            displayName: profileBody.displayName || undefined,
+            role,
+            branchId: String(profileBody.branchId || DEFAULT_BRANCH_ID),
+            disabled: Boolean(profileBody.disabled),
+          }
+        : undefined,
+    };
+  }
+  return {
+    ok: false,
+    status,
+    error: body?.error ? String(body.error) : 'PAIRING_FAILED',
+    message: body?.message ? String(body.message) : 'تعذر ربط الجهاز. اطلب رمزاً جديداً من جهاز المكتب.',
+  };
+}
