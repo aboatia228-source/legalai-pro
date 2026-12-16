@@ -96,6 +96,83 @@ jobs:
           if ($installerVersion -ne $pkgVersion) { Write-Error "نسخة المثبّت ($installerVersion) مش نسخة package.json ($pkgVersion)"; exit 1 }
           Write-Host "VERSION_OK: الملف التنفيذي والمثبّت بيقولوا $pkgVersion."
 
+      - name: إثبات إلغاء التثبيت (تثبيت → بيانات → إلغاء → إعادة تثبيت)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $installer = Get-ChildItem 'release/main/LegalAI-Pro-Setup-*.exe' | Select-Object -First 1
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          $uninst = Join-Path $installDir 'Uninstall Legal AI Pro.exe'
+          $dataDir = Join-Path $env:APPDATA 'LegalAIPro-Main'
+          $marker = Join-Path $dataDir 'uninstall-proof.json'
+
+          function Get-Rows {
+            $paths = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall')
+            foreach ($p in $paths) { if (Test-Path $p) { Get-ChildItem $p | ForEach-Object { $pr = Get-ItemProperty $_.PSPath; if ($pr.DisplayName -eq 'Legal AI Pro') { [pscustomobject]@{ Path=$_.PSPath; Version=[string]$pr.DisplayVersion } } } } }
+          }
+
+          Write-Host '== 1) تثبيت صامت =='
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 10
+          if (-not (Test-Path $exe)) { Write-Error "البرنامج مش متثبت في $installDir"; exit 1 }
+          $rows = @(Get-Rows)
+          if (-not $rows) { Write-Error 'مفيش سطر للبرنامج في البرامج والميزات بعد التثبيت'; exit 1 }
+          if (-not ($rows | Where-Object { $_.Version -eq $pkgVersion })) { Write-Error "سطر البرنامج مش بيقول $pkgVersion : $($rows | ForEach-Object { $_.Version })"; exit 1 }
+          Write-Host "INSTALL_OK: متثبت وسطره بيقول $pkgVersion"
+
+          Write-Host '== 2) بيانات المستخدم (لازم تتشال مع البرنامج) =='
+          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+          '{"proof":"uninstall removes everything"}' | Set-Content -Path $marker -Encoding UTF8
+
+          Write-Host '== 3) إلغاء تثبيت صامت =='
+          Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 15
+          if (Test-Path $exe) { Write-Error 'البرنامج لسه موجود بعد إلغاء التثبيت'; exit 1 }
+          $rows = @(Get-Rows)
+          if ($rows.Count -gt 0) { Write-Error "سطر البرنامج لسه في البرامج والميزات: $($rows.Path -join ', ')"; exit 1 }
+          if (Test-Path $marker) { Write-Error 'بيانات البرنامج فضلت بعد إلغاء التثبيت'; exit 1 }
+          Write-Host 'UNINSTALL_OK: البرنامج اتشال، سطره اختفى، وبياناته اتشالت'
+
+          Write-Host '== 4) إعادة تثبيت: مفيش بقايا من المرة اللي فاتت =='
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 10
+          if (-not (Test-Path $exe)) { Write-Error 'إعادة التثبيت فشلت'; exit 1 }
+          if (Test-Path $marker) { Write-Error 'بقايا بيانات من التثبيت اللي فات لسه موجودة'; exit 1 }
+          Write-Host 'CLEAN_REINSTALL_OK: تثبيت جديد من غير بقايا'
+
+          Write-Host '== 5) تنظيف =='
+          Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 10
+          Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue
+          Write-Host 'UNINSTALL_PROOF_OK'
+
+      - name: إثبات أداة شيل السطر القديم (من غير ما تلمس النسخة الحالية)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          $old = Join-Path $base 'LegalAIProLegacyProof'
+          $new = Join-Path $base 'LegalAIProCurrentProof'
+          New-Item -Path $old -Force | Out-Null
+          Set-ItemProperty -Path $old -Name DisplayName -Value 'Legal AI Pro'
+          Set-ItemProperty -Path $old -Name DisplayVersion -Value '1.2.19'
+          New-Item -Path $new -Force | Out-Null
+          Set-ItemProperty -Path $new -Name DisplayName -Value 'Legal AI Pro'
+          Set-ItemProperty -Path $new -Name DisplayVersion -Value '1.2.26'
+          try {
+            powershell -ExecutionPolicy Bypass -File scripts/remove-legacy-uninstall-entry.ps1 -RemoveVersion 1.2.19 -KeepVersion 1.2.26 -Confirm
+            if (Test-Path $old) { Write-Error 'السطر القديم لسه موجود بعد الأداة'; exit 1 }
+            if (-not (Test-Path $new)) { Write-Error 'الأداة شالت النسخة الحالية — ده غلط'; exit 1 }
+            Write-Host 'LEGACY_ROW_TOOL_OK'
+          } finally {
+            Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force $new -ErrorAction SilentlyContinue
+          }
+
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7
         with:
