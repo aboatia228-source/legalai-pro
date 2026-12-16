@@ -27,6 +27,8 @@ export interface HubWhoami {
   modules: string[];
   /** true when the manager revoked this device from the office screen. */
   revoked: boolean;
+  /** true when the account itself is stopped — a different message from "not paired". */
+  disabled: boolean;
 }
 
 function safeStorage(): Storage | null {
@@ -166,19 +168,22 @@ export async function hubWhoami(): Promise<HubWhoami> {
     body = await request('/api/access/whoami', undefined, 8000);
   }
   if (!body || body.__status) {
-    return { available: false, authenticated: false, claimed: false, mode: 'off', profile: null, modules: [], revoked: false };
+    return { available: false, authenticated: false, claimed: false, mode: 'off', profile: null, modules: [], revoked: false, disabled: false };
   }
   const role = normalizeRole(body.role);
   const modules = Array.isArray(body.modules) ? body.modules.map(String) : null;
+  // الحساب الموقوف: البروفايل بيوصل عشان الشاشة تقول «موقوف»، بس مش بيتحسب
+  // مستخدم نشط في أي مكان.
+  const accountDisabled = Boolean(body.disabled) || Boolean(body.profile?.disabled);
   const profile: RoleProfile | null =
-    body.authenticated && role
+    (body.authenticated || accountDisabled) && role
       ? {
           uid: String(body.uid || identity?.deviceId || ''),
           email: String(body.email || ''),
           displayName: body.displayName || undefined,
           role,
           branchId: String(body.branchId || DEFAULT_BRANCH_ID),
-          disabled: false,
+          disabled: accountDisabled,
           ...(modules ? { modules: modules as any } : {}),
         }
       : null;
@@ -190,6 +195,7 @@ export async function hubWhoami(): Promise<HubWhoami> {
     profile,
     modules: Array.isArray(body.modules) ? body.modules : [],
     revoked: Boolean(body.revoked),
+    disabled: accountDisabled,
   };
 }
 

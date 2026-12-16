@@ -27,6 +27,8 @@ import {
   PERMISSION_MATRIX,
   roleDefaultModules,
   ROLE_LABELS,
+  ROLE_ORDER,
+  OFFICE_AUTHORITY_LABEL,
   USER_ROLES,
   type RoleProfile,
   type UserRole,
@@ -861,6 +863,18 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       )}
 
       <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+        {/* المكتب الرئيسي فوق كل الحسابات: مش حساب ومش جهاز، وهو السلطة العليا. */}
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
+            <ShieldCheck className="w-4 h-4" />
+            <span>{OFFICE_AUTHORITY_LABEL}</span>
+            <span className="text-[10px] font-normal text-amber-200/80">السلطة الأعلى — مش حساب ولا جهاز</span>
+          </div>
+          <p className="mt-1 text-[10.5px] leading-relaxed text-amber-200/80">
+            المكتب الرئيسي فوق كل الحسابات: بيحذف أي حساب مرتبط بيه، ويغيّر صلاحياته، ويوقفه ويرجّعه، من غير إذن حد.
+            الترتيب: المكتب الرئيسي ← المدير العام ← مدير الفرع ← المحامي المساعد.
+          </p>
+        </div>
         <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
           <Users className="w-4 h-4 text-amber-400" />
           <span>حسابات المكتب ({users.length})</span>
@@ -874,7 +888,9 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           <p className="text-[11px] text-slate-500 dark:text-slate-400">لا توجد حسابات بعد.</p>
         ) : (
           <div className="space-y-2">
-            {users.map((user) => {
+            {[...users]
+              .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
+              .map((user) => {
               const isSelf = user.uid === actor.uid;
               const rowBusy = busyKey === user.uid;
               return (

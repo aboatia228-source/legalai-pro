@@ -11,6 +11,14 @@ export type UserRole = 'general_manager' | 'branch_manager' | 'assistant_lawyer'
 
 export const USER_ROLES: UserRole[] = ['general_manager', 'branch_manager', 'assistant_lawyer'];
 
+/**
+ * ترتيب السلطة كما هو: المكتب الرئيسي فوق كل الحسابات، وبعده المدير العام،
+ * ثم مدير الفرع، ثم المحامي المساعد. المكتب مش حساب ومش صف في القائمة.
+ */
+export const ROLE_ORDER: UserRole[] = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+
+export const OFFICE_AUTHORITY_LABEL = 'المكتب الرئيسي';
+
 export const ROLE_LABELS: Record<UserRole, string> = {
   general_manager: 'المدير العام',
   branch_manager: 'مدير الفرع',
@@ -19,7 +27,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   general_manager: 'كل الفروع وكل الأقسام، ومنه وحده إدارة المستخدمين والصلاحيات.',
-  branch_manager: 'فرعه فقط، وكل أقسام العمل داخل فرعه بما فيها المالية وحسابات الموكلين.',
+  branch_manager: 'فرعه فقط، وكل أقسام العمل داخل فرعه — من غير مالية المكتب ولا حسابات الموكلين، لأنهم للمدير العام وحده.',
   assistant_lawyer: 'القضايا والجلسات والمستندات والملاحظات وماسح المستندات وتحليل القضايا ومراجعة القضايا والمصروفات الميدانية، مع الموسوعة والذكاء الصناعي والمتصفح الحكومي. بدون مالية وبدون حسابات موكلين.',
 };
 

@@ -92,12 +92,28 @@ check('79,000 / 5,500 / net 73,500',
   exp.reduce((t, r) => t + Number(r.amount || 0), 0) === 5500, [inc.reduce((t, r) => t + Number(r.amount || 0), 0), exp.reduce((t, r) => t + Number(r.amount || 0), 0)]);
 check('and the response says finance was included', phone.body?.financeStatus?.included === true, phone.body?.financeStatus);
 
-// ٥) الخاصية المعروفة: طلب من جهاز المكتب نفسه بيفضل سلطة محلية حتى لو معاه توكن.
-// بنسجّلها صريحة بدل ما تتوه: الحماية الحقيقية للجهاز البعيد بتحصل على الشبكة،
-// وأي اتصال من نفس الجهاز بيعدي كالمكتب.
+// ٥) جهاز معاه توكن بيفضل جهاز حتى لو الطلب جاي من نفس الجهاز: بعد حذف حسابه بيترفض
 await del(`/api/access/users/${gm3.body?.user?.uid}`);
 const afterDelete = await get('/api/sync', { Authorization: `Bearer ${gmToken}`, 'x-legalai-device-id': 'dev-gm' });
-check('a local request stays the office even with a device token (known property)', afterDelete.status === 200, afterDelete.status);
+check('a device whose account was deleted is refused, not served', afterDelete.status === 401 || afterDelete.status === 403, afterDelete.status);
+const officeStill = await get('/api/sync');
+check('and the office itself still syncs with no token at all', officeStill.status === 200 && officeStill.body?.counts?.clients === 53, officeStill.body?.counts?.clients);
+
+// ٦) المكتب الرئيسي فوق الحسابات: يغيّر الصلاحيات، يوقف، يرجّع، ويحذف
+const asst = await post('/api/access/users', { displayName: 'محامي مساعد', role: 'assistant_lawyer', email: 'as@office' });
+const asstUid = asst.body?.user?.uid;
+const perms = await fetch(`${base}/api/access/users/${asstUid}/modules`, {
+  method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modules: ['clients', 'cases'] }),
+});
+check('the office changes any account permissions', perms.status === 200, perms.status);
+const off = await post('/api/access/users', { uid: asstUid, disabled: true });
+check('the office disables an account', off.status === 200 && off.body?.user?.disabled === true, off.body?.user?.disabled);
+const on = await post('/api/access/users', { uid: asstUid, disabled: false });
+check('the office re-enables it', on.status === 200 && on.body?.user?.disabled === false, on.body?.user?.disabled);
+const rm = await del(`/api/access/users/${asstUid}`);
+check('the office deletes it', rm.status === 200, rm.body);
+const who6 = await get('/api/access/whoami');
+check('and the office is untouched by all of it', who6.body?.source === 'office' && who6.body?.authenticated === true, who6.body);
 
 try { process.kill(-child.pid, 'SIGKILL'); } catch {}
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);

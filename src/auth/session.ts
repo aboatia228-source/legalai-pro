@@ -291,6 +291,21 @@ export function useSession(): SessionController {
       return;
     }
 
+    if (who.profile && who.profile.disabled) {
+      // الحساب نفسه موقوف: الشاشة تقول كده، والجهاز ما يفضلش عالق على «غير مربوط».
+      writeCachedProfile(null);
+      setState({
+        ...EMPTY_STATE,
+        status: 'disabled',
+        profile: who.profile,
+        hubAvailable: true,
+        hubClaimed: who.claimed,
+        error: 'تم إيقاف هذا الحساب من المكتب. راجع المكتب الرئيسي.',
+        offline: false,
+      });
+      return;
+    }
+
     if (who.revoked) {
       writeCachedProfile(null);
       setState({

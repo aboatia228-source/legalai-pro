@@ -1178,6 +1178,7 @@ async function startServer() {
         ? users.find((u: any) => String(u.email || '').toLowerCase() === email)
         : users.find((u: any) => Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId));
       const nowIso = new Date().toISOString();
+      let reenabled = false;
       if (!user) {
         user = {
           uid: `user_${crypto.randomBytes(4).toString('hex')}`,
@@ -1193,7 +1194,15 @@ async function startServer() {
         };
         users.push(user);
       } else {
-        // حساب موجود: الربط يضيف الجهاز فقط ولا يغيّر الدور أو الفرع أو حالة الحساب.
+        // حساب موجود: الربط يضيف الجهاز ولا يغيّر الدور أو الفرع.
+        // الحالة الوحيدة اللي بتتغير: حساب موقوف. رمز الربط الجديد إذن صريح من
+        // المكتب، فالربط بيفعّله تاني وبيقول إنه كان موقوف (وإلا الجهاز يفضل
+        // «موقوف» للأبد بعد ما المكتب يديه رمز جديد).
+        if (user.disabled) {
+          user.disabled = false;
+          user.updatedAt = nowIso;
+          reenabled = true;
+        }
         if (!user.displayName && entry.displayName) user.displayName = entry.displayName;
         if (!user.email && email) user.email = email;
         const ids = Array.isArray(user.deviceIds) ? user.deviceIds.filter((id: string) => id !== deviceId) : [];
@@ -1246,7 +1255,7 @@ async function startServer() {
       entry.usedAt = nowIso;
       entry.deviceId = deviceId;
       persistOfficeDbStoreSync();
-      appendAuditEntry('device_pairing', wasRevoked ? 'repair_after_revoke' : 'pair', deviceId, 'qr');
+      appendAuditEntry('device_pairing', reenabled ? 'pair_and_reenable' : wasRevoked ? 'repair_after_revoke' : 'pair', deviceId, 'qr');
 
       return res.json({
         success: true,
@@ -4916,11 +4925,19 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   }
 
   function checkSyncCallerAuth(req: express.Request, parsedBody?: any) {
-    // جهاز المكتب نفسه (loopback أو عنوانه الذاتي) هو السلطة المحلية: يزامن
-    // بدون توكن جهاز، مثل ما كان قبل enforce. أي جهاز آخر لازم توكن صالح.
-    if (isLoopbackRequest(req) || isOwnMachineAddress(req)) return null;
     const body = parsedBody || req.body || {};
     const token = extractBearerTokenFromReq(req);
+    // جهاز المكتب نفسه (loopback أو عنوانه الذاتي) هو السلطة المحلية: يزامن
+    // بدون توكن جهاز، مثل ما كان قبل enforce. لكن لو الطلب معاه توكن جهاز
+    // معروف، فهو جهاز بيعلن نفسه — وبيتحاسب كجهاز حتى لو جاي من نفس الجهاز.
+    if (isLoopbackRequest(req) || isOwnMachineAddress(req)) {
+      const known = token
+        ? listNormalizedWebDevices().find(
+            (d: any) => d && (d.authToken === token || d.sessionToken === token || d.revokedToken === token)
+          )
+        : null;
+      if (!known) return null;
+    }
     const deviceId = String(
       req.headers['x-legalai-device-id'] ||
         req.headers['x-device-id'] ||

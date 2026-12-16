@@ -92,6 +92,7 @@ export interface AccessController {
   sanitizePush: (req: Request, data: any) => { data: any; dropped: number };
   describeActor: (req: Request) => {
     authenticated: boolean;
+    disabled: boolean;
     source: string;
     uid: string;
     email: string;
@@ -311,7 +312,9 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
       ? ALL_MODULES.filter((module) => canAccessModule(profile, module))
       : [];
     return {
-      authenticated: Boolean(profile),
+      authenticated: isActiveProfile(profile),
+      // الحساب الموقوف مش مجهول: التليفون لازم يقول «حسابك موقوف» مش «مش مربوط».
+      disabled: Boolean(profile && profile.disabled),
       source: actor?.source || 'none',
       uid: profile?.uid || '',
       email: profile?.email || '',
