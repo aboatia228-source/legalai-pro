@@ -2,6 +2,7 @@ import React from 'react';
 import { TabId, ThemeMode } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { APP_LOGO_DATA_URI } from '../lib/appLogo';
+import { NAV_ITEMS } from '../config/navigation';
 import { 
   Home, 
   Users, 
@@ -63,40 +64,19 @@ export const Sidebar: React.FC<Props> = ({
 }) => {
   const isDark = themeMode === 'dark';
 
-  const allNavItems: NavItem[] = [
-    { id: 'dashboard', label: 'الرئيسية وبطاقة المحامي', icon: Home },
-    { id: 'clients', label: 'الموكلون والملفات الشاملة', icon: Users },
-    { 
-      id: 'calendar-sessions', 
-      label: 'التقويم الرقمي ورول الجلسات', 
-      icon: CalendarDays,
-      badge: tomorrowSessionCount > 0 ? tomorrowSessionCount : undefined
-    },
-    { id: 'cases', label: 'ملفات القضايا والدعاوى', icon: FolderTree },
-    { id: 'case-document-scanner', label: 'مسح مستندات القضايا', icon: ScanLine },
-    {
-      id: 'review-cases',
-      label: 'قضايا قيد الاطلاع',
-      icon: FileSearch,
-      badge: reviewCasesCount > 0 ? reviewCasesCount : undefined,
-    },
-    { id: 'finance', label: 'المالية وحسابات الموكلين', icon: Coins },
-    { id: 'field-expenses', label: 'المصروفات الميدانية', icon: Wallet },
-    { id: 'notes', label: 'المفكرة وملاحظات القضايا', icon: StickyNote },
-    { id: 'execution-notices', label: 'الإعلانات والتنفيذ والخبراء', icon: Stamp },
-    { id: 'borrowing', label: 'تتبع إعارة المستندات والتوكيلات', icon: FileSignature },
-    { id: 'ai-assistant', label: 'الذكاء الصناعي القضائي المتطور', icon: BrainCircuit },
-    { id: 'gov-browser', label: 'المتصفح الحكومي والنيابة', icon: Landmark },
-    { id: 'encyclopedia', label: 'مفاتيح الإجراءات والموسوعة', icon: BookOpen },
-    { id: 'settings', label: 'إعدادات المستخدم والواجهة', icon: SlidersHorizontal },
-    {
-      id: 'users-sync',
-      label: 'المستخدمون والمزامنة',
-      icon: ShieldCheck,
-      badge: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
-    },
-    { id: 'backup', label: 'النسخ الاحتياطي', icon: Archive },
-  ];
+  // الأسماء والأيقونات من قائمة التنقل الواحدة، والشارات بس هي اللي بتتحسب هنا.
+  const badges: Partial<Record<TabId, number | undefined>> = {
+    'calendar-sessions': tomorrowSessionCount > 0 ? tomorrowSessionCount : undefined,
+    'review-cases': reviewCasesCount > 0 ? reviewCasesCount : undefined,
+    'users-sync': pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
+  };
+  const allNavItems: NavItem[] = NAV_ITEMS.map((item) => ({
+    id: item.id,
+    label: item.label,
+    icon: item.icon,
+    badge: badges[item.id],
+  }));
+
 
   // Every item passes through the shared matrix, so a role never renders a
   // module it cannot use. The hub enforces the same matrix server-side.

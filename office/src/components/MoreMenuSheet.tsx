@@ -6,6 +6,7 @@ import {
 import { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
+import { NAV_ITEMS, MORE_SHEET_IDS } from '../config/navigation';
 
 interface MoreSection {
   id: TabId;
@@ -13,20 +14,11 @@ interface MoreSection {
   icon: React.ElementType;
 }
 
-/** كل الأقسام اللي مش في الشريط السفلي. الشريط بيشيل خمسة، والباقي هنا. */
-const SECTIONS: MoreSection[] = [
-  { id: 'field-expenses', label: 'مصروفاتي', icon: Wallet },
-  { id: 'case-document-scanner', label: 'مسح مستندات القضايا', icon: ScanLine },
-  { id: 'review-cases', label: 'قضايا قيد الاطلاع', icon: FileSearch },
-  { id: 'notes', label: 'المفكرة وملاحظات القضايا', icon: StickyNote },
-  { id: 'execution-notices', label: 'الإعلانات والتنفيذ والخبراء', icon: Stamp },
-  { id: 'borrowing', label: 'تتبع إعارة المستندات', icon: FileSignature },
-  { id: 'ai-assistant', label: 'الذكاء الصناعي القضائي', icon: BrainCircuit },
-  { id: 'gov-browser', label: 'المتصفح الحكومي والنيابة', icon: Landmark },
-  { id: 'encyclopedia', label: 'مفاتيح الإجراءات والموسوعة', icon: BookOpen },
-  { id: 'settings', label: 'إعدادات المستخدم', icon: SlidersHorizontal },
-  { id: 'users-sync', label: 'المستخدمون والمزامنة', icon: ShieldCheck },
-];
+/** الأقسام اللي مش في الشريط السفلي، بأسمائها المختصرة من قائمة التنقل. */
+const SECTIONS: MoreSection[] = MORE_SHEET_IDS.map((id) => {
+  const entry = NAV_ITEMS.find((item) => item.id === id);
+  return { id, label: entry ? entry.shortLabel : id, icon: entry ? entry.icon : Radio };
+});
 
 const PC_ONLY_MODULES: TabId[] = [];
 

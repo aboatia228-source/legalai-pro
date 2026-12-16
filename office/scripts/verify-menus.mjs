@@ -5,13 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const sidebar = fs.readFileSync(path.join(ROOT, 'src/components/Sidebar.tsx'), 'utf8');
+const nav = fs.readFileSync(path.join(ROOT, 'src/config/navigation.ts'), 'utf8');
 const app = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf8');
 
-// ١) عناصر الشريط
-const navStart = sidebar.indexOf('allNavItems');
-const navEnd = sidebar.indexOf('];', navStart);
-const navBlock = sidebar.slice(navStart, navEnd);
+// ١) عناصر القائمة الواحدة (مصدر الشريط وشريط المزيد وخريطة المساعد)
+const navStart = nav.indexOf('NAV_ITEMS');
+const navEnd = nav.indexOf('];', navStart);
+const navBlock = nav.slice(navStart, navEnd);
 const menuIds = [...navBlock.matchAll(/id:\s*'([a-z0-9-]+)'/g)].map((m) => m[1]);
 const problems = [];
 
