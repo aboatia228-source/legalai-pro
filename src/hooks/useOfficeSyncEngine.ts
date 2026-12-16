@@ -68,6 +68,30 @@ import type { SnapshotOverride } from './useOfficeDataStore';
  * 5 دقايق (المكتب نفسه بيوسّع النافذة) عشان ما نضيّعش تعديل بسبب فرق ساعة.
  */
 const SYNC_CURSOR_KEY = 'legalai_sync_cursor';
+
+// صفوف عدّلها المستخدم على الجهاز ومستنية اعتماد المكتب (بالمعرّف).
+// بتتشال لما المكتب يرجّع نسخة مختلفة عن اللي معانا — يعني حسمها.
+const PENDING_ROWS_KEY = 'legalai_pending_rows';
+
+function readPendingRows(): Set<string> {
+  try {
+    const raw = readOfficeCache(PENDING_ROWS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(list) ? list.map(String) : []);
+  } catch (err) {
+    // قائمة المنتظر مش مقروءة: بنكمل بلا حماية وبنقولها، مش بنسكت.
+    console.warn('[sync] pending rows unreadable:', String(err));
+    return new Set();
+  }
+}
+
+function writePendingRows(ids: Set<string>): void {
+  try {
+    writeOfficeCache(PENDING_ROWS_KEY, JSON.stringify([...ids]));
+  } catch (err) {
+    console.warn('[sync] could not record pending rows:', String(err));
+  }
+}
 const SYNC_CURSOR_LAG_MS = 5 * 60 * 1000;
 
 function syncPullUrl(forceFull = false): string {
@@ -292,6 +316,17 @@ export function useOfficeSyncEngine({
 
   const ingestIncomingOfficeData = useCallback(
     (rawPayload: any, options?: { notifyOnNew?: boolean; sourceHint?: 'mobile' | 'desktop' }) => {
+    // صف عدّله المستخدم على الجهاز ولسه المكتب مااعتمدهوش: بنحتفظ بنسخته قبل
+    // الدمج، ونرجّعه بعد الدمج — السحب مايغطّيش شغل لسه مستني اعتماد.
+    const pendingRows = readPendingRows();
+    const pendingSnapshot = new Map<string, any>();
+    if (pendingRows.size > 0) {
+      for (const ref of [casesRef, clientsRef, sessionsRef, executionsRef, borrowingsRef, notesRef, financeRef, reviewCasesRef]) {
+        for (const row of (ref?.current as any[]) || []) {
+          if (row && pendingRows.has(String(row.id))) pendingSnapshot.set(String(row.id), row);
+        }
+      }
+    }
       if (!rawPayload || typeof rawPayload !== 'object') return 0;
       markSyncStage('قراءة البيانات الواردة');
       let d = rawPayload.payload || rawPayload.data || rawPayload.serverData || rawPayload;
@@ -929,7 +964,58 @@ export function useOfficeSyncEngine({
       }
 
       return changedCount;
-    },
+    
+      // ترجيع الصفوف اللي لسه مستنية اعتماد: السحب مايغطّيش تعديل المستخدم،
+      // ولو المكتب رجّع نفس الصف بمحتوى مختلف يبقى حسمه — بنشيله من المنتظر.
+      if (pendingRows.size > 0) {
+        const incomingById = new Map<string, any>();
+        for (const list of [d.cases, d.clients, d.sessions, d.hearings, d.executions, d.borrowings, d.notes, d.financeTransactions, d.reviewCases]) {
+          if (!Array.isArray(list)) continue;
+          for (const row of list) if (row && row.id) incomingById.set(String(row.id), row);
+        }
+        let changedPending = false;
+        const restore = (ref: any, setter: any, cacheKey: string) => {
+          const current = (ref?.current as any[]) || [];
+          if (!current.length) return;
+          let touched = false;
+          const next = current.map((row) => {
+            const id = String(row?.id || '');
+            if (!pendingRows.has(id)) return row;
+            const snapshot = pendingSnapshot.get(id);
+            const incoming = incomingById.get(id);
+            const incomingVersion = Number((incoming as any)?.version) || 0;
+            const snapshotVersion = Number((snapshot as any)?.version) || 0;
+            const officeMoved = incoming && snapshot && (
+              JSON.stringify(incoming) !== JSON.stringify(snapshot) || incomingVersion > snapshotVersion
+            );
+            if (officeMoved) {
+              pendingRows.delete(id);
+              changedPending = true;
+              return row;
+            }
+            if (snapshot && JSON.stringify(snapshot) !== JSON.stringify(row)) {
+              touched = true;
+              return snapshot;
+            }
+            return row;
+          });
+          if (touched) {
+            ref.current = next;
+            if (setter) setter(next);
+            writeOfficeCache(cacheKey, next);
+          }
+        };
+        restore(casesRef, setCases, 'pro_cases');
+        restore(clientsRef, setClients, 'pro_clients');
+        restore(sessionsRef, setSessions, 'pro_sessions');
+        restore(executionsRef, setExecutions, 'pro_execution');
+        restore(borrowingsRef, setBorrowings, 'pro_borrowing');
+        restore(notesRef, setNotes, 'pro_notes');
+        restore(financeRef, setFinanceTransactions, 'pro_finance_transactions');
+        restore(reviewCasesRef, setReviewCases, 'pro_review_cases');
+        if (changedPending) writePendingRows(pendingRows);
+      }
+},
     [
       applyRendererSettings,
       audioNotesRef,
@@ -1170,6 +1256,16 @@ export function useOfficeSyncEngine({
         else {
           const response = await fetch('/api/sync', init);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        }
+        // الصفوف اللي رفعناها بقت مستنية اعتماد المكتب: بنسجّلها، عشان السحب
+        // مايغطّيش تعديل المستخدم قبل ما المكتب يحسمه. المكتب نفسه مش محتاجها.
+        if (isNativeShell() || getHubBaseUrl() !== '') {
+          const pushedIds = readPendingRows();
+          for (const list of [nextCasesForPush, nextClientsForPush, nextSessionsForPush, nextExecutionsForPush, nextBorrowingsForPush, nextNotesForPush, nextAudioNotesForPush, financeForPush, nextReviewCasesForPush]) {
+            if (!Array.isArray(list)) continue;
+            for (const row of list) if (row && row.id) pushedIds.add(String(row.id));
+          }
+          writePendingRows(pushedIds);
         }
         setPendingSyncCount(0);
       } catch (error) {
