@@ -13,7 +13,7 @@ on:
         default: '1.2.22'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -95,6 +95,22 @@ jobs:
           echo "$BADGING" | grep -q "versionCode='${{ github.event.inputs.version_code }}'" || { echo "versionCode جوه الـAPK مش ${{ github.event.inputs.version_code }}"; exit 1; }
           echo "$BADGING" | grep -q "versionName='${{ github.event.inputs.version_name }}'" || { echo "versionName جوه الـAPK مش ${{ github.event.inputs.version_name }}"; exit 1; }
           echo "APK_VERSION_OK"
+
+      - name: نشر الإصدار على GitHub
+        working-directory: office
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VN="${{ github.event.inputs.version_name }}"
+          VC="${{ github.event.inputs.version_code }}"
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" "LegalAI-Pro-Main-$VN-vc$VC.apk"
+          echo "نشر android-$VN"
+          gh release create "android-$VN" "LegalAI-Pro-Main-$VN-vc$VC.apk" \
+            --title "Legal AI Pro — Android $VN (vc$VC)" \
+            --notes "نسخة أندرويد $VN (versionCode $VC) للمكتب الرئيسي." \
+            || gh release upload "android-$VN" "LegalAI-Pro-Main-$VN-vc$VC.apk" --clobber
 
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7
