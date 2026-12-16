@@ -2290,9 +2290,9 @@ async function startServer() {
       });
     }
     const store = ensureStoreInitialized();
-    // خطاف اختبار فقط: بيسمح بقياس مسار التليفون من نفس الجهاز (الطلبات
-    // المحلية بتتعامل كجهاز مكتب). مش متفعّل في أي نسخة بتتبعت للمستخدم.
-    const isMobileCaller = Boolean(callerAuth) || String(process.env.LEGALAI_FORCE_MOBILE || '') === '1';
+    // جهاز مربوط = عنده توكن. مفيش خطاف بيخلّي طلب محلي يبان كجهاز: ده كان
+    // باب اختبار سايب على المسار الحقيقي.
+    const isMobileCaller = Boolean(callerAuth);
     const sinceRaw = req.query?.since || req.query?.sinceTimestamp || req.query?.last_sync_at;
     const sinceTimestamp = toEpochMs(sinceRaw, 0);
     const scanSinceTimestamp = sinceTimestamp > 0 ? Math.max(0, sinceTimestamp - SYNC_CURSOR_OVERLAP_MS) : 0;
@@ -2508,7 +2508,9 @@ async function startServer() {
   // LEGALAI_CORE=new: كل كتابة على المكتب بتمر من mergeStore في src/core/authority/merge.ts
   // — مكان واحد يقرر مين بيكسب، وإيه اتجاه السجل، وإيه معنى الحذف، وإيه معنى التكرار.
   // القديم بيفضل متاح لحد ما الاختبار المزدوج (القديم مقابل الجديد على نفس المدخلات) يخلص.
-  const AUTHORITY_CORE_ENABLED = String(process.env.LEGALAI_CORE || 'legacy').toLowerCase() === 'new';
+  // النواة الواحدة هي المسار الافتراضي. LEGALAI_CORE=legacy بيفضل متاح لمقارنة
+  // القديم بالجديد على نفس المدخلات، وبيتشال لما التبديل يخلص.
+  const AUTHORITY_CORE_ENABLED = String(process.env.LEGALAI_CORE || 'new').toLowerCase() !== 'legacy';
 
   const handleSyncViaAuthorityCore = (req: express.Request, res: express.Response) => {
     try {
