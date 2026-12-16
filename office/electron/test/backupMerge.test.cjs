@@ -79,7 +79,7 @@ test('the quick copy and the full encrypted archive both work, independently, in
   const check = path.join(checkDir, 'open.zip');
   await portable.open({ archivePath: fullFile, outPath: check, passphrase: PHRASE });
   assert.ok(fs.statSync(check).size > 0);
-  await assert.rejects(() => portable.open({ archivePath: fullFile, outPath: `${check}.bad`, passphrase: 'عبارة-غلط-طويلة-١٢' }), /عبارة المرور/);
+  await assert.rejects(() => portable.open({ archivePath: fullFile, outPath: `${check}.bad`, passphrase: 'عبارة-غلط-طويلة-12' }), /عبارة المرور/);
   assert.equal(fs.existsSync(`${check}.bad`), false, 'عبارة غلط ما تسيبش ملف');
 
   // الاستعادة من الاتنين من نفس الشاشة: السريعة تفتح من غير عبارة، والكاملة بالعبارة.
@@ -89,12 +89,12 @@ test('the quick copy and the full encrypted archive both work, independently, in
   const fullPreview = await service.inspect(fullFile, { passphrase: PHRASE });
   assert.equal(fullPreview.sealed, true);
   assert.ok(fullPreview.documents > 0);
-  await assert.rejects(() => service.inspect(fullFile, { passphrase: 'عبارة-غلط-طويلة-١٢' }), /عبارة المرور/);
+  await assert.rejects(() => service.inspect(fullFile, { passphrase: 'عبارة-غلط-طويلة-12' }), /عبارة المرور/);
   fs.rmSync(checkDir, { recursive: true, force: true });
 });
 
 test('the full archive refuses to run without a passphrase and keeps the old one on cancel', async (t) => {
   const { folder, service } = setupMerge(t);
-  await assert.rejects(() => service.runPortable({ passphrase: 'قصيرة' }), /١٢ حرف/);
+  await assert.rejects(() => service.runPortable({ passphrase: 'قصيرة' }), /12 حرف/);
   assert.equal(fs.readdirSync(folder).filter((name) => name.endsWith('.laip')).length, 0);
 });

@@ -101,10 +101,10 @@ export const PleadingDesignPanel: React.FC<PleadingDesignPanelProps> = ({
                 className="h-8 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs px-2"
               >
                 <option value="a4">
-                  A4 — ٢١٠×٢٩٧ مم ({Math.round(PAPER_POINTS.a4.w)}×{Math.round(PAPER_POINTS.a4.h)} pt)
+                  A4 — 210×297 مم ({Math.round(PAPER_POINTS.a4.w)}×{Math.round(PAPER_POINTS.a4.h)} pt)
                 </option>
                 <option value="letter">
-                  Letter — ٨.٥×١١ بوصة ({PAPER_POINTS.letter.w}×{PAPER_POINTS.letter.h} pt)
+                  Letter — 8.5×11 بوصة ({PAPER_POINTS.letter.w}×{PAPER_POINTS.letter.h} pt)
                 </option>
               </select>
             </label>

@@ -17,6 +17,18 @@ export function westernDigits(text: string): string {
   return String(text ?? '').replace(AR_DIGITS, (d) => AR_MAP[d] || d).replace(/\u066B/g, '.').replace(/\u066C/g, ',');
 }
 
+/** تحويل كل نص جوه سجل (بعمق) لأرقام غربية — للبيانات الجاية من ملف أو جهاز. */
+export function westernizeDeep<T>(value: T): T {
+  if (typeof value === 'string') return westernDigits(value) as unknown as T;
+  if (Array.isArray(value)) return value.map((item) => westernizeDeep(item)) as unknown as T;
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = westernizeDeep(item);
+    return out as unknown as T;
+  }
+  return value;
+}
+
 export function toNumber(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   const cleaned = westernDigits(String(value ?? '')).replace(/[^\d.-]/g, '');

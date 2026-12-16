@@ -51,6 +51,13 @@ jobs:
         working-directory: office
         run: node scripts/verify-separation.mjs
 
+      - name: فحص التكرار والقوائم والأرقام
+        working-directory: office
+        run: |
+          node scripts/verify-no-duplication.mjs
+          node scripts/verify-menus.mjs
+          node scripts/verify-digits.mjs
+
       - name: بناء المثبّت
         working-directory: office
         run: npx electron-builder --win nsis --x64 --publish never --config electron-builder.json

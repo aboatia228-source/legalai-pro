@@ -28,7 +28,7 @@ for (let i = 0; i < 60; i++) { try { const r = await fetch(base + '/api/health')
 check('the office starts', up);
 if (!up) { try { process.kill(-child.pid, 'SIGKILL'); } catch {} process.exit(1); }
 
-// ١) من غير أي حساب ومن غير أي كاش: المكتب بيتكلم باسم نفسه
+// 1) من غير أي حساب ومن غير أي كاش: المكتب بيتكلم باسم نفسه
 const health = await get('/api/health');
 check('the office states its version', /^\d+\.\d+\.\d+/.test(String(health.body?.hub?.version || '')), health.body?.hub);
 const who0 = await get('/api/access/whoami');
@@ -50,7 +50,7 @@ check('the office accepts its own data with no account', push.status === 200, pu
 const pull0 = await get('/api/sync');
 check('and reads it back', pull0.body?.counts?.clients === 53 && pull0.body?.counts?.cases === 24, pull0.body?.counts);
 
-// ٢) فصل جهاز ما بيوقفش المكتب
+// 2) فصل جهاز ما بيوقفش المكتب
 const made = await post('/api/mesh/devices', { lawyerName: 'محامي', deviceName: 'تليفون', deviceId: 'dev-1' });
 check('a device can be added', made.status === 200 && Boolean(made.body?.auth_token || made.body?.device?.authToken), made.status);
 const token = made.body?.auth_token || made.body?.device?.authToken;
@@ -61,7 +61,7 @@ check('the office is still up after a device removal', who1.body?.authenticated 
 const pull1 = await get('/api/sync');
 check('and still serves its data', pull1.body?.counts?.clients === 53, pull1.body?.counts?.clients);
 
-// ٣) حسابين مدير عام: حذف واحد ثم التاني، والمكتب شغال
+// 3) حسابين مدير عام: حذف واحد ثم التاني، والمكتب شغال
 const gm1 = await post('/api/access/users', { displayName: 'مدير أول', role: 'general_manager', email: 'gm1@office' });
 const gm2 = await post('/api/access/users', { displayName: 'مدير تاني', role: 'general_manager', email: 'gm2@office' });
 check('two general managers can be created', gm1.status === 200 && gm2.status === 200, [gm1.status, gm2.status]);
@@ -74,7 +74,7 @@ check('the office survives with zero accounts', who2.body?.authenticated === tru
 const pull2 = await get('/api/sync');
 check('and still serves the 53 clients', pull2.body?.counts?.clients === 53, pull2.body?.counts?.clients);
 
-// ٤) المالية من مخزن بدأ فاضي.
+// 4) المالية من مخزن بدأ فاضي.
 // ملاحظة أمينة: أي اتصال من جهاز المكتب نفسه بيبقى «المكتب» حتى لو معاه توكن جهاز
 // (ده تعريف السلطة المحلية في الكود). فالسطر ده بيثبت مسار المكتب كامل، وبوابة
 // الجهاز البعيد متثبتة على مستوى القاعدة في finance-visibility.test.mts.
@@ -92,14 +92,14 @@ check('79,000 / 5,500 / net 73,500',
   exp.reduce((t, r) => t + Number(r.amount || 0), 0) === 5500, [inc.reduce((t, r) => t + Number(r.amount || 0), 0), exp.reduce((t, r) => t + Number(r.amount || 0), 0)]);
 check('and the response says finance was included', phone.body?.financeStatus?.included === true, phone.body?.financeStatus);
 
-// ٥) جهاز معاه توكن بيفضل جهاز حتى لو الطلب جاي من نفس الجهاز: بعد حذف حسابه بيترفض
+// 5) جهاز معاه توكن بيفضل جهاز حتى لو الطلب جاي من نفس الجهاز: بعد حذف حسابه بيترفض
 await del(`/api/access/users/${gm3.body?.user?.uid}`);
 const afterDelete = await get('/api/sync', { Authorization: `Bearer ${gmToken}`, 'x-legalai-device-id': 'dev-gm' });
 check('a device whose account was deleted is refused, not served', afterDelete.status === 401 || afterDelete.status === 403, afterDelete.status);
 const officeStill = await get('/api/sync');
 check('and the office itself still syncs with no token at all', officeStill.status === 200 && officeStill.body?.counts?.clients === 53, officeStill.body?.counts?.clients);
 
-// ٦) المكتب الرئيسي فوق الحسابات: يغيّر الصلاحيات، يوقف، يرجّع، ويحذف
+// 6) المكتب الرئيسي فوق الحسابات: يغيّر الصلاحيات، يوقف، يرجّع، ويحذف
 const asst = await post('/api/access/users', { displayName: 'محامي مساعد', role: 'assistant_lawyer', email: 'as@office' });
 const asstUid = asst.body?.user?.uid;
 const perms = await fetch(`${base}/api/access/users/${asstUid}/modules`, {
@@ -115,7 +115,7 @@ check('the office deletes it', rm.status === 200, rm.body);
 const who6 = await get('/api/access/whoami');
 check('and the office is untouched by all of it', who6.body?.source === 'office' && who6.body?.authenticated === true, who6.body);
 
-// ٧) منفذ واحد للربط: الشاشة بتقرا نفس الرقم اللي السيرفر بيسمع عليه
+// 7) منفذ واحد للربط: الشاشة بتقرا نفس الرقم اللي السيرفر بيسمع عليه
 const conn = (await get('/api/health')).body?.connection;
 check('health states the real hub port', Number(conn?.hubPort) === PORT, conn);
 check('the QR url carries that same port', String(conn?.hubUrl || '').endsWith(`:${PORT}`), conn?.hubUrl);

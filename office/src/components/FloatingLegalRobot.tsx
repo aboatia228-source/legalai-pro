@@ -516,7 +516,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
     // إعداد داخلي (مش في الواجهة) بعد ما يبقى موجود فعلاً.
     // الموسوعة القانونية: استرجاع أولًا (من المكتب)، والرد بيتبني على اللي رجع بس.
     // لو المكتب رد إن الموسوعة مش متاحة مرة واحدة، ما بنحاولش تاني في نفس الجلسة —
-    // عشان السؤال ما يستناش ٧ ثوانٍ كل مرة بسبب حاجة مش موجودة.
+    // عشان السؤال ما يستناش 7 ثوانٍ كل مرة بسبب حاجة مش موجودة.
     try {
       if (encyclopediaUnavailable) throw new Error('skip');
       const controller = new AbortController();

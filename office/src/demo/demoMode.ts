@@ -44,7 +44,7 @@ export function seedDemoData(): void {
     write('pro_execution', DEMO_EXECUTION);
     write('pro_notes', DEMO_NOTES);
     write('pro_finance_transactions', DEMO_FINANCE);
-    window.localStorage.setItem('app_lawyer_profile', JSON.stringify({ name: 'مكتب المحامي', title: 'محامٍ بالنقض', union: '١٢٣٤٥', national: '', phone: '01000000000', address: 'أسيوط' }));
+    window.localStorage.setItem('app_lawyer_profile', JSON.stringify({ name: 'مكتب المحامي', title: 'محامٍ بالنقض', union: '12345', national: '', phone: '01000000000', address: 'أسيوط' }));
   } catch {
     /* وضع العرض أفضل جهد */
   }

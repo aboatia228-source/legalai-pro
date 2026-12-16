@@ -33,20 +33,20 @@ for (let i = 0; i < 60; i++) { try { const r = await fetch(base + '/api/health')
 check('the office starts', up);
 if (!up) { try { process.kill(-child.pid, 'SIGKILL'); } catch {} process.exit(1); }
 
-// ١) من غير مجلد: مفيش نسخة، والرفض باسمه
+// 1) من غير مجلد: مفيش نسخة، والرفض باسمه
 const noFolder = await call('POST', '/api/mesh/backups', { label: 'manual' });
 check('a backup without a chosen folder is refused', noFolder.status === 500, noFolder.status);
 check('and the refusal names the reason', String(noFolder.body?.error || '').includes('BACKUP_DESTINATION_REQUIRED'), noFolder.body?.error);
 check('and nothing was written anywhere', jsonFiles(CHOSEN).length === 0 && jsonFiles(path.join(DIR, '.office_sync_backups')).length === 0, { chosen: jsonFiles(CHOSEN), internal: jsonFiles(path.join(DIR, '.office_sync_backups')) });
 
-// ٢) بعد اختيار مجلد: النسخة جوّاه بالظبط
+// 2) بعد اختيار مجلد: النسخة جوّاه بالظبط
 await call('POST', '/api/mesh/config', { backupDirectory: CHOSEN });
 const made = await call('POST', '/api/mesh/backups', { label: 'manual' });
 check('a backup with a chosen folder succeeds', made.status === 200 && made.body?.success === true, made.body?.error || made.status);
 check('and lands inside that exact folder', jsonFiles(CHOSEN).length === 1, jsonFiles(CHOSEN));
 check('and not in the app folder', jsonFiles(path.join(DIR, '.office_sync_backups')).length === 0, jsonFiles(path.join(DIR, '.office_sync_backups')));
 
-// ٣) المجلد اختفى: فشل باسمه
+// 3) المجلد اختفى: فشل باسمه
 fs.rmSync(CHOSEN, { recursive: true, force: true });
 const gone = await call('POST', '/api/mesh/backups', { label: 'manual' });
 check('a vanished folder is a named failure', gone.status === 500 && String(gone.body?.error || '').includes('BACKUP_DESTINATION_UNAVAILABLE'), gone.body?.error || gone.status);

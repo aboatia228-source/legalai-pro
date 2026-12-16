@@ -30,7 +30,7 @@ for (let i = 0; i < 60; i++) { try { const r = await fetch(base + '/api/health')
 check('the office starts', up);
 if (!up) { try { process.kill(-child.pid, 'SIGKILL'); } catch {} process.exit(1); }
 
-// ١) حساب + أول ربط
+// 1) حساب + أول ربط
 const created = await call('POST', '/api/access/users', { displayName: 'محامي مساعد', role: 'assistant_lawyer', email: 'a@office' });
 const uid = created.body?.user?.uid;
 check('an account is created', Boolean(uid), created.body);
@@ -43,7 +43,7 @@ check('the device pairs', first.status === 200 && Boolean(token), first.body?.er
 const who1 = await call('GET', '/api/access/whoami', null, deviceHeaders('dev-phone', token));
 check('and is recognised', who1.body?.authenticated === true && who1.body?.revoked === false, who1.body);
 
-// ١ب) لستة الأجهزة اللي الشاشة بتقراها: لازم تشوف الجهاز المربوط
+// 1ب) لستة الأجهزة اللي الشاشة بتقراها: لازم تشوف الجهاز المربوط
 const listed = await call('GET', '/api/mesh/devices', null, deviceHeaders('dev-phone', token));
 const listedDevices = Array.isArray(listed.body?.devices) ? listed.body.devices : [];
 const mine = listedDevices.find((d) => d && d.deviceId === 'dev-phone');
@@ -51,13 +51,13 @@ check('the devices list the screen reads shows the paired device', Boolean(mine)
 check('with its account and role', String(mine?.role || '') === 'assistant_lawyer' && Boolean(mine?.uid), mine && { role: mine.role, uid: mine.uid });
 check('and a last-sync field that exists even before the first sync', 'lastSyncAt' in (mine || {}), mine?.lastSyncAt ?? null);
 
-// ٢) تعطيل الحساب
+// 2) تعطيل الحساب
 const disabled = await call('POST', '/api/access/users', { uid, disabled: true });
 check('the account can be disabled', disabled.status === 200 && disabled.body?.user?.disabled === true, disabled.body?.user?.disabled);
 const who2 = await call('GET', '/api/access/whoami', null, deviceHeaders('dev-phone', token));
 check('the device reads as stopped because the account is stopped', who2.body?.authenticated === false && who2.body?.disabled === true, who2.body);
 
-// ٣) رمز جديد لوحده (من غير إعادة تفعيل يدوي) — لازم يرجّع الجهاز شغال
+// 3) رمز جديد لوحده (من غير إعادة تفعيل يدوي) — لازم يرجّع الجهاز شغال
 code = await issue(uid);
 const second = await call('POST', '/api/access/pair-device', { deviceId: 'dev-phone', code, deviceName: 'تليفونه' });
 token = second.body?.deviceToken;
@@ -68,9 +68,9 @@ check('the re-paired device is recognised again', who3.body?.authenticated === t
 const sync3 = await call('POST', '/api/sync', { clients: [{ id: 'c1', name: 'موكل', updated_at: new Date().toISOString() }] }, deviceHeaders('dev-phone', token));
 check('and it can sync', sync3.status === 200, sync3.status);
 
-// ٤) الجار: جهاز مفصول عمدًا ما يرجعش من غير رمز جديد
+// 4) الجار: جهاز مفصول عمدًا ما يرجعش من غير رمز جديد
 await call('DELETE', '/api/access/devices/dev-phone');
-// ٤ب) المكتب بيشوف اللستة كاملة، والجهاز المفصول ما يفضلش فيها نشط
+// 4ب) المكتب بيشوف اللستة كاملة، والجهاز المفصول ما يفضلش فيها نشط
 const officeView = await call('GET', '/api/mesh/devices', null, {});
 const stillListed = (Array.isArray(officeView.body?.devices) ? officeView.body.devices : []).filter(
   (d) => d && d.deviceId === 'dev-phone' && d.isActive !== false && d.status !== 'revoked'
@@ -82,7 +82,7 @@ const sync4 = await call('POST', '/api/sync', { clients: [] }, deviceHeaders('de
 check('and its old token cannot sync', sync4.status === 401 || sync4.status === 403, sync4.status);
 console.log('  disconnect status:', sync4.status, JSON.stringify(sync4.body?.error || ''));
 
-// ٥) حذف الحساب ثم رمز جديد: جهاز جديد بحساب جديد، ويشتغل
+// 5) حذف الحساب ثم رمز جديد: جهاز جديد بحساب جديد، ويشتغل
 await call('POST', '/api/access/users', { displayName: 'محامي تاني', role: 'assistant_lawyer', email: 'b@office' });
 const issue2 = await call('POST', '/api/access/pairing-token', {});
 const code2 = issue2.body?.code || issue2.body?.pairing?.code;

@@ -1,7 +1,7 @@
 /**
  * Verification: what the draft is not allowed to get away with.
  *
- * A model writing Egyptian pleadings will happily produce "المادة ٣٤٥ من القانون المدني" when the
+ * A model writing Egyptian pleadings will happily produce "المادة 345 من القانون المدني" when the
  * retrieved set never contained it, or a case number that came from nowhere. Every citation in the
  * draft has to come from the articles the retriever actually returned; every case number and date
  * has to come from what he typed. Violations are fed back once, and anything left is reported.

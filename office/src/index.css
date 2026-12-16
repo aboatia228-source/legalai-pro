@@ -1398,3 +1398,10 @@ table td, table th { overflow-wrap: anywhere; word-break: break-word; }
 .theme-dark .dropdown-surface-clean :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]) {
   color: #f1f5f9 !important;
 }
+/* خط Cairo بيستبدل الأرقام اللاتينية بأرقام عربية-هندية لما لغة الصفحة عربي
+   (ميزة locl). القاعدة: الأرقام غربية زي ما اتكتبت، فبنقفل الميزة دي. */
+html,
+body {
+  font-feature-settings: 'locl' 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}

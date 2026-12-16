@@ -53,6 +53,7 @@ import {
 } from '../utils/syncNormalizer';
 import { clearAllLocalPdfBlobs, deleteLocalPdfBlob } from '../utils/documentScanner/localPdfStore';
 import { STORAGE_KEYS } from '../lib/storageKeys';
+import { westernizeDeep } from '../lib/format';
 
 export interface SnapshotOverride {
   cases?: CaseItem[];
@@ -129,7 +130,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_clients');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((c: any) => !c?.isDeleted && !c?.is_deleted && !tombstones[c.id]);
@@ -145,7 +146,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_sessions');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((s: any) => !s?.isDeleted && !s?.is_deleted && !tombstones[s.id]);
@@ -161,7 +162,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_cases');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((c: any) => !c?.isDeleted && !c?.is_deleted && !tombstones[c.id]);
@@ -177,7 +178,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_execution');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((e: any) => !e?.isDeleted && !e?.is_deleted && !tombstones[e.id]);
@@ -193,7 +194,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_borrowing');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((b: any) => !b?.isDeleted && !b?.is_deleted && !tombstones[b.id]);
@@ -209,7 +210,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_notes');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((n: any) => !n?.isDeleted && !n?.is_deleted && !tombstones[n.id]);
@@ -225,7 +226,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_review_cases');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((r: any) => !r?.isDeleted && !r?.is_deleted && !tombstones[r.id]);
@@ -241,7 +242,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_finance_transactions');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((t: any) => !t?.isDeleted && !t?.is_deleted && !tombstones[t?.id]);
@@ -257,7 +258,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_audio_notes');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((a: any) => !a?.isDeleted && !a?.is_deleted && !tombstones[a?.id]);
@@ -273,7 +274,7 @@ export function useOfficeDataStore({
     try {
       const saved = readOfficeCache('pro_phone_documents');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = westernizeDeep(JSON.parse(saved));
         if (Array.isArray(parsed)) {
           const tombstones = getLocalTombstones();
           return parsed.filter((d: any) => !d?.isDeleted && !d?.is_deleted && !tombstones[d?.id]);

@@ -66,7 +66,7 @@ export function BackupBanner({ state, onSettings }: { state: BackupState | null;
   if (!folderMissing && !folderGone && !noArchive) return null;
   const reason = folderMissing ? 'مفيش مجلد للنسخ الاحتياطي. اختار المجلد الأول: مفيش نسخة بتتعمل لحد ما تختار.'
     : folderGone ? 'مجلد النسخ مش متاح (اتحذف أو القرص مش موصول). مفيش نسخة بتتعمل لحد ما يرجع أو تختار مجلد تاني.'
-    : 'مفيش نسخة كاملة مشفرة في آخر ٤٨ ساعة.';
+    : 'مفيش نسخة كاملة مشفرة في آخر 48 ساعة.';
   return <aside aria-label="حالة النسخ الاحتياطي" className="mx-2 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/60 bg-amber-50 p-2.5 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"><ShieldAlert className="size-4" aria-hidden="true" /><span className="flex-1">{reason}</span><button type="button" onClick={onSettings} className="font-semibold underline">إعدادات النسخ</button></aside>;
 }
 export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; initialState?: BackupState }) {
@@ -122,9 +122,9 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
         onClick={async () => { if (await run(() => api.runPortable({ passphrase: archivePass }))) { setArchivePass(''); setArchiveAgain(''); setArchiveAck(false); } }}>اعمل النسخة الكاملة دلوقتي</button>
       <p className={detail}>آخر نسخة كاملة: {when(archive?.lastOkAt)}{archive?.sizeBytes ? ` · ${size(archive.sizeBytes)} بعد الضغط والتشفير` : ''}{archive?.documents ? ` · ${formatNumber(archive.documents)} ملف مستندات` : ''}</p>
       {archive?.counts && <Counts counts={archive.counts} />}
-      {archive?.lastOkAt && stale(archive.lastOkAt) && <p className="text-xs text-amber-800 dark:text-amber-300">آخر نسخة كاملة بقالها أكتر من ٤٨ ساعة. لو المجلد اتغير أو Drive وقف، ده بيبان من التاريخ ده.</p>}
+      {archive?.lastOkAt && stale(archive.lastOkAt) && <p className="text-xs text-amber-800 dark:text-amber-300">آخر نسخة كاملة بقالها أكتر من 48 ساعة. لو المجلد اتغير أو Drive وقف، ده بيبان من التاريخ ده.</p>}
       {archive?.error && <p className="text-xs text-red-700 dark:text-red-300">{archive.error}</p>}
-      <p className={detail}>بنحتفظ بآخر ٣ نسخ كاملة في المجلد، والأقدم بيتحذف تلقائيًا.</p>
+      <p className={detail}>بنحتفظ بآخر 3 نسخ كاملة في المجلد، والأقدم بيتحذف تلقائيًا.</p>
     </section>
 
     <section className={card}>

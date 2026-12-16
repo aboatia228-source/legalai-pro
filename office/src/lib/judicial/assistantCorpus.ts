@@ -309,7 +309,7 @@ export function searchLegalCorpus(
   }
   const cleaned = merged.map((hit) => ({
     ...hit,
-    citation: /^[0-9٠-٩]/.test(hit.number) ? hit.citation : hit.lawTitle || hit.citation,
+    citation: /^[0-9\u0660-\u0669]/.test(hit.number) ? hit.citation : hit.lawTitle || hit.citation,
   }));
 
   const cap = options.limit ?? 12;

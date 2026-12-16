@@ -209,7 +209,7 @@ export const GovBrowserTab: React.FC<{
     index: 0,
   });
 
-  // لا شاشة بيضا أبدًا: لو الإطار ما حمّلش خلال ١٠ ثوانٍ (موقع بيرفض العرض
+  // لا شاشة بيضا أبدًا: لو الإطار ما حمّلش خلال 10 ثوانٍ (موقع بيرفض العرض
   // جوه إطار، أو DNS/DNS/شهادة/مهلة) بنقول السبب والرابط ونعرض إعادة محاولة.
   useEffect(() => {
     if (isElectron) return;
@@ -219,7 +219,7 @@ export const GovBrowserTab: React.FC<{
     const timer = setTimeout(() => {
       setHasIframeError(true);
       setIframeErrorReason(
-        'الموقع ما رجعش خلال ١٠ ثوانٍ. غالبًا بيرفض يفتح جوه إطار داخل التطبيق، أو الشبكة بطيئة/مقطوعة.'
+        'الموقع ما رجعش خلال 10 ثوانٍ. غالبًا بيرفض يفتح جوه إطار داخل التطبيق، أو الشبكة بطيئة/مقطوعة.'
       );
     }, 10000);
     return () => clearTimeout(timer);

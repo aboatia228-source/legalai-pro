@@ -1,5 +1,5 @@
-// إثبات على hub حقيقي: مكتب عنده ١١ سند قبض و٢ سند صرف، وتليفون مدير عام
-// ما شافهمش قبل كده، بيعمل سحب تغييرات — لازم يستلم الـ١٣ بالاتجاه وال totals.
+// إثبات على hub حقيقي: مكتب عنده 11 سند قبض و2 سند صرف، وتليفون مدير عام
+// ما شافهمش قبل كده، بيعمل سحب تغييرات — لازم يستلم الـ13 بالاتجاه وال totals.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,7 +35,7 @@ const store = {
   clients: [{ id: 'c1', name: 'موكل', updated_at: stamp, updatedAt: stamp }],
   cases: [{ id: 'k1', title: 'قضية', updated_at: stamp, updatedAt: stamp }],
   sessions: [],
-  // المخزن بيبدأ من غير مالية: الـ١٣ لازم يدخلوا من دفع المكتب نفسه.
+  // المخزن بيبدأ من غير مالية: الـ13 لازم يدخلوا من دفع المكتب نفسه.
   financeTransactions: [],
   meshConfig: { meshIp: '100.64.0.1', port: 5050, bindMode: 'all', allowNewPairing: true, autoBackupHours: 6, officeName: 'مكتب' },
   updated_at: stamp,
@@ -76,7 +76,7 @@ async function pull(token, deviceId, since) {
   return { status: r.status, body: await r.json().catch(() => null) };
 }
 
-// ١) مدير عام مربوط، سحب تغييرات من نقطة قبل السجلات
+// 1) مدير عام مربوط، سحب تغييرات من نقطة قبل السجلات
 const gm = await pull('tok-gm', 'dev-gm', '2026-11-01T00:00:00.000Z');
 check('the general manager pull succeeds', gm.status === 200, gm.status);
 const rows = Array.isArray(gm.body?.financeTransactions) ? gm.body.financeTransactions : null;
@@ -90,19 +90,19 @@ check('receipts total 79,000', inc.reduce((t, r) => t + Number(r.amount || 0), 0
 check('payments total 5,500', exp.reduce((t, r) => t + Number(r.amount || 0), 0) === 5500, exp.reduce((t, r) => t + Number(r.amount || 0), 0));
 check('net 73,500', inc.reduce((t, r) => t + Number(r.amount || 0), 0) - exp.reduce((t, r) => t + Number(r.amount || 0), 0) === 73500);
 
-// ٢) سحب تاني بنفس المؤشر: لازم يفضل يبعت المالية (المالية مش متقسمة بالمؤشر)
+// 2) سحب تاني بنفس المؤشر: لازم يفضل يبعت المالية (المالية مش متقسمة بالمؤشر)
 const again = await pull('tok-gm', 'dev-gm', new Date().toISOString());
 check('a second delta still carries the finance', Array.isArray(again.body?.financeTransactions) && again.body.financeTransactions.length === 13, again.body?.financeTransactions?.length);
 
-// ٣) محامي مساعد: المالية محجوبة، ولازم يقول السبب مش يسكت
+// 3) محامي مساعد: المالية محجوبة، ولازم يقول السبب مش يسكت
 const asst = await pull('tok-as', 'dev-as', '');
 check('an assistant does not get the finance', !Array.isArray(asst.body?.financeTransactions), Object.keys(asst.body || {}).length);
 
-// ٤) جهاز مربوط من غير حساب، والمكتب عنده مدير عام واحد: المكتب بيربطه بيه (إصلاح المكتب)
+// 4) جهاز مربوط من غير حساب، والمكتب عنده مدير عام واحد: المكتب بيربطه بيه (إصلاح المكتب)
 const unbound = await pull('tok-un', 'dev-unbound', '');
 check('an unlinked device on a one-manager office is treated as his', Array.isArray(unbound.body?.financeTransactions) && unbound.body.financeTransactions.length === 13, unbound.body?.financeTransactions?.length);
 
-// ٥) الحالة بتتقال في الرد في الحالتين
+// 5) الحالة بتتقال في الرد في الحالتين
 check('the manager response says finance is included', gm.body?.financeStatus?.included === true, gm.body?.financeStatus);
 check('the assistant response says finance was not included', asst.body?.financeStatus?.included === false, asst.body?.financeStatus);
 check('and names a reason instead of staying silent', Boolean(asst.body?.financeStatus?.reason), asst.body?.financeStatus);

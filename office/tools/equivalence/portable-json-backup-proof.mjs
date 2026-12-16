@@ -38,7 +38,7 @@ const call = async (port, method, p, body) => {
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 
-// ١) نسخة على المكتب القديم — بعد ما نختار مجلد النسخ (مفيش مسار افتراضي)
+// 1) نسخة على المكتب القديم — بعد ما نختار مجلد النسخ (مفيش مسار افتراضي)
 const chosenOld = path.join(root, 'chosen-old');
 fs.mkdirSync(chosenOld, { recursive: true });
 const a = await start(oldDir, 3121);
@@ -51,7 +51,7 @@ check('the file is plain JSON, no encryption wrapper', raw.trimStart().startsWit
 check('and it carries no key material or DPAPI blob', !/enc"|dpapi|ciphertext/i.test(raw), null);
 try { process.kill(-a.pid, 'SIGKILL'); } catch {}
 
-// ٢) ننقل الملف لبروفايل فاضي تمامًا ونرجّعه
+// 2) ننقل الملف لبروفايل فاضي تمامًا ونرجّعه
 const carried = path.join(root, 'carried.json');
 fs.copyFileSync(file, carried);
 const chosenNew = path.join(root, 'chosen-new');

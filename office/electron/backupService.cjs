@@ -118,7 +118,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
   }
   function setPassphrase({ passphrase, acknowledge } = {}) {
     const config = cfg();
-    if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 512) throw new Error('عبارة المرور لازم تكون من ١٢ حرف على الأقل.');
+    if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 512) throw new Error('عبارة المرور لازم تكون من 12 حرف على الأقل.');
     if (!config.passphraseWarningSeen && acknowledge !== true) throw new Error('اقرأ تنبيه فقدان عبارة المرور الأول.');
     if (!storage?.isEncryptionAvailable()) throw new Error(S.t03);
     const temp = path.join(root, `passphrase-${crypto.randomUUID()}.tmp`);
@@ -368,7 +368,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
   async function runPortable({ passphrase, force = false } = {}) {
     if (busy) throw new Error('استنى لحد ما النسخة الحالية تخلص.');
     if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 512) {
-      throw new Error('عبارة المرور لازم تكون من ١٢ حرف على الأقل، وهي اللي بتفتح النسخة على أي جهاز.');
+      throw new Error('عبارة المرور لازم تكون من 12 حرف على الأقل، وهي اللي بتفتح النسخة على أي جهاز.');
     }
     const config = cfg();
     // وجهة واحدة: المجلد اللي المستخدم اختاره بنفسه. مفيش مسار افتراضي، ومفيش

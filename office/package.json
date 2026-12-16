@@ -11,7 +11,10 @@
     "dist:exe": "node scripts/build-normalizer.cjs && vite build && electron-builder --win nsis --config electron-builder.json",
     "lint": "tsc --noEmit",
     "verify:separation": "node scripts/verify-separation.mjs",
-    "build:normalizer": "esbuild src/utils/syncNormalizer.ts --bundle --platform=node --format=cjs --outfile=electron/p2p/normalizer.cjs"
+    "build:normalizer": "esbuild src/utils/syncNormalizer.ts --bundle --platform=node --format=cjs --outfile=electron/p2p/normalizer.cjs",
+    "verify:digits": "node scripts/verify-digits.mjs",
+    "verify:duplication": "node scripts/verify-no-duplication.mjs",
+    "verify:menus": "node scripts/verify-menus.mjs"
   },
   "dependencies": {
     "dotenv": "^17.2.3",

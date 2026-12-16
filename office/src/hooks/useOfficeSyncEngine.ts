@@ -43,6 +43,7 @@ import {
   mergeWithOptimisticLocking,
 } from '../renderer/core/syncCore';
 import { STORAGE_KEYS } from '../lib/storageKeys';
+import { westernizeDeep } from '../lib/format';
 import {
   toEpochMs,
   normalizeClientRecord,
@@ -281,8 +282,8 @@ export function useOfficeSyncEngine({
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('idle');
   // عدد السجلات اللي مستنية تطلع للمكتب — بيظهر للجهاز بدل حالة مبهمة.
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
-  // حارس ضد تكرار الفشل: بعد ٣ محاولات فاشلة متتالية بنوقف المحاولة التلقائية
-  // ٥ دقايق بدل ما نلف في حلقة، والرسالة بتقول السبب الحقيقي.
+  // حارس ضد تكرار الفشل: بعد 3 محاولات فاشلة متتالية بنوقف المحاولة التلقائية
+  // 5 دقايق بدل ما نلف في حلقة، والرسالة بتقول السبب الحقيقي.
   const syncFailureStreakRef = React.useRef(0);
   const syncPausedUntilRef = React.useRef(0);
   // سبب آخر فشل مزامنة — بيظهر للمستخدم بدل ما يشوف «مشكلة في المزامنة» وبس.
@@ -1718,7 +1719,7 @@ export function useOfficeSyncEngine({
         }
         const friendly = describeSyncFailure(err);
         syncFailureStreakRef.current += 1;
-        // محاولة تلقائية مستمرة: ٣٠ ثانية، دقيقة، دقيقتين، ثم كل ٥ دقايق كحد أقصى.
+        // محاولة تلقائية مستمرة: 30 ثانية، دقيقة، دقيقتين، ثم كل 5 دقايق كحد أقصى.
         // أول ما المكتب يرجع أو النت يرجع بنحاول فورًا (شوف online تحت).
         const backoffMs = Math.min(30000 * Math.pow(2, Math.min(syncFailureStreakRef.current - 1, 4)), 5 * 60 * 1000);
         syncPausedUntilRef.current = Date.now() + backoffMs;
