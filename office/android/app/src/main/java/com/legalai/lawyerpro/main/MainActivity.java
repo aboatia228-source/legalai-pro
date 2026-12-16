@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         // شريط الحالة والتنقل بيتلوّنوا من الواجهة (شوف AppBarsPlugin).
         registerPlugin(AppBarsPlugin.class);
         registerPlugin(GovBrowserPlugin.class);
+        registerPlugin(BarcodeScannerPlugin.class);
         registerPlugin(OfficeNoticesPlugin.class);
         super.onCreate(savedInstanceState);
     }

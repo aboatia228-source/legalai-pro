@@ -46,6 +46,7 @@ import {
 } from '../../lib/sessionUtils';
 import { buildCaseWhatsAppSummary, openWhatsApp } from '../../lib/whatsappUtils';
 import { printCaseSummaryPdf } from '../../lib/printPdfUtils';
+import { RecordBarcodeCard } from '../RecordBarcodeCard';
 
 
 const formatAudioDuration = (seconds?: number): string => {
@@ -387,6 +388,13 @@ export const CaseDetailsModal: React.FC<Props> = ({
         className="relative w-full max-w-4xl liquid-glass sheet-surface liquid-glass-card rounded-2xl shadow-2xl border border-slate-200/80 dark:border-white/15 overflow-hidden flex flex-col max-h-[92vh] bg-slate-50/98 dark:bg-slate-900/95"
         dir="rtl"
       >
+        {/* باركود القضية: كود تعريفي للطباعة على الملف، وكود نقل موقّع للتليفون */}
+        {caseItem?.no ? (
+          <div className="px-3 md:px-4 pt-3">
+            <RecordBarcodeCard type="K" number={String(caseItem.no)} title={`القضية ${caseItem.no}`} />
+          </div>
+        ) : null}
+
         {/* Top Accent Header Bar */}
         <div className="bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 p-3 md:p-4 lg:p-5 text-slate-950 flex items-start justify-between gap-2 md:gap-3 shadow-md shrink-0">
           <div className="flex items-start gap-2 md:gap-3 min-w-0 flex-1">

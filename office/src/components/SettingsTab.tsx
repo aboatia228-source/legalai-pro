@@ -4,6 +4,7 @@ import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { readReminderSettings, writeReminderSettings, DEFAULT_REMINDER_SETTINGS } from '../lib/sessionReminders';
 import { OfficeNotices, type LocalAgendaStatus } from '../lib/nativeOfficeNotices';
 import { isNativeShell } from '../lib/hubEndpoint';
+import { THIRD_PARTY_NOTICES, THIRD_PARTY_LICENSE_TEXTS } from '../legal/thirdPartyNotices';
 import {
   Palette as PaletteIcon,
   Sun,
@@ -797,6 +798,21 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
       </div>
 
+
+      {/* إشعارات المكتبات مفتوحة المصدر — لازم تتشحن جوه التطبيق */}
+      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10">
+        <h3 className="text-sm font-bold text-slate-100">إشعارات المكتبات مفتوحة المصدر</h3>
+        <ul className="space-y-2 text-[11px] text-slate-500 dark:text-slate-300">
+          {THIRD_PARTY_NOTICES.map((item) => (
+            <li key={item.name} className="rounded-lg border border-slate-200/70 dark:border-white/10 p-2.5 space-y-1">
+              <div className="font-bold text-slate-200">{item.name}</div>
+              <div>{item.license} — {item.copyright}</div>
+              <div className="text-slate-400">{THIRD_PARTY_LICENSE_TEXTS[item.license] || ''}</div>
+              <div className="font-mono text-[10px] text-slate-500">{item.url}</div>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {/* 5. Database Reset & Blank Slate Initiation — على التليفون القسم كله مخفي:
           تفريغ سجل المكتب عمل مكتبي، والتليفون ما بيمسحش سجل المكتب. */}

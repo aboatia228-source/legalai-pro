@@ -58,6 +58,10 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.work:work-runtime:2.9.1"
     implementation project(':capacitor-android')
+    // قارئ الباركود: ZXing المدمج (Apache 2.0)، وzxing:core مثبّت على 3.3.0 عشان
+    // يشتغل على أرضية التطبيق 22 (أندرويد 5.1) من غير desugaring.
+    implementation('com.journeyapps:zxing-android-embedded:4.3.0') { transitive = false }
+    implementation 'com.google.zxing:core:3.3.0'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
