@@ -228,12 +228,28 @@ function countProfile(root, info, unseal, name) {
   return file ? countRecords(readStore(path.join(root, ...file.path.split('/')), unseal)) : null;
 }
 
-function snapshot(appData, stage, unseal, expectedCounts = {}, authorize) {
+/**
+ * نسخة من البيانات اللي بتفرق، من غير ما تجمّد البرنامج.
+ *
+ * كان: تلات مرات هاش لكل ملف (قبل، بعد، وعلى النسخة) وكلها متزامنة في العملية
+ * الرئيسية — فمكتب فيه ممسوحات كبيرة كان بيجمّد النافذة دقايق.
+ * بقى: قراءة واحدة للفهرس، ونسخ بيحسب الهاش وهو بيكتب (من غير قراءة زيادة)،
+ * ومقارنة هاش النسخة بهاش الأصل، وفسحة للحدث بين كل دفعة ملفات، وتقدّم وإلغاء.
+ */
+async function snapshot(appData, stage, unseal, expectedCounts = {}, authorize, options = {}) {
+  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+  const shouldCancel = typeof options.shouldCancel === 'function' ? options.shouldCancel : () => false;
+  const yieldNow = () => new Promise((resolve) => setImmediate(resolve));
   const manifest = { version: FILE_VERSION, createdAt: new Date().toISOString(), editions: [] };
+  const check = () => {
+    if (shouldCancel()) throw new Error('النسخة اتلغت. مفيش ملف اتحفظ، والنسخة القديمة زي ما هي.');
+  };
   for (const name of BACKUP_FOLDERS) {
     const current = path.join(appData, name);
     if (!existsDirectory(current)) continue; // A never-installed edition has no folder to capture.
+    onProgress?.({ phase: 'read', edition: name, files: 0, bytes: 0 });
     const before = inventory(current, { profile: true });
+    check();
     const liveCounts = countProfile(current, before, unseal, name);
     if (expectedCounts[name] && !equals(liveCounts, expectedCounts[name])) {
       throw new Error('البيانات اتحركت. أعداد القضايا والموكلين والجلسات والحركات لسه مش متطابقة.');
@@ -241,24 +257,59 @@ function snapshot(appData, stage, unseal, expectedCounts = {}, authorize) {
     const copy = path.join(stage, name);
     fs.mkdirSync(copy, { recursive: true });
     for (const dir of before.dirs) fs.mkdirSync(path.join(copy, ...dir.split('/')), { recursive: true });
-    for (const file of before.files) {
+    const total = before.files.length;
+    const copied = [];
+    for (let index = 0; index < before.files.length; index += 1) {
+      const file = before.files[index];
       const parts = file.path.split('/');
-      fs.copyFileSync(path.join(current, ...parts), path.join(copy, ...parts), fs.constants.COPYFILE_EXCL);
+      const written = copyAndDigest(path.join(current, ...parts), path.join(copy, ...parts));
+      if (written.bytes !== file.bytes || written.sha256 !== file.sha256) {
+        // الملف اتغيّر وهو بيتنسخ: النسخة مش مطابقة، بنرفض بدل ما نحفظ نسخة نصها قديم.
+        throw new Error('البيانات اتغيرت أثناء النسخ. النسخة دي مش هتتحفظ. جرّب تاني بعد ما يخلص الحفظ.');
+      }
+      copied.push({ path: file.path, ...written });
+      if (index % 64 === 63) {
+        onProgress?.({ phase: 'copy', edition: name, files: index + 1, total });
+        await yieldNow();
+        check();
+      }
     }
-    const captured = inventory(copy);
-    if (!equals(before, captured) || !equals(before, inventory(current, { profile: true }))) {
-      throw new Error('البيانات اتغيرت أثناء النسخ. النسخة دي مش هتتحفظ. جرّب تاني بعد ما يخلص الحفظ.');
-    }
+    const captured = { dirs: before.dirs, files: copied };
     const copiedCounts = countProfile(copy, captured, unseal, name);
     if (!equals(liveCounts, copiedCounts)) throw new Error('أعداد السجلات مختلفة. النسخة دي مش هتتحفظ.');
     const scannedAssets = takeScannerAssets(copy, name, unseal);
     manifest.editions.push({ name, counts: copiedCounts, inventory: inventory(copy), scannedAssets });
+    onProgress?.({ phase: 'done', edition: name, files: total, total });
   }
   if (!manifest.editions.some((edition) => edition.counts)) throw new Error('مفيش قاعدة بيانات مكتب ممكن التحقق منها.');
   const mac = authorize?.(JSON.stringify(manifest));
   if (typeof mac !== 'string' || !/^[a-f0-9]{64}$/.test(mac)) throw new Error('مش ممكن توقيع النسخة المحلية.');
   fs.writeFileSync(path.join(stage, MANIFEST_NAME), JSON.stringify({ ...manifest, mac }), { flag: 'wx', mode: 0o600 });
   return manifest;
+}
+
+/** نسخ ملف وحساب بصمته في نفس القراءة: مفيش قراءة تانية للملف بعد النسخ. */
+function copyAndDigest(source, target) {
+  const hash = crypto.createHash('sha256');
+  const input = fs.openSync(source, 'r');
+  let output = null;
+  let bytes = 0;
+  try {
+    output = fs.openSync(target, 'wx', 0o600);
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    for (;;) {
+      const read = fs.readSync(input, buffer, 0, buffer.length, null);
+      if (!read) break;
+      hash.update(buffer.subarray(0, read));
+      let offset = 0;
+      while (offset < read) offset += fs.writeSync(output, buffer, offset, read - offset);
+      bytes += read;
+    }
+  } finally {
+    if (output !== null) fs.closeSync(output);
+    fs.closeSync(input);
+  }
+  return { bytes, sha256: hash.digest('hex') };
 }
 
 function verifySnapshot(stage, unseal, authorize, { recovery = false } = {}) {
@@ -283,4 +334,4 @@ function verifySnapshot(stage, unseal, authorize, { recovery = false } = {}) {
   return manifest;
 }
 
-module.exports = { EDITIONS, MASTER, BACKUP_FOLDERS, MANIFEST_NAME, RECOVERY_NAME, FILE_VERSION, KEY_NAME, assertOutsideProfiles, fileDigest, inventory, countRecords, snapshot, verifySnapshot, rebaseScannerAssets, writeStore, writeFileAtomic };
+module.exports = { EDITIONS, MASTER, BACKUP_FOLDERS, MANIFEST_NAME, RECOVERY_NAME, FILE_VERSION, KEY_NAME, assertOutsideProfiles, fileDigest, inventory, countRecords, snapshot, verifySnapshot, rebaseScannerAssets, writeStore, writeFileAtomic, copyAndDigest };

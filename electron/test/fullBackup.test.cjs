@@ -38,13 +38,13 @@ function fixtures(t) {
   return { root, source, target, stage };
 }
 
-test('backup captures active master rows and both edition profiles; restore sets existing data aside', (t) => {
+test('backup captures active master rows and both edition profiles; restore sets existing data aside', async (t) => {
   const { source, target, stage } = fixtures(t);
   const unrelated = path.join(target, 'SomeOtherProgram.txt');
   fs.writeFileSync(unrelated, 'unrelated');
   const original = path.join(target, MASTER, 'legal_office_database.json');
   fs.writeFileSync(original, '{"old":"retained before restore"}');
-  const m = snapshot(source, stage, unseal, {}, authorize);
+  const m = await snapshot(source, stage, unseal, {}, authorize);
   assert.deepEqual(m.editions.find((item) => item.name === MASTER).counts, { clients: 1, cases: 1, sessions: 2, finance: 1 });
   assert.deepEqual(m.editions.map((e) => e.name), [...EDITIONS, MASTER]);
   assert.ok(m.editions[0].inventory.files.some((f) => f.path === '.extra_setting'));
@@ -56,11 +56,11 @@ test('backup captures active master rows and both edition profiles; restore sets
   assert.equal(fs.readFileSync(unrelated, 'utf8'), 'unrelated');
 });
 
-test('copy is rejected if live counts disagree; tampering is rejected before restore', (t) => {
+test('copy is rejected if live counts disagree; tampering is rejected before restore', async (t) => {
   const { source, target, stage } = fixtures(t);
-  assert.throws(() => snapshot(source, stage, unseal, { [MASTER]: { clients: 99 } }, authorize), /مش متطابقة/);
+  await assert.rejects(() => snapshot(source, stage, unseal, { [MASTER]: { clients: 99 } }, authorize), /مش متطابقة/);
   const retry = fs.mkdtempSync(path.join(ensureStateRoot(target), 'incoming-'));
-  snapshot(source, retry, unseal, {}, authorize);
+  await snapshot(source, retry, unseal, {}, authorize);
   fs.writeFileSync(path.join(retry, EDITIONS[0], '.extra_setting'), 'tampered');
   assert.throws(() => verifySnapshot(retry, unseal, authorize), /غير مطابقة/);
   assert.throws(() => queueRestore(target, retry, unseal, authorize), /غير مطابقة/);

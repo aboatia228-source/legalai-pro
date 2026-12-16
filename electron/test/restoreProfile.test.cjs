@@ -54,6 +54,7 @@ function counts(appData) {
   return { clients: Object.keys(d.clients).length, cases: Object.keys(d.cases).length, sessions: Object.keys(d.sessions).length };
 }
 
+(async () => {
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'restore-real-'));
 const appData = path.join(root, 'LegalAIPro');
 buildProfile(appData, 63);
@@ -61,7 +62,7 @@ check('the office profile starts at his real volumes', JSON.stringify(counts(app
 
 // 1) نسخة كاملة من الملف ده
 const stage1 = fs.mkdtempSync(path.join(root, 'stage1-'));
-const manifest = snapshot(appData, stage1, unseal, {}, authorize);
+const manifest = await snapshot(appData, stage1, unseal, {}, authorize);
 const installed = BACKUP_FOLDERS.filter((name) => fs.existsSync(path.join(appData, name)));
 check('the snapshot captured every installed folder', JSON.stringify(manifest.editions.map((e) => e.name)) === JSON.stringify(installed), manifest.editions.map((e) => e.name));
 check('and an edition that was never installed is skipped, not an error', !manifest.editions.some((e) => e.name === 'LegalAIPro-Assistant'));
@@ -84,7 +85,7 @@ check('and the data that was there is set aside, not destroyed',
 
 // 4) نسخة اتعدلت بعد ما اتاخدت: لازم تترفض قبل أي لمس للبيانات
 const stage2 = fs.mkdtempSync(path.join(root, 'stage2-'));
-snapshot(appData, stage2, unseal, {}, authorize);
+await snapshot(appData, stage2, unseal, {}, authorize);
 const tamperTarget = path.join(stage2, MASTER, 'legal_office_database.json');
 const bytes = fs.readFileSync(tamperTarget);
 bytes[bytes.length - 1] ^= 0x01;
@@ -98,7 +99,7 @@ check('and the office data is untouched by the refusal', counts(appData).clients
 
 // 5) استعادة اتقطعت في نصها (كهربا / العملية اتقتلت): لازم ترجع البيانات الأصلية
 const stage3 = fs.mkdtempSync(path.join(root, 'stage3-'));
-snapshot(appData, stage3, unseal, {}, authorize);
+await snapshot(appData, stage3, unseal, {}, authorize);
 const incoming3 = fs.mkdtempSync(path.join(stateRoot, 'incoming-'));
 for (const entry of fs.readdirSync(stage3)) fs.cpSync(path.join(stage3, entry), path.join(incoming3, entry), { recursive: true });
 queueRestore(appData, incoming3, unseal, verify);
@@ -115,3 +116,5 @@ check('with no journal left behind', !fs.existsSync(path.join(stateRoot, 'restor
 fs.rmSync(root, { recursive: true, force: true });
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);
+
+})();

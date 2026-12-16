@@ -22,7 +22,7 @@ const read = (name, fallback) => {
 const dateKey = (d = new Date()) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const folderAvailable = (name) => { try { return name && fs.statSync(name).isDirectory(); } catch { return false; } };
 
-function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp = false }) {
+function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp = false, onProgress = null }) {
   const root = ensureStateRoot(appData);
   const configPath = path.join(root, 'config.json');
   const statusPath = path.join(root, 'status.json');
@@ -30,6 +30,9 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
   const systemKeyPath = path.join(root, 'archive-key.dpapi');
   const selected = new Map();
   let busy = false;
+  // إلغاء النسخة الجارية: بيتشاف بين الملفات، والنسخة القديمة ما بتتلمسش.
+  let cancelled = false;
+  const cancel = () => { if (busy) cancelled = true; return { cancelled: busy }; };
   const cfg = () => ({ ...defaults(), ...read(configPath, {}) });
   const rawStatus = () => {
     const value = read(statusPath, {});
@@ -158,6 +161,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
   }
   async function run({ force = false, expectedCounts = {} } = {}) {
     if (busy) return state();
+    cancelled = false;
     const config = cfg();
     if (!config.localFolder) return state();
     const status = rawStatus();
@@ -181,7 +185,10 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       if (force || status.local.localDay !== today || !fs.existsSync(localPath)) {
         const stage = fs.mkdtempSync(path.join(work, 'stage-'));
         // Compare the verified primary store separately from browser profile mirrors; do not double-count sync copies.
-        snapshot(appData, stage, unseal, expectedCounts, signed);
+        await snapshot(appData, stage, unseal, expectedCounts, signed, {
+          onProgress: (p) => { try { onProgress?.(p); } catch {} },
+          shouldCancel: () => Boolean(cancelled),
+        });
         localTemporary = path.join(folder, `${name}.pending-${crypto.randomUUID()}`);
         const bytes = await zip.zipFromDirectory(stage, localTemporary);
         const verification = await verifyArchive(localTemporary, work);
@@ -264,7 +271,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       return result;
     } finally { unlock(); }
   }
-  return { state, chooseFolder, setOffsiteEnabled, setPassphrase, run, inspect, authorizeRestore,
+  return { state, chooseFolder, setOffsiteEnabled, setPassphrase, run, cancel, inspect, authorizeRestore,
     apply: (beforeSwap) => {
       const unlock = tryLock(root);
       if (!unlock) throw new Error('فيه نسخ أو استعادة تانية شغالة.');
