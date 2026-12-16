@@ -1549,15 +1549,12 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={config.requireApproval}
-              onChange={(e) => setConfig({ ...config, requireApproval: e.target.checked })}
-              className="w-4 h-4 accent-amber-400 rounded cursor-pointer"
-            />
-            <span>إخضاع التعديلات الواردة من هواتف المحامين لمراجعة واعتماد مدير المكتب قبل الدمج</span>
-          </label>
+          {/* التعديل الوارد من أي جهاز بيتعرض على مدير المكتب دايمًا — مفيش مفتاح
+              يطفّي القاعدة، فمفيش مفتاح في الشاشة. */}
+          <p className="text-[11px] leading-5 text-slate-300">
+            كل تعديل جاي من هاتف محامي بيوصل كطلب اعتماد لمدير المكتب. لما جهازين يعدّلوا نفس
+            السجل، بيتحوّلوا لمراجعة واحدة فيها النسختين، والمدير يعتمد واحدة أو يرفض الاتنين.
+          </p>
 
           <div className="flex flex-wrap items-center gap-2">
             <button

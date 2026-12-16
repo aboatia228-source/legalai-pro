@@ -200,34 +200,8 @@ function exportDatabaseKeyForHub() {
  * اتنين hub على نفس المخزن = واحد بيكتب والثاني بيرجّع القديم، وده اللي
  * كان بيخلي بيانات قديمة ترجع ورسائل «تم تطبيق تحديث» تتكرر.
  */
-function stopStaleHub(port) {
-  return new Promise((resolve) => {
-    const req = http.get({ host: '127.0.0.1', port, path: '/api/health', timeout: 1500 }, (res) => {
-      let body = '';
-      res.on('data', (chunk) => { body += chunk; });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(body);
-          const pid = Number(json && json.hub && json.hub.pid);
-          const isOurs = json && json.app === 'legalai-hub';
-          if (isOurs && pid > 0 && pid !== process.pid) {
-            try {
-              process.kill(pid, 'SIGTERM');
-              console.log('[hub] stopped stale hub pid', pid);
-            } catch (err) {
-              console.warn('[hub] could not stop stale hub', pid, err && err.message);
-            }
-          }
-        } catch {
-          /* ليس hub بتاعنا */
-        }
-        resolve();
-      });
-    });
-    req.on('error', () => resolve());
-    req.on('timeout', () => { req.destroy(); resolve(); });
-  });
-}
+const { stopStaleHub } = require('./hubLifecycle.cjs');
+
 
 async function startEmbeddedHub() {
   const entry = getServerEntry();

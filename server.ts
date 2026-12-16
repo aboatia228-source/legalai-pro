@@ -5141,7 +5141,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       meshIp: typeof body.meshIp === 'string' && body.meshIp.trim() ? body.meshIp.trim() : prev.meshIp,
       port: safePort,
       bindMode: body.bindMode === 'mesh_only' ? 'mesh_only' : 'all',
-      requireApproval: typeof body.requireApproval === 'boolean' ? body.requireApproval : prev.requireApproval,
+      // الإعداد ده بقى بلا أثر: كل دفع من جهاز بيتحوّل لطلب اعتماد دايمًا.
+      // بنحفظه زي ما هو عشان النسخ القديمة ما تتكسرش، ومش بيتقرا في أي قرار.
+      requireApproval: prev.requireApproval,
       allowNewPairing: typeof body.allowNewPairing === 'boolean' ? body.allowNewPairing : prev.allowNewPairing !== false,
       autoBackupHours: body.autoBackupHours !== undefined && Number.isFinite(Number(body.autoBackupHours))
         ? Math.max(0, Number(body.autoBackupHours))
