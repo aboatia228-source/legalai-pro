@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { formatTime } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { resolveFinanceForPush } from '../lib/financePushScope';
 import { filterSyncPayloadForProfile, recordScopeAudit } from '../auth/syncScope';
 import { readLiveProfile } from '../auth/session';
 import { canAccessModule } from '../auth/roles';
@@ -1132,29 +1133,19 @@ export function useOfficeSyncEngine({
         return scope.payload;
       };
 
-      const financeForPush = (() => {
-        let role: string | null = null;
-        let uid = '';
-        try {
-          const cached = JSON.parse(readOfficeCache('app_role_profile_cache') || 'null');
-          role = cached?.profile?.role || null;
-          uid = String(cached?.profile?.uid || '');
-        } catch {}
-        // على جهاز مربوط (تليفون/فرع) المالية المكتبية للقراءة فقط: الجهاز
-        // مايدفعش سجل مكتبي تعدّله عنده. ده اللي منع قلب اتجاه سندات القبض
-        // في المكتب. المصروفات الميدانية اللي بتتعمل على الجهاز بتتدفع عادي.
-        const isPairedDevice = isNativeShell() || getHubBaseUrl() !== '';
-        if (isPairedDevice) {
-          return (nextFinance || []).filter((row: any) => String(row?.scope || '') !== 'office');
-        }
-        if (role === 'general_manager') return nextFinance;
-        return (nextFinance || []).filter((row: any) => {
-          const scope = String(row?.scope || row?.type || '').toLowerCase();
-          const isFieldExpense = scope.includes('field') || scope === 'field_expense' || scope === 'expense';
-          const owner = String(row?.created_by_uid || row?.createdByUid || '');
-          return isFieldExpense && (!owner || owner === uid);
-        });
-      })();
+      // المالية: القرار في دالة واحدة (src/lib/financePushScope.ts). لو صلاحية
+      // الحساب مش مقروءة، مابنخمّنش ومابنبعش مالية — بنقول السبب باسمه، وباقي
+      // البيانات بتكمل عادي.
+      const financeDecision = resolveFinanceForPush({
+        rows: nextFinance,
+        isPairedDevice: isNativeShell() || getHubBaseUrl() !== '',
+        roleCacheRaw: readOfficeCache('app_role_profile_cache'),
+      });
+      if (financeDecision.mode === 'refuse') {
+        rememberSyncError(financeDecision.message);
+        console.warn('[sync] finance withheld:', financeDecision.reason);
+      }
+      const financeForPush = financeDecision.rows;
       // المكتب هو مصدر الحقيقة: جهاز المكتب نفسه يدفع نسخته للمكتب كذلك.
       if (isUnpairedNativeDevice()) return;
       try {
