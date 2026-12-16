@@ -19,7 +19,6 @@
     "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
-    "bwip-js": "^4.11.4",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "qrcode": "^1.5.4"

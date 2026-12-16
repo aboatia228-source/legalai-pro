@@ -16,12 +16,6 @@ export const THIRD_PARTY_NOTICES = [
     url: 'https://github.com/zxing/zxing',
     copyright: 'Copyright (C) 2007-2013 ZXing authors',
   },
-  {
-    name: 'bwip-js',
-    license: 'MIT License',
-    url: 'https://github.com/metafloor/bwip-js',
-    copyright: 'Copyright (c) 2011-2024 Terry Burton',
-  },
 ] as const;
 
 export const THIRD_PARTY_LICENSE_TEXTS: Record<string, string> = {
