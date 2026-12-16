@@ -36,8 +36,15 @@ export function parsePairingQr(raw: string, options?: { now?: number; expectedOf
   let payload: any = null;
   try {
     payload = JSON.parse(String(raw || ''));
-  } catch {
-    return { ok: false, error: 'NOT_A_PAIRING_CODE', message: 'ده مش كود ربط من المكتب.' };
+  } catch (err) {
+    // الفك نفسه فشل: السبب بيتقال بالحرف، لأن ده معناه إن اللي وصل مش JSON
+    // أصلاً (قراءة مشوّهة أو كود تاني) — مش إن الكود «مش كود ربط» وخلاص.
+    const reason = String((err as Error)?.message || err || '').slice(0, 120);
+    return {
+      ok: false,
+      error: 'NOT_A_PAIRING_CODE',
+      message: `اللي اتقرا مش JSON صالح${reason ? ` (${reason})` : ''}. جرّب تمسح الكود تاني.`,
+    };
   }
   if (!payload || typeof payload !== 'object') {
     return { ok: false, error: 'NOT_A_PAIRING_CODE', message: 'ده مش كود ربط من المكتب.' };

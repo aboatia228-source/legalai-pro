@@ -21,6 +21,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [scanned, setScanned] = React.useState<string | null>(null);
+  const [scanning, setScanning] = React.useState(false);
   const [attempts, setAttempts] = React.useState<PairAttemptResult[]>([]);
 
   /**
@@ -58,22 +59,39 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
     }
   };
 
+  /**
+   * المسح: كل نهاية بتظهر على الشاشة. النص الخام اللي الكاميرا قرأته بيتطبع
+   * قبل أي تفسير — حتى لو التفسير رفضه — عشان نشوف الكاميرا شافت إيه بالحرف.
+   */
   const scan = async () => {
     setError(null);
-    const scanned = await scanPairingCode();
-    if (!scanned.ok) {
-      setError(scanned.message);
-      return;
+    setScanned(null);
+    setScanning(true);
+    try {
+      const result = await scanPairingCode();
+      if (!result.ok) {
+        const rawText = 'raw' in result ? result.raw : undefined;
+        if (rawText) setScanned(`اتقرا: ${rawText}`);
+        setError(result.message);
+        return;
+      }
+      const raw = result.text;
+      // السطر الخام الأول: قبل أي تفسير.
+      setScanned(`اتقرا: ${raw}`);
+      const parsed = pairingFieldsFromScan(raw);
+      if (!parsed.ok) {
+        setError(`${parsed.message} (اللي اتقرا: ${raw.length > 120 ? `${raw.slice(0, 120)}…` : raw})`);
+        return;
+      }
+      setAddress(parsed.fields.address);
+      setCode(parsed.fields.code);
+      setScanned(`اتقرا: ${raw} — المكتب ${parsed.fields.address} — الكود ${parsed.fields.code}`);
+      await pairWithCandidates(parsed.fields.candidates, parsed.fields.code);
+    } catch (err) {
+      setError(`المسح اتوقف بخطأ: ${String((err as Error)?.message || err)}`);
+    } finally {
+      setScanning(false);
     }
-    const parsed = pairingFieldsFromScan(scanned.text);
-    if (!parsed.ok) {
-      setError(parsed.message);
-      return;
-    }
-    setAddress(parsed.fields.address);
-    setCode(parsed.fields.code);
-    setScanned(`اتقرا: ${parsed.fields.address} — ${parsed.fields.code}`);
-    await pairWithCandidates(parsed.fields.candidates, parsed.fields.code);
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -100,11 +118,11 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
       <button
         type="button"
         onClick={() => void scan()}
-        disabled={busy}
+        disabled={busy || scanning}
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-60"
       >
-        <QrCode className="h-4 w-4" />
-        امسح كود الربط من شاشة المكتب
+        {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
+        {scanning ? 'الكاميرا مفتوحة — امسح كود الربط' : 'امسح كود الربط من شاشة المكتب'}
       </button>
 
       {intro}

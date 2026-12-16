@@ -1413,7 +1413,8 @@ async function startServer() {
         code: entry.code,
         role: entry.role,
         branchId: entry.branchId,
-        name: entry.displayName,
+        // اسم صاحب المكتب مش في الـQR: الجهاز بياخده من رد الربط نفسه
+        // (profile.displayName)، والـQR بيفضل ASCII خالص عشان أي قارئ يفكه.
         expiresAt: entry.expiresAt,
       };
       const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
