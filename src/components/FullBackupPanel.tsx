@@ -12,6 +12,7 @@ export type BackupState = {
   busy: boolean; driveSuggestion: string; sameVolume: boolean;
   localUnavailable: boolean; offsiteUnavailable: boolean; oldLocalCopy: boolean; oldExternalCopy: boolean;
   cleanupWarnings?: string[];
+  destination?: { folder: string; chosen: boolean; unavailable: boolean };
   restore: null | { ok: boolean; setAside?: string; message?: string };
 };
 type RestorePreview = { ticket: string; createdAt: string; file: string; sealed?: boolean; documents?: number; editions: { name: string; counts: BackupCounts | null }[] };
@@ -72,12 +73,13 @@ export function useBackupState(api?: FullBackupAPI) {
 const notifyBackupChange = () => window.dispatchEvent(new Event('legalai-backup-state-changed'));
 export function BackupBanner({ state, onSettings }: { state: BackupState | null; onSettings: () => void }) {
   if (!state) return null;
-  const folderMissing = !(state.config.offsiteFolder || state.config.localFolder);
-  const folderGone = Boolean(state.config.offsiteFolder) && state.offsiteUnavailable;
-  const noArchive = stale(state.status.portable?.lastOkAt);
+  const folder = state.destination?.folder ?? state.config.localFolder;
+  const folderMissing = !folder;
+  const folderGone = Boolean(folder) && (state.destination?.unavailable ?? state.localUnavailable);
+  const noArchive = !folderMissing && !folderGone && stale(state.status.portable?.lastOkAt);
   if (!folderMissing && !folderGone && !noArchive) return null;
-  const reason = folderMissing ? 'مفيش مجلد للنسخة الكاملة. اختار المجلد اللي بتزامنه مع Google Drive.'
-    : folderGone ? 'مجلد النسخة الكاملة مش متاح. تأكد إن Google Drive للكمبيوتر شغّال.'
+  const reason = folderMissing ? 'مفيش مجلد للنسخ الاحتياطي. اختار المجلد الأول: مفيش نسخة بتتعمل لحد ما تختار.'
+    : folderGone ? 'مجلد النسخ مش متاح (اتحذف أو القرص مش موصول). مفيش نسخة بتتعمل لحد ما يرجع أو تختار مجلد تاني.'
     : 'مفيش نسخة كاملة مشفرة في آخر ٤٨ ساعة.';
   return <aside aria-label="حالة النسخ الاحتياطي" className="mx-2 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/60 bg-amber-50 p-2.5 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"><ShieldAlert className="size-4" aria-hidden="true" /><span className="flex-1">{reason}</span><button type="button" onClick={onSettings} className="font-semibold underline">إعدادات النسخ</button></aside>;
 }
@@ -108,8 +110,11 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
   if (!state) return <section className={card}><h3 className="font-bold">النسخة الكاملة المشفرة</h3><p className={detail}>بنقرأ حالة النسخ من ويندوز…</p></section>;
   const { config, status } = state;
   const archive = status.portable;
-  const folder = config.offsiteEnabled && config.offsiteFolder ? config.offsiteFolder : config.localFolder;
-  const folderGone = Boolean(folder) && (config.offsiteEnabled && config.offsiteFolder ? state.offsiteUnavailable : state.localUnavailable);
+  // وجهة واحدة: المجلد اللي اختاره بنفسه. مفيش مسار افتراضي ومفيش كتابة في أي
+  // مكان تاني، فطالما مفيش مجلد مفيش نسخة، والشاشة بتقول كده بصراحة.
+  const folder = state.destination?.folder ?? config.localFolder;
+  const folderChosen = state.destination?.chosen ?? Boolean(folder);
+  const folderGone = Boolean(folder) && (state.destination?.unavailable ?? state.localUnavailable);
   return <div id="full-backup-settings" className="space-y-3 text-slate-900 dark:text-slate-100" dir="rtl">
     {feedback && <p role="status" className="rounded-lg bg-amber-100 p-2 text-xs text-amber-950">{feedback}</p>}
 
@@ -119,13 +124,15 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
         <p className={detail}>فيها كل حاجة: الموكلين والقضايا والجلسات والحركات المالية وإعدادات المكتب، ومستندات السكانر كمان. ملف واحد مشفر بعبارة المرور.</p>
         <p className={detail}>بتروح المجلد اللي بتخلّي Google Drive يزامنه؛ الملف جوّاه مشفر، فآمن إنه يترفع زي ما هو. البرنامج ما بيرفعش بنفسه، Drive للكمبيوتر هو اللي بيرفع. والنسخة دي هي اللي بتفتح على جهاز تاني أو حساب ويندوز تاني بعبارة المرور وحدها.</p>
       </header>
-      <p className="break-all text-xs" dir={folder ? 'ltr' : 'rtl'}>{folder || 'لسه ما اخترتش مجلد.'}</p>
-      <button type="button" className={quiet} disabled={!enabled} onClick={() => void run(() => api.chooseFolder({ kind: 'offsite', ...(state.driveSuggestion && !config.offsiteFolder ? { suggested: true } : {}) }))}><FolderOpen className="ms-1 inline size-4" /> {config.offsiteFolder ? 'تغيير المجلد' : (state.driveSuggestion ? 'استخدم مجلد Drive اللي لقيناه' : 'اختيار المجلد')}</button>
-      {folderGone && <p className="text-xs text-red-700 dark:text-red-300">المجلد مش متاح. تأكد إن Google Drive للكمبيوتر شغّال.</p>}
+      {folder
+        ? <p className="break-all text-xs" dir="ltr">{folder}</p>
+        : <p className="rounded-lg border border-amber-400/70 bg-amber-50 p-2 text-xs font-semibold text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">مفيش مجلد مختار، فمفيش أي نسخة بتتعمل لحد ما تختار. اختار المجلد اللي بتزامنه مع Google Drive.</p>}
+      <button type="button" className={folder ? quiet : cta} disabled={!enabled} onClick={() => void run(() => api.chooseFolder({ kind: 'local' }))}><FolderOpen className="ms-1 inline size-4" /> {folder ? 'تغيير المجلد' : 'اختار مجلد النسخ'}</button>
+      {folderGone && <p className="text-xs text-red-700 dark:text-red-300">المجلد مش متاح (اتحذف أو القرص مش موصول). مفيش نسخة بتتعمل لحد ما يرجع أو تختار مجلد تاني.</p>}
       <label className="block text-xs">عبارة المرور<input className={field} type="password" autoComplete="new-password" value={archivePass} onChange={(e) => setArchivePass(e.target.value)} /></label>
       <label className="block text-xs">كرر عبارة المرور<input className={field} type="password" autoComplete="new-password" value={archiveAgain} onChange={(e) => setArchiveAgain(e.target.value)} /></label>
       <label className="flex gap-2 text-xs"><input type="checkbox" checked={archiveAck} onChange={(e) => setArchiveAck(e.target.checked)} /> فاهم إن النسخة دي لو ضاعت عبارتها مش هتفتح، لا عندي ولا عند أي حد، والبرنامج ما بيحتفظش بيها.</label>
-      <button type="button" className={cta} disabled={!enabled || !folder || archivePass.length < 12 || archivePass !== archiveAgain || !archiveAck}
+      <button type="button" className={cta} disabled={!enabled || !folderChosen || archivePass.length < 12 || archivePass !== archiveAgain || !archiveAck}
         onClick={async () => { if (await run(() => api.runPortable({ passphrase: archivePass }))) { setArchivePass(''); setArchiveAgain(''); setArchiveAck(false); } }}>اعمل النسخة الكاملة دلوقتي</button>
       <p className={detail}>آخر نسخة كاملة: {when(archive?.lastOkAt)}{archive?.sizeBytes ? ` · ${size(archive.sizeBytes)} بعد الضغط والتشفير` : ''}{archive?.documents ? ` · ${formatNumber(archive.documents)} ملف مستندات` : ''}</p>
       {archive?.counts && <Counts counts={archive.counts} />}

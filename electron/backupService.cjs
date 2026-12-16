@@ -83,6 +83,13 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       offsiteUnavailable: Boolean(config.offsiteEnabled && !folderAvailable(config.offsiteFolder)),
       oldLocalCopy: !Number.isFinite(last) || Date.now() - last >= 48 * HOUR,
       oldExternalCopy: Boolean(config.offsiteEnabled && (!Number.isFinite(offsiteLast) || Date.now() - offsiteLast >= 48 * HOUR)),
+      // وجهة واحدة للنسخ: المجلد اللي المستخدم اختاره. مفيش مسار افتراضي،
+      // وطالما مفيش اختيار فالحالة بتقولها بصراحة بدل ما تسكت.
+      destination: {
+        folder: config.localFolder || '',
+        chosen: Boolean(config.localFolder && folderAvailable(config.localFolder)),
+        unavailable: Boolean(config.localFolder && !folderAvailable(config.localFolder)),
+      },
       restore: statusResult(appData),
       cleanupWarnings: tempFailures.slice(-5),
     };
@@ -259,7 +266,12 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     if (busy) return state();
     cancelled = false;
     const config = cfg();
-    if (!config.localFolder) return state();
+    if (!config.localFolder) {
+      const status = rawStatus();
+      status.local.error = 'مفيش مجلد مختار، فالنسخة اليومية مش بتتعمل. اختار مجلد النسخ الأول.';
+      writeAtomic(statusPath, status);
+      return state();
+    }
     const status = rawStatus();
     const today = dateKey();
     if (!force && status.local.localDay === today && (!config.offsiteEnabled || status.offsite.localDay === today)) return state();
@@ -359,10 +371,10 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       throw new Error('عبارة المرور لازم تكون من ١٢ حرف على الأقل، وهي اللي بتفتح النسخة على أي جهاز.');
     }
     const config = cfg();
-    // النسخة الكاملة بتروح للمجلد اللي بيتزامن مع Google Drive لو موجود،
-    // وإلا للمجلد المحلي. الاتنين نفس الفكرة: مجلد البرنامج بيكتب فيه بس.
-    const targetFolder = config.offsiteEnabled && folderAvailable(config.offsiteFolder) ? config.offsiteFolder : config.localFolder;
-    if (!targetFolder) throw new Error('اختار مجلد النسخة الأول.');
+    // وجهة واحدة: المجلد اللي المستخدم اختاره بنفسه. مفيش مسار افتراضي، ومفيش
+    // كتابة في أي مكان تاني لو المجلد مش موجود.
+    if (!config.localFolder) throw new Error('مفيش مجلد للنسخة الكاملة. اختار المجلد الأول، ومفيش نسخة بتتعمل لحد ما تختار.');
+    if (!folderAvailable(config.localFolder)) throw new Error('مجلد النسخة الكاملة مش متاح (اتحذف أو القرص مش موصول). وصّله أو اختار مجلد تاني.');
     cancelled = false;
     const unlock = tryLock(root);
     if (!unlock) throw new Error('فيه نسخة أو استعادة تانية شغالة.');
@@ -377,7 +389,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     let pending;
     try {
       status.portable.lastRunAt = stamp;
-      const folder = validateDestination(targetFolder);
+      const folder = validateDestination(config.localFolder);
       const plain = path.join(work, 'plain.zip');
       const stage = fs.mkdtempSync(path.join(work, 'stage-'));
       if (spawnChild) {
