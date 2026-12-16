@@ -1,5 +1,6 @@
 import React from 'react';
 import { Network, RefreshCw } from 'lucide-react';
+import { getHubBaseUrl } from '../lib/hubEndpoint';
 
 /**
  * منفذ الربط الحقيقي: الرقم اللي المكتب بيسمع عليه فعلًا، والعنوان اللي الـQR
@@ -8,21 +9,40 @@ import { Network, RefreshCw } from 'lucide-react';
  */
 export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void }> = ({ onNotify }) => {
   const [conn, setConn] = React.useState<{ hubPort: number; hubUrl: string; meshPort: number } | null>(null);
+  // حالة واحدة صريحة بدل دوران أبدي: يا بنقرأ، يا مقروء، يا الجهاز مش مربوط
+  // (فمفيش عنوان نقرأ منه أصلاً)، يا فشلت القراءة والسبب مكتوب.
+  const [status, setStatus] = React.useState<'unpaired' | 'reading' | 'ok' | 'failed'>('reading');
+  const [failure, setFailure] = React.useState('');
   const [portInput, setPortInput] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [saved, setSaved] = React.useState('');
 
   const load = React.useCallback(() => {
+    // مش مربوط = مفيش عنوان للمكتب نقرأ منه. بنقولها ونقف، مش بندور على الفاضي.
+    if (!getHubBaseUrl()) {
+      setConn(null);
+      setStatus('unpaired');
+      setFailure('');
+      return;
+    }
+    setStatus('reading');
+    setFailure('');
     fetch('/api/health', { headers: { 'Cache-Control': 'no-store' } })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error(`المكتب رد ${r.status}`);
+        return r.json();
+      })
       .then((body) => {
         const c = body?.connection;
-        if (!c) return;
+        if (!c) throw new Error('رد المكتب مفيهوش حالة اتصال');
         setConn({ hubPort: Number(c.hubPort), hubUrl: String(c.hubUrl || ''), meshPort: Number(c.meshPort) });
         setPortInput(String(c.hubPort));
+        setStatus('ok');
       })
-      .catch(() => {
-        /* الشاشة إضافة: فشل القراءة مش مشكلة */
+      .catch((err) => {
+        setConn(null);
+        setStatus('failed');
+        setFailure(String((err as Error)?.message || err));
       });
   }, []);
   React.useEffect(load, [load]);
@@ -94,8 +114,24 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void 
             خدمة Mesh بتشتغل على منفذ منفصل (<bdi className="font-mono">{conn.meshPort}</bdi>) ومالهاش علاقة بالربط.
           </p>
         </>
+      ) : status === 'unpaired' ? (
+        <p className="text-[11px] leading-5 text-slate-400">
+          الجهاز مش مربوط بالمكتب، فمفيش عنوان أقرأ منه المنفذ. اربط الجهاز من فوق الأول، وبعدها القسم ده هيقول
+          المنفذ والعنوان اللي الـQR بيحملهما.
+        </p>
+      ) : status === 'reading' ? (
+        <p className="text-[11px] text-slate-500">بقرأ حالة الاتصال من المكتب…</p>
       ) : (
-        <p className="text-[11px] text-slate-500">جارٍ قراءة حالة الاتصال من المكتب…</p>
+        <div className="space-y-1">
+          <p className="text-[11px] text-rose-300">مش قادر أقرأ حالة المكتب: {failure || 'سبب غير معروف'}.</p>
+          <button
+            type="button"
+            onClick={load}
+            className="px-2 py-1 rounded-lg border border-slate-200/70 dark:border-white/10 text-slate-300 text-[11px]"
+          >
+            جرّب تاني
+          </button>
+        </div>
       )}
     </div>
   );

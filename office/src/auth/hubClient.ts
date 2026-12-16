@@ -716,6 +716,108 @@ export async function hubUnbindDevice(deviceId: string): Promise<boolean> {
  * Phone: the scan (or the typed code) is the login. The hub binds this device
  * to the role and branch inside the token and hands back the device token.
  */
+/**
+ * محاولة ربط على عنوان واحد بعينه، وبترجع *ليه* فشلت: اترفض الاتصال، ولا
+ * انتهت المهلة، ولا العنوان رد بحاجة مش رد المكتب، ولا المكتب نفسه رفض الكود.
+ * الشاشة بتعرض سطر لكل عنوان، عشان الجدار يبان بدل ما يتخمّن.
+ */
+export type PairAttemptKind = 'ok' | 'refused' | 'timeout' | 'wrong_reply' | 'rejected' | 'error';
+
+export interface PairAttemptResult {
+  kind: PairAttemptKind;
+  hubUrl: string;
+  status: number;
+  message: string;
+  deviceToken?: string;
+  profile?: PairingResult['profile'];
+}
+
+const attemptLabel = (kind: PairAttemptKind): string => {
+  switch (kind) {
+    case 'refused':
+      return 'الاتصال اترفض (مفيش خدمة على العنوان)';
+    case 'timeout':
+      return 'انتهت المهلة (مفيش رد)';
+    case 'wrong_reply':
+      return 'رد غلط (اللي رد مش المكتب)';
+    case 'rejected':
+      return 'المكتب رفض';
+    case 'error':
+      return 'خطأ';
+    default:
+      return 'تم';
+  }
+};
+
+export async function hubPairDeviceAt(
+  hubUrl: string,
+  input: { code?: string; token?: string; deviceName?: string },
+  timeoutMs = 8000
+): Promise<PairAttemptResult> {
+  const base = String(hubUrl || '').trim().replace(/\/+$/, '');
+  const url = `${base}/api/access/pair-device`;
+  const deviceId = ensureDeviceId();
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId, code: input.code || '', token: input.token || '', deviceName: input.deviceName || '' }),
+      signal: controller ? controller.signal : undefined,
+    });
+    const type = String(res.headers.get('content-type') || '').toLowerCase();
+    const text = await res.text().catch(() => '');
+    let body: any = null;
+    try {
+      body = type.includes('json') ? JSON.parse(text) : null;
+    } catch {
+      body = null;
+    }
+    if (!type.includes('json')) {
+      return { kind: 'wrong_reply', hubUrl: base, status: res.status, message: attemptLabel('wrong_reply') };
+    }
+    if (res.status === 200 && body?.success) {
+      if (body.deviceToken) saveDeviceToken(String(body.deviceToken));
+      const profileBody = body.profile || {};
+      const role = normalizeRole(profileBody.role);
+      return {
+        kind: 'ok',
+        hubUrl: body.hubUrl ? String(body.hubUrl) : base,
+        status: res.status,
+        message: 'تم الربط',
+        deviceToken: body.deviceToken ? String(body.deviceToken) : '',
+        profile: role
+          ? {
+              uid: String(profileBody.uid || ''),
+              email: String(profileBody.email || ''),
+              displayName: profileBody.displayName || undefined,
+              role,
+              branchId: String(profileBody.branchId || DEFAULT_BRANCH_ID),
+              disabled: Boolean(profileBody.disabled),
+            }
+          : undefined,
+      };
+    }
+    return {
+      kind: 'rejected',
+      hubUrl: base,
+      status: res.status,
+      message: `${attemptLabel('rejected')}: ${body?.message || body?.error || `HTTP ${res.status}`}`,
+    };
+  } catch (err: any) {
+    const timedOut = err?.name === 'AbortError';
+    return {
+      kind: timedOut ? 'timeout' : 'refused',
+      hubUrl: base,
+      status: 0,
+      message: attemptLabel(timedOut ? 'timeout' : 'refused'),
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function hubPairDevice(input: {
   hubUrl?: string;
   token?: string;

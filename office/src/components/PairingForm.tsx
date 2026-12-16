@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link2, Loader2, QrCode } from 'lucide-react';
-import { hubPairDevice } from '../auth/hubClient';
+import { hubPairDeviceAt, type PairAttemptResult } from '../auth/hubClient';
 import { setHubBaseUrl } from '../lib/hubEndpoint';
 import { pairingFieldsFromScan } from '../lib/pairingFill';
 import { scanPairingCode } from '../lib/pairingScan';
@@ -21,6 +21,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [scanned, setScanned] = React.useState<string | null>(null);
+  const [attempts, setAttempts] = React.useState<PairAttemptResult[]>([]);
 
   /**
    * الربط بيجرّب عناوين المكتب واحد ورا التاني (اللي جوه الـQR)، وأول عنوان
@@ -29,25 +30,27 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
    */
   const pairWithCandidates = async (candidates: string[], pairingCode: string) => {
     setBusy(true);
-    const tried: string[] = [];
+    setAttempts([]);
+    const lines: PairAttemptResult[] = [];
     try {
       for (const hub of candidates) {
         const target = /^https?:\/\//i.test(hub) ? hub : `http://${hub}`;
-        tried.push(target.replace(/^https?:\/\//i, ''));
         setHubBaseUrl(target);
-        const result = await hubPairDevice({ hubUrl: target, code: pairingCode, deviceName: '' });
-        if (result.ok) {
+        const result = await hubPairDeviceAt(target, { code: pairingCode, deviceName: '' });
+        lines.push(result);
+        setAttempts([...lines]);
+        if (result.kind === 'ok') {
           onPaired();
           return;
         }
-        // رفض من المكتب نفسه (كود غلط/منتهي/جهاز محظور) مش مشكلة شبكة:
-        // بنوقف ونقول السبب بدل ما نجرّب عنوان تاني بلا معنى.
-        if (result.status && result.status !== 0) {
-          setError(result.message || 'تعذر ربط الجهاز. اطلب كوداً جديداً من جهاز المكتب.');
+        // المكتب رد ورفض الكود (كود غلط/منتهي/جهاز محظور): مفيش فايدة من عنوان
+        // تاني — الرفض مش مشكلة شبكة، فبنوقف ونقول السبب.
+        if (result.kind === 'rejected') {
+          setError(result.message);
           return;
         }
       }
-      setError(`مفيش عنوان من عناوين المكتب رد على التليفون ده. جرّبنا: ${tried.join(' — ')}. اتأكد إن التليفون والمكتب على نفس الشبكة أو على Tailscale، وإن جدار حماية ويندوز سامح للبرنامج.`);
+      setError('مفيش عنوان من عناوين المكتب رد. كل عنوان ونتيجته تحت — لو كلهم «انتهت المهلة» فالتليفون مش واصل للمكتب، ولو «اترفض» فالبورت مقفول.');
     } catch (err) {
       setError(String((err as Error)?.message || err));
     } finally {
@@ -140,6 +143,19 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
       </button>
 
       {scanned ? <p className="text-[11px] text-emerald-400" dir="ltr">{scanned}</p> : null}
+      {attempts.length ? (
+        <ul className="space-y-1 rounded-lg border border-slate-200/70 dark:border-white/10 p-2">
+          {attempts.map((a, i) => (
+            <li key={`${a.hubUrl}-${i}`} className="text-[11px] leading-4 flex flex-wrap items-center gap-1">
+              <span className="font-mono text-slate-300" dir="ltr">{a.hubUrl}</span>
+              <span className="text-slate-500">—</span>
+              <span className={a.kind === 'ok' ? 'text-emerald-400' : a.kind === 'rejected' ? 'text-amber-300' : 'text-rose-300'}>
+                {a.message}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {error ? <p className="text-[11px] text-rose-400">{error}</p> : null}
     </form>
   );
