@@ -103,17 +103,24 @@ jobs:
             set +e
             PKG=com.legalai.pro
             echo "PKG=$PKG"
-            adb devices
-            adb root; sleep 3
-            adb wait-for-device
-            echo "SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-            echo "TZ=$(adb shell getprop persist.sys.timezone | tr -d '\r')"
+            adb devices || true
+            adb wait-for-device || true
+            BOOT=''
+            for i in $(seq 1 120); do
+              BOOT=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+              [ "$BOOT" = "1" ] && break
+              sleep 3
+            done
+            echo "BOOT_COMPLETED=$BOOT"
+            adb root || true; sleep 3; adb wait-for-device || true
+            echo "SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"
+            echo "TZ=$(adb shell getprop persist.sys.timezone 2>/dev/null | tr -d '\r')"
 
-            adb install -r /tmp/app.apk; echo "INSTALL_EXIT=$?"
-            adb shell pm list packages | grep legalai
-            adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS; echo "GRANT_EXIT=$?"
-            adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow; echo "APPOP_EXIT=$?"
-            adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode" | head -2
+            adb install -r /tmp/app.apk || echo "INSTALL_EXIT=$?"
+            adb shell pm list packages 2>/dev/null | grep legalai || echo 'PKG_NOT_INSTALLED'
+            adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || echo 'GRANT_FAILED'
+            adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow || echo 'APPOP_SKIPPED'
+            adb shell dumpsys package "$PKG" 2>/dev/null | grep -E "versionName|versionCode" | head -2 || true
 
             dump_ui() {
               for try in 1 2 3 4 5; do
