@@ -106,6 +106,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash office/scripts/android/device-proof.sh
 
+      - name: رفع صور الشاشة
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-shots
+          path: /tmp/shot-*.png
+          if-no-files-found: ignore
+
       - name: حفظ اللوج
         if: always()
         timeout-minutes: 3

@@ -15,6 +15,9 @@ adb root || true; sleep 3; adb wait-for-device || true
 echo "SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"
 echo "TZ=$(adb shell getprop persist.sys.timezone 2>/dev/null | tr -d '\r')"
 
+# كل تشغيل يبدأ من حالة نضيفة: صورة المحاكي ممكن تكون شايلة بيانات من تشغيل قديم
+adb shell pm clear com.legalai.lawyerpro.main >/dev/null 2>&1 || true
+adb uninstall com.legalai.lawyerpro.main >/dev/null 2>&1 || true
 adb install -r /tmp/app.apk || echo "INSTALL_EXIT=$?"
 # اسم الحزمة بيتقري من الجهاز نفسه مش من الذاكرة — الـAPK اسمه com.legalai.lawyerpro.main
 PKG=$(adb shell pm list packages 2>/dev/null | sed -n 's/^package:\(.*legalai.*\)$/\1/p' | head -1 | tr -d '\r')
@@ -23,6 +26,11 @@ echo "PKG=$PKG"
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || echo 'GRANT_FAILED'
 adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow || echo 'APPOP_SKIPPED'
 adb shell dumpsys package "$PKG" 2>/dev/null | grep -E "versionName|versionCode" | head -2 || true
+
+shot() {
+  adb exec-out screencap -p > "/tmp/shot-$1.png" 2>/dev/null || true
+  echo "SHOT=$1 size=$(wc -c < /tmp/shot-$1.png 2>/dev/null || echo 0)"
+}
 
 dump_ui() {
   for try in 1 2 3 4 5; do
@@ -45,6 +53,7 @@ screen_has() { dump_ui | grep -qF "$1"; }
 
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 15
+shot first-run
 UI=$(dump_ui)
 echo '--- شاشة أول تشغيل ---'
 echo "$UI" | head -c 3000
@@ -62,6 +71,7 @@ if [ -n "$B" ]; then
   for i in $(seq 1 12); do adb shell input keyevent 67; done
   adb shell input text "$PAIR_CODE"; sleep 1
 fi
+shot after-typing
 adb shell input keyevent 111
 sleep 1
 UI=$(dump_ui)
@@ -74,6 +84,7 @@ for i in $(seq 1 12); do
   sleep 5
   if screen_has 'الرئيسية' || screen_has 'لوحة التحكم'; then PAIRED=yes; break; fi
 done
+shot after-pair
 UI=$(dump_ui); echo '--- بعد الربط ---'; echo "$UI" | head -c 2000
 # الربط مش «شفت شاشة المكتب»: لازم توكن محفوظ على الجهاز ودور مطابق للدور اللي المكتب إداه،
 # ومخزن فيه صفوف من المكتب. غير كده PAIRED_FAILED حتى لو الشاشة بانت.
