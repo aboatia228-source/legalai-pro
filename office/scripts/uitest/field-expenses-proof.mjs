@@ -64,8 +64,14 @@ try {
       const opt = await sel.locator('option').nth(1).getAttribute('value').catch(() => null);
       if (opt) await sel.selectOption(opt);
     }
-    await p.getByText('تسجيل المصروف', { exact: false }).first().click({ timeout: 10000 }).catch(() => {});
-    await p.waitForTimeout(3500);
+    await p.getByText('تسجيل المصروف', { exact: false }).filter({ visible: true }).first().click({ timeout: 10000 }).catch(() => {});
+    // المزامنة من التليفون للمكتب مش فورية — بنستنى لحد ما الحركة تظهر في مخزن المكتب
+    const before = (store().financeTransactions || []).length;
+    for (let i = 0; i < 20; i++) {
+      await p.waitForTimeout(2000);
+      if ((store().financeTransactions || []).length > before) break;
+    }
+    console.log('بعد الحفظ: عدد الحركات في المخزن =', (store().financeTransactions || []).length, '| شاشة التليفون:', (await screenText(p)).slice(0, 160));
   };
 
   // ── مصروف من غير قضية
