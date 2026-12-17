@@ -65,14 +65,18 @@ W=$(echo "$SIZE" | cut -dx -f1); H=$(echo "$SIZE" | cut -dx -f2)
 [ -n "$H" ] || H=640
 echo "SCREEN=${W}x${H}"
 
-# (أ) شارة «غير متصل بالمكتب» في لوحة التحكم
-adb shell input tap $((W / 2)) $((H - 87)); sleep 4; shot nav-badge
-# (ب) «المزيد» في آخر الشريط السفلي (أقصى الشمال في RTL)
-adb shell input tap $((W / 12)) $((H - 28)); sleep 4; shot nav-more
-# (ج) لوحة المزيد: «المستخدمون والمزامنة» آخر عنصر — بنجرب الصف الأخير على اليمين
-adb shell input tap $((W * 3 / 4)) $((H - 120)); sleep 4; shot nav-usersync
-# (د) تبويب «الربط والمزامنة»
-adb shell input tap $((W * 3 / 4)) $((H - 200)); sleep 4; shot nav-sync-tab
+# بعد الإصلاح: التليفون غير المربوط بيفتح على شاشة الربط مباشرة.
+# (لو فتح على لوحة التحكم، الصور هتورّي ده وبنكمّل من «المزيد».)
+shot pair-screen
+adb shell input tap $((W / 2)) $((H - 340)); sleep 2; shot pair-focus1
+for i in $(seq 1 40); do adb shell input keyevent 67; done
+adb shell input text "${OFFICE_ADDR:-10.0.2.2:3311}"; sleep 1; shot pair-addr
+adb shell input tap $((W / 2)) $((H - 285)); sleep 2; shot pair-focus2
+for i in $(seq 1 12); do adb shell input keyevent 67; done
+adb shell input text "$PAIR_CODE"; sleep 1; shot pair-code
+adb shell input keyevent 111; sleep 1; shot pair-keyboard-closed
+adb shell input tap $((W / 2)) $((H - 220)); sleep 8; shot pair-submit
+sleep 10; shot after-pair
 
 # ٢) جلسة بكره موجودة في مخزن التليفون — نفتح شاشة الرول بالإحداثيات
 # (uiautomator مش شايف جوه الـWebView، فالضغط بالنص ما بيملاقيش العنصر)
