@@ -1,5 +1,5 @@
-const officeSecretHeader = (office) => ({ 'x-legalai-office-ui': office.officeUiSecret || '' });
 #!/usr/bin/env node
+const officeSecretHeader = (office) => ({ 'x-legalai-office-ui': (office && office.officeUiSecret) || '' });
 /**
  * فحص الواجهة الحقيقي: بيفتح البرنامج المبني في متصفح، بيضغط زي المستخدم،
  * وبيتأكد من اللي الشاشة بتقوله — مش من رد الـAPI.
@@ -168,7 +168,7 @@ async function runPhone(role, port) {
     if (!code) return { ok: false, why: `pairing-token ${pr.status} ${JSON.stringify(pb).slice(0, 120)}` };
     const dr = await fetch(office.lanBase + '/api/access/pair-device', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId },
+      headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId, ...officeSecretHeader(office) },
       body: JSON.stringify({ deviceId, code }),
     });
     const db = await dr.json().catch(() => ({}));
