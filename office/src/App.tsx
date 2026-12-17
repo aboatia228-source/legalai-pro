@@ -465,6 +465,8 @@ export default function App() {
           storeSessions: (store.sessions || []).length,
           visibleSessions: (visibleSessions || []).length,
           role: roleProfile?.role || '',
+          hubRole: session.state.profile?.role || '',
+          hubSource: session.state.profile ? 'hub-profile' : 'none',
           branch: roleProfile?.branchId || '',
         },
       }).catch(() => {
