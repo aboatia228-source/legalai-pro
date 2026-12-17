@@ -47,8 +47,13 @@ jobs:
           LEGALAI_DATA_DIR=/tmp/office-proof PORT=3311 node dist/server.cjs > /tmp/hub.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:3311/api/health >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:3311/api/health | head -c 120; echo
+          # هوية المكتب بقت محتاجة السر المحلي اللي السيرفر ولّده في مجلد البيانات
+          SECRET=$(cat /tmp/office-proof/.office_ui_secret 2>/dev/null || true)
+          echo "SECRET_LEN=${#SECRET}"
+          test -n "$SECRET" || { echo 'مفيش سر محلي'; exit 1; }
+          H="x-legalai-office-ui: $SECRET"
           # مستخدم مساعد + رمز ربط لجهازه
-          curl -s -X POST http://127.0.0.1:3311/api/access/users -H 'Content-Type: application/json' \
+          curl -s -X POST http://127.0.0.1:3311/api/access/users -H 'Content-Type: application/json' -H "$H" \
             -d '{"username":"emu1","displayName":"جهاز المحاكي","role":"assistant_lawyer"}' > /tmp/user.json || true
           echo '--- user ---'; cat /tmp/user.json | head -c 300; echo
           # عنوان المكتب لازم يبقى عنوان شبكة حقيقي: 10.0.2.2 بيوصل للمكتب كأنه loopback،
@@ -56,20 +61,20 @@ jobs:
           LAN_IP=$(hostname -I | awk '{print $1}')
           echo "LAN_IP=$LAN_IP"
           echo "OFFICE_ADDR=$LAN_IP:3311" >> $GITHUB_ENV
-          curl -s -X POST http://127.0.0.1:3311/api/access/pairing-token -H 'Content-Type: application/json' \
+          curl -s -X POST http://127.0.0.1:3311/api/access/pairing-token -H 'Content-Type: application/json' -H "$H" \
             -d "{\"username\":\"emu1\",\"role\":\"assistant_lawyer\",\"hubUrl\":\"http://$LAN_IP:3311\"}" > /tmp/pair.json
           cat /tmp/pair.json | head -c 400; echo
           CODE=$(node -e "const j=require('/tmp/pair.json');console.log((j.pairing&&j.pairing.code)||j.code||'')")
           echo "PAIR_CODE=$CODE" >> $GITHUB_ENV
           test -n "$CODE" || { echo 'مفيش رمز ربط'; exit 1; }
           # عميل وقضية عشان الفورم يقبل الجلسة
-          curl -s -X POST http://127.0.0.1:3311/api/sync -H 'Content-Type: application/json' \
+          curl -s -X POST http://127.0.0.1:3311/api/sync -H 'Content-Type: application/json' -H "$H" \
             -d '{"deviceId":"office","data":{"clients":[{"id":"c_emu","name":"موكل المحاكي","phone":"01000000000","status":"active","created_at":"2026-12-17T00:00:00.000Z","updatedAt":1797490000000,"updated_at":"2026-12-17T00:00:00.000Z"}],"cases":[{"id":"k_emu","no":"قضية المحاكي 101","client":"موكل المحاكي","clients":[{"name":"موكل المحاكي","role":"مدعي"}],"court":"محكمة أسيوط","status":"متداولة","created_at":"2026-12-17T00:00:00.000Z","updatedAt":1797490000000,"updated_at":"2026-12-17T00:00:00.000Z"}]}}' | head -c 200; echo
           # جلسة بكره في مخزن المكتب — التليفون بياخدها في أول مزامنة وبعدها المكتب بيتقفل
           TOMORROW=$(date -u -d '+1 day' +%Y-%m-%d)
           echo "SESSION_DATE=$TOMORROW"
           SESSION_JSON=$(node -e "const d=process.argv[1];console.log(JSON.stringify({deviceId:'office',data:{sessions:[{id:'s_emu',date:d,time:'10:00',status:'قيد النظر',client:'موكل المحاكي',caseNo:'قضية المحاكي 101',court:'محكمة أسيوط',branchId:'main',created_at:new Date().toISOString(),updatedAt:Date.now(),updated_at:new Date().toISOString()}]}}))" "$TOMORROW")
-          curl -s -X POST http://127.0.0.1:3311/api/sync -H 'Content-Type: application/json' -d "$SESSION_JSON" | head -c 200; echo
+          curl -s -X POST http://127.0.0.1:3311/api/sync -H 'Content-Type: application/json' -H "$H" -d "$SESSION_JSON" | head -c 200; echo
 
       - name: تنزيل الـAPK
         run: |
