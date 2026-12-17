@@ -32,6 +32,23 @@ shot() {
   echo "SHOT=$1 size=$(wc -c < /tmp/shot-$1.png 2>/dev/null || echo 0)"
 }
 
+# كتابة نص بالكيبورد على الجهاز حرف بحرف: input text بيطلع حروف غلط
+# (كيبورد المحاكي مش إنجليزي)، فبنستخدم أكواد المفاتيح.
+type_text() {
+  local text="$1" i ch code
+  for ((i = 0; i < ${#text}; i++)); do
+    ch="${text:$i:1}"
+    case "$ch" in
+      [0-9]) code=$((7 + ch)) ; adb shell input keyevent $code ;;
+      .) adb shell input keyevent 56 ;;
+      :) adb shell input keycombination 59 74 ;;
+      -) adb shell input keyevent 69 ;;
+      [a-zA-Z]) adb shell input text "$ch" ;;
+      *) : ;;
+    esac
+  done
+}
+
 dump_ui() {
   for try in 1 2 3 4 5; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -70,10 +87,10 @@ echo "SCREEN=${W}x${H}"
 shot pair-screen
 adb shell input tap $((W / 2)) $((H - 213)); sleep 2; shot pair-focus1
 for i in $(seq 1 40); do adb shell input keyevent 67; done
-adb shell input text "${OFFICE_ADDR:-10.0.2.2:3311}"; sleep 1; shot pair-addr
+type_text "${OFFICE_ADDR:-10.0.2.2:3311}"; sleep 1; shot pair-addr
 adb shell input tap $((W / 2)) $((H - 130)); sleep 2; shot pair-focus2
 for i in $(seq 1 12); do adb shell input keyevent 67; done
-adb shell input text "$PAIR_CODE"; sleep 1; shot pair-code
+type_text "$PAIR_CODE"; sleep 1; shot pair-code
 adb shell input keyevent 111; sleep 1; shot pair-keyboard-closed
 adb shell input tap $((W / 2)) $((H - 85)); sleep 8; shot pair-submit
 sleep 10; shot after-pair
