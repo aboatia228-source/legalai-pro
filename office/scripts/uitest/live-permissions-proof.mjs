@@ -4,6 +4,7 @@
  * والمزامنة توقف، والمخزن المحلي ما يبقاش فيه موكلين. نفتحها تاني → الشاشة
  * ترجع والبيانات ترجع من غير إعادة تشغيل.
  */
+import fs from 'node:fs';
 import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
 
 const now = Date.now();
@@ -53,6 +54,9 @@ try {
   }
   check('بعد القفل: شاشة الموكلين اختفت من غير إعادة تشغيل', hidden, '');
   check('بعد القفل: مخزن التليفون ما بقاش فيه موكلين', (await localClients()) === 0, `pro_clients=${await localClients()}`);
+  // المكتب ما بيتلمسش: القفل بيشيل القسم من التليفون بس
+  const officeStore = JSON.parse(fs.readFileSync(office.dataDir + '/.office_sync_db.json', 'utf8'));
+  check('بعد القفل: مخزن المكتب فيه الموكلين زي ما هو', (officeStore.clients || []).length === 2, `office clients=${(officeStore.clients || []).length}`);
 
   // ── المكتب يفتحها تاني
   const reopen = await fetch(office.base + '/api/access/users/u_as1/modules', { method: 'PATCH', headers: gmHeaders, body: JSON.stringify({ modules: null }) });
@@ -69,11 +73,15 @@ try {
   // ── R-6: شاشة المزامنة بتعرض آخر 8 سجلات حقيقية
   await p.getByText('المزيد', { exact: true }).filter({ visible: true }).first().click({ timeout: 10000 }).catch(() => {});
   await p.waitForTimeout(1500);
-  for (const label of ['الربط والمزامنة', 'المستخدمون والمزامنة', 'المستخدمون والصلاحيات']) {
-    const tab = p.getByText(label, { exact: false }).filter({ visible: true }).first();
-    if (await tab.count()) { await tab.click({ timeout: 10000 }).catch(() => {}); await p.waitForTimeout(2500); }
-    const t = await screenText(p);
-    if (t.includes('آخر السجلات') || t.includes('آخر')) break;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await p.getByText('المزيد', { exact: true }).filter({ visible: true }).first().click({ timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(1200);
+    const byRole = p.getByRole('button', { name: 'المستخدمون والمزامنة' }).first();
+    if (await byRole.count()) await byRole.click({ timeout: 8000 }).catch(() => {});
+    else await p.getByText('المستخدمون والمزامنة', { exact: true }).filter({ visible: true }).first().click({ timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(2500);
+    const probe = await screenText(p);
+    if (probe.includes('آخر السجلات')) break;
   }
   text = await screenText(p);
   const rows = text.includes('من آخر السجلات') ? text : '';
