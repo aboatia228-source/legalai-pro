@@ -11,6 +11,7 @@ import {
   topCitedArticles,
 } from '../src/lib/judicial/assistantCorpus';
 import { deadlineTopic, formatDeadlineReply } from '../src/lib/judicial/deadlineReply';
+import { isProgramQuestion, findProgramFacts } from '../src/lib/program/programKnowledge';
 import { checkCitationCoverage, coverageWarning } from '../src/lib/judicial/citationCheck';
 
 /**
@@ -715,6 +716,27 @@ export function registerJudicialAiRoutes(app: Express): void {
       const userMessage = clampText(req.body?.message, 4000);
       if (!userMessage) {
         return res.status(400).json({ error: 'يرجى كتابة رسالتك أولاً.' });
+      }
+
+      // 0) سؤال عن البرنامج نفسه (شاشاته وصلاحياته) بيتجاوب من حقائق البرنامج،
+      // مش من الموسوعة القانونية — وإلا كان الرد «مفيش نص» على سؤال مش قانوني.
+      const looksLegal = /\bمادة\b|قانون|نص|محكمة|حكم|دعوى|عقد/.test(userMessage);
+      if (!looksLegal && isProgramQuestion(userMessage)) {
+        const programFacts = findProgramFacts(userMessage, 2);
+        if (programFacts.length > 0) {
+          return res.json({
+            success: true,
+            result: {
+              reply: programFacts.map((fact) => `${fact.answer}\n\nالشاشة: ${fact.screen}`).join('\n\n'),
+              suggestedTab: 'dashboard',
+              draftIntent: { hasDraft: false, category: 'civil', title: '', facts: '', requests: '' },
+              noteDraft: { hasNote: false, title: '', content: '' },
+              followUpPrompts: ['إزاي أضيف مستخدم وأربط له تليفونه؟', 'مدير الفرع مايشوفش إيه؟'],
+            },
+            citations: [],
+            retrieval: { terms: [], tookMs: 0, found: true, source: 'program' },
+          });
+        }
       }
 
       // 1) الاسترجاع أولاً: السؤال يُقابل بمكتبته (6,444 تشريعاً + مكتبة الدفوع والمذكرات).

@@ -232,6 +232,49 @@ jobs:
           Write-Host 'ASSISTANT_PROOF_DONE'
 
 
+      - name: إثبات إن المستشار عارف البرنامج نفسه (شاشات وصلاحيات وربط)
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
+          Start-Process -FilePath $exe
+          $base = $null
+          foreach ($port in 3000,3001,3002,3003) {
+            for ($i = 0; $i -lt 40; $i++) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+              Start-Sleep -Seconds 2
+            }
+            if ($base) { break }
+          }
+          if (-not $base) { Write-Error 'المكتب المدمج ما فتحش بابه'; exit 1 }
+          Write-Host "HUB_UP: $base"
+
+          $cases = @(
+            @{ q = 'منين أقفل صلاحية المالية لمحامي مساعد؟'; must = @('المستخدمون والصلاحيات', 'المالية') },
+            @{ q = 'مدير الفرع مايشوفش إيه؟'; must = @('المصروفات الميدانية') },
+            @{ q = 'إزاي أضيف مستخدم وأربط له تليفونه؟'; must = @('إضافة مستخدم', 'ربط جهاز') }
+          )
+          $n = 0
+          foreach ($c in $cases) {
+            $n++
+            $body = @{ message = $c.q; messages = @(); officeSummary = @{ clientsCount = 0; casesCount = 0; documentsCount = 0; netBalance = 0; todaySessions = @(); upcomingSessions = @(); recentCases = @() } } | ConvertTo-Json -Depth 6
+            $r = Invoke-RestMethod -Uri "$base/api/ai/assistant-chat" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
+            $reply = [string]$r.result.reply
+            if ([string]::IsNullOrWhiteSpace($reply)) { Write-Error "سؤال $n رجع فاضي"; exit 1 }
+            foreach ($m in $c.must) {
+              if ($reply -notlike "*$m*") { Write-Error "سؤال $n: الرد مش بيذكر '$m'. الرد: $($reply.Substring(0,[Math]::Min(300,$reply.Length)))"; exit 1 }
+            }
+            $src = [string]$r.retrieval.source
+            Write-Host ("PROGRAM_ANSWER_OK: q={0} source={1} chars={2}" -f $n, $src, $reply.Length)
+            Write-Host ('  head: ' + $reply.Substring(0, [Math]::Min(120, $reply.Length)))
+          }
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'PROGRAM_AWARENESS_OK'
+
       - name: إثبات أداة شيل السطر القديم (من غير ما تلمس النسخة الحالية)
         working-directory: office
         shell: pwsh
