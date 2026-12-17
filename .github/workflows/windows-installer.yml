@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'نسخة الإصدار (مثال: 1.2.21)'
+        description: 'نسخة الإصدار — سيبها فاضية وهياخدها من package.json (مصدر واحد)'
         required: false
-        default: '1.2.21'
+        default: ''
 
 permissions:
   contents: write
