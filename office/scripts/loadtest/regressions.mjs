@@ -34,6 +34,11 @@ const check = (name, fn) => {
   try { const d = fn(); results.push({ name, ok: true, detail: d }); console.log(`PASS  ${name}${d ? ` — ${d}` : ''}`); return true; }
   catch (err) { results.push({ name, ok: false, detail: String(err?.message || err) }); console.log(`FAIL  ${name} — ${err?.message || err}`); return false; }
 };
+// فحص مش ممكن على النظام ده: بيتقال SKIP بسبب مكتوب، مش PASS كداب.
+const skip = (name, why) => {
+  results.push({ name, ok: true, skipped: true, detail: why });
+  console.log(`SKIP  ${name} — ${why}`);
+};
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -232,6 +237,10 @@ try {
   }
 
   // الفشل الصامت: مجلد بيانات مش قابل للكتابة → الرد لازم يقول persisted:false بمساره
+  // على ويندوز صلاحيات المجلد (chmod) مش بتمنع الكتابة، فالفحص ده POSIX بس.
+  if (process.platform === 'win32') {
+    skip('7ب) حفظ مش قادر يكتب على القرص بيقول persisted:false بمساره', 'صلاحيات المجلد على ويندوز مش بتمنع الكتابة — الفحص محتاج نظام POSIX');
+  } else {
   const readOnlyProbe = await (async () => {
     try {
       fs.chmodSync(DATA_DIR, 0o500);
@@ -248,6 +257,7 @@ try {
     assert(Boolean(body.persistPath), 'مفيش مسار للمخزن');
     return `persisted:false — ${String(body.persistError).slice(0, 80)}`;
   });
+  }
 
   await stop();
   const mainPath = path.join(DATA_DIR, '.office_sync_db.json');
@@ -270,9 +280,10 @@ try {
     return 'مقاس في مصفوفة الأدوار (refused.finance)';
   });
 
-  const passed = results.filter((r) => r.ok).length;
+  const passed = results.filter((r) => r.ok && !r.skipped).length;
+  const skipped = results.filter((r) => r.skipped).length;
   const failed = results.filter((r) => !r.ok).length;
-  console.log(`\nنتيجة الانحدار: ${passed} ناجح، ${failed} فاشل`);
+  console.log(`\nنتيجة الانحدار: ${passed} ناجح، ${skipped} مش ممكن على النظام ده، ${failed} فاشل`);
   fs.writeFileSync('/tmp/office-regressions.json', JSON.stringify({ results, log: log.slice(-6000) }, null, 2));
   if (failed > 0) process.exitCode = 1;
 } catch (err) {
