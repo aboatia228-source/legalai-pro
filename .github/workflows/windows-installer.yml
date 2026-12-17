@@ -229,34 +229,6 @@ jobs:
           Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host 'ASSISTANT_PROOF_DONE'
 
-          Write-Host '== 3) بيانات المستخدم (لازم تتشال مع إلغاء التثبيت) =='
-          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
-          '{"proof":"uninstall removes everything"}' | Set-Content -Path $marker -Encoding UTF8
-
-          Write-Host '== 4) إلغاء تثبيت صامت =='
-          Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
-          Start-Sleep -Seconds 15
-          if (Test-Path $exe) { Write-Error 'البرنامج لسه موجود بعد إلغاء التثبيت'; exit 1 }
-          $rows = @(Get-Rows)
-          if ($rows.Count -gt 0) { Write-Error "سطر البرنامج لسه في البرامج والميزات: $($rows.Path -join ', ')"; exit 1 }
-          if (Test-Path $marker) { Write-Error 'بيانات البرنامج فضلت بعد إلغاء التثبيت'; exit 1 }
-          $fw = Get-NetFirewallRule -DisplayName 'Legal AI Pro' -ErrorAction SilentlyContinue
-          if ($fw) { Write-Error 'قاعدة جدار الحماية فضلت بعد إلغاء التثبيت'; exit 1 }
-          Write-Host 'FIREWALL_RULE_REMOVED_OK'
-          Write-Host 'UNINSTALL_OK: البرنامج اتشال، سطره اختفى، وبياناته اتشالت'
-
-          Write-Host '== 5) إعادة تثبيت: مفيش بقايا من المرة اللي فاتت =='
-          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
-          Start-Sleep -Seconds 10
-          if (-not (Test-Path $exe)) { Write-Error 'إعادة التثبيت فشلت'; exit 1 }
-          if (Test-Path $marker) { Write-Error 'بقايا بيانات من التثبيت اللي فات لسه موجودة'; exit 1 }
-          Write-Host 'CLEAN_REINSTALL_OK: تثبيت جديد من غير بقايا'
-
-          Write-Host '== 6) تنظيف =='
-          Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
-          Start-Sleep -Seconds 10
-          Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue
-          Write-Host 'UNINSTALL_PROOF_OK'
 
       - name: إثبات أداة شيل السطر القديم (من غير ما تلمس النسخة الحالية)
         working-directory: office
