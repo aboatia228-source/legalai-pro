@@ -824,6 +824,9 @@ export async function hubPairDeviceAt(
       return { kind: 'wrong_reply', hubUrl: base, status: res.status, message: attemptLabel('wrong_reply') };
     }
     if (res.status === 200 && body?.success) {
+      try {
+        console.info('[pair] status=' + res.status + ' ok=' + Boolean(body && body.success !== false) + ' hasToken=' + Boolean(body && body.deviceToken) + ' deviceId=' + deviceId);
+      } catch { /* تشخيص بس */ }
       if (body.deviceToken) saveDeviceToken(String(body.deviceToken));
       const profileBody = body.profile || {};
       const role = normalizeRole(profileBody.role);

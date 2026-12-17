@@ -80,7 +80,10 @@ UI=$(dump_ui); echo '--- بعد الربط ---'; echo "$UI" | head -c 2000
 # إعادة تشغيل التطبيق بعد الربط: الهوية (device id + توكن) بتتطبق على أول تحميل
 # جديد — من غير كده whoami بيروح من غير هوية جهاز والمكتب بيرد بهوية المكتب.
 if [ "$PAIRED" = yes ]; then
-  echo '--- إعادة تشغيل التطبيق بعد الربط ---'
+  echo '--- أجهزة المكتب بعد الربط (عشان نقارن بالـdevice id اللي التطبيق شايفه) ---'
+curl -s http://127.0.0.1:3311/api/access/users 2>/dev/null | head -c 600; echo
+adb logcat -d 2>/dev/null | grep -F "[pair]" | tail -5
+echo '--- إعادة تشغيل التطبيق بعد الربط ---'
   adb shell am force-stop "$PKG"
   sleep 2
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
