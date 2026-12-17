@@ -26,6 +26,8 @@ import { deadlineTopic, deadlineUnavailable, formatDeadlineReply } from '../lib/
 
 export interface FloatingLegalRobotProps {
   onNavigateTab: (tab: TabId) => void;
+  /** مرجع من رد المستشار → افتح المادة جوّه الموسوعة (مش رابط خارجي). */
+  onOpenCitation?: (citation: string) => void;
   onOpenCaseModal: () => void;
   onOpenClientModal: () => void;
   onOpenSessionModal: () => void;
@@ -143,6 +145,7 @@ const QUICK_CHIPS = [
 
 export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
   onNavigateTab,
+  onOpenCitation,
   onOpenCaseModal,
   onOpenClientModal,
   onOpenSessionModal,
@@ -825,7 +828,9 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                           key={i}
                           type="button"
                           onClick={() => {
-                            if (c.source) window.open(c.source, '_blank', 'noopener');
+                            // الأولوية للمادة جوّه الموسوعة. الرابط الخارجي احتياطي بس.
+                            if (onOpenCitation) onOpenCitation(c.citation);
+                            else if (c.source) window.open(c.source, '_blank', 'noopener');
                           }}
                           className="w-full text-right px-2 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[10.5px] font-semibold text-amber-800 dark:text-amber-200 cursor-pointer"
                           title={c.source || ''}

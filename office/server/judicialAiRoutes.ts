@@ -618,6 +618,19 @@ export function registerJudicialAiRoutes(app: Express): void {
     });
   });
 
+  // تسخين الموسوعة عند الإقلاع: أول بحث بيكلف ~4.7 ثانية (فك ضغط 18 ميجا وبناء الفهرس)،
+  // وبعده ~0.2 ثانية. من غير التسخين أول سؤال قانوني بعد فتح البرنامج بيعدّي الوقت
+  // المسموح ويرجع «مش قادر أجاوب» — والموسوعة أصلاً فيها الإجابة.
+  setTimeout(() => {
+    try {
+      const started = Date.now();
+      const warm = searchLegalCorpus('قانون', { limit: 1 });
+      console.log('[assistant] corpus warm', JSON.stringify({ ms: Date.now() - started, found: warm.found }));
+    } catch (err) {
+      console.warn('[assistant] corpus warm failed:', String((err as any)?.message || err));
+    }
+  }, 1500);
+
   // بحث مباشر في المكتبة: يستخدمه الهاتف عبر جهاز المكتب، ويُعيد النصوص باستشهاداتها.
   app.post('/api/assistant/search', (req: Request, res: Response) => {
     const question = clampText(req.body?.question || req.body?.message, 4000);

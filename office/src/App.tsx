@@ -73,6 +73,8 @@ export default function App() {
   // Role & permission session: nothing renders until a role is known.
   const session = useSession();
   const roleProfile: RoleProfile | null = session.state.profile;
+  // مرجع جاي من رد المستشار القضائي: بنفتح شاشة الموسوعة على نتيجة البحث عنه.
+  const [encyclopediaQuery, setEncyclopediaQuery] = React.useState('');
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     if (isDemoMode()) {
       const wanted = new URLSearchParams(window.location.search).get('tab');
@@ -485,6 +487,7 @@ export default function App() {
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {/* Top Navbar */}
           <TopNavbar
+            signedIn={{ displayName: roleProfile?.displayName, role: roleProfile?.role }}
             clients={visibleClients}
             cases={visibleCases}
             documents={[...store.phoneDocuments, ...store.scannedCaseDocuments]}
@@ -859,6 +862,7 @@ export default function App() {
 
             {activeTab === 'encyclopedia' && canAccess('encyclopedia') && (
               <EncyclopediaTab
+                initialQuery={encyclopediaQuery}
                 basePath={settings.basePath}
                 clientsBasePath={settings.clientsBasePath}
                 profile={settings.profile}
@@ -1524,6 +1528,7 @@ export default function App() {
 
       <FloatingLegalRobot
         onNavigateTab={(tab) => setActiveTab(tab)}
+        onOpenCitation={(citation) => { setEncyclopediaQuery(citation); setActiveTab('encyclopedia'); }}
         onOpenCaseModal={() => {
           modals.setEditingCase(null);
           modals.setIsCaseModalOpen(true);

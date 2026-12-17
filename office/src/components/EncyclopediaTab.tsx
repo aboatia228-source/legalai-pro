@@ -21,6 +21,8 @@ interface Props {
   onAddNotice?: (newNotice: Partial<ExecutionItem>) => void;
   onNotify?: (msg: string) => void;
   onOpenAIStudio?: (category?: JudicialCategory, draftTitle?: string) => void;
+  /** مرجع جاي من رد المستشار: بنفتح الموسوعة على نتيجة البحث عنه على طول. */
+  initialQuery?: string;
 }
 
 interface LibraryDef {
@@ -58,7 +60,8 @@ const BRANCH_LABELS: Record<string, string> = {
   administrative: 'إداري', companies_commercial: 'تجاري', labour: 'عمالي', unclassified: 'غير مصنف',
 };
 
-export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio }) => {
+export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
+}) => {
   const [libraryId, setLibraryId] = useState<string | null>(null);
   const [kind, setKind] = useState('');
   const [docs, setDocs] = useState<LibraryDoc[]>([]);
@@ -81,6 +84,26 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio }) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // مرجع من المستشار → بحث فوري في الموسوعة كلها، والمستخدم يشوف المادة بنفسه.
+  useEffect(() => {
+    const text = String(initialQuery || '').trim();
+    if (text.length < 3) return;
+    let cancelled = false;
+    setQuery(text); setLibraryId(null); setDoc(null);
+    (async () => {
+      setLoading(true); setError(null);
+      try {
+        const hits = await searchInLibrary(text, { branches: [], kinds: [], limit: 25 });
+        if (!cancelled) { setResults(hits); if (!hits.length) setError('مفيش مستند فيه الكلمة دي.'); }
+      } catch {
+        if (!cancelled) setError('ملف المكتبة مش متاح على الجهاز.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [initialQuery]);
 
   const countFor = useMemo(() => (lib: LibraryDef) => {
     if (lib.needsMapping) return null;

@@ -1,3 +1,4 @@
+import { ROLE_LABELS } from '../auth/roles';
 import { UI } from '../lib/uiText';
 import { AndroidNoticeDrawer } from './AndroidNoticeDrawer';
 import type { OfficeNoticesUI } from '../lib/officeNotices';
@@ -52,6 +53,8 @@ interface Props {
   sessions: Session[];
   executions: ExecutionItem[];
   profile: LawyerProfile;
+  /** الحساب اللي داخل فعلاً على الجهاز (من المكتب) — بيظهر على التليفون. */
+  signedIn?: { displayName?: string; role?: string } | null;
   themeMode: ThemeMode;
   onToggleTheme: () => void;
   onOpenClientModal: () => void;
@@ -111,6 +114,7 @@ export const TopNavbar: React.FC<Props> = ({
   pendingApprovals = [],
   onNavigateToApprovals,
   androidNotices,
+  signedIn,
 }) => {
   // سحب زر المزامنة لأسفل = تحديث فوري (pull to refresh)، في النسختين.
   const [pullStartY, setPullStartY] = React.useState<number | null>(null);
@@ -193,6 +197,19 @@ export const TopNavbar: React.FC<Props> = ({
 
   return (
     <header className="app-topbar liquid-glass border-b border-slate-200/70 dark:border-white/10 px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 select-none z-30 fast-gpu">
+      {/* التليفون: مين داخل على الجهاز ده — بالاسم والدور، من المكتب مش من إعدادات محلية */}
+      {signedIn?.displayName || signedIn?.role ? (
+        <div className="flex md:hidden items-center gap-1.5 min-w-0">
+          <span className="truncate text-[11px] font-bold text-amber-500 dark:text-amber-300 max-w-[45vw]">
+            {signedIn?.displayName || 'مستخدم'}
+          </span>
+          {signedIn?.role && (
+            <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[9.5px] font-bold text-amber-600 dark:text-amber-300">
+              {ROLE_LABELS[signedIn.role as keyof typeof ROLE_LABELS] || signedIn.role}
+            </span>
+          )}
+        </div>
+      ) : null}
       {/* Search Input Box */}
       <div className="topbar-search relative flex-1 max-w-md hidden md:block" ref={searchContainerRef}>
         <Search className="w-4 h-4 text-amber-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
