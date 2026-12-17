@@ -127,3 +127,40 @@ export function recordScopeAudit(direction: 'pull' | 'push', result: SyncScopeRe
     ? [...w.__legalaiSyncScopeLog.slice(-19), entry]
     : [entry];
 }
+
+/**
+ * شاشة اتقفلت لحساب = بياناتها ما تفضلش على جهازه.
+ * الفلترة على الشاشة بتخفي القسم، لكن الكاش المحلي كان بيفضل فيه سجلات
+ * الشاشة المقفولة (اتأكد: pro_clients = 2 بعد قفل «الموكلين»). الدالة دي
+ * بتمسح كاش كل وحدة مقفولة، واللي بيناديها بيفضّي الحالة في نفس اللحظة.
+ */
+export const MODULE_CACHE_KEYS: Record<string, string[]> = {
+  clients: ['pro_clients'],
+  cases: ['pro_cases'],
+  'calendar-sessions': ['pro_sessions'],
+  'execution-notices': ['pro_execution'],
+  borrowing: ['pro_borrowing'],
+  notes: ['pro_notes', 'pro_audio_notes'],
+  'review-cases': ['pro_review_cases'],
+  'case-document-scanner': ['pro_phone_documents', 'pro_scanned_case_documents'],
+  finance: ['pro_finance_transactions', 'pro_client_agreed_fees', 'pro_client_settlements'],
+  'field-expenses': [],
+};
+
+/** يمسح كاش الوحدات المقفولة، ويرجّع أسماء الوحدات اللي اتشالت. */
+export function pruneClosedModuleCaches(profile: RoleProfile | null | undefined): string[] {
+  if (!profile) return [];
+  const cleared: string[] = [];
+  for (const [module, keys] of Object.entries(MODULE_CACHE_KEYS)) {
+    if (canAccessModule(profile, module)) continue;
+    for (const key of keys) {
+      try {
+        if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+      } catch {
+        /* الكاش مش حقيقة */
+      }
+    }
+    cleared.push(module);
+  }
+  return cleared;
+}

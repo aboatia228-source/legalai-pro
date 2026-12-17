@@ -54,6 +54,7 @@ import { useOfficeSyncEngine } from './hooks/useOfficeSyncEngine';
 import { useAppModals } from './hooks/useAppModals';
 import type { JudicialDraftSeed } from './lib/judicialAiClient';
 import { useSession } from './auth/session';
+import { pruneClosedModuleCaches } from './auth/syncScope';
 import {
   branchStamp,
   canAccessModule,
@@ -306,6 +307,23 @@ export default function App() {
     if (!roleProfile) return;
     if (!canAccessModule(roleProfile, activeTab)) setActiveTab('dashboard');
   }, [activeTab, roleProfile]);
+
+  // وحدة اتقفلت لحساب = بياناتها تتشال من الجهاز نفسه، مش تختفي من الشاشة بس.
+  const moduleSignature = `${roleProfile?.uid || ''}|${roleProfile?.role || ''}|${(roleProfile?.modules || []).join(',')}`;
+  React.useEffect(() => {
+    if (!roleProfile) return;
+    const cleared = pruneClosedModuleCaches(roleProfile);
+    if (cleared.length === 0) return;
+    if (cleared.includes('clients')) store.setClients([]);
+    if (cleared.includes('cases')) store.setCases([]);
+    if (cleared.includes('calendar-sessions')) store.setSessions([]);
+    if (cleared.includes('execution-notices')) store.setExecutions([]);
+    if (cleared.includes('borrowing')) store.setBorrowings([]);
+    if (cleared.includes('notes')) { store.setNotes([]); store.setAudioNotes([]); }
+    if (cleared.includes('review-cases')) store.setReviewCases([]);
+    if (cleared.includes('case-document-scanner')) { store.setPhoneDocuments([]); store.setScannedCaseDocuments([]); }
+    if (cleared.includes('finance')) store.setFinanceTransactions([]);
+  }, [moduleSignature]);
 
   // مزامنة عند الفتح: كل شاشة قوائم بتسحب آخر نسخة من المكتب أول ما تتفتح،
   // وكذلك نوافذ ملف الموكل وملف القضية. فيه حاجز 4 ثواني عشان التنقل السريع

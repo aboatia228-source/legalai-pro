@@ -69,8 +69,12 @@ try {
   // ── R-6: شاشة المزامنة بتعرض آخر 8 سجلات حقيقية
   await p.getByText('المزيد', { exact: true }).filter({ visible: true }).first().click({ timeout: 10000 }).catch(() => {});
   await p.waitForTimeout(1500);
-  const syncTab = p.getByText('المستخدمون والمزامنة', { exact: false }).filter({ visible: true }).first();
-  if (await syncTab.count()) { await syncTab.click({ timeout: 10000 }).catch(() => {}); await p.waitForTimeout(2500); }
+  for (const label of ['الربط والمزامنة', 'المستخدمون والمزامنة', 'المستخدمون والصلاحيات']) {
+    const tab = p.getByText(label, { exact: false }).filter({ visible: true }).first();
+    if (await tab.count()) { await tab.click({ timeout: 10000 }).catch(() => {}); await p.waitForTimeout(2500); }
+    const t = await screenText(p);
+    if (t.includes('آخر السجلات') || t.includes('آخر')) break;
+  }
   text = await screenText(p);
   const rows = text.includes('من آخر السجلات') ? text : '';
   check('شاشة المزامنة فيها قائمة «آخر السجلات»', Boolean(rows), text.slice(0, 200));
