@@ -148,8 +148,13 @@ adb reboot
 adb wait-for-device
 for i in $(seq 1 60); do adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 3; done
 sleep 75
-# بعد الريستارت الساعة بترجع لوقت الهوست، والمنبه اللي كان 20:00 بيبقى فات —
-# فبنعيد ضبط الساعة قبل التذكير عشان نشوف الإشعار فعلاً.
+# بعد الريستارت: adbd بيرجع غير root، وصلاحية المنبهات الدقيقة بتترجع لأول مرة —
+# لازم نرجّعهم قبل ضبط الساعة، وإلا المنبه بيتحسب inexact ومش بيضرب في وقته.
+adb root >/dev/null 2>&1; sleep 4; adb wait-for-device
+adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow >/dev/null 2>&1
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+adb shell cmd appops get "$PKG" SCHEDULE_EXACT_ALARM 2>/dev/null | head -2
+# الساعة بترجع لوقت الهوست بعد الريستارت، فالمنبه 20:00 بيبقى فات — بنعيد ضبطها
 adb shell date ${TODAY_MMDD}1958.00; echo "DATE_EXIT_AFTER_REBOOT=$?"
 adb shell date
 echo '--- المنبهات بعد الريستارت ---'
