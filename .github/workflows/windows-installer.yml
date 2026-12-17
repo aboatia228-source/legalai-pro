@@ -54,6 +54,20 @@ jobs:
           node scripts/verify-no-duplication.mjs
           node scripts/verify-menus.mjs
           node scripts/verify-digits.mjs
+          node scripts/verify-office-bootstrap.mjs
+          node scripts/verify-form-init-deps.mjs
+          node scripts/verify-barcode-home.mjs
+          npx tsx scripts/tests/pairingFill.test.ts
+
+      - name: مصفوفة الانحدار والحمل على السيرفر المبني
+        working-directory: office
+        shell: pwsh
+        run: |
+          node scripts/loadtest/regressions.mjs
+          if ($LASTEXITCODE -ne 0) { Write-Error 'مصفوفة الانحدار فشلت'; exit 1 }
+          node scripts/loadtest/matrix.mjs --clients 400 --cases 400 --sessions 500 --report "$env:RUNNER_TEMP\office-matrix.json"
+          if ($LASTEXITCODE -ne 0) { Write-Error 'مصفوفة الحمل فشلت'; exit 1 }
+          Write-Host 'MATRIX_OK: الانحدار والحمل عدّوا على السيرفر المبني'
 
       - name: بناء المثبّت
         working-directory: office

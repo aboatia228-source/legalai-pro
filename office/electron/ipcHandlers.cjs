@@ -400,6 +400,25 @@ function registerIpcHandlers(customIpcMain, getMainWindow = null, options = {}) 
     }
   });
 
+  // نسخة جانبًا من مخزن الشاشة المحلي قبل أي ترحيل للمخزن الوحيد.
+  // الملف مشفر، فنسخة الملف نفسه (ومفتاحه) هي النسخة اللي تنفع للرجوع.
+  safeHandle(ipc, 'snapshot-office-store', async (_event, tag) => {
+    try {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const safeTag = String(tag || 'pre-unification').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 40) || 'pre-unification';
+      const copies = [];
+      for (const src of [db.dbFilePath, db.dataKeyPath]) {
+        if (!src || !fs.existsSync(src)) continue;
+        const dest = `${src}.${safeTag}-${stamp}`;
+        fs.copyFileSync(src, dest);
+        copies.push(dest);
+      }
+      return { success: true, copies };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  });
+
   safeHandle(ipc, 'save-all-data', async (_event, data) => {
     try {
       const success = db.saveAllData(data);

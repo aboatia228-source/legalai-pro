@@ -1461,9 +1461,11 @@ async function startServer() {
         deviceId: null,
         tokenCompact: '',
       };
+      // بنحتفظ بالمنتهي كمان (بحد 20): لو المستخدم مسح رمز قديم، الرسالة لازم
+      // تقول «انتهت صلاحيته» مش «الرمز غير صحيح» — الاتنين مشكلة واحدة عنده.
       store.pairingTokens = [
         entry,
-        ...list.filter((t: any) => t && !t.usedAt && Date.parse(t.expiresAt) > Date.now()),
+        ...list.filter((t: any) => t && !t.usedAt),
       ].slice(0, 20);
       persistOfficeDbStoreSync();
 
@@ -1578,6 +1580,11 @@ async function startServer() {
       const code = String(body.code || '').trim().toUpperCase();
       if (!token && !code) {
         return res.status(400).json({ success: false, error: 'PAIRING_REQUIRED', message: 'امسح رمز الربط من جهاز المكتب أو اكتب الكود.' });
+      }
+      // رمز مش على شكله أصلاً (حروف زيادة، رموز، طول غلط): بيتقال بالنص إنه
+      // مش صالح، بدل ما يدور في القائمة ويطلع «مش موجود» كأنه رمز حقيقي ضاع.
+      if (!token && code && !/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(code) && !/^P[0-9A-F]{6}$/.test(code)) {
+        return res.status(400).json({ success: false, error: 'BAD_CODE', message: 'شكل رمز الربط غير صحيح. الرمز ستة حروف وأرقام بالشكل ABC-123.' });
       }
       const list = hubPairingTokens();
       const entry = list.find(
@@ -2155,6 +2162,30 @@ async function startServer() {
     );
   } catch {
     /* اللوج مايكسرش التشغيل */
+  }
+
+  // طابور الاعتماد اتشال من البرنامج. أي سجل قديم متطبع `pending_review` من
+  // إصدار سابق بيتحوّل «معتمد» مرة واحدة عند الإقلاع، وإلا كان بيفضل مخفي
+  // للأبد لأن السحب بيرمي الحالة دي (server.ts:2883). اللي المكتب حسمه
+  // (`approved` / `rejected`) ما بيتلمسش.
+  if (officeDbStore && typeof officeDbStore === 'object') {
+    let released = 0;
+    for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'financeTransactions', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases']) {
+      const list = (officeDbStore as any)[key];
+      if (!Array.isArray(list)) continue;
+      for (const row of list) {
+        if (row && row.approval_status === 'pending_review') {
+          row.approval_status = 'approved';
+          released += 1;
+        }
+      }
+    }
+    if (Array.isArray((officeDbStore as any).pendingApprovals) && (officeDbStore as any).pendingApprovals.length) {
+      const open = (officeDbStore as any).pendingApprovals.filter((i: any) => i && i.status === 'pending_review').length;
+      (officeDbStore as any).pendingApprovals = [];
+      if (open > 0) console.log('[store] released pending approvals:', open);
+    }
+    if (released > 0) console.log('[store] released pending records:', released);
   }
 
   const STORE_COLLECTION_KEYS = [
@@ -3139,7 +3170,10 @@ async function startServer() {
         || String(req.headers['x-legalai-device-id'] || req.headers['x-device-id'] || '');
       let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
       const pushed = accessControl.sanitizePush(req, data);
-      if (pushed.dropped > 0) console.warn('[core] dropped', pushed.dropped, 'records from an unauthorized push');
+      if (pushed.dropped > 0) {
+        // كل سبب باسمه: الفرع، الوحدة المقفولة، سجلات المدير، والمالية.
+        console.warn('[core] dropped', JSON.stringify({ dropped: pushed.dropped, ...(pushed.refused || {}) }));
+      }
       data = stampBranchOnPush(req, pushed.data);
 
       // سجل بلا معرّف بيترفض هنا باسمه، وبيرجع في الرد — مش بيتخزن ويختفي.
@@ -3305,21 +3339,11 @@ async function startServer() {
           })
         : null;
 
-      if (!isOffice && !deviceIsManager) {
-        const originalJson = res.json.bind(res);
-        (res as any).json = (body: any) => {
-          try {
-            const store = ensureStoreInitialized();
-            const opened = promoteCompetingProposalsToReview(store);
-            if (opened > 0) persistOfficeDbStoreSync();
-          } catch (err) {
-            console.warn('[core] review promotion failed:', String(err));
-          }
-          return originalJson(body);
-        };
-        return handleDeviceProposalPush(req, res);
-      }
-      // مدير من جهاز: تعديلاته بتتطبق على طول زي المكتب، من غير طابور اعتماد.
+      // مفيش طابور اعتماد خلاص: أي دور مسموح له يكتب، كتابته بتتطبق على المخزن
+      // الوحيد في نفس الدورة وبتظهر على الطرف التاني على طول. اللي مش مسموح له
+      // بيترفض عند المصدر بالاسم (مالية، حذف، وحدة مقفولة) قبل أي كتابة.
+      // كان هنا: `return handleDeviceProposalPush(req, res)` لكل جهاز مش مدير —
+      // وده اللي كان بيحوّل سجلاته لطلبات `pending_review` تفضل مخفية.
       const shapedCases = shapedList(store.cases, (r) => normalizeCaseRecord(r, 'desktop'));
       const shapedStore = {
         ...store,
@@ -3407,6 +3431,8 @@ async function startServer() {
         rejectedReasons: rejectedRecords.slice(0, 10),
         // سجلات اتجاهلت لأنها مش من فرع الجهاز: بتتقال بالعدد بدل ما تختفي.
         ...(pushed.dropped > 0 ? { droppedByScope: pushed.dropped } : {}),
+        // وأسباب الرفض بالاسم: مالية، فرع، وحدة مقفولة، سجلات مدير.
+        ...(pushed.dropped > 0 && pushed.refused ? { refused: pushed.refused } : {}),
         // محذوفات المكتب اللي الجهاز رجّعها: مفيش حذف جديد، مش خطأ.
         echoedDeletions,
         applied: report.applied.length,
@@ -7236,423 +7262,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return opened;
   };
 
-  const handleDeviceProposalPush = (req: express.Request, res: express.Response) => {
-    try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({
-          success: false,
-          error: auth.error,
-          message: auth.message,
-          access_status: auth.accessStatus || undefined,
-          blocked_until: auth.blockedUntil || undefined,
-          block_reason: auth.blockReason || undefined,
-        });
-      }
-      const store = ensureStoreInitialized();
-      const rawBody = req.body || {};
-      // القناة على مسار الدفع المباشر كمان: نفس القاعدة، نفس الرفض قبل الكتابة.
-      const pushDeviceId = String(auth.device?.deviceId || '');
-      const pushDeviceRow = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find(
-        (d: any) => d && String(d.deviceId || '') === pushDeviceId
-      );
-      const pushRole = String(auth.device?.role || pushDeviceRow?.role || 'assistant_lawyer');
-      const wrongPushChannel = channelRefusal(req, rawBody, pushRole);
-      if (wrongPushChannel) {
-        return res.status(403).json({ success: false, ...wrongPushChannel });
-      }
-      const pushTokenRefusal = tokenChannelRefusal(req, pushDeviceRow, extractBearerTokenFromReq(req));
-      if (pushTokenRefusal) {
-        return res.status(403).json({ success: false, ...pushTokenRefusal });
-      }
-      const pushChannel = syncChannelOfRole(pushRole) || 'assistant';
-      let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
-      data = resolveIncomingWebFileTransfers(data, auth.device.deviceId);
-      const now = new Date().toISOString();
-      const lawyerName = auth.device.lawyerName || auth.device.deviceName || 'محامٍ ميداني';
-      const lawyerId = auth.lawyerId || auth.device.lawyerId;
-      const tombstonesMap = extractDeletedIdsMap(store, 0);
-
-      // المالية الجاية من جهاز — مصروفات ميدانية أو سندات — طلبات للمكتب، مش
-      // كتابة مباشرة في خزينته. المكتب هو اللي يعتمدها فتدخل المالية.
-      const rawDeviceFinance = [
-        ...(Array.isArray(data.field_expenses) ? data.field_expenses : []),
-        ...(Array.isArray(data.fieldExpenses) ? data.fieldExpenses : []),
-        ...(Array.isArray(data.financeTransactions) ? data.financeTransactions : []),
-        ...(Array.isArray(data.finance_transactions) ? data.finance_transactions : []),
-      ];
-      // المصروف الميداني (scope=field) فلوس خرجت من الخزنة فعلاً: بيدخل مالية
-      // المكتب فوراً كيخصم من الإجمالي، مش طلب مستني موافقة. أي مالية تانية من
-      // جهاز تفضل طلب اعتماد.
-      const isFieldScoped = (row: any) => String(row?.scope || '') === 'field';
-      const directFieldExpenses = rawDeviceFinance.filter(isFieldScoped);
-      const proposalFinance = rawDeviceFinance.filter((row) => !isFieldScoped(row));
-      if (!Array.isArray(store.financeTransactions)) store.financeTransactions = [];
-      for (const raw of directFieldExpenses) {
-        const norm = normalizeFieldExpenseRecord(
-          {
-            ...raw,
-            device_name: (raw as any)?.device_name || lawyerName,
-            created_by: (raw as any)?.created_by || lawyerName,
-            lawyer_id: (raw as any)?.lawyer_id || lawyerId,
-            device_id: (raw as any)?.device_id || auth.device.deviceId,
-            approval_status: 'approved',
-          },
-          'mobile'
-        );
-        if (!norm || !norm.id) continue;
-        if (norm.isDeleted) {
-          applyDeletedIdsToStore(store, {
-            [norm.id]: { id: norm.id, type: 'expense', deletedAt: norm.updated_at || now },
-          });
-          continue;
-        }
-        const existingField = store.financeTransactions.find((x: any) => x && x.id === norm.id);
-        if (existingField) {
-          const existingMs = toEpochMs(existingField.updatedAt ?? existingField.updated_at, 0);
-          const incomingMs = toEpochMs(norm.updatedAt ?? norm.updated_at, 0);
-          if (existingMs >= incomingMs) continue; // نفس المصروف اتبعت تاني — مايتكررش
-        }
-        store.financeTransactions = [norm, ...store.financeTransactions.filter((x: any) => x && x.id !== norm.id)];
-      }
-      // الملاحظات الصوتية بتدخل مباشرة (مش مالية)؛ المصروفات بتتشال من هنا.
-      const directIngest = ingestWebDirectAudioAndExpenses(
-        store,
-        { ...data, field_expenses: [], fieldExpenses: [], financeTransactions: [], finance_transactions: [] },
-        lawyerName,
-        lawyerId,
-        auth.device.deviceId
-      );
-
-      // Strip audio_notes & field_expenses from approval workflow
-      const cleanData: any = {
-        ...data,
-        audio_notes: undefined,
-        audioNotes: undefined,
-        deleted_audio_notes: undefined,
-        field_expenses: undefined,
-        fieldExpenses: undefined,
-        deleted_field_expenses: undefined,
-        deletedFieldExpenses: undefined,
-        financeTransactions: undefined,
-        finance_transactions: undefined,
-      };
-      const firstList = (...lists: any[]) => lists.find((l) => Array.isArray(l) && l.length > 0) || [];
-
-        const queuedItems: any[] = [];
-        const acceptedIds: string[] = [...directIngest.acceptedIds];
-        const deduplicatedIds: string[] = [];
-
-        const entityToStoreKey: Record<string, string> = {
-          client: 'clients',
-          case: 'cases',
-          session: 'sessions',
-          document: 'documents',
-          archive: 'archive',
-          execution: 'executions',
-          borrow: 'borrowings',
-          note: 'notes',
-          expense: 'financeTransactions',
-          field_expense: 'financeTransactions',
-        };
-
-        const enqueue = (entityType: string, rec: any) => {
-          if (!rec || !rec.id) return;
-          const recId = String(rec.id);
-          if (!acceptedIds.includes(recId)) acceptedIds.push(recId);
-
-          const incomingMs = toEpochMs(rec.updatedAt ?? rec.updated_at, Date.now());
-          const incomingFp = recordFingerprint(entityType, rec);
-
-          if (tombstonesMap[recId] && toEpochMs(tombstonesMap[recId], 0) >= incomingMs) {
-            deduplicatedIds.push(recId);
-            return;
-          }
-
-          const storeKey = entityToStoreKey[entityType];
-          const liveArr = storeKey && Array.isArray(store[storeKey]) ? store[storeKey] : [];
-          const existingLive = liveArr.find((x: any) => x && !x.isDeleted && !x.is_deleted && String(x.id) === recId);
-          if (existingLive && existingLive.approval_status !== 'pending_review' && existingLive.approval_status !== 'rejected') {
-            const existingMs = toEpochMs(existingLive.updatedAt ?? existingLive.updated_at, 0);
-            const existingFp = recordFingerprint(entityType, existingLive);
-            if (existingFp === incomingFp || existingMs >= incomingMs) {
-              deduplicatedIds.push(recId);
-              return;
-            }
-          }
-
-          const priorDone = store.pendingApprovals.find(
-            (item: any) =>
-              item &&
-              item.entityType === entityType &&
-              item.recordId === recId &&
-              (item.operation || 'upsert') === 'upsert' &&
-              (item.status === 'approved' || item.status === 'rejected')
-          );
-          if (priorDone) {
-            const priorMs = Math.max(
-              toEpochMs(priorDone.record?.updatedAt ?? priorDone.record?.updated_at, 0),
-              toEpochMs(priorDone.reviewedAt, 0),
-              toEpochMs(priorDone.submittedAt, 0)
-            );
-            const priorFp = priorDone.fingerprint || recordFingerprint(entityType, priorDone.record);
-            if (priorDone.status === 'approved' && (priorFp === incomingFp || priorMs >= incomingMs)) {
-              deduplicatedIds.push(recId);
-              return;
-            }
-            if (priorDone.status === 'rejected' && priorFp === incomingFp && priorMs >= incomingMs) {
-              deduplicatedIds.push(recId);
-              return;
-            }
-          }
-
-          const existingPending = store.pendingApprovals.find(
-            // نفس الجهاز بيعيد إرسال نفس السجل → نفس الطلب (idempotent).
-            // جهاز تاني عدّل نفس السجل → طلب مستقل، لأن المكتب هو اللي يختار
-            // ومش من حق جهاز يمسح طلب جهاز تاني بمجرد إنه بعت.
-            (x: any) =>
-              x.status === 'pending_review' &&
-              x.entityType === entityType &&
-              x.recordId === recId &&
-              (x.operation || 'upsert') === 'upsert' &&
-              String(x.deviceId || '') === String(auth.device.deviceId || '')
-          );
-
-          const entry = {
-            id: existingPending ? existingPending.id : `apr_${crypto.randomUUID()}`,
-            entityType,
-            operation: 'upsert',
-            recordId: recId,
-            fingerprint: incomingFp,
-            summary: rec.name || (rec.no ? `قضية ${rec.no}` : '') || rec.title || rec.doc || rec.date || recId,
-            record: {
-              ...rec,
-              isDeleted: false,
-              updatedAt: incomingMs,
-              approval_status: 'pending_review',
-              submitted_by_lawyer_id: lawyerId,
-              submitted_by_lawyer_name: lawyerName,
-              submitted_device_id: auth.device.deviceId,
-            },
-            lawyerId,
-            lawyerName,
-            deviceId: auth.device.deviceId,
-            // القناة اللي الطلب وصل منها — بيها المكتب عارف مين صاحبه وإيه اللي
-            // المفروض يحصل فيه، من غير ما يسأل الجهاز.
-            channel: pushChannel,
-            channel_role: pushRole,
-            status: 'pending_review',
-            submittedAt: now,
-            reviewedAt: null,
-          };
-          store.pendingApprovals = [
-            entry,
-            ...store.pendingApprovals.filter(
-              (x: any) =>
-                !(
-                  x.status === 'pending_review' &&
-                  x.entityType === entityType &&
-                  x.recordId === recId &&
-                  (x.operation || 'upsert') === 'upsert' &&
-                  String(x.deviceId || '') === String(auth.device.deviceId || '')
-                )
-            ),
-          ];
-          queuedItems.push(entry);
-        };
-
-        // كل سند مالي جاي من جهاز بيتحوّل طلب اعتماد، والاتجاه مقفول على مصروف
-        // للمصروفات الميدانية (normalizeFieldExpenseRecord بيفرضه).
-        for (const rawFinance of proposalFinance) {
-          const normFinance = normalizeFieldExpenseRecord(
-            {
-              ...rawFinance,
-              device_name: (rawFinance as any)?.device_name || lawyerName,
-              created_by: (rawFinance as any)?.created_by || lawyerName,
-              lawyer_id: (rawFinance as any)?.lawyer_id || lawyerId,
-              device_id: (rawFinance as any)?.device_id || auth.device.deviceId,
-              approval_status: 'pending_review',
-            },
-            'mobile'
-          );
-          if (normFinance && normFinance.id) enqueue('expense', normFinance);
-        }
-
-        const softDelById = new Map<string, any>();
-        const routePushList = (items: any[], handler: (r: any) => void) => {
-          for (const r of items) {
-            if (!r) continue;
-            if (r.isDeleted === true || r.is_deleted === true) {
-              if (r.id || r.uuid) softDelById.set(String(r.id || r.uuid), r);
-            } else {
-              handler(r);
-            }
-          }
-        };
-
-        routePushList(firstList(cleanData.clients, cleanData.client_list), (r) =>
-          enqueue('client', normalizeClientRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'))
-        );
-        routePushList(firstList(cleanData.cases, cleanData.case_list, cleanData.casesList), (r) =>
-          enqueue('case', normalizeCaseRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'))
-        );
-        routePushList(firstList(cleanData.sessions, cleanData.hearings, cleanData.session_list, cleanData.hearing_list), (r) =>
-          enqueue('session', normalizeSessionRecord({ ...r, device_name: r.device_name || lawyerName }, store.cases || [], 'mobile'))
-        );
-        routePushList(firstList(cleanData.documents, cleanData.document_list), (r) =>
-          enqueue('document', normalizeDocumentRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'))
-        );
-        routePushList(firstList(cleanData.archive, cleanData.archive_list), (r) =>
-          enqueue('archive', normalizeArchiveRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'))
-        );
-        routePushList(firstList(cleanData.legal_actions, cleanData.legalActions, cleanData.executions), (r) =>
-          enqueue('execution', normalizeExecutionRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'))
-        );
-        routePushList(firstList(cleanData.document_loans, cleanData.documentLoans, cleanData.borrowings), (r) =>
-          enqueue('borrow', normalizeBorrowRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'))
-        );
-        routePushList(firstList(cleanData.notebook_notes, cleanData.notebookNotes, cleanData.notes), (r) => {
-          if (r.attach_to_desktop_notebook === false || r.attachToDesktopNotebook === false) {
-            if (r.id && !acceptedIds.includes(String(r.id))) acceptedIds.push(String(r.id));
-            return;
-          }
-          enqueue('note', normalizeNoteRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'));
-        });
-
-        const extractedDeletes = extractTypedDeletionsFromPayload(cleanData);
-        for (const [k, v] of extractedDeletes) {
-          if (k && !softDelById.has(String(k))) {
-            softDelById.set(String(k), v);
-          }
-        }
-
-        if (softDelById.size > 0) {
-          const delEntries = Array.from(softDelById.entries());
-          for (const [rawId, rawVal] of delEntries) {
-            const delId = String(rawId || '').trim();
-            if (!delId) continue;
-            if (!acceptedIds.includes(delId)) acceptedIds.push(delId);
-
-            const rawTs = typeof rawVal === 'object' && rawVal !== null ? (rawVal.deletedAt || rawVal.deleted_at || rawVal.updatedAt || rawVal.updated_at) : rawVal;
-            const delMs = toEpochMs(rawTs, Date.now());
-            const delIso = toIsoTimestamp(delMs);
-            const hintType = typeof rawVal === 'object' && rawVal !== null ? rawVal.type || rawVal.entityType : undefined;
-
-            if (tombstonesMap[delId] && toEpochMs(tombstonesMap[delId], 0) >= delMs) {
-              deduplicatedIds.push(delId);
-              continue;
-            }
-
-            let foundType: string | null = null;
-            let foundRec: any = null;
-            for (const [et, key] of Object.entries(entityToStoreKey)) {
-              const arr = Array.isArray(store[key]) ? store[key] : [];
-              const match = arr.find((x: any) => x && !x.isDeleted && !x.is_deleted && String(x.id) === delId);
-              if (match) {
-                foundType = et;
-                foundRec = match;
-                break;
-              }
-            }
-
-            if (!foundRec) {
-              store.pendingApprovals = store.pendingApprovals.filter(
-                (x: any) => !(x && x.status === 'pending_review' && x.recordId === delId)
-              );
-              applyDeletedIdsToStore(store, { [delId]: { id: delId, type: hintType || 'record', deletedAt: delIso, updatedAt: delMs } });
-              deduplicatedIds.push(delId);
-              continue;
-            }
-
-            const priorDel = store.pendingApprovals.find(
-              (x: any) => x && x.recordId === delId && x.operation === 'delete' && (x.status === 'approved' || x.status === 'rejected') && toEpochMs(x.reviewedAt || x.submittedAt, 0) >= delMs
-            );
-            if (priorDel) {
-              deduplicatedIds.push(delId);
-              continue;
-            }
-
-            const existingDelPending = store.pendingApprovals.find(
-              (x: any) => x.status === 'pending_review' && x.recordId === delId && x.operation === 'delete'
-            );
-            const delEntry = {
-              id: existingDelPending ? existingDelPending.id : `apr_${crypto.randomUUID()}`,
-              entityType: foundType!,
-              operation: 'delete',
-              recordId: delId,
-              fingerprint: `DELETE:${delId}`,
-              summary: `حذف: ${foundRec.name || (foundRec.no ? `قضية ${foundRec.no}` : '') || foundRec.title || foundRec.doc || foundRec.date || delId}`,
-              record: {
-                ...foundRec,
-                isDeleted: true,
-                is_deleted: true,
-                deletedAt: delIso,
-                updatedAt: delMs,
-                updated_at: delIso,
-                submitted_by_lawyer_id: lawyerId,
-                submitted_by_lawyer_name: lawyerName,
-                submitted_device_id: auth.device.deviceId,
-              },
-              lawyerId,
-              lawyerName,
-              deviceId: auth.device.deviceId,
-              status: 'pending_review',
-              submittedAt: now,
-              reviewedAt: null,
-            };
-            store.pendingApprovals = [
-              delEntry,
-              ...store.pendingApprovals.filter((x: any) => !(x.status === 'pending_review' && x.recordId === delId && x.operation === 'delete')),
-            ];
-            queuedItems.push(delEntry);
-          }
-        }
-
-        auth.device.lastSyncAt = now;
-        auth.device.isOnline = true;
-        persistOfficeDbStoreSync();
-        // مسار الطابور كان ما بيكتبش أي سطر: دفعة جهاز مساعد تختفي من السجل
-        // تمامًا، فغياب السطور ما كانش دليل على حاجة. السطر ده بيسمّي الجهاز
-        // والدور وعدّ الطابور والمتجاهَل.
-        console.log(
-          '[sync] queued',
-          JSON.stringify({
-            at: now,
-            device: String(auth.device.deviceId || ''),
-            role: pushRole,
-            channel: pushChannel,
-            queued: queuedItems.length,
-            deduplicated: deduplicatedIds.length,
-            accepted: Array.from(new Set(acceptedIds)).length,
-            directAudio: directIngest.audioRecords.length,
-            directExpenses: directIngest.expenseRecords.length,
-            persisted: true,
-          })
-        );
-        return res.json({
-          success: true,
-          approval_mode: 'pending_review',
-          queuedCount: queuedItems.length,
-          acceptedIds: Array.from(new Set(acceptedIds)),
-          deduplicatedCount: deduplicatedIds.length,
-          recordsReceived: queuedItems.length + directIngest.audioRecords.length + directIngest.expenseRecords.length,
-          audioNotesMerged: directIngest.audioRecords.length,
-          fieldExpensesMerged: directIngest.expenseRecords.length,
-          timestamp: now,
-        });
-
-    } catch (err: any) {
-      return res.status(err?.status || 500).json({
-        success: false,
-        error: err?.error || 'PUSH_ERROR',
-        message: err?.message || 'حدث خطأ أثناء استقبال بيانات المزامنة.',
-      });
-    }
-  };
 
   // مسار واحد للدفع من جهاز: /api/sync. المسارات القديمة (p2p/sync, /sync, /sync/push,
   // mesh/sync/push|propose) اتشالت — مفيش نسخة قديمة محتاجة تتوافق معاها.
-  app.post('/api/mesh/sync/push', handleDeviceProposalPush);
+  // مسار الطابور /api/mesh/sync/push اتشال هو كمان: مفيش اعتماد خلاص.
 
   app.get('/api/mesh/sync/pull', async (req, res) => {
     const auth = authenticateMeshReq(req);

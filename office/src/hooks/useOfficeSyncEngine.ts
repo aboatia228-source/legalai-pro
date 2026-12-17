@@ -35,6 +35,7 @@ import {
 } from '../lib/syncDiagnostics';
 import { probeHubReachability, readHubReachability } from '../lib/hubReachability';
 import { recordOfficeVersions, withBumpedVersion } from '../lib/officeVersions';
+import { countRecordRows, decideBootstrap } from '../lib/officeBootstrap';
 import { classifySyncFailure, describeSyncFailure, OfficeSyncError, requestOfficeSync, type SyncFailureKind } from '../lib/officeSyncFailure';
 import {
   recordRemoteTombstones,
@@ -1361,9 +1362,14 @@ export function useOfficeSyncEngine({
               .map((r: any) => String(r?.reason || r?.error || r?.id || '').trim())
               .filter(Boolean)
               .join(' — ');
+            const refused = (ack?.refused || {}) as { finance?: number; branch?: number; module?: number; managerOnly?: number };
             const parts: string[] = [];
             if (rejectedCount > 0) parts.push(`${rejectedCount} سجل اترفض عند المكتب${named ? `: ${named}` : ''}`);
-            if (droppedByScope > 0) parts.push(`${droppedByScope} سجل اتجاهل لأنه مش من فرعك`);
+            if (Number(refused.finance || 0) > 0) parts.push(`${refused.finance} حركة مالية مرفوضة — المالية مش مفتوحة لدورك`);
+            if (Number(refused.branch || 0) > 0) parts.push(`${refused.branch} سجل من فرع تاني مرفوض`);
+            if (Number(refused.module || 0) > 0) parts.push(`${refused.module} سجل في وحدة مش مفتوحة لدورك`);
+            if (Number(refused.managerOnly || 0) > 0) parts.push(`${refused.managerOnly} سجل للمدير فقط`);
+            if (droppedByScope > 0 && parts.length === 0) parts.push(`${droppedByScope} سجل اتجاهل عند المكتب`);
             const notice = parts.join('، ');
             setPushPending(true);
             setPushPendingMessage(notice);
@@ -1951,34 +1957,63 @@ export function useOfficeSyncEngine({
   useEffect(() => {
     const unsubs: Array<() => void> = [];
     const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+
+    // الإقلاع على جهاز المكتب: مخزن المكتب هو المصدر الوحيد.
+    // المحلي المشفر بيتقري مرة واحدة بس — وبس لو مخزن المكتب فاضي — وبيتحفظ
+    // جانبًا قبل الترحيل. غيره مخزن المكتب هو اللي بيحمّل الشاشة.
+    const bootstrapDesktopStore = async () => {
+      let hub: any = null;
+      try {
+        const res = await fetch(syncPullUrl(true), { headers: syncAuthHeaders() });
+        if (res.ok) hub = await res.json();
+      } catch {
+        /* المكتب مش بيرد: بنكمل، والقرار هيقول empty */
+      }
+      const hubRows = countRecordRows(hub);
+      let localData: any = null;
+      try {
+        const localRes = await api?.getAllData?.();
+        if (localRes?.success) localData = localRes.data;
+      } catch (err) {
+        console.warn('[unify] local store read failed:', String(err));
+      }
+      const localRows = countRecordRows(localData);
+      const decision = decideBootstrap(hubRows, localRows);
+
+      if (decision === 'migrate-local') {
+        let copies: string[] = [];
+        try {
+          const snap = await api?.snapshotOfficeStore?.('pre-unification');
+          if (snap?.copies) copies = snap.copies;
+        } catch (err) {
+          console.warn('[unify] snapshot before migration failed:', String(err));
+        }
+        ingestIncomingOfficeData(localData, { notifyOnNew: false });
+        try {
+          await pushSnapshotToLocalApi(undefined, { strict: true });
+        } catch (err) {
+          console.warn('[unify] seed push failed:', describeSyncFailure(err));
+        }
+        let afterRows = 0;
+        try {
+          const after = await fetch(syncPullUrl(true), { headers: syncAuthHeaders() });
+          if (after.ok) {
+            const afterJson = await after.json();
+            afterRows = countRecordRows(afterJson);
+            if (afterRows > 0) ingestIncomingOfficeData(afterJson, { notifyOnNew: false });
+          }
+        } catch {
+          /* السحب اللي بعده في الدورة العادية */
+        }
+        console.log('[unify]', JSON.stringify({ decision, hubRows, localRows, afterRows, copies, at: new Date().toISOString() }));
+      } else if (decision === 'hub') {
+        ingestIncomingOfficeData(hub, { notifyOnNew: false });
+      }
+      desktopStorageHydratedRef.current = true;
+    };
+
     if (api?.getAllData) {
-      api.getAllData()
-        .then((res: any) => {
-          if (res?.success && res.data) {
-            ingestIncomingOfficeData(res.data, { notifyOnNew: false });
-          }
-          if (api.saveAllData) {
-            api.saveAllData({
-              cases: casesRef.current,
-              sessions: sessionsRef.current,
-              clients: clientsRef.current,
-              documents: collectSyncedDocsForSnapshot(),
-              financeTransactions: financeRef.current,
-              executions: executionsRef.current,
-              borrowings: borrowingsRef.current,
-              notes: notesRef.current,
-              audioNotes: audioNotesRef?.current || [],
-              reviewCases: reviewCasesRef.current,
-              applicationSettings: rendererSettingsRef.current,
-            }).then(() => { desktopStorageHydratedRef.current = true; }).catch(() => { desktopStorageHydratedRef.current = true; });
-          } else {
-            desktopStorageHydratedRef.current = true;
-          }
-        })
-        .catch((err: any) => {
-          desktopStorageHydratedRef.current = true;
-          console.warn('Desktop SQLite hydration notice:', err);
-        });
+      void bootstrapDesktopStore();
     } else desktopStorageHydratedRef.current = true;
 
     if (api?.p2p?.onDataSynced) {

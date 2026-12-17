@@ -27,6 +27,7 @@ import {
 } from '../auth/access';
 import {
   ALL_MODULES,
+  DEFAULT_BRANCH_ID,
   canAccessModule,
   isActiveProfile,
   isManager,
@@ -71,6 +72,15 @@ export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
   branchId: 'main',
 };
 
+/** أسباب رفض السجلات عند المصدر — كل سبب بعدّده ومسمّى. */
+export interface PushRefusals {
+  module: number;
+  branch: number;
+  managerOnly: number;
+  finance: number;
+  financeIds: string[];
+}
+
 export interface ResolvedActor {
   profile: RoleProfile | null;
   source: 'office' | 'device' | 'uid' | 'none';
@@ -89,7 +99,7 @@ export interface AccessController {
   /** Strip a sync snapshot down to what the caller may see (enforce mode only). */
   filterSnapshot: (req: Request, body: any) => any;
   /** Drop records the caller may not write before they reach the hub store. */
-  sanitizePush: (req: Request, data: any) => { data: any; dropped: number };
+  sanitizePush: (req: Request, data: any) => { data: any; dropped: number; refused?: PushRefusals };
   describeActor: (req: Request) => {
     authenticated: boolean;
     disabled: boolean;
@@ -239,24 +249,31 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
     return filtered;
   };
 
-  const sanitizePush = (req: Request, data: any): { data: any; dropped: number } => {
+  const sanitizePush = (req: Request, data: any): { data: any; dropped: number; refused?: PushRefusals } => {
     if (mode !== 'enforce' || !data || typeof data !== 'object') return { data, dropped: 0 };
     const actor: ResolvedActor | undefined = (req as any).legalaiActor;
     const profile = actor?.profile || null;
     if (!isActiveProfile(profile) || profile.role === 'general_manager') return { data, dropped: 0 };
 
     let dropped = 0;
+    // كل سبب لوحده: الرقم العام مش بيقول للمستخدم ليه سجله مرفوض.
+    const refused: PushRefusals = { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [] };
     const closedModuleKeys = Object.entries(MODULE_BY_PAYLOAD_KEY)
       .filter(([, module]) => !canAccessModule(profile, module))
       .map(([key]) => key);
     const out: any = { ...data };
     for (const key of closedModuleKeys) {
       if (Array.isArray(out[key])) {
+        refused.module += out[key].length;
         dropped += out[key].length;
         delete out[key];
       }
     }
-    const branchOk = (row: any) => (row?.branchId || '') === profile.branchId;
+    // نفس قاعدة الشاشة (scopeToBranch): السجل اللي مالوش فرع بيتبع الفرع
+    // الافتراضي. قبل كده كان المقارنة بـ'' على طول، فأي سجل من جهاز مالوش
+    // فرع (أو سجل قديم مش متطبع) كان بيترمي عند المكتب بصمت — وده اللي كان
+    // بيخلي اللي يتكتب على التليفون ما يوصلش.
+    const branchOk = (row: any) => (row?.branchId || DEFAULT_BRANCH_ID) === (profile.branchId || DEFAULT_BRANCH_ID);
 
     const listKeys = [
       'clients',
@@ -279,18 +296,37 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
       if (!Array.isArray(data[key])) return;
       out[key] = data[key].filter((row: any) => {
         const managerOnly = MANAGER_ONLY_KEYS.includes(key);
-        const allowed = branchOk(row) && (!managerOnly || isManager(profile));
-        if (!allowed) dropped++;
-        return allowed;
+        if (managerOnly && !isManager(profile)) {
+          refused.managerOnly += 1;
+          dropped += 1;
+          return false;
+        }
+        if (!branchOk(row)) {
+          refused.branch += 1;
+          dropped += 1;
+          return false;
+        }
+        return true;
       });
     });
 
     ['financeTransactions', 'fieldExpenses', 'field_expenses'].forEach((key) => {
       if (!Array.isArray(data[key])) return;
       out[key] = data[key].filter((row: any) => {
-        const allowed = decideFinanceRecord(profile, 'write', row).allow && branchOk(row);
-        if (!allowed) dropped++;
-        return allowed;
+        const decision = decideFinanceRecord(profile, 'write', row);
+        if (!decision.allow) {
+          // المالية مقفولة على الدور ده: رفض بالاسم، مش سجل بيختفي.
+          refused.finance += 1;
+          dropped += 1;
+          if (row?.id) refused.financeIds.push(String(row.id));
+          return false;
+        }
+        if (!branchOk(row)) {
+          refused.branch += 1;
+          dropped += 1;
+          return false;
+        }
+        return true;
       });
     });
 
@@ -299,7 +335,7 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
       delete out.clientSettlements;
     }
 
-    return { data: out, dropped };
+    return { data: out, dropped, refused };
   };
 
   const describeActor = (req: Request) => {
