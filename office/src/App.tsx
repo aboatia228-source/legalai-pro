@@ -323,6 +323,9 @@ export default function App() {
     if (cleared.includes('review-cases')) store.setReviewCases([]);
     if (cleared.includes('case-document-scanner')) { store.setPhoneDocuments([]); store.setScannedCaseDocuments([]); }
     if (cleared.includes('finance')) store.setFinanceTransactions([]);
+    else if (cleared.includes('field-expenses')) {
+      store.setFinanceTransactions((prev) => (prev || []).filter((t: any) => !String(t?.scope || '').toLowerCase().includes('field')));
+    }
   }, [moduleSignature]);
 
   // مزامنة عند الفتح: كل شاشة قوائم بتسحب آخر نسخة من المكتب أول ما تتفتح،

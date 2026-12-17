@@ -85,7 +85,7 @@ adb shell cmd appops get "$PKG" SCHEDULE_EXACT_ALARM 2>/dev/null | head -3
 adb shell dumpsys alarm | grep -ci legalai
 adb logcat -d 2>/dev/null | grep -iE "AgendaAlarm|scheduleLocalAgenda|localAgenda|OfficeNotices" | tail -20
 echo '--- كونسول الويب ---'
-adb logcat -d 2>/dev/null | grep -iE "Capacitor/Console|CONSOLE" | tail -40
+adb logcat -d 2>/dev/null | grep -F "Capacitor/Console" | tail -40
 echo '--- عيّنة من dumpsys alarm ---'
 adb shell dumpsys alarm | head -12
 adb shell run-as "$PKG" cat /data/data/$PKG/shared_prefs/local_agenda_alarms_v1.xml 2>/dev/null | head -20

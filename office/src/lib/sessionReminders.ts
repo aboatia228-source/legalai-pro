@@ -270,7 +270,11 @@ export async function syncSessionReminders(
         } catch { /* retry next foreground pass */ }
       }
     }
-    const result = await OfficeNotices.scheduleLocalAgenda({ rows: buildLocalAgendaPlan(sessions, settings, dismissed) });
+    const plan = buildLocalAgendaPlan(sessions, settings, dismissed);
+    // تشخيص: من غير السطر ده مفيش طريقة نعرف من الجهاز نفسه إذا كانت الجدولة اتنادت
+    console.info('[reminders] android plan rows=' + plan.length + ' ' + JSON.stringify(plan).slice(0, 240));
+    const result = await OfficeNotices.scheduleLocalAgenda({ rows: plan });
+    console.info('[reminders] android scheduled=' + result.count + ' exact=' + String((result as any).exact));
     return { platform, scheduled: result.count, skippedDismissed, reminders };
   }
 

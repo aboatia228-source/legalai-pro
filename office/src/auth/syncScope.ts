@@ -162,5 +162,22 @@ export function pruneClosedModuleCaches(profile: RoleProfile | null | undefined)
     }
     cleared.push(module);
   }
+  // المصروفات الميدانية ساكنة في نفس مجموعة المالية: لو المالية مفتوحة
+  // والميداني مقفول، بنشيل صفوف الميداني بس من الكاش بدل ما نمسح المجموعة.
+  if (!canAccessModule(profile, 'field-expenses') && canAccessModule(profile, 'finance')) {
+    try {
+      const raw = localStorage.getItem('pro_finance_transactions');
+      if (raw) {
+        const rows = JSON.parse(raw);
+        if (Array.isArray(rows)) {
+          const kept = rows.filter((row: any) => !String(row?.scope || '').toLowerCase().includes('field'));
+          if (kept.length !== rows.length) localStorage.setItem('pro_finance_transactions', JSON.stringify(kept));
+        }
+      }
+    } catch {
+      /* الكاش مش حقيقة */
+    }
+    cleared.push('field-expenses');
+  }
   return cleared;
 }
