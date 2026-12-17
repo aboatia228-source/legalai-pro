@@ -2,8 +2,6 @@
 # سيناريو إثبات الأندرويد: ربط، جلسة من مخزن المكتب، المكتب والشبكة مقفولين،
 # إشعار في الشريط، وبقاء المنبه بعد إعادة التشغيل.
 set +e
-PKG=com.legalai.pro
-echo "PKG=$PKG"
 adb devices || true
 adb wait-for-device || true
 BOOT=''
@@ -18,7 +16,10 @@ echo "SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"
 echo "TZ=$(adb shell getprop persist.sys.timezone 2>/dev/null | tr -d '\r')"
 
 adb install -r /tmp/app.apk || echo "INSTALL_EXIT=$?"
-adb shell pm list packages 2>/dev/null | grep legalai || echo 'PKG_NOT_INSTALLED'
+# اسم الحزمة بيتقري من الجهاز نفسه مش من الذاكرة — الـAPK اسمه com.legalai.lawyerpro.main
+PKG=$(adb shell pm list packages 2>/dev/null | sed -n 's/^package:\(.*legalai.*\)$/\1/p' | head -1 | tr -d '\r')
+echo "PKG=$PKG"
+[ -n "$PKG" ] || { echo 'PKG_NOT_INSTALLED'; exit 1; }
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || echo 'GRANT_FAILED'
 adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow || echo 'APPOP_SKIPPED'
 adb shell dumpsys package "$PKG" 2>/dev/null | grep -E "versionName|versionCode" | head -2 || true
@@ -117,4 +118,16 @@ adb wait-for-device
 for i in $(seq 1 60); do adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 3; done
 sleep 25
 adb shell dumpsys alarm | grep -i -B2 -A6 "$PKG" | head -60
-adb shell dumpsys alarm | grep -qi "$PKG" && echo 'ALARM_SURVIVED_REBOOT' || echo 'ALARM_LOST_AFTER_REBOOT'
+if adb shell dumpsys alarm | grep -qi "$PKG"; then
+  echo 'ALARM_SURVIVED_REBOOT'
+else
+  echo 'ALARM_LOST_AFTER_REBOOT'
+fi
+
+# الفشل لازم يبان: تشغيل أخضر معناه إن الإثبات كله عدّى
+if [ "$PAIRED" = yes ] && [ "$SEEN" = yes ] && adb shell dumpsys alarm | grep -qi "$PKG"; then
+  echo 'ANDROID_DEVICE_PROOF_OK'
+else
+  echo 'ANDROID_DEVICE_PROOF_FAILED'
+  exit 1
+fi
