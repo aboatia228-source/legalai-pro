@@ -6903,11 +6903,23 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         const { store: afterDelete } = authorityMergeStore(store, { deletedIds: { [item.recordId]: item.entityType } }, { deviceId: 'pc_local', isOffice: true, at });
         officeDbStore = afterDelete;
       } else if (collection && item.record) {
-        const { store: afterApprove } = authorityMergeStore(store, { [collection]: [item.record] }, { deviceId: 'pc_local', isOffice: true, at });
+        // السجل المعتمد لازم يتطبع «approved» قبل الدمج: الطلب نفسه محفوظ
+        // عليه pending_review، والسحب بيرمي أي سجل pending_review (server.ts:2883)،
+        // فكان الاعتماد بينجح والسجل يفضل مخفي للأبد.
+        const approvedRecord = {
+          ...item.record,
+          isDeleted: false,
+          is_deleted: false,
+          approval_status: 'approved',
+          reviewed_at: at,
+          updatedAt: Math.max(Date.now(), toEpochMs(item.record.updatedAt ?? item.record.updated_at, 0)),
+          updated_at: at,
+        };
+        const { store: afterApprove } = authorityMergeStore(store, { [collection]: [approvedRecord] }, { deviceId: 'pc_local', isOffice: true, at });
         officeDbStore = afterApprove;
       }
       const targetIdx = officeDbStore.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
-      if (targetIdx >= 0) officeDbStore.pendingApprovals[targetIdx] = { ...officeDbStore.pendingApprovals[targetIdx], status: 'approved', reviewedAt: at };
+      if (targetIdx >= 0) officeDbStore.pendingApprovals[targetIdx] = { ...officeDbStore.pendingApprovals[targetIdx], status: 'approved', reviewedAt: at, record: { ...(officeDbStore.pendingApprovals[targetIdx].record || {}), approval_status: 'approved' } };
       appendAuditEntry(item.entityType, 'approve_upsert', item.recordId, 'web');
       persistOfficeDbStoreSync();
       return res.json({ success: true, item: officeDbStore.pendingApprovals[targetIdx] });
@@ -7599,6 +7611,24 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         auth.device.lastSyncAt = now;
         auth.device.isOnline = true;
         persistOfficeDbStoreSync();
+        // مسار الطابور كان ما بيكتبش أي سطر: دفعة جهاز مساعد تختفي من السجل
+        // تمامًا، فغياب السطور ما كانش دليل على حاجة. السطر ده بيسمّي الجهاز
+        // والدور وعدّ الطابور والمتجاهَل.
+        console.log(
+          '[sync] queued',
+          JSON.stringify({
+            at: now,
+            device: String(auth.device.deviceId || ''),
+            role: pushRole,
+            channel: pushChannel,
+            queued: queuedItems.length,
+            deduplicated: deduplicatedIds.length,
+            accepted: Array.from(new Set(acceptedIds)).length,
+            directAudio: directIngest.audioRecords.length,
+            directExpenses: directIngest.expenseRecords.length,
+            persisted: true,
+          })
+        );
         return res.json({
           success: true,
           approval_mode: 'pending_review',

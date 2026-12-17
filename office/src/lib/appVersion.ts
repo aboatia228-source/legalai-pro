@@ -8,7 +8,7 @@
 declare const __APP_VERSION__: string | undefined;
 declare const __APP_BUILD__: string | number | undefined;
 
-const FALLBACK_VERSION = '1.2.35';
+const FALLBACK_VERSION = '1.2.36';
 
 export const APP_VERSION =
   typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? String(__APP_VERSION__) : FALLBACK_VERSION;
