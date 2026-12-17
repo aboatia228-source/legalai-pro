@@ -460,6 +460,8 @@ export default function App() {
       if (isNativeShell() && !isActiveProfile(roleProfile)) return;
       void syncSessionReminders((isNativeShell() ? visibleSessions : store.sessions) || [], {
         diag: {
+          deviceId: (() => { try { return readHubIdentity()?.deviceId || ''; } catch { return ''; } })(),
+          hasToken: (() => { try { return Boolean(localStorage.getItem('legalai_device_token') || localStorage.getItem('legalai_auth_token')); } catch { return false; } })(),
           storeSessions: (store.sessions || []).length,
           visibleSessions: (visibleSessions || []).length,
           role: roleProfile?.role || '',

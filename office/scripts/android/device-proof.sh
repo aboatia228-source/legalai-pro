@@ -76,6 +76,17 @@ for i in $(seq 1 12); do
 done
 UI=$(dump_ui); echo '--- بعد الربط ---'; echo "$UI" | head -c 2000
 [ "$PAIRED" = yes ] && echo 'PAIRED_OK' || echo 'PAIRED_FAILED'
+
+# إعادة تشغيل التطبيق بعد الربط: الهوية (device id + توكن) بتتطبق على أول تحميل
+# جديد — من غير كده whoami بيروح من غير هوية جهاز والمكتب بيرد بهوية المكتب.
+if [ "$PAIRED" = yes ]; then
+  echo '--- إعادة تشغيل التطبيق بعد الربط ---'
+  adb shell am force-stop "$PKG"
+  sleep 2
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 20
+  echo 'APP_RESTARTED_AFTER_PAIRING'
+fi
 echo "DEVICE_ID=$(adb shell run-as "$PKG" ls /data/data/$PKG/shared_prefs 2>/dev/null | tr -d '\r' | head -5)"
 
 # تشخيص الجدولة: هل التطبيق نادى scheduleLocalAgenda أصلاً؟
