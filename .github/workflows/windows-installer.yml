@@ -82,6 +82,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Error 'مصفوفة الحمل فشلت'; exit 1 }
           Write-Host 'MATRIX_OK: الانحدار والحمل عدّوا على السيرفر المبني'
 
+      - name: فحص صياغة كل سكربتات الفحص (قبل أي تشغيل)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bad = @()
+          Get-ChildItem -Path scripts -Recurse -Filter *.mjs | ForEach-Object {
+            node --check $_.FullName 2>$null
+            if ($LASTEXITCODE -ne 0) { $bad += $_.FullName }
+          }
+          if ($bad.Count -gt 0) {
+            Write-Host "سكربتات فيها خطأ صياغة:"
+            $bad | ForEach-Object { Write-Host " - $_" }
+            Write-Error 'فيه سكربت فحص مكسور — البناء وقف قبل أي تشغيل'
+            exit 1
+          }
+          Write-Host 'SCRIPTS_SYNTAX_OK'
+
       - name: فحص الواجهة في متصفح حقيقي
         working-directory: office
         shell: pwsh
