@@ -250,7 +250,7 @@ export const ExecutionModal: React.FC<Props> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-xs">
           <div>
             <label className="block text-slate-300 font-medium mb-1.5">نوع الإجراء القضائي *</label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

@@ -85,6 +85,10 @@ export const BorrowModal: React.FC<Props> = ({
       setFormError('الرجاء إدخال اسم المستند والمستعير وميعاد الإرجاع المتوقع!');
       return;
     }
+    if (!date) {
+      setFormError('الرجاء تحديد تاريخ الإعارة والتسليم!');
+      return;
+    }
     setFormError(null);
 
     const isReturned = status === 'تم الاسترداد';
@@ -143,7 +147,7 @@ export const BorrowModal: React.FC<Props> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-xs">
           <div>
             <label className="block text-slate-300 font-medium mb-1.5">اسم وبيان المستند المستعار *</label>
             <input

@@ -426,7 +426,7 @@ export const CaseModal: React.FC<Props> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
           {/* Case No + Court + Chamber */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>

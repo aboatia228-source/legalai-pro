@@ -452,7 +452,7 @@ export const SessionModal: React.FC<Props> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
           {/* Row 1: Client Selection & Auto Case Popup Trigger */}
           <div className="relative" ref={clientDropdownRef}>
             <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5 flex items-center justify-between">

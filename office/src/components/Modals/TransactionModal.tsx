@@ -145,6 +145,10 @@ export const TransactionModal: React.FC<Props> = ({
       setFormError('يرجى إدخال مبلغ صحيح أكبر من الصفر');
       return;
     }
+    if (!date) {
+      setFormError('يرجى تحديد تاريخ المعاملة');
+      return;
+    }
 
     const transaction: FinanceTransaction = {
       id: editingTransaction?.id || `fin-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
@@ -223,7 +227,7 @@ export const TransactionModal: React.FC<Props> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
           {/* Transaction Type Switch */}
           <div>
             <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1.5">

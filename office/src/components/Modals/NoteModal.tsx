@@ -191,7 +191,7 @@ export const NoteModal: React.FC<Props> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
           {/* Note Title & Pin */}
           <div className="flex items-start gap-3">
             <div className="flex-1">
