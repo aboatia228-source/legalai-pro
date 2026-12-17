@@ -13,23 +13,24 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const officeRoot = path.resolve(here, '../..');
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address || '127.0.0.1';
 
-export function makeSeed({ role = 'general_manager', branchId = 'main', extraUsers = [], devices = [], clients = [] } = {}) {
+export function makeSeed({ role = 'general_manager', branchId = 'main', extraUsers = [], devices = [], clients = [], cases = [], sessions = [], branches = null } = {}) {
   const now = Date.now();
   return {
     users: [{ uid: 'u_ui', email: 'ui@office.example', displayName: 'مستخدم الاختبار', role, branchId, disabled: false, deviceIds: ['pc_local'] }, ...extraUsers],
     lawyerDevices: [{ deviceId: 'pc_local', uid: 'u_ui', role, branchId, lawyerId: 'u_ui', lawyerName: 'مستخدم الاختبار', deviceName: 'كمبيوتر المكتب', authToken: 'PCTOKEN', isActive: true, status: 'active', pairedAt: new Date(now - 86400000).toISOString() },
       // أجهزة التليفون: بلا حساب مرتبط، الدور نفسه هو اللي بيحدد الهوية (زي جهاز مربوط بدوره).
       ...devices.map((d) => ({ branchId, lawyerName: 'مستخدم الاختبار', isActive: true, status: 'active', pairedAt: new Date(now - 3600000).toISOString(), ...d }))],
-    clients: clients, cases: [], sessions: [], documents: [], notes: [], hearings: [], executions: [], archive: [], borrowings: [], audio_notes: [], reviewCases: [], financeTransactions: [],
+    clients: clients, cases: cases, sessions: sessions, documents: [], notes: [], hearings: [], executions: [], archive: [], borrowings: [], audio_notes: [], reviewCases: [], financeTransactions: [],
+    ...(branches ? { branches } : {}),
     pendingApprovals: [], pendingConflicts: [], auditLog: [], meshConfig: { officeId: 'legalai_master_office', officeName: 'المكتب القانوني الرئيسي' }, officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: new Date(now).toISOString(),
   };
 }
 
-export async function startOffice({ role = 'general_manager', branchId = 'main', port, extraUsers = [], devices = [], clients = [] }) {
+export async function startOffice({ role = 'general_manager', branchId = 'main', port, extraUsers = [], devices = [], clients = [], cases = [], sessions = [], branches = null }) {
   const dataDir = `/tmp/uiOffice-${role}-${Date.now()}`;
   fs.rmSync(dataDir, { recursive: true, force: true });
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(path.join(dataDir, '.office_sync_db.json'), JSON.stringify(makeSeed({ role, branchId, extraUsers, devices, clients }), null, 2));
+  fs.writeFileSync(path.join(dataDir, '.office_sync_db.json'), JSON.stringify(makeSeed({ role, branchId, extraUsers, devices, clients, cases, sessions, branches }), null, 2));
   const child = spawn('node', ['dist/server.cjs'], {
     cwd: officeRoot,
     env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dataDir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
