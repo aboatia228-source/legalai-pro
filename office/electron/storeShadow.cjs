@@ -18,13 +18,7 @@ const COLLECTIONS = [
   'borrowings', 'audio_notes', 'reviewCases', 'review_cases', 'financeTransactions', 'archive',
 ];
 
-function sha256File(filePath) {
-  try {
-    return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
-  } catch {
-    return null;
-  }
-}
+const { sha256FileSync: sha256File } = require('./fileDigest.cjs');
 
 function fileMeta(filePath) {
   try {

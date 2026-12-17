@@ -147,15 +147,7 @@ async function waitHealth(totalMs) {
   return false;
 }
 
-function sha256File(file) {
-  return new Promise((resolve, reject) => {
-    const hash = crypto.createHash('sha256');
-    const stream = fs.createReadStream(file);
-    stream.on('data', (chunk) => hash.update(chunk));
-    stream.on('error', reject);
-    stream.on('end', () => resolve(hash.digest('hex')));
-  });
-}
+const { sha256File } = require('./fileDigest.cjs');
 
 /**
  * تنزيل الملف مرة واحدة، مع استكمال لو النت قطع (Range)، ومتابعة التحويلات.
