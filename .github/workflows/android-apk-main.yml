@@ -136,8 +136,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VN="${{ github.event.inputs.version_name }}"
-          VC="${{ github.event.inputs.version_code }}"
+          VN="${{ steps.ver.outputs.version_name }}"
+          VC="${{ steps.ver.outputs.version_code }}"
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           cp "$APK" "LegalAI-Pro-Main-$VN-vc$VC.apk"
           echo "نشر android-$VN"
