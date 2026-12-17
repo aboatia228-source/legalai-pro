@@ -116,7 +116,8 @@ adb logcat -d -t 200 2>/dev/null | grep -iE "AgendaAlarm|OfficeNotice|legalai" |
 adb reboot
 adb wait-for-device
 for i in $(seq 1 60); do adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 3; done
-sleep 25
+# BOOT_COMPLETED بيوصل بعد ما النظام يقوم بكام ثانية — بنستنى 90 ثانية قبل الحكم
+sleep 90
 adb shell dumpsys alarm | grep -i -B2 -A6 "$PKG" | head -60
 if adb shell dumpsys alarm | grep -qi "$PKG"; then
   echo 'ALARM_SURVIVED_REBOOT'
