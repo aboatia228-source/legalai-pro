@@ -3,6 +3,10 @@ name: Android device proof (reminders + notification shade)
 # إثبات على جهاز أندرويد حقيقي (محاكي): تنبيه الجلسة بيضرب من سجل التليفون
 # والمكتب مقفول، والإشعار بيظهر في الشريط، وبيعيش بعد إعادة تشغيل التليفون.
 on:
+  # بيشتغل تلقائياً لما ملفه يتغيّر، عشان نقدر نشغّله من الفرع قبل ما يوصل الديفولت
+  push:
+    branches: [offline-agenda-reminders]
+    paths: ['.github/workflows/android-device-proof.yml']
   workflow_dispatch:
     inputs:
       apk_url:
