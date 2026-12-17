@@ -971,6 +971,9 @@ async function startServer() {
           authToken: null,
           sessionToken: null,
           revokedAt: new Date().toISOString(),
+          // الحساب نفسه اتشال: الجهاز لازم يمسح كل حاجة، مش يقف بس
+          wipeRequired: true,
+          wipeReason: 'ACCOUNT_DELETED',
         };
         revokedDevices += 1;
       }
@@ -5562,6 +5565,16 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (deviceId) {
       const byDevice = devices.find((d: any) => d && d.deviceId === deviceId);
       if (byDevice) {
+        if (byDevice.wipeRequired) {
+          return {
+            valid: false,
+            statusCode: 401,
+            error: 'ACCOUNT_DELETED',
+            accessStatus: 'deleted',
+            device: byDevice,
+            message: 'الحساب ده اتشال من المكتب، فكل بياناته على الجهاز ده اتمسحت. اربط الجهاز من جديد بحساب تاني.',
+          };
+        }
         if (byDevice.status === 'revoked' || byDevice.isActive === false) {
           return {
             valid: false,

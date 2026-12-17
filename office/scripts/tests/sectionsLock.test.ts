@@ -87,12 +87,41 @@ for (const entry of MODULES) {
     continue;
   }
 
+  // المالية: صفوف المكتب بتتشال، وصفوف المصروفات الميدانية بتفضل (قسمها مفتوح)
   const ok = entry.module === 'field-expenses'
     ? after[0] === before[0] - 1 && count('pro_finance_transactions') >= 1
+    : entry.module === 'finance'
+    ? after[0] === 1 && after[1] === 0 && after[2] === 0
     : after.every((n) => n === 0) && before.some((n) => n > 0);
   if (!ok || !clearedThis || others.length) failures += 1;
   console.log(`${entry.label} | ${JSON.stringify(before)} | ${JSON.stringify(after)} | ${others.length ? 'أيوه: ' + others.join(',') : 'لأ'} | ${ok && clearedThis && !others.length ? 'تمام' : 'فشل'}${entry.note ? ' — ' + entry.note : ''}`);
 }
+
+// الحالة اللي المستخدم قالها بالحرف: المالية مقفولة والمصروفات الميدانية مفتوحة
+seedAll();
+const financeClosed = pruneClosedModuleCaches({
+  uid: 'u_bm1', email: 'bm1@x.example', role: 'branch_manager' as const, branchId: 'main', disabled: false,
+  modules: ALL_MODULES.filter((m) => m !== 'finance'),
+} as any);
+const financeRows = JSON.parse(mem.get('pro_finance_transactions') || '[]');
+const fieldKept = financeRows.filter((r: any) => String(r.scope).includes('field')).length;
+const officeKept = financeRows.filter((r: any) => !String(r.scope).includes('field')).length;
+console.log(`المالية مقفولة والميداني مفتوح: office=${officeKept} (لازم 0) | field=${fieldKept} (لازم 1) | اتأثر: ${financeClosed.join(',')}`);
+if (officeKept !== 0 || fieldKept !== 1) { console.log('FAIL  صفوف الميداني اتشالت مع قفل المالية'); failures += 1; }
+else console.log('PASS  قفل المالية شال صفوف المكتب وساب صفوف الميداني');
+
+// والعكس: الميداني مقفول والمالية مفتوحة
+seedAll();
+pruneClosedModuleCaches({
+  uid: 'u_bm1', email: 'bm1@x.example', role: 'branch_manager' as const, branchId: 'main', disabled: false,
+  modules: ALL_MODULES.filter((m) => m !== 'field-expenses'),
+} as any);
+const rows2 = JSON.parse(mem.get('pro_finance_transactions') || '[]');
+const field2 = rows2.filter((r: any) => String(r.scope).includes('field')).length;
+const office2 = rows2.filter((r: any) => !String(r.scope).includes('field')).length;
+console.log(`الميداني مقفول والمالية مفتوحة: office=${office2} (لازم 1) | field=${field2} (لازم 0)`);
+if (office2 !== 1 || field2 !== 0) { console.log('FAIL  قفل الميداني مسح صفوف المالية'); failures += 1; }
+else console.log('PASS  قفل الميداني شال صفوفه وساب صفوف المالية');
 
 // الأقسام اللي ليها مجموعة لازم تكون كلها معرّفة في الخريطة
 const mapped = Object.keys(MODULE_CACHE_KEYS);

@@ -54,7 +54,7 @@ import { useOfficeSyncEngine } from './hooks/useOfficeSyncEngine';
 import { useAppModals } from './hooks/useAppModals';
 import type { JudicialDraftSeed } from './lib/judicialAiClient';
 import { useSession } from './auth/session';
-import { pruneClosedModuleCaches } from './auth/syncScope';
+import { filterRowsByOwnership, pruneClosedModuleCaches } from './auth/syncScope';
 import {
   branchStamp,
   canAccessModule,
@@ -322,7 +322,10 @@ export default function App() {
     if (cleared.includes('notes')) { store.setNotes([]); store.setAudioNotes([]); }
     if (cleared.includes('review-cases')) store.setReviewCases([]);
     if (cleared.includes('case-document-scanner')) { store.setPhoneDocuments([]); store.setScannedCaseDocuments([]); }
-    if (cleared.includes('finance')) store.setFinanceTransactions([]);
+    if (cleared.includes('finance')) {
+      // المالية مقفولة: صفوف المكتب بتتشال، وصفوف المصروفات الميدانية بتفضل
+      store.setFinanceTransactions((prev) => filterRowsByOwnership('pro_finance_transactions', prev || [], roleProfile).kept);
+    }
     else if (cleared.includes('field-expenses')) {
       store.setFinanceTransactions((prev) => (prev || []).filter((t: any) => !String(t?.scope || '').toLowerCase().includes('field')));
     }

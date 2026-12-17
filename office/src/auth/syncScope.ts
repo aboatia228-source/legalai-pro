@@ -129,10 +129,9 @@ export function recordScopeAudit(direction: 'pull' | 'push', result: SyncScopeRe
 }
 
 /**
- * شاشة اتقفلت لحساب = بياناتها ما تفضلش على جهازه.
- * الفلترة على الشاشة بتخفي القسم، لكن الكاش المحلي كان بيفضل فيه سجلات
- * الشاشة المقفولة (اتأكد: pro_clients = 2 بعد قفل «الموكلين»). الدالة دي
- * بتمسح كاش كل وحدة مقفولة، واللي بيناديها بيفضّي الحالة في نفس اللحظة.
+ * كل مجموعة على الجهاز ومالكها.
+ * مجموعة واحدة ممكن يكون فيها صفوف من أكتر من قسم (المالية والمصروفات
+ * الميدانية)، فالقفل بيشيل صفوف القسم المقفول بس — مش المجموعة كلها.
  */
 export const MODULE_CACHE_KEYS: Record<string, string[]> = {
   clients: ['pro_clients'],
@@ -144,40 +143,108 @@ export const MODULE_CACHE_KEYS: Record<string, string[]> = {
   'review-cases': ['pro_review_cases'],
   'case-document-scanner': ['pro_phone_documents', 'pro_scanned_case_documents'],
   finance: ['pro_finance_transactions', 'pro_client_agreed_fees', 'pro_client_settlements'],
-  'field-expenses': [],
+  'field-expenses': ['pro_finance_transactions'],
 };
 
-/** يمسح كاش الوحدات المقفولة، ويرجّع أسماء الوحدات اللي اتشالت. */
+/** مين صاحب الصف جوه مجموعته. الميداني في مجموعة المالية لكن مالكه «المصروفات الميدانية». */
+export function rowOwnerModule(key: string, row: any): string | null {
+  if (key === 'pro_finance_transactions') {
+    const scope = String(row?.scope || '').toLowerCase();
+    return scope.includes('field') ? 'field-expenses' : 'finance';
+  }
+  for (const [module, keys] of Object.entries(MODULE_CACHE_KEYS)) {
+    if (keys.includes(key)) return module;
+  }
+  return null;
+}
+
+/** يفلتر صفوف مجموعة حسب الأقسام المسموحة للحساب. */
+export function filterRowsByOwnership(
+  key: string,
+  rows: any[],
+  profile: RoleProfile | null | undefined
+): { kept: any[]; removed: number } {
+  if (!Array.isArray(rows)) return { kept: rows, removed: 0 };
+  const kept = rows.filter((row) => {
+    const owner = rowOwnerModule(key, row);
+    if (!owner) return true;
+    return canAccessModule(profile, owner);
+  });
+  return { kept, removed: rows.length - kept.length };
+}
+
+/** يشيل من الكاش صفوف الأقسام المقفولة بس، ويرجّع أسماء الأقسام اللي اتأثرت. */
 export function pruneClosedModuleCaches(profile: RoleProfile | null | undefined): string[] {
   if (!profile) return [];
-  const cleared: string[] = [];
-  for (const [module, keys] of Object.entries(MODULE_CACHE_KEYS)) {
-    if (canAccessModule(profile, module)) continue;
+  const touched = new Set<string>();
+  for (const keys of Object.values(MODULE_CACHE_KEYS)) {
     for (const key of keys) {
-      try {
-        if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
-      } catch {
-        /* الكاش مش حقيقة */
-      }
-    }
-    cleared.push(module);
-  }
-  // المصروفات الميدانية ساكنة في نفس مجموعة المالية: لو المالية مفتوحة
-  // والميداني مقفول، بنشيل صفوف الميداني بس من الكاش بدل ما نمسح المجموعة.
-  if (!canAccessModule(profile, 'field-expenses') && canAccessModule(profile, 'finance')) {
-    try {
-      const raw = localStorage.getItem('pro_finance_transactions');
-      if (raw) {
-        const rows = JSON.parse(raw);
-        if (Array.isArray(rows)) {
-          const kept = rows.filter((row: any) => !String(row?.scope || '').toLowerCase().includes('field'));
-          if (kept.length !== rows.length) localStorage.setItem('pro_finance_transactions', JSON.stringify(kept));
+      let raw: string | null = null;
+      try { raw = localStorage.getItem(key); } catch { raw = null; }
+      if (raw === null) continue;
+      let rows: any = null;
+      try { rows = JSON.parse(raw); } catch { rows = null; }
+      if (!Array.isArray(rows)) {
+        const owner = rowOwnerModule(key, {});
+        if (owner && !canAccessModule(profile, owner)) {
+          try { localStorage.removeItem(key); } catch { /* ignore */ }
+          touched.add(owner);
         }
+        continue;
       }
-    } catch {
-      /* الكاش مش حقيقة */
+      const { kept, removed } = filterRowsByOwnership(key, rows, profile);
+      if (removed > 0) {
+        try {
+          if (kept.length === 0) localStorage.removeItem(key);
+          else localStorage.setItem(key, JSON.stringify(kept));
+        } catch { /* ignore */ }
+        // القسم اللي اتشالت صفوفه هو صاحب الصفوف المشالة
+        const owners = new Set(rows.map((r) => rowOwnerModule(key, r)).filter(Boolean) as string[]);
+        for (const owner of owners) if (!canAccessModule(profile, owner)) touched.add(owner);
+      }
     }
-    cleared.push('field-expenses');
   }
-  return cleared;
+  return Array.from(touched);
+}
+
+/**
+ * مسح كامل لجهاز اتحذف حسابه من المكتب.
+ *
+ * أقوى من إلغاء الربط: إلغاء الربط بيوقف الجهاز ويسيبه شايل بياناته. لما
+ * الحساب نفسه يتشال، الجهاز بيرجع كأنه لسه متثبت: مفيش سجلات، مفيش كاش،
+ * مفيش توكن، ومفيش إعدادات حساب — ويقف على شاشة الربط.
+ */
+export function wipeDeviceStorage(): string[] {
+  const removed: string[] = [];
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key) keys.push(key);
+    }
+    for (const key of keys) {
+      // بنمسح كل حاجة بتاعة البرنامج (pro_* وأي مفتاح فيه legalai) —
+      // ونسيب مفاتيح المتصفح التانية زي ما هي.
+      if (/^(pro_|legalai_|app_|office_)/.test(key) || /legalai/i.test(key)) {
+        localStorage.removeItem(key);
+        removed.push(key);
+      }
+    }
+  } catch {
+    /* التخزين مش متاح */
+  }
+  // IndexedDB (لو البرنامج استخدمها) تتشال كمان عشان ما يفضلش أثر.
+  try {
+    const idb = (globalThis as any).indexedDB;
+    if (idb?.databases) {
+      void idb.databases().then((list: any[]) => {
+        for (const db of list || []) {
+          if (db?.name && /legalai|office/i.test(db.name)) idb.deleteDatabase(db.name);
+        }
+      }).catch(() => {});
+    }
+  } catch {
+    /* ignore */
+  }
+  return removed;
 }

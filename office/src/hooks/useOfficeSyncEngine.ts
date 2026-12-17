@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { wipeDeviceStorage } from '../auth/syncScope';
 import { formatTime } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { resolveFinanceForPush } from '../lib/financePushScope';
@@ -1840,6 +1841,14 @@ export function useOfficeSyncEngine({
         setSyncErrorKind(classifySyncFailure(err));
         // Only clear a credential on an explicit response about this device, not an arbitrary
         // 401 page (which could be a wrong address). Never erase locally stored records.
+        // الحساب اتحذف من المكتب: مسح كامل ورجوع لشاشة الربط — مش وقف وبس.
+        if (err instanceof OfficeSyncError && err.replyCode === 'ACCOUNT_DELETED') {
+          wipeDeviceStorage();
+          clearHubIdentityToken();
+          try { localStorage.setItem('legalai_account_deleted', '1'); } catch { /* ignore */ }
+          try { window.location.reload(); } catch { /* ignore */ }
+          return;
+        }
         if (err instanceof OfficeSyncError && ['DEVICE_NOT_PAIRED', 'DEVICE_REVOKED', 'INVALID_OR_REVOKED_TOKEN'].includes(err.replyCode)) {
           clearHubIdentityToken();
           setSyncStatus('offline');
