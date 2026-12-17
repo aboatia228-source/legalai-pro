@@ -141,6 +141,33 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     return card(<p className="text-xs text-slate-500 dark:text-slate-300">جارٍ فتح البرنامج…</p>);
   }
 
+  // جهاز تم إلغاء ربطه من المكتب: الرسالة الصح هي سبب الإيقاف، مش «مش قادر
+  // يقرا نفسه». من غير كده المستخدم بيدوّر في المشكلة الغلط.
+  if (state.status === 'revoked' || state.revoked) {
+    return card(
+      <div className="space-y-4">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-[11px] text-rose-100 leading-relaxed">
+          {state.error || 'تم إيقاف صلاحية هذا الجهاز من الإدارة. لا يمكنه الاتصال أو المزامنة. اطلب رمز ربط جديد من جهاز المكتب.'}
+        </div>
+        <button
+          onClick={() => run(session.refresh)}
+          disabled={busy}
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+          <span>إعادة المحاولة</span>
+        </button>
+        <button
+          onClick={copyDeviceId}
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-300 font-mono hover:border-amber-400/40"
+        >
+          <span className="truncate">{deviceId}</span>
+          {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+        </button>
+      </div>
+    );
+  }
+
   // Office PC: no scanning needed, the machine itself is the authority.
   if (isOfficePc) {
     return card(
