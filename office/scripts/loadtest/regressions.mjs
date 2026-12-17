@@ -159,6 +159,33 @@ try {
     return 'صفر في الطابور، صفر pending_review';
   });
 
+  // ── 4) الصلاحيات: كل دور بياخد وحداته، والمقفول بيترفض ──────────────
+  const gmPair = await pair('dev_p_gm', 'u_gm');
+  const asPair = await pair('dev_p_as', 'u_as');
+  const whoGm = await devReq('GET', '/api/access/whoami', 'dev_p_gm', gmPair.body?.deviceToken || '');
+  const whoAs = await devReq('GET', '/api/access/whoami', 'dev_p_as', asPair.body?.deviceToken || '');
+  check('4أ) كل دور بياخد وحداته من المكتب (مش قائمة مكتوبة بليد)', () => {
+    const gmMods = whoGm.body?.modules || [];
+    const asMods = whoAs.body?.modules || [];
+    assert(whoGm.body?.authenticated && whoAs.body?.authenticated, 'الدور مش متعرف');
+    assert(gmMods.length > asMods.length, `وحدات المدير ${gmMods.length} مش أكبر من المساعد ${asMods.length}`);
+    assert(gmMods.includes('finance'), 'المدير العام مش شايف المالية');
+    assert(!asMods.includes('finance'), 'المساعد شايف المالية — المفروض مقفولة');
+    return `المدير ${gmMods.length} وحدة، المساعد ${asMods.length}، المالية عند المدير بس`;
+  });
+  const asDevices = await devReq('GET', '/api/mesh/devices', 'dev_p_as', asPair.body?.deviceToken || '');
+  const gmDevices = await devReq('GET', '/api/mesh/devices', 'dev_p_gm', gmPair.body?.deviceToken || '');
+  check('4ب) المحامي المساعد بيشوف جهازه بس، ومن غير أي توكن', () => {
+    assert(asDevices.status === 200, `status ${asDevices.status}`);
+    assert(asDevices.body?.scope === 'own', `النطاق ${asDevices.body?.scope} — المفروض own`);
+    const rows = asDevices.body?.devices || [];
+    assert(rows.length <= 1, `المساعد شاف ${rows.length} جهاز`);
+    assert(rows.every((d) => d.deviceId === 'dev_p_as'), 'المساعد شاف جهاز مش بتاعه');
+    assert(rows.every((d) => !d.authToken && !d.sessionToken), 'توكن ظهر في رد الأجهزة');
+    assert((gmDevices.body?.scope === 'office') && (gmDevices.body?.devices || []).length > 1, 'المدير العام مش شايف المكتب كله');
+    return `المساعد: ${rows.length} جهاز (نطاقه)، المدير: ${(gmDevices.body?.devices || []).length} جهاز (المكتب)`;
+  });
+
   // ── 5) البيانات بتعيش ────────────────────────────────────────────────
   const before = await office('GET', '/api/sync');
   await stop(); await start();
