@@ -98,6 +98,22 @@ adb shell input keyevent 111; sleep 2; shot pair-keyboard-closed
 adb shell input tap $((W / 2)) $((H - 120)); sleep 8; shot pair-submit
 sleep 10; shot after-pair
 
+# الربط بيتأكد من اللوج الأصلي والتشخيص، مش من نص على الشاشة (uiautomator مش شايف الـWebView)
+PAIR_LOG=$(adb logcat -d 2>/dev/null | grep -F "[pair]" | tail -1)
+echo "PAIR_LOG=$PAIR_LOG"
+D=$(adb logcat -d 2>/dev/null | grep -F "diag=" | tail -1 | sed -n 's/.*diag=//p')
+echo "DIAG_JSON=$D"
+DEVICE_ROLE=$(echo "$D" | sed -n 's/.*"hubRole":"\([a-z_]*\)".*/\1/p')
+HAS_TOKEN=$(echo "$D" | grep -c '"hasToken":true')
+echo "PAIR_CHECK role=$DEVICE_ROLE hasToken=$HAS_TOKEN"
+if echo "$PAIR_LOG" | grep -q 'ok=true' && [ "$HAS_TOKEN" = "1" ]; then
+  echo 'PAIRED_OK'
+  PAIRED=yes
+else
+  echo 'PAIRED_FAILED_NO_TOKEN_OR_WRONG_ROLE'
+  PAIRED=no
+fi
+
 # ٢) جلسة بكره موجودة في مخزن التليفون — نفتح شاشة الرول بالإحداثيات
 # (uiautomator مش شايف جوه الـWebView، فالضغط بالنص ما بيملاقيش العنصر)
 SIZE=$(adb shell wm size 2>/dev/null | sed -n 's/.*: *//p' | tr -d '\r')
@@ -132,6 +148,10 @@ adb reboot
 adb wait-for-device
 for i in $(seq 1 60); do adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 3; done
 sleep 75
+# بعد الريستارت الساعة بترجع لوقت الهوست، والمنبه اللي كان 20:00 بيبقى فات —
+# فبنعيد ضبط الساعة قبل التذكير عشان نشوف الإشعار فعلاً.
+adb shell date ${TODAY_MMDD}1958.00; echo "DATE_EXIT_AFTER_REBOOT=$?"
+adb shell date
 echo '--- المنبهات بعد الريستارت ---'
 adb shell dumpsys alarm | grep -i -B2 -A6 "$PKG" | head -40
 if adb shell dumpsys alarm | grep -qi "$PKG"; then echo 'ALARM_SURVIVED_REBOOT'; ALARM_OK=yes; else echo 'ALARM_LOST_AFTER_REBOOT'; ALARM_OK=no; fi
