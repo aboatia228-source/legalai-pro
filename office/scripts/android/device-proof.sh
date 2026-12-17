@@ -161,7 +161,15 @@ echo '--- المنبهات بعد الريستارت ---'
 adb shell dumpsys alarm | grep -i -B2 -A6 "$PKG" | head -40
 if adb shell dumpsys alarm | grep -qi "$PKG"; then echo 'ALARM_SURVIVED_REBOOT'; ALARM_OK=yes; else echo 'ALARM_LOST_AFTER_REBOOT'; ALARM_OK=no; fi
 
-# ٦) استنى الإشعار (الساعة 19:58 + الريستارت، فالتنبيه المفروض يضرب 20:00)
+# ٦) الإشعار: بعد ضبط الساعة لازم التطبيق يعيد بناء الخطة (الصف اللي كان 20:00
+# اتشال وقت الريستارت لأنه بقى فات)، فبنفتح التطبيق تاني وبعدها نستنى المنبه.
+adb shell am force-stop "$PKG"; sleep 2
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 25
+echo '--- المنبهات بعد ضبط الساعة وإعادة فتح التطبيق ---'
+adb shell dumpsys alarm | grep -i -B1 -A3 "$PKG" | head -20
+adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -3
+
 SEEN=no
 for i in $(seq 1 40); do
   sleep 5
