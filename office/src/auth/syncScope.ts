@@ -73,6 +73,34 @@ export function filterSyncPayloadForProfile(
       out[key] = value;
       continue;
     }
+    // المالية استثناء مقصود: المحامي المساعد مالوش «المالية»، لكن من حقه
+    // يرفع مصروفه الميداني. قبل كده كان المفتاح كله بيتشال لحسابه، فالمصروف
+    // كان بيتسجل على شاشته ويضيع قبل ما يوصل المكتب. الصفوف نفسها بتتفلتر في
+    // resolveFinanceForPush (ميداني وبس)، وهنا بنسمح بالمفتاح لصاحب «مصروفاتي»
+    // مع صفوف الميداني بس.
+    if (module === 'finance') {
+      const canAllFinance = canAccessModule(profile, 'finance');
+      const canFieldExpenses = canAccessModule(profile, 'field-expenses');
+      if (canAllFinance) {
+        out[key] = value;
+        allowed.push(key);
+      } else if (canFieldExpenses && Array.isArray(value)) {
+        const fieldRows = value.filter((row: any) => {
+          const scope = String(row?.scope || '').toLowerCase();
+          return scope.includes('field');
+        });
+        if (fieldRows.length > 0) {
+          out[key] = fieldRows;
+          allowed.push(key);
+        }
+        if (value.length > fieldRows.length) {
+          dropped[ENTITY_LABEL_AR[key] || key] = value.length - fieldRows.length;
+        }
+      } else if (Array.isArray(value) && value.length > 0) {
+        dropped[ENTITY_LABEL_AR[key] || key] = value.length;
+      }
+      continue;
+    }
     const ok = canAccessModule(profile, module);
     if (ok) {
       out[key] = value;

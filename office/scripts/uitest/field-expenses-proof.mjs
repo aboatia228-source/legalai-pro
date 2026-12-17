@@ -60,14 +60,16 @@ try {
     await p.locator('input[type="number"]').filter({ visible: true }).first().fill(String(amount));
     await p.locator('input[placeholder*="اكتبها بكلامك"]').filter({ visible: true }).first().fill(description);
     if (withCase) {
-      const sel = p.locator('select').nth(1);
-      const opt = await sel.locator('option').nth(1).getAttribute('value').catch(() => null);
-      if (opt) await sel.selectOption(opt);
+      // القائمة اللي فيها «بدون قضية» هي قائمة القضية
+      const sel = p.locator('select').filter({ has: p.locator('option', { hasText: 'بدون قضية' }) }).first();
+      const values = await sel.locator('option').evaluateAll((opts) => opts.map((o) => o.value));
+      const target = values.find((v) => v);
+      if (target) await sel.selectOption(target);
     }
     await p.locator('button[type="submit"]').filter({ visible: true }).first().click({ timeout: 10000 }).catch(() => {});
     // المزامنة من التليفون للمكتب مش فورية — بنستنى لحد ما الحركة تظهر في مخزن المكتب
     const before = (store().financeTransactions || []).length;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 15; i++) {
       await p.waitForTimeout(2000);
       if ((store().financeTransactions || []).length > before) break;
     }
@@ -97,7 +99,8 @@ try {
   });
   const directBody = await direct.json().catch(() => null);
   const stillTwo = (store().financeTransactions || []).length;
-  check('الجهاز ما يقدرش يكتب دخل في مالية المكتب', stillTwo === 2 && !JSON.stringify(directBody || {}).includes('t_fake'), `status=${direct.status} حركات=${stillTwo}`);
+  const fakePersisted = (store().financeTransactions || []).some((t) => t.id === 't_fake' || Number(t.amount) === 9999);
+  check('الجهاز ما يقدرش يكتب دخل في مالية المكتب', stillTwo === 2 && !fakePersisted, `status=${direct.status} حركات=${stillTwo} refused=${JSON.stringify(directBody?.refused || null)}`);
 
   // ── بعد: شاشة المكتب
   await o.reload({ waitUntil: 'domcontentloaded' });
@@ -105,8 +108,11 @@ try {
   await o.getByText('المالية وحسابات الموكلين', { exact: true }).filter({ visible: true }).first().click({ timeout: 20000 }).catch(() => {});
   await o.waitForTimeout(3000);
   const afterText = await screenText(o);
-  console.log('بعد (أول 400 حرف من شاشة المالية):', afterText.slice(0, 400));
-  check('شاشة المكتب بتعرض المصروفين', afterText.includes('ركن عربية') && afterText.includes('رسوم محكمة'), '');
+  console.log('بعد: شاشة المالية فيها «ركن عربية»؟', afterText.includes('ركن عربية'), '| «رسوم محكمة»؟', afterText.includes('رسوم محكمة'), '| «350»؟', afterText.includes('350'));
+  console.log('بعد (مقطع من الشاشة):', afterText.slice(400, 900));
+  // شاشة المكتب: صندوق المصروفات بيعرض العمليتين والمجموع (الصفوف نفسها تحت في الجدول)
+  check('شاشة المكتب بتعرض عمليتي صرف بمجموع 350', /2\s*عملية صرف/.test(afterText) && afterText.includes('350'), '');
+  check('شاشة المكتب بتعرض صافي الخزينة -350', afterText.includes('-350'), '');
   check('شاشة المكتب بتعرض 350', /350/.test(afterText), '');
 
   await phone.browser.close(); await desk.browser.close();
