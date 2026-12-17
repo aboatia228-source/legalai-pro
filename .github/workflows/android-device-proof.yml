@@ -51,8 +51,13 @@ jobs:
           curl -s -X POST http://127.0.0.1:3311/api/access/users -H 'Content-Type: application/json' \
             -d '{"username":"emu1","displayName":"جهاز المحاكي","role":"assistant_lawyer"}' > /tmp/user.json || true
           echo '--- user ---'; cat /tmp/user.json | head -c 300; echo
+          # عنوان المكتب لازم يبقى عنوان شبكة حقيقي: 10.0.2.2 بيوصل للمكتب كأنه loopback،
+          # والمكتب بيدي هوية المكتب لأي طلب loopback — فالمحاكي كان بيبقى «مدير عام».
+          LAN_IP=$(hostname -I | awk '{print $1}')
+          echo "LAN_IP=$LAN_IP"
+          echo "OFFICE_ADDR=$LAN_IP:3311" >> $GITHUB_ENV
           curl -s -X POST http://127.0.0.1:3311/api/access/pairing-token -H 'Content-Type: application/json' \
-            -d '{"username":"emu1","role":"assistant_lawyer","hubUrl":"http://10.0.2.2:3311"}' > /tmp/pair.json
+            -d "{\"username\":\"emu1\",\"role\":\"assistant_lawyer\",\"hubUrl\":\"http://$LAN_IP:3311\"}" > /tmp/pair.json
           cat /tmp/pair.json | head -c 400; echo
           CODE=$(node -e "const j=require('/tmp/pair.json');console.log((j.pairing&&j.pairing.code)||j.code||'')")
           echo "PAIR_CODE=$CODE" >> $GITHUB_ENV

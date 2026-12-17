@@ -55,7 +55,7 @@ echo "ADDR_FIELD=$A CODE_FIELD=$B"
 if [ -n "$A" ]; then
   adb shell input tap $A; sleep 1
   for i in $(seq 1 40); do adb shell input keyevent 67; done
-  adb shell input text "10.0.2.2:3311"; sleep 1
+  adb shell input text "${OFFICE_ADDR:-10.0.2.2:3311}"; sleep 1
 fi
 if [ -n "$B" ]; then
   adb shell input tap $B; sleep 1
@@ -75,7 +75,27 @@ for i in $(seq 1 12); do
   if screen_has 'الرئيسية' || screen_has 'لوحة التحكم'; then PAIRED=yes; break; fi
 done
 UI=$(dump_ui); echo '--- بعد الربط ---'; echo "$UI" | head -c 2000
-[ "$PAIRED" = yes ] && echo 'PAIRED_OK' || echo 'PAIRED_FAILED'
+# الربط مش «شفت شاشة المكتب»: لازم توكن محفوظ على الجهاز ودور مطابق للدور اللي المكتب إداه،
+# ومخزن فيه صفوف من المكتب. غير كده PAIRED_FAILED حتى لو الشاشة بانت.
+DEVICE_ROLE=''
+if [ "$PAIRED" = yes ]; then
+  for i in $(seq 1 10); do
+    D=$(adb logcat -d 2>/dev/null | grep -F "diag=" | tail -1 | sed -n 's/.*diag=//p')
+    DEVICE_ROLE=$(echo "$D" | sed -n 's/.*"hubRole":"\([a-z_]*\)".*/\1/p')
+    HAS_TOKEN=$(echo "$D" | grep -c '"hasToken":true')
+    [ -n "$DEVICE_ROLE" ] && break
+    sleep 5
+  done
+  echo "PAIR_CHECK role=$DEVICE_ROLE hasToken=$HAS_TOKEN"
+  if [ "$DEVICE_ROLE" = "assistant_lawyer" ] && [ "$HAS_TOKEN" = "1" ]; then
+    echo 'PAIRED_OK'
+  else
+    echo 'PAIRED_FAILED_NO_TOKEN_OR_WRONG_ROLE'
+    PAIRED=no
+  fi
+else
+  echo 'PAIRED_FAILED'
+fi
 
 # إعادة تشغيل التطبيق بعد الربط: الهوية (device id + توكن) بتتطبق على أول تحميل
 # جديد — من غير كده whoami بيروح من غير هوية جهاز والمكتب بيرد بهوية المكتب.
