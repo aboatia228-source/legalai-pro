@@ -52,6 +52,7 @@ jobs:
         working-directory: office
         run: |
           node scripts/verify-separation.mjs
+          node scripts/verify-pairing-address.mjs
           node scripts/verify-no-duplication.mjs
           node scripts/verify-menus.mjs
 

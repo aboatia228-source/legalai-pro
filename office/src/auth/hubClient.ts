@@ -887,42 +887,12 @@ export async function hubPairDevice(input: {
       profile: attempt.profile,
     };
   }
-  const deviceId = ensureDeviceId();
-  const payload = {
-    deviceId,
-    token: input.token || '',
-    code: input.code || '',
-    deviceName: input.deviceName || '',
-  };
-  const { status, body } = await rawRequest('/api/access/pair-device', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-  if (status === 200 && body?.success) {
-    if (body.deviceToken) saveDeviceToken(String(body.deviceToken));
-    const profileBody = body.profile || {};
-    const role = normalizeRole(profileBody.role);
-    return {
-      ok: true,
-      status,
-      deviceToken: body.deviceToken ? String(body.deviceToken) : '',
-      hubUrl: body.hubUrl ? String(body.hubUrl) : input.hubUrl || '',
-      profile: role
-        ? {
-            uid: String(profileBody.uid || ''),
-            email: String(profileBody.email || ''),
-            displayName: profileBody.displayName || undefined,
-            role,
-            branchId: String(profileBody.branchId || DEFAULT_BRANCH_ID),
-            disabled: Boolean(profileBody.disabled),
-          }
-        : undefined,
-    };
-  }
+  // مفيش عنوان مكتب معروف: مفيش ربط. الطلب ما يروحش للجهاز نفسه أبداً —
+  // التليفون لو ربط على نفسه يبقى هو المكتب، وده بالظبط اللي بنمنعه.
   return {
     ok: false,
-    status,
-    error: body?.error ? String(body.error) : 'PAIRING_FAILED',
-    message: body?.message ? String(body.message) : 'تعذر ربط الجهاز. اطلب رمزاً جديداً من جهاز المكتب.',
+    status: 0,
+    error: 'NO_OFFICE_ADDRESS',
+    message: 'اكتب عنوان جهاز المكتب الأول (زي 192.168.1.10:3000) أو امسح رمز الربط من شاشته.',
   };
 }
