@@ -308,12 +308,44 @@ async function startServer() {
     return raw === 'off' || raw === 'enforce' ? (raw as AccessMode) : 'warn';
   })();
 
+  // سر واجهة المكتب المحلية: بيتولد مرة، بيتخزن في مجلد البيانات، وبيتقرا من تطبيق المكتب.
+  let officeUiSecretCache: string | null | undefined;
+  const officeUiSecret = (): string | null => {
+    if (String(process.env.LEGALAI_OFFICE_UI_SECRET || '') !== '1') return null;
+    if (officeUiSecretCache !== undefined) return officeUiSecretCache;
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const file = path.join(process.env.LEGALAI_DATA_DIR || process.cwd(), '.office_ui_secret');
+      let value = '';
+      try { value = String(fs.readFileSync(file, 'utf8')).trim(); } catch { /* أول مرة */ }
+      if (!/^[a-f0-9]{48}$/.test(value)) {
+        value = require('crypto').randomBytes(24).toString('hex');
+        fs.writeFileSync(file, value, { mode: 0o600 });
+      }
+      officeUiSecretCache = value;
+      return value;
+    } catch {
+      officeUiSecretCache = null;
+      return null;
+    }
+  };
+
   const accessControl = createAccessController({
     directory: createStoreRoleDirectory(() => officeDbStore),
     mode: accessMode,
     // جهاز المكتب بيتكلم باسم نفسه: loopback أو عنوانه الذاتي، ومن غير توكن جهاز.
     // أي طلب معاه توكن جهاز بيبقى جهاز حتى لو جاي من نفس الجهاز (اختبار/ربط محلي).
-    isOfficeRequest: (req) => !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req)),
+    // سر محلي اختياري (LEGALAI_OFFICE_UI_SECRET=1): هوية المكتب تحتاج هيدر
+    // x-legalai-office-ui مطابق للسر، فمفيش برنامج تاني على الجهاز ياخد سلطة المكتب.
+    // مقفول افتراضيًا لحد ما المستخدم يقرر.
+    isOfficeRequest: (req) => {
+      const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
+      if (!local) return false;
+      const secret = officeUiSecret();
+      if (!secret) return true;
+      return String(req.headers['x-legalai-office-ui'] || '') === secret;
+    },
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
     logger: (message, detail) => console.warn(message, detail || ''),
   });

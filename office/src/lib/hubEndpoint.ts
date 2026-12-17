@@ -128,6 +128,19 @@ let installed = false;
  * Rewrites relative API calls to the hub. Installed once at startup; a no-op
  * when no hub URL is configured (the office PC case).
  */
+let officeUiSecretCache = '';
+/** سر واجهة المكتب (إلكترون بس): بيتقرا مرة واحدة وبيتحقن في كل طلب. */
+export async function loadOfficeUiSecret(): Promise<void> {
+  try {
+    const api = (window as any).electronAPI;
+    if (typeof api?.getOfficeUiSecret === 'function') {
+      officeUiSecretCache = String((await api.getOfficeUiSecret()) || '');
+    }
+  } catch {
+    officeUiSecretCache = '';
+  }
+}
+
 export function installHubFetchRewrite(): void {
   if (installed || typeof window === 'undefined' || typeof window.fetch !== 'function') return;
   installed = true;
@@ -142,6 +155,12 @@ export function installHubFetchRewrite(): void {
     depth += 1;
     try {
       const base = getHubBaseUrl();
+      if (officeUiSecretCache && isApiPath(typeof input === 'string' ? input : (input as any)?.url || '')) {
+        init = {
+          ...(init || {}),
+          headers: { ...((init?.headers as Record<string, string>) || {}), 'x-legalai-office-ui': officeUiSecretCache },
+        };
+      }
       if (base) {
         if (typeof input === 'string' && isApiPath(input)) {
           return originalFetch(`${base}${input}`, init);

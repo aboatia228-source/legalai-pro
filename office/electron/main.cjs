@@ -1329,6 +1329,19 @@ ipcMain.handle('ui:get-zoom-factor', async () => {
 
 // IPC: Get App Version
 ipcMain.handle('app:notify', (_event, payload) => showNativeNotification(payload || {}));
+
+// سر واجهة المكتب: نفس الملف اللي السيرفر بيقراه، وبيتقري بس لما الميزة مفعّلة.
+ipcMain.handle('app:office-ui-secret', () => {
+  try {
+    if (String(process.env.LEGALAI_OFFICE_UI_SECRET || '') !== '1') return '';
+    const fs = require('fs');
+    const path = require('path');
+    const file = path.join(process.env.LEGALAI_DATA_DIR || app.getPath('userData'), '.office_ui_secret');
+    return String(fs.readFileSync(file, 'utf8')).trim();
+  } catch {
+    return '';
+  }
+});
 ipcMain.handle('app:set-auto-start', (_event, enabled) => {
   try {
     if (process.platform !== 'win32') return { success: false, error: 'unsupported' };

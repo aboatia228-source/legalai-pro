@@ -1,7 +1,7 @@
 import { installStorageNamespace } from './lib/storageNamespace';
 import { initSecureStore } from './lib/secureStore';
 import { isDemoMode, seedDemoData } from './demo/demoMode';
-import { installHubFetchRewrite, isNativeShell } from './lib/hubEndpoint';
+import { installHubFetchRewrite, isNativeShell, loadOfficeUiSecret } from './lib/hubEndpoint';
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
@@ -18,7 +18,7 @@ if (isNativeShell()) document.documentElement.classList.add('native-shell');
 
 // التوكن ومعرّف الجهاز بيتحملوا من التخزين المشفّر قبل أول رسم، عشان أي قراءة
 // متزامنة بعد كده تلاقيهم في الذاكرة — ومفيش نسخة منهم في localStorage.
-void initSecureStore().finally(() => {
+void Promise.all([initSecureStore(), loadOfficeUiSecret()]).finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

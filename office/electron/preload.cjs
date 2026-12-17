@@ -3,6 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 // Expose safe desktop system APIs to the frontend
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
+  // سر واجهة المكتب المحلية (بيتولد لما LEGALAI_OFFICE_UI_SECRET=1). الواجهة بتحقنه
+  // في كل طلب، فمفيش برنامج تاني على الجهاز ياخد سلطة المكتب.
+  getOfficeUiSecret: () => ipcRenderer.invoke('app:office-ui-secret'),
   platform: process.platform,
   edition: 'main',
   openFolder: (path) => ipcRenderer.invoke('open-folder', path),
