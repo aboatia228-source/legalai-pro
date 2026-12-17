@@ -10,7 +10,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testFile = path.join(root, 'scripts/tests/officeBootstrap.test.ts');
-const run = spawnSync('npx', ['tsx', testFile], { cwd: root, encoding: 'utf8' });
+// ويندوز ما بيلاقيش `npx` من غير .cmd — كان ده بيخلي البوابة تفشل على الـrunner
+// وهي شغالة على الجهاز. بنختار الاسم الصح حسب النظام.
+const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+const run = spawnSync(npx, ['tsx', testFile], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' });
 if (run.stdout) process.stdout.write(run.stdout);
 if (run.stderr) process.stderr.write(run.stderr);
 if (run.status !== 0) {

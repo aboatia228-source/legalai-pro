@@ -52,7 +52,13 @@ async function runRole(role, port) {
 
     // 1) الشاشة الرئيسية
     await step(`[${tag}] الرئيسية بتفتح وفيها محتوى`, async () => {
-      const text = await screenText(page);
+      // على runner بطيء أول رسم ممكن يتأخر — بنستنى الشاشة بدل ما نحكم من قراءة واحدة
+      let text = '';
+      for (let i = 0; i < 20; i++) {
+        text = await screenText(page);
+        if (text.includes('الموكلون')) break;
+        await page.waitForTimeout(1000);
+      }
       assert(text.includes('الموكلون'), 'الشاشة الرئيسية مش ظاهرة');
       return `${text.length} حرف على الشاشة`;
     });
