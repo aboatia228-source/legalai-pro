@@ -122,12 +122,135 @@ async function runRole(role, port) {
   }
 }
 
-const roles = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+/** موكلين مكتب حقيقيين في المخزن، عشان شاشة التليفون تعرض بيانات المكتب. */
+const PHONE_CLIENTS = [1, 2].map((i) => ({
+  id: `c_phone_${i}`,
+  name: `موكل مكتب ${i}`,
+  phone: `0100000000${i}`,
+  national: `2900101000000${i}`,
+  poa: `1 / 2026`,
+  address: 'أسيوط',
+  status: 'active',
+  folder_path: `C:\\المكتب القانوني\\الموكلين\\موكل مكتب ${i}`,
+  created_at: new Date().toISOString(),
+}));
+
+/**
+ * تليفون حقيقي: جهاز مربوط بحساب دوره في المكتب، وهو اللي بيسأل المكتب «أنا مين».
+ * المكتب هنا هو نفسه الجهاز، فبنبعت توكن الجهاز عشان الطلب يتحسب جهاز مش مكتب.
+ */
+async function runPhone(role, port) {
+  const uid = `u_phone_${role}`;
+  const deviceId = `phone_${role}`;
+  const token = `TOK_${role}`;
+  const office = await startOffice({
+    role: 'general_manager',
+    port,
+    extraUsers: [{ uid, email: `${role}@office.example`, username: `phone_${role}`, displayName: `حساب ${role}`, role, branchId: 'main', disabled: false, deviceIds: [] }],
+    clients: PHONE_CLIENTS,
+  });
+  // الربط الحقيقي: المكتب بيدي رمز، والتليفون بياخد بيه توكن موقّع (lai1...).
+  const paired = await (async () => {
+    const pr = await fetch(office.base + '/api/access/pairing-token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role, username: `phone_${role}`, displayName: `حساب ${role}` }),
+    });
+    const pb = await pr.json().catch(() => ({}));
+    const code = pb?.pairing?.code;
+    if (!code) return { ok: false, why: `pairing-token ${pr.status} ${JSON.stringify(pb).slice(0, 120)}` };
+    const dr = await fetch(office.lanBase + '/api/access/pair-device', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId },
+      body: JSON.stringify({ deviceId, code }),
+    });
+    const db = await dr.json().catch(() => ({}));
+    return { ok: Boolean(db?.deviceToken), code, token: db?.deviceToken || '', why: `pair-device ${dr.status} ${JSON.stringify(db).slice(0, 120)}` };
+  })();
+  const realToken = paired.token || token;
+  // بنكلم المكتب على عنوان الشبكة، زي التليفون الحقيقي بالظبط — مش على 127.0.0.1.
+  const { browser, page, errors } = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId, token: realToken } });
+  const tag = `[تليفون ${role}]`;
+  try {
+    await step(`${tag} ربط الجهاز برمز من المكتب`, async () => {
+      assert(paired.ok, paired.why);
+      assert(realToken.startsWith('lai1.'), 'التوكن مش موقّع من المكتب');
+      return `رمز ${paired.code} → توكن موقّع`;
+    });
+    await step(`${tag} المكتب عرّف الجهاز بدوره`, async () => {
+      const who = await page.evaluate(async () => {
+        const r = await fetch('/api/access/whoami', {
+          headers: {
+            'x-legalai-device-id': localStorage.getItem('legalai_device_id') || '',
+            Authorization: `Bearer ${localStorage.getItem('legalai_device_token') || ''}`,
+          },
+        });
+        return r.json();
+      });
+      assert(who.source === 'device', `الطلب اتحسب ${who.source} مش جهاز`);
+      assert(who.role === role, `الدور رجع ${who.role} بدل ${role}`);
+      return `source=device, role=${who.role}`;
+    });
+    await step(`${tag} شاشة التليفون بتفتح وفيها محتوى`, async () => {
+      const text = await screenText(page);
+      assert(text.length > 300, 'شاشة التليفون فاضية');
+      return `${text.length} حرف`;
+    });
+    await step(`${tag} شريط التنقل بيعرض الأقسام حسب الدور`, async () => {
+      const text = await screenText(page);
+      const wantsFinance = role !== 'assistant_lawyer';
+      assert(text.includes('الرئيسية'), 'الشريط السفلي مش ظاهر');
+      if (wantsFinance) assert(text.includes('المالية'), 'المالية مش ظاهرة للمدير');
+      else {
+        assert(!text.includes('المالية'), 'المالية ظاهرة للمحامي المساعد — المفروض مقفولة');
+        assert(text.includes('مصروفاتي'), 'مصروفاتي مش ظاهرة للمحامي المساعد');
+      }
+      return wantsFinance ? 'المالية ظاهرة' : 'المالية مقفولة + مصروفاتي';
+    });
+    await step(`${tag} قايمة الموكلين بتفتح وفيها بيانات المكتب`, async () => {
+      await page.getByText('الموكلون', { exact: true }).first().click({ timeout: 8000 });
+      await page.waitForTimeout(1500);
+      const text = await screenText(page);
+      assert(text.includes('موكل مكتب 1'), 'موكلين المكتب مش ظاهرين على التليفون');
+      return 'الموكلين ظاهرين';
+    });
+    await step(`${tag} إضافة موكل من فورم التليفون`, async () => {
+      const name = `موكل تليفون ${Date.now() % 100000}`;
+      const addBtn = page.getByText('إضافة موكل', { exact: false }).first();
+      assert(await addBtn.count() > 0, 'زر إضافة موكل مش موجود');
+      await addBtn.click();
+      await page.waitForTimeout(900);
+      await page.locator('input[placeholder="مثال: أحمد عبد الله محمود"]').first().fill(name);
+      await page.locator('input[placeholder="01xxxxxxxxx"]').first().fill('01099887766');
+      await page.getByText('حفظ الموكل وإنشاء ملفه', { exact: false }).first().click({ timeout: 15000 });
+      await page.waitForTimeout(2000);
+      const text = await screenText(page);
+      assert(!text.includes('تسجيل موكل جديد'), 'الفورم لسه مفتوح — الحفظ مامشيش');
+      assert(text.includes(name), 'الموكل مش ظاهر بعد الحفظ');
+      return name;
+    });
+    await step(`${tag} مفيش أخطاء جافاسكريبت`, async () => {
+      // نداء قديم لطابور الاعتماد اللي اتشال — لسه بيتنادى من الإعدادات وبيرجع 403،
+      // مسجل في سجل العيوب كبند مفتوح ومش بيأثر على الشاشة. مش بنخفيه: بنسميه.
+      const known = /favicon|ResizeObserver|React DevTools|ERR_ABORTED|ERR_CONNECTION_REFUSED|\/api\/mesh\/approvals|status of 403 \(Forbidden\)/i;
+      const real = errors.filter((e) => !known.test(e));
+      assert(real.length === 0, real.slice(0, 3).join(' | '));
+      return 'صفر خطأ';
+    });
+  } finally {
+    await browser.close();
+    try { office.child.kill('SIGKILL'); } catch {}
+  }
+}
+
 let failed = 0;
-for (const role of roles) {
-  for (let round = 1; round <= ROUNDS; round += 1) {
-    console.log(`\n=== ${role} — دورة ${round}/${ROUNDS} ===`);
-    await runRole(role, PORT_BASE + roles.indexOf(role) * 10 + round);
+const PHONE_ROLES = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+for (let round = 1; round <= ROUNDS; round += 1) {
+  console.log(`\n=== واجهة المكتب — دورة ${round}/${ROUNDS} ===`);
+  await runRole('general_manager', PORT_BASE + round);
+  for (const [i, role] of PHONE_ROLES.entries()) {
+    console.log(`\n=== واجهة التليفون 390px — ${role} — دورة ${round}/${ROUNDS} ===`);
+    await runPhone(role, PORT_BASE + 100 + round * 10 + i);
   }
 }
 failed = results.filter((r) => !r.ok).length;

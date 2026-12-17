@@ -13,21 +13,23 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const officeRoot = path.resolve(here, '../..');
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address || '127.0.0.1';
 
-export function makeSeed({ role = 'general_manager', branchId = 'main' } = {}) {
+export function makeSeed({ role = 'general_manager', branchId = 'main', extraUsers = [], devices = [], clients = [] } = {}) {
   const now = Date.now();
   return {
-    users: [{ uid: 'u_ui', email: 'ui@office.example', displayName: 'مستخدم الاختبار', role, branchId, disabled: false, deviceIds: ['pc_local'] }],
-    lawyerDevices: [{ deviceId: 'pc_local', uid: 'u_ui', role, branchId, lawyerId: 'u_ui', lawyerName: 'مستخدم الاختبار', deviceName: 'كمبيوتر المكتب', authToken: 'PCTOKEN', isActive: true, status: 'active', pairedAt: new Date(now - 86400000).toISOString() }],
-    clients: [], cases: [], sessions: [], documents: [], notes: [], hearings: [], executions: [], archive: [], borrowings: [], audio_notes: [], reviewCases: [], financeTransactions: [],
-    pendingApprovals: [], pendingConflicts: [], auditLog: [], meshConfig: {}, tombstones: {}, deletedIds: {}, updated_at: new Date(now).toISOString(),
+    users: [{ uid: 'u_ui', email: 'ui@office.example', displayName: 'مستخدم الاختبار', role, branchId, disabled: false, deviceIds: ['pc_local'] }, ...extraUsers],
+    lawyerDevices: [{ deviceId: 'pc_local', uid: 'u_ui', role, branchId, lawyerId: 'u_ui', lawyerName: 'مستخدم الاختبار', deviceName: 'كمبيوتر المكتب', authToken: 'PCTOKEN', isActive: true, status: 'active', pairedAt: new Date(now - 86400000).toISOString() },
+      // أجهزة التليفون: بلا حساب مرتبط، الدور نفسه هو اللي بيحدد الهوية (زي جهاز مربوط بدوره).
+      ...devices.map((d) => ({ branchId, lawyerName: 'مستخدم الاختبار', isActive: true, status: 'active', pairedAt: new Date(now - 3600000).toISOString(), ...d }))],
+    clients: clients, cases: [], sessions: [], documents: [], notes: [], hearings: [], executions: [], archive: [], borrowings: [], audio_notes: [], reviewCases: [], financeTransactions: [],
+    pendingApprovals: [], pendingConflicts: [], auditLog: [], meshConfig: { officeId: 'legalai_master_office', officeName: 'المكتب القانوني الرئيسي' }, officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: new Date(now).toISOString(),
   };
 }
 
-export async function startOffice({ role = 'general_manager', branchId = 'main', port }) {
+export async function startOffice({ role = 'general_manager', branchId = 'main', port, extraUsers = [], devices = [], clients = [] }) {
   const dataDir = `/tmp/uiOffice-${role}-${Date.now()}`;
   fs.rmSync(dataDir, { recursive: true, force: true });
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(path.join(dataDir, '.office_sync_db.json'), JSON.stringify(makeSeed({ role, branchId }), null, 2));
+  fs.writeFileSync(path.join(dataDir, '.office_sync_db.json'), JSON.stringify(makeSeed({ role, branchId, extraUsers, devices, clients }), null, 2));
   const child = spawn('node', ['dist/server.cjs'], {
     cwd: officeRoot,
     env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dataDir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
@@ -43,13 +45,23 @@ export async function startOffice({ role = 'general_manager', branchId = 'main',
   return { child, dataDir, log: () => log, base: `http://127.0.0.1:${port}`, lanBase: `http://${lanIp}:${port}` };
 }
 
-export async function openApp(base, { viewport = { width: 1440, height: 900 } } = {}) {
+export async function openApp(base, { viewport = { width: 1440, height: 900 }, identity = null } = {}) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport });
+  if (identity) {
+    // جهاز حقيقي: بنكتب هوية الجهاز بعد ما الصفحة تفتح (الأصل موجود)، وبعدين نعيد التحميل.
+    await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+    await page.evaluate((id) => {
+      window.localStorage.setItem('legalai_device_id', id.deviceId);
+      window.localStorage.setItem('legalai_device_token', id.token);
+      window.localStorage.setItem('legalai_auth_token', id.token);
+    }, identity);
+  }
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e)));
   page.on('requestfailed', (req) => errors.push(`REQFAIL ${req.url().slice(0, 120)} — ${req.failure()?.errorText || ''}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
   await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3500);
   return { browser, page, errors };
