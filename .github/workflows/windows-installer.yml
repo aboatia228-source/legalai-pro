@@ -308,6 +308,76 @@ jobs:
             Remove-Item -Recurse -Force $new -ErrorAction SilentlyContinue
           }
 
+      - name: إثبات تنبيه ويندوز والبرنامج مقفول (Tray + تشغيل تلقائي)
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
+
+          Write-Host '== التشغيل التلقائي مع ويندوز =='
+          $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+          $name = $run.PSObject.Properties.Name | Where-Object { $_ -like '*Legal*' } | Select-Object -First 1
+          if (-not $name) { Write-Error 'مفيش تسجيل تشغيل تلقائي في الريجستري'; exit 1 }
+          $cmd = $run.$name
+          Write-Host "AUTOSTART_KEY: $name = $cmd"
+          if ($cmd -notmatch '--hidden') { Write-Error 'التشغيل التلقائي مش بيفتح مخفي في الـTray'; exit 1 }
+          Write-Host 'AUTOSTART_OK'
+
+          function Get-NotifyLog {
+            Get-ChildItem $env:APPDATA -Filter notifications.log -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          $old = Get-NotifyLog
+          if ($old) { Remove-Item $old.FullName -Force -ErrorAction SilentlyContinue }
+
+          Write-Host '== تشغيل البرنامج =='
+          Start-Process -FilePath $exe
+          $base = $null
+          foreach ($port in 3000,3001,3002,3003) {
+            for ($i = 0; $i -lt 40; $i++) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+              Start-Sleep -Seconds 2
+            }
+            if ($base) { break }
+          }
+          if (-not $base) { Write-Error 'البرنامج ما فتحش بعد التشغيل'; exit 1 }
+          Write-Host "HUB_UP: $base"
+
+          Write-Host '== قفل النافذة: المفروض يفضل شغال في الـTray =='
+          Start-Sleep -Seconds 5
+          $proc = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $proc) { Write-Error 'البرنامج مش شغال قبل القفل'; exit 1 }
+          $proc.CloseMainWindow() | Out-Null
+          Start-Sleep -Seconds 8
+          $still = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue
+          if (-not $still) { Write-Error 'البرنامج اتقفل خالص مع قفل النافذة (المفروض يفضل في الـTray)'; exit 1 }
+          $visible = @($still | Where-Object { $_.MainWindowHandle -ne 0 }).Count
+          Write-Host "AFTER_CLOSE: processes=$(@($still).Count) windows_visible=$visible"
+          if ($visible -ne 0) { Write-Error 'النافذة لسه ظاهرة بعد القفل'; exit 1 }
+          Write-Host 'TRAY_ALIVE_OK'
+
+          Write-Host '== تنبيه نظام والبرنامج مخفي (السطر لازم يقول windowVisible=false) =='
+          $found = $null
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 2
+            $log = Get-NotifyLog
+            if ($log) {
+              $found = Get-Content $log.FullName -ErrorAction SilentlyContinue |
+                Where-Object { $_ -match '"shown":true' -and $_ -match '"windowVisible":false' } |
+                Select-Object -Last 1
+              if ($found) { break }
+            }
+          }
+          if (-not $found) { Write-Error 'مفيش تنبيه نظام اتسجل والبرنامج مخفي'; exit 1 }
+          Write-Host "NOTIFICATION_WHILE_CLOSED_OK: $found"
+          Write-Host '== البرنامج لسه شغال بعد التنبيه =='
+          if (-not (Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue)) { Write-Error 'البرنامج قفل بعد التنبيه'; exit 1 }
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'R5_DESKTOP_NOTIFICATION_DONE'
+
       - name: نشر الإصدار على GitHub
         working-directory: office
         shell: bash

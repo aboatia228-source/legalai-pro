@@ -541,9 +541,28 @@ function registerAutoStart() {
   }
 }
 
+// سطر في لوج التنبيهات: إثبات إن البرنامج بعت تنبيه نظام فعلاً وهو مخفي في الـTray.
+function logNotification(payload = {}, extra = {}) {
+  try {
+    const fs = require('fs');
+    const file = path.join(app.getPath('userData'), 'notifications.log');
+    const visible = (() => {
+      try { return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()); } catch { return false; }
+    })();
+    const line = JSON.stringify({
+      at: new Date().toISOString(),
+      title: String(payload.title || ''),
+      windowVisible: visible,
+      tray: Boolean(tray),
+      ...extra,
+    });
+    fs.appendFileSync(file, line + '\n');
+  } catch {}
+}
+
 function showNativeNotification(payload = {}) {
   try {
-    if (!Notification.isSupported()) return false;
+    if (!Notification.isSupported()) { logNotification(payload, { shown: false, reason: 'unsupported' }); return false; }
     const notification = new Notification({
       title: String(payload.title || 'Legal AI Pro'),
       body: String(payload.body || ''),
@@ -559,8 +578,10 @@ function showNativeNotification(payload = {}) {
       } catch {}
     });
     notification.show();
+    logNotification(payload, { shown: true });
     return true;
   } catch (error) {
+    logNotification(payload, { shown: false, reason: String(error?.message || error) });
     console.warn('[notify] failed:', error?.message || error);
     return false;
   }
