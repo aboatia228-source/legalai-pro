@@ -58,96 +58,21 @@ UI=$(dump_ui)
 echo '--- شاشة أول تشغيل ---'
 echo "$UI" | head -c 3000
 
-# ١) الربط: الخانة الأولى عنوان المكتب، والتانية كود الربط
-A=$(field_center "$UI" 1); B=$(field_center "$UI" 2)
-echo "ADDR_FIELD=$A CODE_FIELD=$B"
-if [ -n "$A" ]; then
-  adb shell input tap $A; sleep 1
-  for i in $(seq 1 40); do adb shell input keyevent 67; done
-  adb shell input text "${OFFICE_ADDR:-10.0.2.2:3311}"; sleep 1
-fi
-if [ -n "$B" ]; then
-  adb shell input tap $B; sleep 1
-  for i in $(seq 1 12); do adb shell input keyevent 67; done
-  adb shell input text "$PAIR_CODE"; sleep 1
-fi
-shot after-typing
-adb shell input keyevent 111
-sleep 1
-UI=$(dump_ui)
-echo '--- الفورم بعد الكتابة ---'; echo "$UI" | head -c 2000
-if ! tap_text "$UI" 'اربط الجهاز بالمكتب'; then
-  NODE=$(echo "$UI" | tr '>' '>\n' | grep -F 'text="اربط' | head -1); adb shell input tap $(echo "$NODE" | center_of)
-fi
-PAIRED=no
-for i in $(seq 1 12); do
-  sleep 5
-  if screen_has 'الرئيسية' || screen_has 'لوحة التحكم'; then PAIRED=yes; break; fi
-done
-shot after-pair
-UI=$(dump_ui); echo '--- بعد الربط ---'; echo "$UI" | head -c 2000
-# الربط مش «شفت شاشة المكتب»: لازم توكن محفوظ على الجهاز ودور مطابق للدور اللي المكتب إداه،
-# ومخزن فيه صفوف من المكتب. غير كده PAIRED_FAILED حتى لو الشاشة بانت.
-DEVICE_ROLE=''
-if [ "$PAIRED" = yes ]; then
-  for i in $(seq 1 10); do
-    D=$(adb logcat -d 2>/dev/null | grep -F "diag=" | tail -1 | sed -n 's/.*diag=//p')
-    DEVICE_ROLE=$(echo "$D" | sed -n 's/.*"hubRole":"\([a-z_]*\)".*/\1/p')
-    HAS_TOKEN=$(echo "$D" | grep -c '"hasToken":true')
-    [ -n "$DEVICE_ROLE" ] && break
-    sleep 5
-  done
-  echo "PAIR_CHECK role=$DEVICE_ROLE hasToken=$HAS_TOKEN"
-  if [ "$DEVICE_ROLE" = "assistant_lawyer" ] && [ "$HAS_TOKEN" = "1" ]; then
-    echo 'PAIRED_OK'
-  else
-    echo 'PAIRED_FAILED_NO_TOKEN_OR_WRONG_ROLE'
-    PAIRED=no
-  fi
-else
-  echo 'PAIRED_FAILED'
-fi
+# شاشة الربط: التطبيق بيفتح محلي (شارة «بيانات محلية») — بنوصل للربط من الشارة أو من «المزيد»
+SIZE=$(adb shell wm size 2>/dev/null | sed -n 's/.*: *//p' | tr -d '\r')
+W=$(echo "$SIZE" | cut -dx -f1); H=$(echo "$SIZE" | cut -dx -f2)
+[ -n "$W" ] || W=320
+[ -n "$H" ] || H=640
+echo "SCREEN=${W}x${H}"
 
-# إعادة تشغيل التطبيق بعد الربط: الهوية (device id + توكن) بتتطبق على أول تحميل
-# جديد — من غير كده whoami بيروح من غير هوية جهاز والمكتب بيرد بهوية المكتب.
-if [ "$PAIRED" = yes ]; then
-  echo '--- أجهزة المكتب بعد الربط (عشان نقارن بالـdevice id اللي التطبيق شايفه) ---'
-curl -s http://127.0.0.1:3311/api/access/users 2>/dev/null | head -c 600; echo
-adb logcat -d 2>/dev/null | grep -F "[pair]" | tail -5
-echo '--- إعادة تشغيل التطبيق بعد الربط ---'
-  adb shell am force-stop "$PKG"
-  sleep 2
-  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-  sleep 20
-  echo 'APP_RESTARTED_AFTER_PAIRING'
-fi
-echo "DEVICE_ID=$(adb shell run-as "$PKG" ls /data/data/$PKG/shared_prefs 2>/dev/null | tr -d '\r' | head -5)"
-
-# تشخيص الجدولة: هل التطبيق نادى scheduleLocalAgenda أصلاً؟
-echo '--- تشخيص الجدولة ---'
-adb shell dumpsys package "$PKG" | grep -E "SCHEDULE_EXACT_ALARM|POST_NOTIFICATIONS|RECEIVE_BOOT" | head -6
-adb shell cmd appops get "$PKG" SCHEDULE_EXACT_ALARM 2>/dev/null | head -3
-adb shell dumpsys alarm | grep -ci legalai
-adb logcat -d 2>/dev/null | grep -iE "AgendaAlarm|scheduleLocalAgenda|localAgenda|OfficeNotices" | tail -20
-echo '--- لوج الجدولة الأصلي ---'
-adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -20
-echo '--- لوج المزامنة من الويب ---'
-adb logcat -d 2>/dev/null | grep -F "[sync]" | tail -10
-echo '--- تشخيص الخطة من الويب (بيتكتب في اللوج الأصلي) ---'
-adb logcat -d 2>/dev/null | grep -F "diag=" | tail -3
-DIAG=$(adb logcat -d 2>/dev/null | grep -F "diag=" | tail -1 | sed -n 's/.*diag=//p')
-echo "DIAG_JSON=$DIAG"
-echo "$DIAG" | grep -q '"planRows":0' && echo 'PLAN_EMPTY_ON_DEVICE' || echo 'PLAN_HAS_ROWS'
-echo "$DIAG" | grep -q '"sessionsIn":0' && echo 'NO_SESSIONS_IN_STORE' || echo 'SESSIONS_IN_STORE_OK'
-adb logcat -d 2>/dev/null | grep -F "[reminders]" | tail -10
-# ملاحظة أمانة: run-as مش بيشتغل على APK موقّع release، فالسطور اللي بتعتمد عليه
-# (زي PREFS_XML وDEVICE_ID) مش دليل — بنطبعها بس عشان تبان.
-echo "PREFS_XML=$(adb shell run-as "$PKG" ls /data/data/$PKG/shared_prefs 2>/dev/null | tr -d '\r' | grep -c local_agenda_alarms) (run-as غير موثوق على release)"
-echo '--- كونسول الويب ---'
-adb logcat -d 2>/dev/null | grep -F "Capacitor/Console" | tail -40
-echo '--- عيّنة من dumpsys alarm ---'
-adb shell dumpsys alarm | head -12
-adb shell run-as "$PKG" cat /data/data/$PKG/shared_prefs/local_agenda_alarms_v1.xml 2>/dev/null | head -20
+# (أ) شارة «غير متصل بالمكتب» في لوحة التحكم
+adb shell input tap $((W / 2)) $((H - 87)); sleep 4; shot nav-badge
+# (ب) «المزيد» في آخر الشريط السفلي (أقصى الشمال في RTL)
+adb shell input tap $((W / 12)) $((H - 28)); sleep 4; shot nav-more
+# (ج) لوحة المزيد: «المستخدمون والمزامنة» آخر عنصر — بنجرب الصف الأخير على اليمين
+adb shell input tap $((W * 3 / 4)) $((H - 120)); sleep 4; shot nav-usersync
+# (د) تبويب «الربط والمزامنة»
+adb shell input tap $((W * 3 / 4)) $((H - 200)); sleep 4; shot nav-sync-tab
 
 # ٢) جلسة بكره موجودة في مخزن التليفون — نفتح شاشة الرول بالإحداثيات
 # (uiautomator مش شايف جوه الـWebView، فالضغط بالنص ما بيملاقيش العنصر)
