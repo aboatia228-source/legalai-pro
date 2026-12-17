@@ -348,8 +348,11 @@ jobs:
 
           Write-Host '== قفل النافذة: المفروض يفضل شغال في الـTray =='
           Start-Sleep -Seconds 5
-          $proc = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $proc) { Write-Error 'البرنامج مش شغال قبل القفل'; exit 1 }
+          # Electron بيبقى كذا عملية بنفس الاسم؛ اللي عليها نافذة هي العملية الرئيسية بس
+          $proc = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $proc) { Write-Error 'مفيش نافذة ظاهرة قبل القفل'; exit 1 }
+          Write-Host "CLOSING_WINDOW: pid=$($proc.Id) title=$($proc.MainWindowTitle)"
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 8
           $still = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue
