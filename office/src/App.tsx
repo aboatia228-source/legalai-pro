@@ -55,6 +55,7 @@ import { useAppModals } from './hooks/useAppModals';
 import type { JudicialDraftSeed } from './lib/judicialAiClient';
 import { useSession } from './auth/session';
 import { filterRowsByOwnership, pruneClosedModuleCaches } from './auth/syncScope';
+import { runFieldExpenseSweep } from './lib/fieldExpenseRetention';
 import {
   branchStamp,
   canAccessModule,
@@ -307,6 +308,22 @@ export default function App() {
     if (!roleProfile) return;
     if (!canAccessModule(roleProfile, activeTab)) setActiveTab('dashboard');
   }, [activeTab, roleProfile]);
+
+  // مسحة أسبوعية للمصروفات الميدانية على التليفون بس: المكتب بيحتفظ بنسخته.
+  React.useEffect(() => {
+    if (!isNativeShell()) return;
+    const run = () => {
+      const result = runFieldExpenseSweep(store.financeTransactions || []);
+      if (result.ran && result.purged.length > 0) {
+        store.setFinanceTransactions((prev) => (prev || []).filter((row: any) => !result.purged.includes(String(row?.id || ''))));
+      }
+    };
+    run();
+    const onVisible = () => { if (!document.hidden) run(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => { document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible); };
+  }, [store.financeTransactions?.length]);
 
   // وحدة اتقفلت لحساب = بياناتها تتشال من الجهاز نفسه، مش تختفي من الشاشة بس.
   const moduleSignature = `${roleProfile?.uid || ''}|${roleProfile?.role || ''}|${(roleProfile?.modules || []).join(',')}`;

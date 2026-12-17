@@ -28,6 +28,19 @@ try {
   const token = (await dr.json())?.deviceToken;
   const phone = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId: 'phone_as1', token } });
   const p = phone.page;
+  // بنلتقط لحظة المسح نفسها قبل أي إعادة تحميل — السكربت بيتثبت مع كل تنقّل
+  await p.addInitScript(() => {
+    const original = Storage.prototype.setItem;
+    window.__wipeSnapshot = null;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'legalai_account_deleted' && window.__wipeSnapshot === null) {
+        const keys = [];
+        for (let i = 0; i < this.length; i++) { const k = this.key(i); if (k) keys.push(k); }
+        window.__wipeSnapshot = keys;
+      }
+      return original.call(this, key, value);
+    };
+  });
   await p.waitForTimeout(9000);
 
   const snapshot = () => p.evaluate(() => {
@@ -60,18 +73,6 @@ try {
 
   // ── الشبكة ترجع: أول مزامنة لازم تمسح كل حاجة.
   // بنلتقط لحظة المسح نفسها (قبل إعادة التحميل) عشان الصفحة ما تعيدش تعمير الكاش.
-  await p.evaluate(() => {
-    const original = Storage.prototype.setItem;
-    window.__wipeSnapshot = null;
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'legalai_account_deleted' && window.__wipeSnapshot === null) {
-        const keys = [];
-        for (let i = 0; i < this.length; i++) { const k = this.key(i); if (k) keys.push(k); }
-        window.__wipeSnapshot = keys;
-      }
-      return original.call(this, key, value);
-    };
-  }).catch(() => {});
   await p.unroute('**/api/**');
   for (let i = 0; i < 20; i++) {
     await p.evaluate(() => { window.dispatchEvent(new Event('focus')); }).catch(() => {});

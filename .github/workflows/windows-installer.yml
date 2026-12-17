@@ -52,6 +52,7 @@ jobs:
           npx tsx scripts/tests/programKnowledge.test.ts
           npx tsx scripts/tests/financePushScope.test.ts
           npx tsx scripts/tests/sectionsLock.test.ts
+          npx tsx scripts/tests/fieldExpenseRetention.test.ts
           npx tsx scripts/tests/sessionReminders.test.ts
 
       - name: فحص الحزمة (كل ملف بيُقرأ وقت التشغيل لازم يكون جوه الـasar)

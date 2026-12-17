@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { wipeDeviceStorage } from '../auth/syncScope';
+import { dropLocallyPurged } from '../lib/fieldExpenseRetention';
 import { formatTime } from '../lib/format';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { resolveFinanceForPush } from '../lib/financePushScope';
@@ -920,7 +921,10 @@ export function useOfficeSyncEngine({
       // والمكتب ممكن يقرروا نفس السجل بطريقتين.
       const applyDirection = <T extends Record<string, any>>(rows: T[]): T[] =>
         (Array.isArray(rows) ? rows : []).map((row) => decideDirection(row) as T);
-      const mergedIncomingFinance = applyDirection([...incomingSnapshotFinance, ...incomingFieldExpenses]);
+      // المصروفات اللي اتمسحت محليًا في المسحة الأسبوعية ما ترجعش تاني من السحب
+      const mergedIncomingFinance = applyDirection(
+        dropLocallyPurged([...incomingSnapshotFinance, ...incomingFieldExpenses]) as any[]
+      );
       const localFinanceBeforeMerge = applyDirection(financeRef.current as any[]);
       financeApplyTrace.canUseFinance = canUseFinance;
       financeApplyTrace.payloadCount = incomingSnapshotFinance.length;
