@@ -69,6 +69,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Error 'مصفوفة الحمل فشلت'; exit 1 }
           Write-Host 'MATRIX_OK: الانحدار والحمل عدّوا على السيرفر المبني'
 
+      - name: فحص الواجهة في متصفح حقيقي
+        working-directory: office
+        shell: pwsh
+        run: |
+          npx playwright install chromium
+          if ($LASTEXITCODE -ne 0) { Write-Error 'تنزيل متصفح الفحص فشل'; exit 1 }
+          $env:UI_ROUNDS = '1'
+          node scripts/uitest/run-ui.mjs
+          if ($LASTEXITCODE -ne 0) { Write-Error 'فحص الواجهة فشل'; exit 1 }
+          Write-Host 'UI_OK: الشاشات بتفتح والإضافة بتتحفظ وبتفضل بعد إعادة التحميل'
+
       - name: بناء المثبّت
         working-directory: office
         run: npx electron-builder --win nsis --x64 --publish never --config electron-builder.json
