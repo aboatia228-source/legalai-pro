@@ -1620,8 +1620,26 @@ export function useOfficeSyncEngine({
             pullMeta = meta;
           });
           pulledSummaryText = summarizePayload(pullJson).text;
+          try {
+            console.info(
+              '[sync] pull url=' + pullUrl + ' status=' + pullMeta.status +
+              ' hubCounts=' + JSON.stringify((pullJson as any)?.counts || {}) +
+              ' local=' + JSON.stringify({
+                clients: clientsRef.current?.length || 0,
+                cases: casesRef.current?.length || 0,
+                sessions: sessionsRef.current?.length || 0,
+              })
+            );
+          } catch { /* تشخيص بس */ }
           markSyncStage('دمج بيانات المكتب');
           totalReceived += ingestIncomingOfficeData(pullJson, { notifyOnNew: !isManual, sourceHint: 'mobile' });
+          try {
+            console.info(
+              '[sync] after-pull sessions=' + (sessionsRef.current?.length || 0) +
+              ' clients=' + (clientsRef.current?.length || 0) +
+              ' received=' + totalReceived
+            );
+          } catch { /* تشخيص بس */ }
           // المكتب بيبعت عدده مع كل رد. لو الجهاز ناقصه أي نوع (سحبة جزئية،
           // أو مقارنة خسرت بسبب نفس الوقت) بنسحب سحبة كاملة في نفس الدورة،
           // بدل ما نستنى المستخدم يعيد الربط كذا مرة.

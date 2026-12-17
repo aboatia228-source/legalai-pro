@@ -86,6 +86,8 @@ adb shell dumpsys alarm | grep -ci legalai
 adb logcat -d 2>/dev/null | grep -iE "AgendaAlarm|scheduleLocalAgenda|localAgenda|OfficeNotices" | tail -20
 echo '--- لوج الجدولة الأصلي ---'
 adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -20
+echo '--- لوج المزامنة من الويب ---'
+adb logcat -d 2>/dev/null | grep -F "[sync]" | tail -10
 echo '--- تشخيص الخطة من الويب (بيتكتب في اللوج الأصلي) ---'
 adb logcat -d 2>/dev/null | grep -F "diag=" | tail -3
 DIAG=$(adb logcat -d 2>/dev/null | grep -F "diag=" | tail -1 | sed -n 's/.*diag=//p')
@@ -102,9 +104,17 @@ echo '--- عيّنة من dumpsys alarm ---'
 adb shell dumpsys alarm | head -12
 adb shell run-as "$PKG" cat /data/data/$PKG/shared_prefs/local_agenda_alarms_v1.xml 2>/dev/null | head -20
 
-# ٢) جلسة بكره موجودة في مخزن التليفون — نتأكد إنها باينة على الشاشة
-if screen_has 'الرول'; then
-  tap_text "$(dump_ui)" 'الرول'; sleep 4
+# ٢) جلسة بكره موجودة في مخزن التليفون — نفتح شاشة الرول بالإحداثيات
+# (uiautomator مش شايف جوه الـWebView، فالضغط بالنص ما بيملاقيش العنصر)
+SIZE=$(adb shell wm size 2>/dev/null | sed -n 's/.*: *//p' | tr -d '\r')
+W=$(echo "$SIZE" | cut -dx -f1); H=$(echo "$SIZE" | cut -dx -f2)
+if [ -n "$W" ] && [ -n "$H" ]; then
+  NAV_Y=$((H - 30))
+  # ست خانات في الشريط، أول واحدة على اليمين: الرئيسية، الموكلون، الرول ← التالتة
+  NAV_X=$((W - (W / 6) * 2 - (W / 12)))
+  echo "NAV_TAP=$NAV_X,$NAV_Y (screen ${W}x${H})"
+  adb shell input tap $NAV_X $NAV_Y
+  sleep 6
 fi
 UI=$(dump_ui); echo '--- الرول ---'; echo "$UI" | head -c 2500
 screen_has 'قضية المحاكي' && echo 'SESSION_ON_PHONE_OK' || echo 'SESSION_ON_PHONE_MISSING'

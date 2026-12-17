@@ -12,6 +12,9 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: true,
     backgroundColor: '#030712',
+    // لوج الكونسول بيوصل logcat في نسخة release كمان — من غيره أي تشخيص
+    // على جهاز حقيقي بيبقى تخمين.
+    loggingBehavior: 'debug',
   },
   plugins: {
     CapacitorHttp: { enabled: true },
