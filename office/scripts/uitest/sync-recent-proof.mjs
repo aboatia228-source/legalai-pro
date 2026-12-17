@@ -2,7 +2,7 @@
  * R-6: شاشة المزامنة على تليفون المحامي المساعد بتعرض آخر 8 سجلات حقيقية من مخزن المكتب.
  * بنفتح واجهة التليفون في المتصفح (?phone=1) بهوية جهاز مربوط فعلاً، وبنقرا اللي على الشاشة.
  */
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();
@@ -24,9 +24,9 @@ let failures = 0;
 const check = (name, ok, detail) => { if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`); else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); } };
 
 try {
-  const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
+  const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
   const code = (await pr.json())?.pairing?.code;
-  const dr = await fetch(office.lanBase + '/api/access/pair-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1' }, body: JSON.stringify({ deviceId: 'phone_as1', code }) });
+  const dr = await fetch(office.lanBase + '/api/access/pair-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1', ...officeSecretHeader(office) }, body: JSON.stringify({ deviceId: 'phone_as1', code }) });
   const token = (await dr.json())?.deviceToken;
   check('تليفون المساعد اتربط', Boolean(token), token ? 'توكن موقّع' : 'مفيش توكن');
 

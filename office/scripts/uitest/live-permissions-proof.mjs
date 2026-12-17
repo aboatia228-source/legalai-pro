@@ -5,7 +5,7 @@
  * ترجع والبيانات ترجع من غير إعادة تشغيل.
  */
 import fs from 'node:fs';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();
@@ -29,12 +29,12 @@ const extraUsers = [
 const office = await startOffice({ role: 'general_manager', port: 4191, clients, cases, extraUsers });
 let failures = 0;
 const check = (name, ok, detail) => { if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`); else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); } };
-const gmHeaders = { 'Content-Type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: 'Bearer PCTOKEN' };
+const gmHeaders = () => ({ 'Content-Type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: 'Bearer PCTOKEN', ...officeSecretHeader(office) });
 
 try {
-  const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
+  const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
   const code = (await pr.json())?.pairing?.code;
-  const dr = await fetch(office.lanBase + '/api/access/pair-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1' }, body: JSON.stringify({ deviceId: 'phone_as1', code }) });
+  const dr = await fetch(office.lanBase + '/api/access/pair-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1', ...officeSecretHeader(office) }, body: JSON.stringify({ deviceId: 'phone_as1', code }) });
   const token = (await dr.json())?.deviceToken;
   check('تليفون المساعد اتربط', Boolean(token), token ? 'توكن موقّع' : 'مفيش توكن');
 
@@ -48,7 +48,7 @@ try {
   check('قبل القفل: مخزن التليفون فيه الموكلين', (await localClients()) >= 2, `pro_clients=${await localClients()}`);
 
   // ── المكتب يقفل وحدة «الموكلين» لحساب المساعد
-  const close = await fetch(office.base + '/api/access/users/u_as1/modules', { method: 'PATCH', headers: gmHeaders, body: JSON.stringify({ modules: ['dashboard', 'cases', 'calendar-sessions', 'field-expenses', 'notes'] }) });
+  const close = await fetch(office.base + '/api/access/users/u_as1/modules', { method: 'PATCH', headers: gmHeaders(), body: JSON.stringify({ modules: ['dashboard', 'cases', 'calendar-sessions', 'field-expenses', 'notes'] }) });
   const closeBody = await close.json().catch(() => null);
   check('المكتب قفل وحدة الموكلين للحساب', close.status === 200 && closeBody?.success !== false, `status=${close.status}`);
 
@@ -66,7 +66,7 @@ try {
   check('بعد القفل: مخزن المكتب فيه الموكلين زي ما هو', (officeStore.clients || []).length === 2, `office clients=${(officeStore.clients || []).length}`);
 
   // ── المكتب يفتحها تاني
-  const reopen = await fetch(office.base + '/api/access/users/u_as1/modules', { method: 'PATCH', headers: gmHeaders, body: JSON.stringify({ modules: null }) });
+  const reopen = await fetch(office.base + '/api/access/users/u_as1/modules', { method: 'PATCH', headers: gmHeaders(), body: JSON.stringify({ modules: null }) });
   check('المكتب رجّع الصلاحية الافتراضية', reopen.status === 200, `status=${reopen.status}`);
   let back = false;
   for (let i = 0; i < 12; i++) {

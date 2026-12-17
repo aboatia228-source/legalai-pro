@@ -3,7 +3,7 @@
  * لازم يشوف سجلات فرعه بس — على التليفون وعلى شاشة المكتب — والمدير العام
  * على الفرع الرئيسي لازم يشوف كل الفروع.
  */
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();
@@ -31,14 +31,14 @@ const check = (name, ok, detail) => { if (ok) console.log(`PASS  ${name}${detail
 try {
   // رمز ربط لحساب مدير فرع المنيا، والربط على عنوان المكتب
   const pr = await fetch(office.base + '/api/access/pairing-token', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) },
     body: JSON.stringify({ username: 'bm2', role: 'branch_manager', hubUrl: office.lanBase }),
   });
   const pairBody = await pr.json();
   const code = pairBody?.pairing?.code;
   check('المكتب أصدر رمز ربط لمدير فرع المنيا', Boolean(code), code ? 'code موجود' : JSON.stringify(pairBody).slice(0, 200));
   const dr = await fetch(office.lanBase + '/api/access/pair-device', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_bm2' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_bm2', ...officeSecretHeader(office) },
     body: JSON.stringify({ deviceId: 'phone_bm2', code }),
   });
   const token = (await dr.json())?.deviceToken;

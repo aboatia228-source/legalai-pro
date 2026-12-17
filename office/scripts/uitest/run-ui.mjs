@@ -1,3 +1,4 @@
+const officeSecretHeader = (office) => ({ 'x-legalai-office-ui': office.officeUiSecret || '' });
 #!/usr/bin/env node
 /**
  * فحص الواجهة الحقيقي: بيفتح البرنامج المبني في متصفح، بيضغط زي المستخدم،
@@ -159,7 +160,7 @@ async function runPhone(role, port) {
   const paired = await (async () => {
     const pr = await fetch(office.base + '/api/access/pairing-token', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) },
       body: JSON.stringify({ role, username: `phone_${role}`, displayName: `حساب ${role}` }),
     });
     const pb = await pr.json().catch(() => ({}));

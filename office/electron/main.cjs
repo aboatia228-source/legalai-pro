@@ -504,6 +504,22 @@ function buildTray() {
     tray.setToolTip('Legal AI Pro');
     const menu = Menu.buildFromTemplate([
       { label: 'فتح البرنامج', click: () => showMainWindow() },
+      {
+        // المتصفح على نفس الجهاز مش بياخد هوية المكتب لوحده: اللينك ده بيحط كوكي
+        // جلسة محلي مرة واحدة، وبعدها المتصفح شغال زي الأول.
+        label: 'افتح في المتصفح',
+        click: () => {
+          try {
+            const fs = require('fs');
+            const file = path.join(process.env.LEGALAI_DATA_DIR || app.getPath('userData'), '.office_ui_secret');
+            const secret = String(fs.readFileSync(file, 'utf8')).trim();
+            if (secret) shell.openExternal(`http://127.0.0.1:${hubPort || 3000}/office-ui?t=${secret}`);
+            else shell.openExternal(`http://127.0.0.1:${hubPort || 3000}/`);
+          } catch {
+            try { shell.openExternal(`http://127.0.0.1:${hubPort || 3000}/`); } catch {}
+          }
+        },
+      },
       { label: 'تنبيهات الجلسات شغالة في الخلفية', enabled: false },
       { type: 'separator' },
       {
@@ -1333,7 +1349,6 @@ ipcMain.handle('app:notify', (_event, payload) => showNativeNotification(payload
 // سر واجهة المكتب: نفس الملف اللي السيرفر بيقراه، وبيتقري بس لما الميزة مفعّلة.
 ipcMain.handle('app:office-ui-secret', () => {
   try {
-    if (String(process.env.LEGALAI_OFFICE_UI_SECRET || '') !== '1') return '';
     const fs = require('fs');
     const path = require('path');
     const file = path.join(process.env.LEGALAI_DATA_DIR || app.getPath('userData'), '.office_ui_secret');

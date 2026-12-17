@@ -5,7 +5,7 @@
  * الجهاز ما بيكتبش مالية المكتب مباشرة.
  */
 import fs from 'node:fs';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();
@@ -36,12 +36,12 @@ try {
 
   // ── ربط تليفون المحامي المساعد
   const pr = await fetch(office.base + '/api/access/pairing-token', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) },
     body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }),
   });
   const code = (await pr.json())?.pairing?.code;
   const dr = await fetch(office.lanBase + '/api/access/pair-device', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1', ...officeSecretHeader(office) },
     body: JSON.stringify({ deviceId: 'phone_as1', code }),
   });
   const token = (await dr.json())?.deviceToken;
@@ -94,7 +94,7 @@ try {
 
   // ── المكتب هو السلطة: جهاز ما يكتبش مالية المكتب مباشرة
   const direct = await fetch(office.lanBase + '/api/sync', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1', authorization: `Bearer ${token}` },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1', authorization: `Bearer ${token}`, ...officeSecretHeader(office) },
     body: JSON.stringify({ deviceId: 'phone_as1', data: { financeTransactions: [{ id: 't_fake', type: 'income', amount: 9999, scope: 'office', created_by_uid: 'u_as1', branchId: 'main', date: new Date().toISOString().slice(0, 10), description: 'دخل مزيف من الجهاز' }] } }),
   });
   const directBody = await direct.json().catch(() => null);

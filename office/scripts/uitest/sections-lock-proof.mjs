@@ -4,7 +4,7 @@
  * الأقسام اللي بياناتها مش في مجموعة واحدة بتتسمّى صريح بدل ما تتخطّى بصمت.
  */
 import fs from 'node:fs';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();
@@ -38,14 +38,14 @@ const SECTIONS = [
 ];
 
 const office = await startOffice({ role: 'general_manager', port: 4211, clients, cases, sessions, extraUsers });
-const gmHeaders = { 'Content-Type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: 'Bearer PCTOKEN' };
+const gmHeaders = () => ({ 'Content-Type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: 'Bearer PCTOKEN', ...officeSecretHeader(office) });
 const out = [];
 const log = (line) => { console.log(line); out.push(line); };
 
 try {
-  const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
+  const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
   const code = (await pr.json())?.pairing?.code;
-  const dr = await fetch(office.lanBase + '/api/access/pair-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1' }, body: JSON.stringify({ deviceId: 'phone_as1', code }) });
+  const dr = await fetch(office.lanBase + '/api/access/pair-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1', ...officeSecretHeader(office) }, body: JSON.stringify({ deviceId: 'phone_as1', code }) });
   const token = (await dr.json())?.deviceToken;
   const phone = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId: 'phone_as1', token } });
   const p = phone.page;
@@ -62,7 +62,7 @@ try {
   }, keys);
 
   const setModules = async (modules) => {
-    const r = await fetch(office.base + '/api/access/users/u_as1/modules', { method: 'PATCH', headers: gmHeaders, body: JSON.stringify({ modules }) });
+    const r = await fetch(office.base + '/api/access/users/u_as1/modules', { method: 'PATCH', headers: gmHeaders(), body: JSON.stringify({ modules }) });
     // دفعة تحديث فورية: البرنامج بيسحب الصلاحيات على حدث focus
     await p.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); }).catch(() => {});
     return r.status;

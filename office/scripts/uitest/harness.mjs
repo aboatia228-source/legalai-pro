@@ -43,12 +43,27 @@ export async function startOffice({ role = 'general_manager', branchId = 'main',
     try { const r = await fetch(`http://127.0.0.1:${port}/api/health`); if (r.ok) break; } catch {}
     await new Promise((r) => setTimeout(r, 250));
   }
-  return { child, dataDir, log: () => log, base: `http://127.0.0.1:${port}`, lanBase: `http://${lanIp}:${port}` };
+  // سر واجهة المكتب المحلي: الواجهة اللي بتتفتح في متصفح على جهاز المكتب بتحتاجه
+  // (تطبيق المكتب بيحقنه لوحده). السكربتات بتقراه من مجلد البيانات زي ما التطبيق بيعمل.
+  let officeUiSecret = '';
+  try {
+    const secretFile = path.join(dataDir, '.office_ui_secret');
+    for (let i = 0; i < 40; i++) {
+      if (fs.existsSync(secretFile)) { officeUiSecret = fs.readFileSync(secretFile, 'utf8').trim(); break; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  } catch { /* مفيش سر */ }
+  if (officeUiSecret) process.env.__LEGALAI_UI_SECRET = officeUiSecret;
+  return { child, dataDir, log: () => log, base: `http://127.0.0.1:${port}`, lanBase: `http://${lanIp}:${port}`, officeUiSecret };
 }
 
 export async function openApp(base, { viewport = { width: 1440, height: 900 }, identity = null } = {}) {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport });
+  // متصفح على جهاز المكتب: بياخد هوية المكتب بالسر المحلي (زي تطبيق المكتب)
+  const extraHTTPHeaders = process.env.__LEGALAI_UI_SECRET
+    ? { 'x-legalai-office-ui': process.env.__LEGALAI_UI_SECRET }
+    : {};
+  const page = await browser.newPage({ viewport, extraHTTPHeaders });
   if (identity) {
     // جهاز حقيقي: بنكتب هوية الجهاز بعد ما الصفحة تفتح (الأصل موجود)، وبعدين نعيد التحميل.
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
@@ -80,3 +95,6 @@ export async function openScreen(page, label) {
 export async function screenText(page) {
   return (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
 }
+
+/** هيدر السر المحلي: أي برنامج على جهاز المكتب لازم يقدمه عشان ياخد هوية المكتب. */
+export const officeSecretHeader = (office) => ({ 'x-legalai-office-ui': (office && office.officeUiSecret) || '' });

@@ -4,7 +4,7 @@
  * (سجلات، كاش، توكن، إعدادات) ويرجع لشاشة الربط كأنه لسه متثبت.
  * وكمان: لو التليفون كان أوفلاين وقت الحذف، المسح بيحصل أول مزامنة ناجحة بعده.
  */
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();
@@ -17,14 +17,14 @@ const extraUsers = [
 ];
 
 const office = await startOffice({ role: 'general_manager', port: 4221, clients, cases, sessions, extraUsers });
-const gmHeaders = { 'Content-Type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: 'Bearer PCTOKEN' };
+const gmHeaders = () => ({ 'Content-Type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: 'Bearer PCTOKEN', ...officeSecretHeader(office) });
 let failures = 0;
 const check = (name, ok, detail) => { if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`); else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); } };
 
 try {
-  const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
+  const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
   const code = (await pr.json())?.pairing?.code;
-  const dr = await fetch(office.lanBase + '/api/access/pair-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1' }, body: JSON.stringify({ deviceId: 'phone_as1', code }) });
+  const dr = await fetch(office.lanBase + '/api/access/pair-device', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'phone_as1', ...officeSecretHeader(office) }, body: JSON.stringify({ deviceId: 'phone_as1', code }) });
   const token = (await dr.json())?.deviceToken;
   const phone = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId: 'phone_as1', token } });
   const p = phone.page;
@@ -72,7 +72,7 @@ try {
   check('أوفلاين: البيانات لسه على الجهاز (المسح محتاج يعرف من المكتب)', offline.counts.pro_clients >= 1, JSON.stringify(offline.counts));
 
   // ── المكتب بيحذف الحساب والتليفون لسه أوفلاين
-  const del = await fetch(office.base + '/api/access/users/u_as1', { method: 'DELETE', headers: gmHeaders });
+  const del = await fetch(office.base + '/api/access/users/u_as1', { method: 'DELETE', headers: gmHeaders() });
   const delBody = await del.json().catch(() => null);
   check('المكتب حذف الحساب', del.status === 200 && delBody?.success !== false, `status=${del.status} devices=${delBody?.revokedDevices}`);
 

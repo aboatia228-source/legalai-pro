@@ -311,7 +311,7 @@ async function startServer() {
   // سر واجهة المكتب المحلية: بيتولد مرة، بيتخزن في مجلد البيانات، وبيتقرا من تطبيق المكتب.
   let officeUiSecretCache: string | null | undefined;
   const officeUiSecret = (): string | null => {
-    if (String(process.env.LEGALAI_OFFICE_UI_SECRET || '') !== '1') return null;
+    // مفعّل دايمًا: هوية المكتب محتاجة سر محلي أو كوكي جلسة محلي.
     if (officeUiSecretCache !== undefined) return officeUiSecretCache;
     try {
       const fs = require('fs');
@@ -344,7 +344,11 @@ async function startServer() {
       if (!local) return false;
       const secret = officeUiSecret();
       if (!secret) return true;
-      return String(req.headers['x-legalai-office-ui'] || '') === secret;
+      if (String(req.headers['x-legalai-office-ui'] || '') === secret) return true;
+      // كوكي الجلسة المحلي: بيتحط مرة واحدة من لينك بيصدره تطبيق المكتب
+      const cookie = String(req.headers.cookie || '');
+      const match = /(?:^|;\s*)legalai_office_ui=([a-f0-9]{48})/.exec(cookie);
+      return Boolean(match && match[1] === secret);
     },
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
     logger: (message, detail) => console.warn(message, detail || ''),
@@ -639,6 +643,23 @@ async function startServer() {
       req.headers['x-legalai-device-id'] || req.headers['x-device-id'] || (req.body && (req.body.deviceId || req.body.device_id)) || ''
     ).trim();
   }
+
+  // لينك محلي بيصدره تطبيق المكتب (زرار «افتح في المتصفح»): بيحط كوكي جلسة
+  // عشان المتصفح على نفس الجهاز ياخد هوية المكتب من غير ما أي برنامج تاني ياخدها.
+  app.get('/office-ui', (req, res) => {
+    try {
+      const secret = officeUiSecret();
+      const token = String(req.query.t || '');
+      if (!secret || token !== secret) {
+        res.status(403).type('text/html; charset=utf-8').send('<h1>اللينك ده مش صالح</h1><p>افتح البرنامج على جهاز المكتب واضغط «افتح في المتصفح».</p>');
+        return;
+      }
+      res.cookie('legalai_office_ui', secret, { httpOnly: true, sameSite: 'strict', maxAge: 1000 * 60 * 60 * 24 * 180, path: '/' });
+      res.redirect('/');
+    } catch {
+      res.status(500).end();
+    }
+  });
 
   app.get('/api/access/whoami', (req, res) => {
     // Never blank, never cached: the first-run screen depends on this answer.
