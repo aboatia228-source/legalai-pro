@@ -131,12 +131,11 @@ export function createAccessController(options: AccessControllerOptions): Access
   const log = options.logger || ((message: string, detail?: any) => console.warn(message, detail || ''));
 
   const resolveActor = async (req: Request): Promise<ResolvedActor> => {
-    // المكتب نفسه: هوية ثابتة قبل أي بحث عن جهاز أو حساب.
-    if (options.isOfficeRequest && options.isOfficeRequest(req)) {
-      return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
-    }
     const { deviceId, uid } = actorFromReq(req);
 
+    // جهاز مربوط بيقول هويته: هويته هي اللي تمشي، حتى لو الطلب جاي من نفس جهاز المكتب.
+    // (المحاكي بتبان طلباته loopback، فكان بياخد هوية المكتب بدل هويته — والأخطر إن
+    // أي عملية على جهاز المكتب كانت تقدر تاخد سلطة المكتب بمجرد ما تبعت device id.)
     if (deviceId) {
       try {
         const profile = await options.directory.getProfileByDeviceId(deviceId);
@@ -144,6 +143,11 @@ export function createAccessController(options: AccessControllerOptions): Access
       } catch (err) {
         log('[access] device lookup failed', { deviceId, err: String(err) });
       }
+    }
+
+    // مفيش جهاز معروف: لو الطلب من جهاز المكتب نفسه، دي هوية المكتب.
+    if (options.isOfficeRequest && options.isOfficeRequest(req)) {
+      return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
     }
 
     if (uid && options.trustUidHeader) {
