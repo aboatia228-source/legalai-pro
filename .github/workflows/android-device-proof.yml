@@ -83,10 +83,14 @@ jobs:
           grep -c -m1 -E 'vmx|svm' /proc/cpuinfo || echo 'NO_VMX_FLAG'
           id
           groups
+          # /dev/kvm موجود على الـrunner لكن المستخدم مش في مجموعة kvm، فالمحاكي
+          # كان بيقول «مش قادر يستخدم KVM» ويقع على محاكاة برمجية بطيئة. بنفتح الصلاحية.
+          sudo chmod 666 /dev/kvm || true
+          sudo gpasswd -a "$USER" kvm || true
+          ls -l /dev/kvm
+          test -r /dev/kvm -a -w /dev/kvm && echo 'KVM_READY' || echo 'KVM_NOT_WRITABLE'
       - name: تشغيل المحاكي وتنفيذ السيناريو
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: yes
         with:
           api-level: 34
           target: google_apis
