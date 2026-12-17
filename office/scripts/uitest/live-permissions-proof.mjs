@@ -73,15 +73,20 @@ try {
   // ── R-6: شاشة المزامنة بتعرض آخر 8 سجلات حقيقية
   await p.getByText('المزيد', { exact: true }).filter({ visible: true }).first().click({ timeout: 10000 }).catch(() => {});
   await p.waitForTimeout(1500);
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await p.getByText('المزيد', { exact: true }).filter({ visible: true }).first().click({ timeout: 8000 }).catch(() => {});
-    await p.waitForTimeout(1200);
-    const byRole = p.getByRole('button', { name: 'المستخدمون والمزامنة' }).first();
-    if (await byRole.count()) await byRole.click({ timeout: 8000 }).catch(() => {});
-    else await p.getByText('المستخدمون والمزامنة', { exact: true }).filter({ visible: true }).first().click({ timeout: 8000 }).catch(() => {});
-    await p.waitForTimeout(2500);
-    const probe = await screenText(p);
-    if (probe.includes('آخر السجلات')) break;
+  // «المزيد» بتفتح قائمة — بنضغطها مرة واحدة بس (الضغط التاني بيقفلها)
+  await p.locator('nav button').last().click({ timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const syncTargets = [
+    p.locator('button:has-text("المستخدمون والمزامنة")').first(),
+    p.getByText('المستخدمون والمزامنة', { exact: true }).first(),
+    p.getByText('الربط والمزامنة', { exact: false }).first(),
+  ];
+  for (const target of syncTargets) {
+    if (await target.count().catch(() => 0)) {
+      await target.click({ timeout: 8000 }).catch(() => {});
+      await p.waitForTimeout(2500);
+      if ((await screenText(p)).includes('آخر السجلات')) break;
+    }
   }
   text = await screenText(p);
   const rows = text.includes('من آخر السجلات') ? text : '';

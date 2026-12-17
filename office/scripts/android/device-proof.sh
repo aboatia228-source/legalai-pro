@@ -84,6 +84,10 @@ adb shell dumpsys package "$PKG" | grep -E "SCHEDULE_EXACT_ALARM|POST_NOTIFICATI
 adb shell cmd appops get "$PKG" SCHEDULE_EXACT_ALARM 2>/dev/null | head -3
 adb shell dumpsys alarm | grep -ci legalai
 adb logcat -d 2>/dev/null | grep -iE "AgendaAlarm|scheduleLocalAgenda|localAgenda|OfficeNotices" | tail -20
+echo '--- لوج الجدولة الأصلي ---'
+adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -20
+adb logcat -d 2>/dev/null | grep -F "[reminders]" | tail -10
+echo "PREFS_XML=$(adb shell run-as "$PKG" ls /data/data/$PKG/shared_prefs 2>/dev/null | tr -d '\r' | grep -c local_agenda_alarms)"
 echo '--- كونسول الويب ---'
 adb logcat -d 2>/dev/null | grep -F "Capacitor/Console" | tail -40
 echo '--- عيّنة من dumpsys alarm ---'
@@ -134,6 +138,7 @@ done
 [ "$SEEN" = yes ] && echo 'SHADE_OK' || echo 'SHADE_MISSING'
 echo '--- لوج التطبيق ---'
 adb logcat -d -t 200 2>/dev/null | grep -iE "AgendaAlarm|OfficeNotice|legalai" | tail -30
+adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -20
 
 # الفشل لازم يبان: تشغيل أخضر معناه إن الإثبات كله عدّى
 if [ "$PAIRED" = yes ] && [ "$SEEN" = yes ] && [ "${ALARM_OK:-no}" = yes ]; then

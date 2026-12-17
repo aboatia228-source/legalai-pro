@@ -270,7 +270,9 @@ export async function syncSessionReminders(
         } catch { /* retry next foreground pass */ }
       }
     }
-    const result = await OfficeNotices.scheduleLocalAgenda({ rows: buildLocalAgendaPlan(sessions, settings, dismissed) });
+    const plan = buildLocalAgendaPlan(sessions, settings, dismissed);
+    console.info('[reminders] android sessions=' + (Array.isArray(sessions) ? sessions.length : -1) + ' plan=' + plan.length + ' enabled=' + settings.enabled);
+    const result = await OfficeNotices.scheduleLocalAgenda({ rows: plan });
     return { platform, scheduled: result.count, skippedDismissed, reminders };
   }
 
