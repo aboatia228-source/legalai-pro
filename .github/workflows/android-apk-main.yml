@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'versionCode (لازم يكون أكبر من النسخة المثبتة على التليفون)'
+        description: 'versionCode — سيبها فاضية وهياخدها من package.json (مصدر واحد)'
         required: false
-        default: '120'
+        default: ''
       version_name:
-        description: 'versionName'
+        description: 'versionName — سيبها فاضية وهياخدها من package.json'
         required: false
-        default: '1.2.22'
+        default: ''
 
 permissions:
   contents: write
@@ -23,6 +23,17 @@ jobs:
     steps:
       - name: سحب الكود
         uses: actions/checkout@v7
+
+      - name: تحديد النسخة (من package.json لو مش مكتوبة)
+        id: ver
+        run: |
+          VERSION_NAME="${{ github.event.inputs.version_name }}"
+          VERSION_CODE="${{ github.event.inputs.version_code }}"
+          [ -n "$VERSION_NAME" ] || VERSION_NAME=$(node -p "require('./office/package.json').version")
+          [ -n "$VERSION_CODE" ] || VERSION_CODE=$(node -p "require('./office/package.json').androidVersionCode")
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "النسخة: $VERSION_NAME (vc$VERSION_CODE)"
 
       - name: تثبيت Node.js
         uses: actions/setup-node@v7
@@ -59,7 +70,7 @@ jobs:
       - name: بناء واجهة التطبيق
         working-directory: office
         env:
-          APP_BUILD_NUMBER: ${{ github.event.inputs.version_code }}
+          APP_BUILD_NUMBER: ${{ steps.ver.outputs.version_code }}
         run: |
           node scripts/build-normalizer.cjs
           npx vite build
@@ -70,7 +81,7 @@ jobs:
 
       - name: فحص النسخة من مصدر واحد — package.json
         working-directory: office
-        run: node scripts/verify-versions.mjs --expected-version "${{ github.event.inputs.version_name }}" --expected-code "${{ github.event.inputs.version_code }}"
+        run: node scripts/verify-versions.mjs --expected-version "${{ steps.ver.outputs.version_name }}" --expected-code "${{ steps.ver.outputs.version_code }}"
 
       - name: مزامنة مشروع أندرويد
         working-directory: office
@@ -98,8 +109,8 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace \
-            -PappVersionCode=${{ github.event.inputs.version_code }} \
-            -PappVersionName=${{ github.event.inputs.version_name }}
+            -PappVersionCode=${{ steps.ver.outputs.version_code }} \
+            -PappVersionName=${{ steps.ver.outputs.version_name }}
 
       - name: فحص النسخة جوه الـAPK نفسه
         working-directory: office
@@ -110,8 +121,8 @@ jobs:
           AAPT1=$(ls "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | head -1)
           if [ -n "$AAPT1" ]; then BADGING=$("$AAPT1" dump badging "$APK" | head -1); else BADGING=$("$AAPT" dump badging "$APK" | head -1); fi
           echo "$BADGING"
-          echo "$BADGING" | grep -q "versionCode='${{ github.event.inputs.version_code }}'" || { echo "versionCode جوه الـAPK مش ${{ github.event.inputs.version_code }}"; exit 1; }
-          echo "$BADGING" | grep -q "versionName='${{ github.event.inputs.version_name }}'" || { echo "versionName جوه الـAPK مش ${{ github.event.inputs.version_name }}"; exit 1; }
+          echo "$BADGING" | grep -q "versionCode='${{ steps.ver.outputs.version_code }}'" || { echo "versionCode جوه الـAPK مش ${{ steps.ver.outputs.version_code }}"; exit 1; }
+          echo "$BADGING" | grep -q "versionName='${{ steps.ver.outputs.version_name }}'" || { echo "versionName جوه الـAPK مش ${{ steps.ver.outputs.version_name }}"; exit 1; }
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | head -1)
           SIG=$("$APKSIGNER" verify --print-certs "$APK" | grep -i 'certificate SHA-256 digest' | head -1)
           echo "$SIG"
