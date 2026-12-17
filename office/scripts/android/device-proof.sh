@@ -91,42 +91,40 @@ pkill -f 'dist/server.cjs'
 echo 'OFFICE_STOPPED'
 adb shell ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && echo 'NETWORK_STILL_UP' || echo 'NETWORK_DOWN'
 
-# ٤) الساعة على 19:59 النهاردة، عشان تذكير «الليلة اللي قبل» (20:00) يضرب خلال دقيقة
+# ٤) الساعة على 19:58 النهاردة — قبل تذكير «الليلة اللي قبل» (20:00) بدقيقتين
 TODAY_MMDD=$(date -u +%m%d)
-adb shell date ${TODAY_MMDD}1959.00; echo "DATE_EXIT=$?"
+adb shell date ${TODAY_MMDD}1958.00; echo "DATE_EXIT=$?"
 adb shell date
-adb shell dumpsys alarm | grep -i -B2 -A6 "$PKG" | head -60
+echo '--- المنبهات قبل الريستارت ---'
+adb shell dumpsys alarm | grep -i -B2 -A6 "$PKG" | head -40
+adb shell dumpsys alarm | grep -qi "$PKG" && echo 'ALARM_SCHEDULED_BEFORE_REBOOT' || echo 'ALARM_MISSING_BEFORE_REBOOT'
 
-# ٥) استنى الإشعار
+# ٥) ريستارت: المنبه لازم يفضل مجدول (اختبار النجاة قبل ما يضرب)
+adb reboot
+adb wait-for-device
+for i in $(seq 1 60); do adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 3; done
+sleep 75
+echo '--- المنبهات بعد الريستارت ---'
+adb shell dumpsys alarm | grep -i -B2 -A6 "$PKG" | head -40
+if adb shell dumpsys alarm | grep -qi "$PKG"; then echo 'ALARM_SURVIVED_REBOOT'; ALARM_OK=yes; else echo 'ALARM_LOST_AFTER_REBOOT'; ALARM_OK=no; fi
+
+# ٦) استنى الإشعار (الساعة 19:58 + الريستارت، فالتنبيه المفروض يضرب 20:00)
 SEEN=no
-for i in $(seq 1 30); do
+for i in $(seq 1 40); do
   sleep 5
-  if adb shell dumpsys notification --noredact 2>/dev/null | grep -qi "$PKG"; then
+  if adb shell dumpsys notification --noredact 2>/dev/null | grep -qE "NotificationRecord\(.*$PKG|pkg=$PKG"; then
     echo "NOTIFICATION_SEEN_AT=$i"
-    adb shell dumpsys notification --noredact | grep -i -A8 "$PKG" | head -50
+    adb shell dumpsys notification --noredact | grep -E "NotificationRecord|android.title|android.text" | head -20
     SEEN=yes
     break
   fi
 done
 [ "$SEEN" = yes ] && echo 'SHADE_OK' || echo 'SHADE_MISSING'
 echo '--- لوج التطبيق ---'
-adb logcat -d -t 200 2>/dev/null | grep -iE "AgendaAlarm|OfficeNotice|legalai" | tail -40
-
-# ٦) ريستارت: لازم المنبه يفضل مجدول بعد إعادة التشغيل
-adb reboot
-adb wait-for-device
-for i in $(seq 1 60); do adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 3; done
-# BOOT_COMPLETED بيوصل بعد ما النظام يقوم بكام ثانية — بنستنى 90 ثانية قبل الحكم
-sleep 90
-adb shell dumpsys alarm | grep -i -B2 -A6 "$PKG" | head -60
-if adb shell dumpsys alarm | grep -qi "$PKG"; then
-  echo 'ALARM_SURVIVED_REBOOT'
-else
-  echo 'ALARM_LOST_AFTER_REBOOT'
-fi
+adb logcat -d -t 200 2>/dev/null | grep -iE "AgendaAlarm|OfficeNotice|legalai" | tail -30
 
 # الفشل لازم يبان: تشغيل أخضر معناه إن الإثبات كله عدّى
-if [ "$PAIRED" = yes ] && [ "$SEEN" = yes ] && adb shell dumpsys alarm | grep -qi "$PKG"; then
+if [ "$PAIRED" = yes ] && [ "$SEEN" = yes ] && [ "${ALARM_OK:-no}" = yes ]; then
   echo 'ANDROID_DEVICE_PROOF_OK'
 else
   echo 'ANDROID_DEVICE_PROOF_FAILED'
