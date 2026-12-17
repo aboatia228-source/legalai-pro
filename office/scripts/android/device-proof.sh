@@ -85,14 +85,17 @@ echo "SCREEN=${W}x${H}"
 # بعد الإصلاح: التليفون غير المربوط بيفتح على شاشة الربط مباشرة.
 # (لو فتح على لوحة التحكم، الصور هتورّي ده وبنكمّل من «المزيد».)
 shot pair-screen
+# الخانة الأولى (العنوان) — الإحداثيات من صورة الشاشة والكيبورد مقفول
 adb shell input tap $((W / 2)) $((H - 213)); sleep 2; shot pair-focus1
 for i in $(seq 1 40); do adb shell input keyevent 67; done
 type_text "${OFFICE_ADDR:-10.0.2.2:3311}"; sleep 1; shot pair-addr
-adb shell input tap $((W / 2)) $((H - 130)); sleep 2; shot pair-focus2
+# التنقّل للخانة التانية بـTAB بدل الضغط: الكيبورد بيفتح فبيزحزح الخانات
+adb shell input keyevent 61; sleep 1; shot pair-focus2
 for i in $(seq 1 12); do adb shell input keyevent 67; done
 type_text "$PAIR_CODE"; sleep 1; shot pair-code
-adb shell input keyevent 111; sleep 1; shot pair-keyboard-closed
-adb shell input tap $((W / 2)) $((H - 85)); sleep 8; shot pair-submit
+adb shell input keyevent 111; sleep 2; shot pair-keyboard-closed
+# الزرار في مكانه والكيبورد مقفول
+adb shell input tap $((W / 2)) $((H - 120)); sleep 8; shot pair-submit
 sleep 10; shot after-pair
 
 # ٢) جلسة بكره موجودة في مخزن التليفون — نفتح شاشة الرول بالإحداثيات
