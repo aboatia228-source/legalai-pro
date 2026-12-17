@@ -1645,6 +1645,21 @@ if (process.env.LEGALAI_SMOKE === '1') {
 app.whenReady().then(async () => {
   if (!applyBackupRestoreAtStartup()) return;
   initMeshSubsystem();
+  // جرد وظلّ المخزنين (قراءة فقط): بنقول على الورق إذا كان المخزنين متطابقين ولا
+  // مختلفين، ومن غير ما نكتب ولا بايت. مفيش اختيار فايز من نفسه — الفرق بيطلع
+  // لصاحب المكتب يقرر. لو المخزن المشفّر مقفول، بنقول مقفول.
+  try {
+    const { storeShadowLines } = require('./storeShadow.cjs');
+    // مخزن المكتب في مجلد بيانات البرنامج (نفس اللي الـhub بيكتب فيه)، وسطح
+    // المكتب في مجلد MasterStorage جنبه.
+    const shadowDataDir = process.env.LEGALAI_DATA_DIR || app.getPath('userData');
+    for (const line of storeShadowLines({ dataDir: shadowDataDir, masterDir: masterStorageDir })) {
+      console.log(line);
+      try { fs.appendFileSync(path.join(shadowDataDir, 'hub.log'), `[${new Date().toISOString()}] ${line}\n`); } catch {}
+    }
+  } catch (shadowErr) {
+    console.warn('[unify] shadow failed:', String(shadowErr && shadowErr.message ? shadowErr.message : shadowErr));
+  }
   startAutomaticBackup();
   registerAutoStart();
   // Must match build.appId so the Windows taskbar/shortcut use this app's icon, not Electron's.

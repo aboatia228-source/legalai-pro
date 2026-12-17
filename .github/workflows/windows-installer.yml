@@ -58,6 +58,7 @@ jobs:
           node scripts/verify-form-init-deps.mjs
           node scripts/verify-barcode-home.mjs
           npx tsx scripts/tests/pairingFill.test.ts
+          npx tsx scripts/tests/storeShadow.test.ts
 
       - name: مصفوفة الانحدار والحمل على السيرفر المبني
         working-directory: office
