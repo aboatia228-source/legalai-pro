@@ -13,7 +13,14 @@ const clients = [
   { id: 'c_a', name: 'موكل مقفول 11111', phone: '01000000011', status: 'active', branchId: 'main', created_at: stamp, updatedAt: now, updated_at: stamp },
   { id: 'c_b', name: 'موكل مقفول 22222', phone: '01000000022', status: 'active', branchId: 'main', created_at: stamp, updatedAt: now, updated_at: stamp },
 ];
-const cases = [{ id: 'k_a', no: 'قضية ظاهرة 33333', client: 'موكل مقفول 11111', status: 'متداولة', court: 'أسيوط', branchId: 'main', created_at: stamp, updatedAt: now, updated_at: stamp }];
+const cases = [
+  { id: 'k_a', no: 'قضية ظاهرة 33333', client: 'موكل مقفول 11111', status: 'متداولة', court: 'أسيوط', branchId: 'main', created_at: stamp, updatedAt: now, updated_at: stamp },
+  // 10 سجلات أقدم عشان نتأكد إن القائمة بتعرض آخر 8 بس
+  ...Array.from({ length: 10 }, (_, i) => ({
+    id: `k_old_${i}`, no: `قديمة ${9000 + i}`, client: 'موكل مقفول 22222', status: 'متداولة', court: 'أسيوط', branchId: 'main',
+    created_at: stamp, updatedAt: now - (i + 2) * 60000, updated_at: new Date(now - (i + 2) * 60000).toISOString(),
+  })),
+];
 const extraUsers = [
   { uid: 'u_gm', email: 'gm@x.example', username: 'pgm', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['pc_local'] },
   { uid: 'u_as1', email: 'as1@x.example', username: 'as1', displayName: 'مساعد', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: [] },
@@ -71,27 +78,30 @@ try {
   check('بعد الفتح: الموكلين رجعوا للمخزن', (await localClients()) >= 2, `pro_clients=${await localClients()}`);
 
   // ── R-6: شاشة المزامنة بتعرض آخر 8 سجلات حقيقية
-  await p.getByText('المزيد', { exact: true }).filter({ visible: true }).first().click({ timeout: 10000 }).catch(() => {});
-  await p.waitForTimeout(1500);
-  // «المزيد» بتفتح قائمة — بنضغطها مرة واحدة بس (الضغط التاني بيقفلها)
-  await p.locator('nav button').last().click({ timeout: 8000 }).catch(() => {});
-  await p.waitForTimeout(1500);
-  const syncTargets = [
-    p.locator('button:has-text("المستخدمون والمزامنة")').first(),
-    p.getByText('المستخدمون والمزامنة', { exact: true }).first(),
-    p.getByText('الربط والمزامنة', { exact: false }).first(),
-  ];
-  for (const target of syncTargets) {
-    if (await target.count().catch(() => 0)) {
-      await target.click({ timeout: 8000 }).catch(() => {});
-      await p.waitForTimeout(2500);
-      if ((await screenText(p)).includes('آخر السجلات')) break;
-    }
-  }
+  // واجهة التليفون في المتصفح: الوضع الرسمي ?demo=1&phone=1 (نفس اللي البرنامج بيستخدمه لشاشات الهاتف)
+  // أول تحميل بيرجع بـ?phone=1/ (سيرفر التطوير بيضيف سلاش)، فبنعيد التحميل بالعنوان النضيف
+  await p.goto(office.lanBase + '/?phone=1', { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(3000);
+  await p.goto(office.lanBase + '/?phone=1', { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(8000);
+  check('واجهة التليفون اتفعّلت في المتصفح', p.url().endsWith('/?phone=1'), p.url());
+  // الشريط السفلي على التليفون: آخر زرار هو «المزيد»، واللوحة بتفتح بـ.more-sheet
+  await p.locator('nav.mobile-bottomnav button').last().click({ timeout: 10000 });
+  await p.waitForTimeout(1200);
+  check('لوحة «المزيد» فتحت على التليفون', await p.locator('.more-sheet').isVisible().catch(() => false), '');
+  await p.locator('.more-sheet button:has-text("المستخدمون والمزامنة")').first().click({ timeout: 10000 });
+  await p.waitForTimeout(3000);
+  // الشاشة دي فيها تبويبين: «المستخدمون والصلاحيات» و«الربط والمزامنة» — آخر السجلات في التاني
+  await p.locator('button:has-text("الربط والمزامنة")').first().click({ timeout: 10000 });
+  await p.waitForTimeout(3000);
   text = await screenText(p);
-  const rows = text.includes('من آخر السجلات') ? text : '';
-  check('شاشة المزامنة فيها قائمة «آخر السجلات»', Boolean(rows), text.slice(0, 200));
-  check('آخر السجلات فيها اسم موكل حقيقي', text.includes('11111') || text.includes('22222'), '');
+  check('شاشة المزامنة فيها قائمة «آخر السجلات»', text.includes('آخر السجلات'), text.slice(0, 200));
+  const count = (text.match(/(\d+)\s*من آخر السجلات/) || [])[1];
+  check('العدد المعلن 8 سجلات (من 13 سجل)', count === '8', `count=${count || 'none'}`);
+  check('فيها أسماء حقيقية من مخزن المكتب', /11111|33333/.test(text), '');
+  check('أحدث سجل ظاهر', text.includes('قضية ظاهرة 33333'), '');
+  check('أقدم سجل مش ظاهر (القائمة بتقف عند 8)', !text.includes('قديمة 9009'), '');
+  check('الدور على الشاشة مساعد محامي', text.includes('المحامي المساعد'), text.slice(0, 120));
 
   await phone.browser.close();
 } finally {

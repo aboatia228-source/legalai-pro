@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.text.SimpleDateFormat;
@@ -32,6 +33,8 @@ public final class AgendaAlarmReceiver extends BroadcastReceiver {
     private static final int MAX_PLAN = 6000;
     private static final long LATE = TimeUnit.HOURS.toMillis(2);
     private static final long KEEP_SENT = TimeUnit.DAYS.toMillis(7);
+
+    static final String TAG = "LegalAIReminders";
 
     private static SharedPreferences store(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
@@ -102,6 +105,7 @@ public final class AgendaAlarmReceiver extends BroadcastReceiver {
             prune(already, now);
             store(c).edit().putString(SENT, already.toString()).commit();
             rearm(c);
+            Log.i(TAG, "replace rows=" + values.length() + " future=" + future.size() + " late=" + late.size() + " plan=" + plan(c).length() + " exact=" + exactAvailable(c));
             return status(c).put("truncated", values.length() > MAX_PLAN);
         }
     }
@@ -124,6 +128,7 @@ public final class AgendaAlarmReceiver extends BroadcastReceiver {
             long when = row == null ? 0 : dueAt(row);
             if (when > now && when < earliest) earliest = when;
         }
+        Log.i(TAG, "rearm plan=" + rows.length() + " earliest=" + (earliest == Long.MAX_VALUE ? "none" : String.valueOf(earliest)) + " exact=" + exactAvailable(c));
         if (earliest == Long.MAX_VALUE) return;
         if (exactAvailable(c)) {
             try {

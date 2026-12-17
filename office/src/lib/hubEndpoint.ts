@@ -86,7 +86,8 @@ export function isNativeShell(): boolean {
   // ولاختبار شاشات الهاتف من غير جهاز. مش بيأثر على النسخة الحقيقية.
   try {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('demo') === '1' && params.get('phone') === '1') return true;
+    // ?phone=1 لوحده: واجهة التليفون في المتصفح ببيانات المكتب الحقيقية (من غير بيانات العرض)
+    if (params.get('phone') === '1') return true;
   } catch {
     /* ignore */
   }

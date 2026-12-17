@@ -76,6 +76,7 @@ public final class OfficeNoticesPlugin extends Plugin {
     }
     @PluginMethod public void scheduleLocalAgenda(PluginCall call) {
         Context c = getContext().getApplicationContext();
+        android.util.Log.i("LegalAIReminders", "plugin scheduleLocalAgenda rows=" + (call.getArray("rows") == null ? -1 : call.getArray("rows").length()));
         executor.execute(() -> {
             try { call.resolve(new JSObject(AgendaAlarmReceiver.replace(c, call.getArray("rows", new com.getcapacitor.JSArray())).toString())); }
             catch (Exception e) { call.reject("تعذر ترتيب تنبيهات الجلسات على الجهاز."); }
