@@ -171,6 +171,64 @@ jobs:
           if (-not ($rowsAfterUpgrade | Where-Object { $_.Version -eq $pkgVersion })) { Write-Error "بعد التحديث سطر البرنامج مش بيقول $pkgVersion : $($rowsAfterUpgrade | ForEach-Object { $_.Version })"; exit 1 }
           Write-Host 'UPGRADE_KEEPS_DATA_OK: التثبيت فوق نسخة موجودة حافظ على المخزن بالحرف، وسطره بيقول النسخة الجديدة'
 
+      - name: إثبات الموديل المدمج في النسخة المثبتة (تشغيل المثبّت → /api/ai/status → سؤال قانوني)
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 40
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
+
+          Write-Host '== تشغيل النسخة المثبتة =='
+          Start-Process -FilePath $exe
+          $base = $null
+          foreach ($port in 3000,3001,3002,3003) {
+            for ($i = 0; $i -lt 40; $i++) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+              Start-Sleep -Seconds 2
+            }
+            if ($base) { break }
+          }
+          if (-not $base) { Write-Error 'المكتب المدمج ما فتحش بابه بعد التشغيل'; exit 1 }
+          Write-Host "HUB_UP: $base"
+
+          Write-Host '== انتظار الموديل المدمج لحد state=ready (تنزيل الأوزان أول مرة) =='
+          $ready = $false
+          for ($i = 0; $i -lt 300; $i++) {
+            try {
+              $st = Invoke-RestMethod -Uri "$base/api/ai/status" -TimeoutSec 5
+              $state = $st.runtime.state
+              if ($i % 6 -eq 0) { Write-Host ("[{0}] runtime.state={1} detail={2} health.ok={3}" -f $i, $state, $st.runtime.detail, $st.health.ok) }
+              if ($state -eq 'ready' -and $st.health.ok) { $ready = $true; break }
+              if ($state -eq 'error') { Write-Error "المحرك وقف بخطأ: $($st.runtime.detail)"; exit 1 }
+            } catch { if ($i % 10 -eq 0) { Write-Host "poll $i failed: $_" } }
+            Start-Sleep -Seconds 5
+          }
+          if (-not $ready) { Write-Error 'الموديل المدمج ما وصلش لحالة ready في الوقت المسموح'; exit 1 }
+          $status = Invoke-RestMethod -Uri "$base/api/ai/status" -TimeoutSec 10
+          Write-Host ("MODEL_READY: provider={0} model={1} baseUrl={2}" -f $status.config.provider, $status.config.model, $status.config.baseUrl)
+          if ($status.config.baseUrl -notmatch '127\.0\.0\.1') { Write-Error "المحرك مش محلي: $($status.config.baseUrl)"; exit 1 }
+
+          Write-Host '== سؤال قانوني على الموديل المدمج =='
+          $q = @{ messages = @(@{ role = 'user'; content = 'اذكر باختصار مدة الطعن بالنقض في الأحكام المدنية في مصر.' }); maxTokens = 220 } | ConvertTo-Json -Depth 5
+          $ans = Invoke-RestMethod -Uri "$base/api/ai" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($q)) -TimeoutSec 300
+          if (-not $ans.success -or [string]::IsNullOrWhiteSpace($ans.text)) { Write-Error "الموديل ما رجّعش رد: $($ans | ConvertTo-Json -Depth 3)"; exit 1 }
+          $len = $ans.text.Length
+          Write-Host "ASSISTANT_ANSWER_OK: model=$($ans.model) chars=$len"
+          Write-Host ('ANSWER_HEAD: ' + $ans.text.Substring(0, [Math]::Min(200, $len)))
+
+          Write-Host '== مراجع الموسوعة تحت السؤال =='
+          $sq = @{ question = 'الدفع بعدم جواز الإثبات بالبينة'; limit = 4 } | ConvertTo-Json
+          $sr = Invoke-RestMethod -Uri "$base/api/assistant/search" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($sq)) -TimeoutSec 60
+          if (-not $sr.found -or $sr.documents.Count -lt 1) { Write-Error 'مفيش مراجع من الموسوعة'; exit 1 }
+          Write-Host ("CITATIONS_OK: count={0} first={1}" -f $sr.documents.Count, $sr.documents[0].citation)
+
+          Write-Host '== إغلاق البرنامج =='
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'ASSISTANT_PROOF_DONE'
+
           Write-Host '== 3) بيانات المستخدم (لازم تتشال مع إلغاء التثبيت) =='
           New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
           '{"proof":"uninstall removes everything"}' | Set-Content -Path $marker -Encoding UTF8
