@@ -182,13 +182,15 @@ export function useSession(): SessionController {
       };
     }
     if (isNativeShell()) {
-      // الهاتف يفتح على الشاشة العادية فوراً بقاعدة بياناته المحلية.
+      // تليفون لسه ما اتربطش: شاشة الربط. مفيش «مكتب محلي» بصلاحية مدير عام —
+      // ده كان بيخلي التليفون مخزن تاني بيشبه البرنامج وبياخد بيانات ما توصلش المكتب.
       return {
         ...EMPTY_STATE,
-        status: 'local',
-        profile: buildLocalProfile(),
-        localOnly: true,
+        status: 'signed_out',
+        profile: null,
+        localOnly: false,
         offline: true,
+        error: null,
       };
     }
     return EMPTY_STATE;
@@ -243,14 +245,15 @@ export function useSession(): SessionController {
         return;
       }
       if (isNativeShell()) {
-        // غير مربوط والمكتب غير متاح: نكمل محلياً بهدوء.
+        // غير مربوط: شاشة الربط، مش «مكتب محلي» بصلاحية مدير عام.
         setState({
           ...EMPTY_STATE,
-          status: 'local',
-          profile: buildLocalProfile(),
-          localOnly: true,
+          status: 'signed_out',
+          profile: null,
+          localOnly: false,
           hubAvailable: false,
           offline: true,
+          error: 'الجهاز لسه مش مربوط بالمكتب. امسح رمز الربط من جهاز المكتب واربطه.',
         });
         return;
       }
@@ -270,14 +273,15 @@ export function useSession(): SessionController {
     const hubTooOld = hubReachable && !hubSupportsBinding;
     if (hubTooOld && !(who.profile && !who.profile.disabled)) {
       if (isNativeShell()) {
+        // غير مربوط: شاشة الربط، مش «مكتب محلي» بصلاحية مدير عام.
         setState({
           ...EMPTY_STATE,
-          status: 'local',
-          profile: buildLocalProfile(),
-          localOnly: true,
-          hubAvailable: true,
-          offline: false,
-          detail: `apiVersion=${health.apiVersion}`,
+          status: 'signed_out',
+          profile: null,
+          localOnly: false,
+          hubAvailable: false,
+          offline: true,
+          error: 'الجهاز لسه مش مربوط بالمكتب. امسح رمز الربط من جهاز المكتب واربطه.',
         });
         return;
       }
@@ -350,15 +354,16 @@ export function useSession(): SessionController {
     }
 
     if (isNativeShell()) {
-      // المكتب متاح لكن هذا الجهاز غير مربوط: يعمل محلياً، والربط من الإعدادات.
+      // المكتب متاح والجهاز مش مربوط: شاشة الربط، مش مكتب محلي بصلاحية مدير عام.
       setState({
         ...EMPTY_STATE,
-        status: 'local',
-        profile: buildLocalProfile(),
-        localOnly: true,
+        status: 'signed_out',
+        profile: null,
+        localOnly: false,
         hubAvailable: true,
         hubClaimed: who.claimed,
         offline: false,
+        error: 'الجهاز مش مربوط بالمكتب. امسح رمز الربط من شاشة المستخدمين على جهاز المكتب واربطه.',
       });
       return;
     }
