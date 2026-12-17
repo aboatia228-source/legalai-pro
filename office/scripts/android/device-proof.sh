@@ -78,6 +78,14 @@ UI=$(dump_ui); echo '--- بعد الربط ---'; echo "$UI" | head -c 2000
 [ "$PAIRED" = yes ] && echo 'PAIRED_OK' || echo 'PAIRED_FAILED'
 echo "DEVICE_ID=$(adb shell run-as "$PKG" ls /data/data/$PKG/shared_prefs 2>/dev/null | tr -d '\r' | head -5)"
 
+# تشخيص الجدولة: هل التطبيق نادى scheduleLocalAgenda أصلاً؟
+echo '--- تشخيص الجدولة ---'
+adb shell dumpsys package "$PKG" | grep -E "SCHEDULE_EXACT_ALARM|POST_NOTIFICATIONS|RECEIVE_BOOT" | head -6
+adb shell cmd appops get "$PKG" SCHEDULE_EXACT_ALARM 2>/dev/null | head -3
+adb shell dumpsys alarm | grep -ci legalai
+adb logcat -d 2>/dev/null | grep -iE "AgendaAlarm|scheduleLocalAgenda|localAgenda|OfficeNotices" | tail -20
+adb shell run-as "$PKG" cat /data/data/$PKG/shared_prefs/local_agenda_alarms_v1.xml 2>/dev/null | head -20
+
 # ٢) جلسة بكره موجودة في مخزن التليفون — نتأكد إنها باينة على الشاشة
 if screen_has 'الرول'; then
   tap_text "$(dump_ui)" 'الرول'; sleep 4
