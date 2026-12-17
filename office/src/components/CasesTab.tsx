@@ -42,6 +42,8 @@ interface Props {
   onOpenCaseDetails?: (caseItem: CaseItem) => void;
   onOpenNoteForCase?: (caseItem: CaseItem) => void;
   onDeleteCase: (id: string) => void;
+  /** المدير العام بس: تعديل وحذف من كارت التليفون (المكتب بيترفض عنده من المصدر برضه). */
+  canManageRecords?: boolean;
 }
 
 export const CasesTab: React.FC<Props> = ({
@@ -55,6 +57,7 @@ export const CasesTab: React.FC<Props> = ({
   onOpenCaseDetails,
   onOpenNoteForCase,
   onDeleteCase,
+  canManageRecords = false,
 }) => {
   const phoneNoPaths = isNativeShell();
   const [searchQuery, setSearchQuery] = useState('');
@@ -181,13 +184,49 @@ export const CasesTab: React.FC<Props> = ({
                   <div className="truncate">الخصم: {formatPartiesSummary(oppParties, cs.opp || 'غير محدد')}</div>
                   <div className="truncate">المحكمة: {cs.court || 'غير محددة'}{cs.chamber ? ` — ${cs.chamber}` : ''}</div>
                 </div>
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button
                     onClick={(e) => { e.stopPropagation(); onOpenCaseDetails?.(cs); }}
                     className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-700 dark:text-sky-300 text-[10.5px] font-bold"
                   >
                     ملف القضية
                   </button>
+                  {canManageRecords && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onEditCase(cs); }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.06] border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold"
+                      title="تعديل بيانات القضية"
+                    >
+                      تعديل
+                    </button>
+                  )}
+                  {canManageRecords && (confirmDeleteId === cs.id ? (
+                    <span className="flex items-center gap-1 bg-rose-500/15 border border-rose-500/40 rounded-lg px-1.5 py-0.5">
+                      <span className="text-[10px] text-rose-600 dark:text-rose-300 font-bold">حذف؟</span>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onDeleteCase(cs.id); setConfirmDeleteId(null); }}
+                        className="px-1.5 py-0.5 bg-rose-600 text-white rounded text-[10px] font-bold"
+                        title="تأكيد حذف ملف القضية نهائياً"
+                      >
+                        نعم
+                      </button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
+                        className="px-1 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded text-[10px]"
+                        title="إلغاء الحذف"
+                      >
+                        لا
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(cs.id); }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-[10.5px] font-bold"
+                      title="حذف القضية نهائياً"
+                    >
+                      حذف
+                    </button>
+                  ))}
                 </div>
               </div>
             );

@@ -21,6 +21,8 @@ interface Props {
   onOpenDossier: (client: Client) => void;
   onOpenFolder: (path: string, clientName: string) => void;
   onDeleteClient: (id: string) => void;
+  /** المدير العام بس: تعديل وحذف من كارت التليفون (والرفض من المصدر للباقي زي ما هو). */
+  canManageRecords?: boolean;
 }
 
 export const ClientsTab: React.FC<Props> = ({
@@ -32,6 +34,7 @@ export const ClientsTab: React.FC<Props> = ({
   onOpenDossier,
   onOpenFolder,
   onDeleteClient,
+  canManageRecords = false,
 }) => {
   // على الهاتف لا نعرض أي مسار ملفات على جهاز المكتب.
   const phoneNoPaths = isNativeShell();
@@ -39,6 +42,7 @@ export const ClientsTab: React.FC<Props> = ({
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [page, setPage] = useState(0);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const trimmed = filterQuery.trim().toLowerCase();
   const filtered = useMemo(() => {
@@ -155,13 +159,49 @@ export const ClientsTab: React.FC<Props> = ({
                   <span className="truncate">الرقم القومي: {client.national || '—'}</span>
                   <span className="col-span-2 truncate">التوكيل: {client.poa || '—'}</span>
                 </div>
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button
                     onClick={(e) => { e.stopPropagation(); onOpenDossier(client); }}
                     className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold"
                   >
                     ملف الموكل
                   </button>
+                  {canManageRecords && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onEditClient(client); }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.06] border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold"
+                      title="تعديل بيانات الموكل"
+                    >
+                      تعديل
+                    </button>
+                  )}
+                  {canManageRecords && (confirmDeleteId === client.id ? (
+                    <span className="flex items-center gap-1 bg-rose-500/15 border border-rose-500/40 rounded-lg px-1.5 py-0.5">
+                      <span className="text-[10px] text-rose-600 dark:text-rose-300 font-bold">حذف؟</span>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onDeleteClient(client.id); setConfirmDeleteId(null); }}
+                        className="px-1.5 py-0.5 bg-rose-600 text-white rounded text-[10px] font-bold"
+                        title="تأكيد حذف الموكل نهائياً"
+                      >
+                        نعم
+                      </button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
+                        className="px-1 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded text-[10px]"
+                        title="إلغاء الحذف"
+                      >
+                        لا
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(client.id); }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-[10.5px] font-bold"
+                      title="حذف الموكل نهائياً"
+                    >
+                      حذف
+                    </button>
+                  ))}
                   {client.device_type === 'mobile' && (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-400/30 text-[9.5px] font-semibold">
                       <Smartphone className="w-2.5 h-2.5" /> هاتف

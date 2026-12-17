@@ -609,6 +609,7 @@ export default function App() {
                 onOpenDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `موكل: ${title}`)}
                 onDeleteClient={store.handleDeleteClient}
+                canManageRecords={roleProfile?.role === 'general_manager'}
               />
             )}
 
@@ -656,6 +657,7 @@ export default function App() {
                   modals.setIsCaseModalOpen(true);
                 }}
                 onDeleteCase={store.handleDeleteCase}
+                canManageRecords={roleProfile?.role === 'general_manager'}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenCaseDetails={modals.handleOpenCaseDetails}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `قضية: ${title}`)}
