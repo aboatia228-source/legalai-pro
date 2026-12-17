@@ -31,6 +31,8 @@ export interface HubWhoami {
   modules: string[];
   /** true when the manager revoked this device from the office screen. */
   revoked: boolean;
+  /** true when the account itself was deleted from the office: the device must wipe everything. */
+  deleted?: boolean;
   /** true when the account itself is stopped — a different message from "not paired". */
   disabled: boolean;
 }
@@ -290,6 +292,7 @@ export async function hubWhoami(): Promise<HubWhoami> {
     profile,
     modules: Array.isArray(body.modules) ? body.modules : [],
     revoked: Boolean(body.revoked),
+    deleted: Boolean(body.deleted),
     disabled: accountDisabled,
   };
 }

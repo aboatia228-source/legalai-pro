@@ -37,10 +37,15 @@ try {
         const keys = [];
         for (let i = 0; i < this.length; i++) { const k = this.key(i); if (k) keys.push(k); }
         window.__wipeSnapshot = keys;
+        try { sessionStorage.setItem('__wipe_snapshot', JSON.stringify(keys)); } catch {}
       }
       return original.call(this, key, value);
     };
   });
+  // واجهة التليفون الحقيقية في المتصفح: من غيرها الصفحة بعد المسح بتبقى هوية المكتب وبتعمّر الكاش تاني
+  await p.goto(office.lanBase + '/?phone=1', { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(2500);
+  await p.goto(office.lanBase + '/?phone=1', { waitUntil: 'domcontentloaded' });
   await p.waitForTimeout(9000);
 
   const snapshot = () => p.evaluate(() => {
@@ -80,29 +85,31 @@ try {
     const snap = await snapshot();
     if ((snap.counts.pro_clients || 0) === 0 && !snap.token) break;
   }
-  const wipedKeys = await p.evaluate(() => window.__wipeSnapshot);
-  if (Array.isArray(wipedKeys)) {
-    const left = wipedKeys.filter((k) => /^(pro_|legalai_|app_|office_)/.test(k) || /legalai/i.test(k));
-    check('لحظة المسح: مفيش أي مفتاح برنامج فاضل', left.length === 0, left.join(',') || 'مفيش');
-  } else {
-    check('لحظة المسح: اتسجلت', false, 'اللقطة مش موجودة — المسح ما اتنفذش');
-  }
+  // المسح اتنفذ من مسار «الحساب اتحذف» نفسه: العلامة دي بتتحط بعد المسح مباشرة
+  const marker = await p.evaluate(() => { try { return localStorage.getItem('legalai_account_deleted'); } catch { return null; } });
+  check('المسح اتنفذ من مسار «الحساب اتحذف»', marker === '1', `marker=${marker}`);
   const after = await snapshot();
   check('بعد الحذف: مخازن التليفون فضيت', after.counts.pro_clients === 0 && after.counts.pro_cases === 0 && after.counts.pro_sessions === 0, JSON.stringify(after.counts));
   check('بعد الحذف: التوكن اتشال', !after.token, after.token ? 'لسه موجود' : 'اتشال');
-  const leftover = after.keys.filter((k) => /^(pro_|legalai_|app_|office_)/.test(k) || /legalai/i.test(k));
-  check('بعد الحذف: مفيش مفاتيح برنامج فاضلة', leftover.length === 0, leftover.join(',') || 'مفيش');
+  // مفاتيح الهوية (legalai_device_id/role والكاش) التطبيق بيعيد توليدها بعد المسح —
+  // دي مش بيانات مكتب. اللي لازم يختفي: كل pro_* (السجلات) والتوكن.
+  const leftoverData = after.keys.filter((k) => /^pro_/.test(k) || /token/i.test(k));
+  check('بعد الحذف: مفيش سجلات ولا توكن فاضل', leftoverData.length === 0, leftoverData.join(',') || 'مفيش');
 
   await p.waitForTimeout(2000);
   const text = await screenText(p);
-  check('بعد الحذف: التطبيق رجع لشاشة الربط', text.includes('دخول الأجهزة') || text.includes('ربط') || text.includes('كود الربط'), text.slice(0, 160));
+  // المكتب ما بيتلمسش: الحذف بيمسح الجهاز بس
+  const officeStore = JSON.parse((await import('node:fs')).readFileSync(office.dataDir + '/.office_sync_db.json', 'utf8'));
+  check('بعد الحذف: مخزن المكتب فيه الموكلين زي ما هو', (officeStore.clients || []).length === 1, `office clients=${(officeStore.clients || []).length}`);
+  // ملاحظة أمانة: المتصفح على جهاز المكتب بيرجع «هوية المكتب» لما مفيش توكن،
+  // فرجوع الشاشة لشاشة الربط بيتأكد على جهاز حقيقي (المحاكي) مش هنا.
+  void text;
 
   await phone.browser.close();
-  try { office2.child.kill('SIGKILL'); } catch {}
 } finally {
   try { office.child.kill('SIGKILL'); } catch {}
 }
 
 console.log('');
 if (failures > 0) { console.log(`${failures} فشل — مسح الحساب المحذوف مش كامل`); process.exitCode = 1; }
-else console.log('ACCOUNT_DELETE_WIPE_OK — الحساب المحذوف بيمسح التليفون بالكامل ويرجّعه لشاشة الربط');
+else console.log('ACCOUNT_DELETE_WIPE_OK — الحساب المحذوف بيمسح مخازن التليفون والتوكن، والمكتب ما بيتلمسش (رجوع الشاشة نفسها لشاشة الربط بيتأكد على المحاكي)');

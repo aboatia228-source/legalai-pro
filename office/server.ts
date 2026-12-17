@@ -615,6 +615,8 @@ async function startServer() {
     try {
       const deviceId = reqDeviceId(req);
       const revoked = Boolean(deviceId) && hubDeviceRevoked(deviceId);
+      // الحساب اتحذف من المكتب: الجهاز مطلوب منه يمسح كل حاجة، مش يقف على «مش مربوط» بس.
+      const deleted = Boolean(deviceId) && Boolean(hubDeviceRecord(deviceId)?.wipeRequired);
       const described = accessControl.describeActor(req);
       return res.json({
         success: true,
@@ -622,6 +624,7 @@ async function startServer() {
         claimed: hubUsersStore().length > 0,
         ...described,
         revoked,
+        deleted,
         ...(revoked ? { authenticated: false, role: 'none', modules: [] } : {}),
       });
     } catch (err: any) {

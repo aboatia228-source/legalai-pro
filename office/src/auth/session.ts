@@ -8,7 +8,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
-import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
+import { clearHubIdentityToken, hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
+import { wipeDeviceStorage } from './syncScope';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
 import { STORAGE_KEYS } from '../lib/storageKeys';
@@ -308,6 +309,14 @@ export function useSession(): SessionController {
     }
 
     if (who.revoked) {
+      // الحساب اتحذف من المكتب؟ يبقى التليفون يتمسح بالكامل ويرجع للربط، مش يقف ومخزنه مليان.
+      if (who.deleted) {
+        try {
+          wipeDeviceStorage();
+          localStorage.setItem('legalai_account_deleted', '1');
+        } catch { /* التخزين مش متاح */ }
+        try { clearHubIdentityToken(); } catch { /* ignore */ }
+      }
       writeCachedProfile(null);
       setState({
         ...EMPTY_STATE,
