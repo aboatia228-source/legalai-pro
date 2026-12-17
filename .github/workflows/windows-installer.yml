@@ -127,11 +127,28 @@ jobs:
           Write-Host 'FIREWALL_RULE_OK: قاعدة جدار الحماية للبرنامج موجودة'
           Write-Host "INSTALL_OK: متثبت وسطره بيقول $pkgVersion"
 
-          Write-Host '== 2) بيانات المستخدم (لازم تتشال مع البرنامج) =='
+          Write-Host '== 2) تثبيت فوق تثبيت موجود: البيانات لازم تفضل =='
+          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+          $storeFile = Join-Path $dataDir '.office_sync_db.json'
+          '{"officeId":"office_upgrade_proof","clients":[{"id":"c_upgrade","name":"موكل قبل التحديث"}],"cases":[{"id":"k_upgrade","no":"4242"}],"sessions":[]}' | Set-Content -Path $storeFile -Encoding UTF8
+          $beforeHash = (Get-FileHash $storeFile -Algorithm MD5).Hash
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 12
+          if (-not (Test-Path $exe)) { Write-Error 'التثبيت فوق نسخة موجودة فشل'; exit 1 }
+          if (-not (Test-Path $storeFile)) { Write-Error 'التحديث مسح ملف بيانات المكتب — كل تحديث بيمسح شغل المكتب'; exit 1 }
+          $afterHash = (Get-FileHash $storeFile -Algorithm MD5).Hash
+          if ($beforeHash -ne $afterHash) { Write-Error "ملف البيانات اتغيّر أثناء التحديث ($beforeHash -> $afterHash)"; exit 1 }
+          $keptRaw = Get-Content $storeFile -Raw
+          if ($keptRaw -notmatch 'c_upgrade' -or $keptRaw -notmatch 'k_upgrade') { Write-Error 'الموكل والقضية اللي قبل التحديث مش موجودين بعد التحديث'; exit 1 }
+          $rowsAfterUpgrade = @(Get-Rows)
+          if (-not ($rowsAfterUpgrade | Where-Object { $_.Version -eq $pkgVersion })) { Write-Error "بعد التحديث سطر البرنامج مش بيقول $pkgVersion : $($rowsAfterUpgrade | ForEach-Object { $_.Version })"; exit 1 }
+          Write-Host 'UPGRADE_KEEPS_DATA_OK: التثبيت فوق نسخة موجودة حافظ على المخزن بالحرف، وسطره بيقول النسخة الجديدة'
+
+          Write-Host '== 3) بيانات المستخدم (لازم تتشال مع إلغاء التثبيت) =='
           New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
           '{"proof":"uninstall removes everything"}' | Set-Content -Path $marker -Encoding UTF8
 
-          Write-Host '== 3) إلغاء تثبيت صامت =='
+          Write-Host '== 4) إلغاء تثبيت صامت =='
           Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
           Start-Sleep -Seconds 15
           if (Test-Path $exe) { Write-Error 'البرنامج لسه موجود بعد إلغاء التثبيت'; exit 1 }
@@ -143,14 +160,14 @@ jobs:
           Write-Host 'FIREWALL_RULE_REMOVED_OK'
           Write-Host 'UNINSTALL_OK: البرنامج اتشال، سطره اختفى، وبياناته اتشالت'
 
-          Write-Host '== 4) إعادة تثبيت: مفيش بقايا من المرة اللي فاتت =='
+          Write-Host '== 5) إعادة تثبيت: مفيش بقايا من المرة اللي فاتت =='
           Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
           Start-Sleep -Seconds 10
           if (-not (Test-Path $exe)) { Write-Error 'إعادة التثبيت فشلت'; exit 1 }
           if (Test-Path $marker) { Write-Error 'بقايا بيانات من التثبيت اللي فات لسه موجودة'; exit 1 }
           Write-Host 'CLEAN_REINSTALL_OK: تثبيت جديد من غير بقايا'
 
-          Write-Host '== 5) تنظيف =='
+          Write-Host '== 6) تنظيف =='
           Start-Process -FilePath $uninst -ArgumentList '/S' -Wait
           Start-Sleep -Seconds 10
           Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue

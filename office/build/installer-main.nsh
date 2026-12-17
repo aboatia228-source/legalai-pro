@@ -34,7 +34,18 @@
 !macro customUnInstall
   nsExec::Exec 'taskkill /F /IM "Legal AI Pro.exe"'
   Pop $0
-  RMDir /r "$APPDATA\LegalAIPro-Main"
+  ; التحديث مش إلغاء تثبيت.
+  ;
+  ; المثبّت، لما يلاقي نسخة متثبتة، بينادي المُزيل القديم بـ--updated قبل ما
+  ; يثبّت الجديدة. الماكرو ده كان بيمسح مجلد البيانات في الحالتين، فكل تحديث
+  ; كان بيمسح شغل المكتب كله (سجل الإقلاع: source:"fresh" بعد تثبيت 1.2.35).
+  ; المسح بقى لإلغاء التثبيت الحقيقي بس — اللي هو قاعدة المستخدم: إلغاء
+  ; التثبيت بيشيل البرنامج وبياناته، والتحديث بيسيبها.
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "--updated" $R1
+  ${if} ${Errors}
+    RMDir /r "$APPDATA\LegalAIPro-Main"
+  ${endIf}
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Legal AI Pro"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "legalai-pro"
   ; قاعدة جدار الحماية بتتشال مع البرنامج — مش بنسيب قاعدة لملف مش موجود.
