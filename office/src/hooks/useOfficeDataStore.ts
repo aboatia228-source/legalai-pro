@@ -523,11 +523,18 @@ export function useOfficeDataStore({
   }, [clientsBasePath, currentDeviceName, onSnapshotPushRef, showToast, branchFields]);
 
   // بوابة الحذف: الحذف للمدير العام بس. الشاشة مش الحارس — الدالة نفسها بترفض.
+  // الدور بيوصل بعد أول نداء للمكتب، والهوك بيتعمل قبلها. لو قفلنا على قيمة
+  // viewerRole وقت الإنشاء، كل دوال الحذف بتفضل شايفة null وترفض للأبد —
+  // وده اللي كان بيخلي الحذف ما يوصلش للمخزن أصلًا. بنقرا الدور الحالي من مرجع.
+  const viewerRoleRef = React.useRef(viewerRole);
+  React.useEffect(() => {
+    viewerRoleRef.current = viewerRole;
+  }, [viewerRole]);
   const canDelete = React.useCallback(() => {
-    if (canRoleDelete(viewerRole)) return true;
+    if (canRoleDelete(viewerRoleRef.current)) return true;
     showToast(DELETE_REFUSED_MESSAGE);
     return false;
-  }, [viewerRole, showToast]);
+  }, [showToast]);
 
   const handleDeleteClient = useCallback((id: string) => {
     if (!canDelete()) return;
