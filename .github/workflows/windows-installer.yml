@@ -46,6 +46,13 @@ jobs:
           node scripts/verify-separation.mjs
           node scripts/verify-pairing-address.mjs
 
+      - name: فحوص المستشار والمصروفات الميدانية والتنبيهات
+        working-directory: office
+        run: |
+          npx tsx scripts/tests/programKnowledge.test.ts
+          npx tsx scripts/tests/financePushScope.test.ts
+          npx tsx scripts/tests/sessionReminders.test.ts
+
       - name: فحص الحزمة (كل ملف بيُقرأ وقت التشغيل لازم يكون جوه الـasar)
         working-directory: office
         run: node scripts/verify-packaging.mjs
