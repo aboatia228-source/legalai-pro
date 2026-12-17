@@ -105,6 +105,10 @@ export const ClientModal: React.FC<Props> = ({
       setFormError('الرجاء إدخال اسم الموكل بالكامل!');
       return;
     }
+    if (!phone.trim()) {
+      setFormError('الرجاء إدخال رقم هاتف الموكل!');
+      return;
+    }
     setFormError(null);
 
     const computedFolder = folderPath.trim() || `${clientsBasePath}\\${name.trim()}`;
@@ -162,7 +166,7 @@ export const ClientModal: React.FC<Props> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-xs">
           <div>
             <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">اسم الموكل بالكامل *</label>
             <input

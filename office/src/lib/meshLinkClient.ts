@@ -248,6 +248,10 @@ export async function deleteLawyerDevice(
 }
 
 export async function listPendingApprovals(statusFilter = 'pending_review'): Promise<PendingApprovalItem[]> {
+  // طابور الاعتماد اتشال من المكتب (الصلاحيات بقت رفض من المصدر)، والمسار
+  // /api/mesh/approvals مش موجود خلاص. النداء القديم كان بيرجع 403 ويسيب
+  // خطأ في الكونسول على كل تحميل، من غير أي فايدة. القايمة فاضية عن قصد.
+  if (!getElectronMesh()) return [];
   const electronMesh = getElectronMesh();
   if (electronMesh) {
     const res = await electronMesh.getApprovals(statusFilter);
