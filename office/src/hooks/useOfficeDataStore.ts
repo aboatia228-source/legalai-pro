@@ -438,7 +438,6 @@ export function useOfficeDataStore({
         writeOfficeCache('pro_audio_notes', next);
         const edited = next.find((a) => a.id === editId);
         if (edited && typeof window !== 'undefined' && (window as any).electronAPI?.saveAudioNote) {
-          (window as any).electronAPI.saveAudioNote(edited).catch(() => {});
         }
         void onSnapshotPushRef.current?.({ audioNotes: next });
         showToast('✅ تم تعديل الملاحظة الصوتية بنجاح');
@@ -464,7 +463,6 @@ export function useOfficeDataStore({
         setAudioNotes(next);
         writeOfficeCache('pro_audio_notes', next);
         if (typeof window !== 'undefined' && (window as any).electronAPI?.saveAudioNote) {
-          (window as any).electronAPI.saveAudioNote(created).catch(() => {});
         }
         void onSnapshotPushRef.current?.({ audioNotes: next });
         showToast('🎙️ تم حفظ الملاحظة الصوتية بنجاح');
@@ -498,7 +496,6 @@ export function useOfficeDataStore({
       writeOfficeCache('pro_clients', next);
       void onSnapshotPushRef.current?.({ clients: next });
       if (typeof window !== 'undefined' && (window as any).electronAPI?.updateClient) {
-        (window as any).electronAPI.updateClient({ id: editId, updates: { ...clientData, isDeleted: false, updatedAt: nowMs, updated_at: now } }).catch(() => {});
       }
       showToast('✅ تم تعديل بيانات الموكل وحفظها في قاعدة البيانات');
     } else {
@@ -520,7 +517,6 @@ export function useOfficeDataStore({
       writeOfficeCache('pro_clients', next);
       void onSnapshotPushRef.current?.({ clients: next });
       if (typeof window !== 'undefined' && (window as any).electronAPI?.saveClient) {
-        (window as any).electronAPI.saveClient(newClient).catch(() => {});
       }
       showToast('✅ تم إنشاء ملف الموكل وتخصيص مجلده وحفظه في قاعدة البيانات');
     }
@@ -580,7 +576,6 @@ export function useOfficeDataStore({
       };
       updatedList = [newSession, ...sessionsRef.current];
       if (typeof window !== 'undefined' && (window as any).electronAPI?.saveSession) {
-        (window as any).electronAPI.saveSession(newSession).catch(() => {});
       }
     }
 
@@ -631,7 +626,6 @@ export function useOfficeDataStore({
         updatedList = [nextSession, ...updatedList];
         createdRolloverDates.push(cleanNextDate);
         if (typeof window !== 'undefined' && (window as any).electronAPI?.saveSession) {
-          (window as any).electronAPI.saveSession(nextSession).catch(() => {});
         }
       }
     });
@@ -686,7 +680,6 @@ export function useOfficeDataStore({
       writeOfficeCache('pro_cases', next);
       void onSnapshotPushRef.current?.({ cases: next });
       if (typeof window !== 'undefined' && (window as any).electronAPI?.updateCase) {
-        (window as any).electronAPI.updateCase({ id: editId, updates: { ...caseData, isDeleted: false, updatedAt: nowMs, updated_at: now } }).catch(() => {});
       }
       showToast('✅ تم تعديل وحفظ بيانات القضية في قاعدة البيانات');
     } else {
@@ -706,7 +699,6 @@ export function useOfficeDataStore({
       writeOfficeCache('pro_cases', next);
       void onSnapshotPushRef.current?.({ cases: next });
       if (typeof window !== 'undefined' && (window as any).electronAPI?.saveCase) {
-        (window as any).electronAPI.saveCase(newCase).catch(() => {});
       }
       showToast('✅ تم فتح وحفظ ملف القضية في قاعدة البيانات');
     }
@@ -1052,17 +1044,6 @@ export function useOfficeDataStore({
     writeOfficeCache('pro_finance_transactions', next);
     void onSnapshotPushRef.current?.({ financeTransactions: next });
 
-    if (typeof window !== 'undefined' && (window as any).electronAPI?.saveExpense) {
-      (window as any).electronAPI.saveExpense({
-        ...stampedTx,
-        id: stampedTx.id,
-        case_id: stampedTx.caseId || null,
-        amount: Number(stampedTx.amount) || 0,
-        category: stampedTx.category || (stampedTx.type === 'income' ? 'أتعاب محصلة' : 'مصروفات مكتب عمومية'),
-        date: stampedTx.date || new Date().toISOString().slice(0, 10),
-        description: stampedTx.description || '',
-      }).catch(() => {});
-    }
 
     showToast(stampedTx.type === 'income' ? '✅ تم حفظ سند القبض وقيد الأتعاب في قاعدة البيانات' : '✅ تم حفظ سند الصرف والمصروفات في قاعدة البيانات');
   }, [onSnapshotPushRef, showToast]);
@@ -1076,7 +1057,6 @@ export function useOfficeDataStore({
     void onSnapshotPushRef.current?.({ financeTransactions: next });
 
     if (typeof window !== 'undefined' && (window as any).electronAPI?.deleteExpense) {
-      (window as any).electronAPI.deleteExpense(id).catch(() => {});
     }
 
     showToast('تم حذف السند المالي من قاعدة البيانات');
