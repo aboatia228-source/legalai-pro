@@ -713,6 +713,7 @@ export default function App() {
                   modals.setIsExecutionModalOpen(true);
                 }}
                 onDeleteExecution={store.handleDeleteExecution}
+                canManageRecords={roleProfile?.role === 'general_manager'}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `إجراء: ${title}`)}
               />
@@ -785,6 +786,7 @@ export default function App() {
                   modals.setTransactionInitialClientId(clientId);
                   modals.setIsTransactionModalOpen(true);
                 }}
+                canManageRecords={roleProfile?.role === 'general_manager'}
                 onEditTransaction={(tx) => {
                   modals.setEditingTransaction(tx);
                   modals.setTransactionInitialType(tx.type);

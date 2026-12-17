@@ -12,6 +12,8 @@ interface Props {
   onOpenAddModal: () => void;
   onEditExecution: (item: ExecutionItem) => void;
   onDeleteExecution: (id: string) => void;
+  /** المدير العام بس: الحذف من كارت التليفون (والرفض من المصدر للباقي). */
+  canManageRecords?: boolean;
   onOpenClientDossier: (client: Client) => void;
   onOpenFolder?: (path: string, title: string) => void;
 }
@@ -22,6 +24,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
   onOpenAddModal,
   onEditExecution,
   onDeleteExecution,
+  canManageRecords = false,
   onOpenClientDossier,
   onOpenFolder,
 }) => {
@@ -148,6 +151,24 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                   <span className="font-mono tabular-nums">{e.date || '—'}</span>
                   {e.status && <span className="px-1.5 py-0.5 rounded bg-white/5 border border-slate-200/70 dark:border-white/10 text-[10px]">{e.status}</span>}
                 </div>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => onEditExecution(e)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.06] border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold"
+                  title="تعديل بيانات الإجراء"
+                >
+                  تعديل
+                </button>
+                {canManageRecords && (
+                  <button
+                    onClick={() => onDeleteExecution(e.id)}
+                    className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-[10.5px] font-bold"
+                    title="حذف الإجراء نهائياً"
+                  >
+                    حذف
+                  </button>
+                )}
               </div>
             </div>
           ))}

@@ -47,6 +47,8 @@ interface Props {
   onOpenTransactionModal?: (initialType?: TransactionType, clientId?: string, editing?: FinanceTransaction | null) => void;
   onOpenAddTransaction?: (type: TransactionType, clientId?: string) => void;
   onEditTransaction?: (tx: FinanceTransaction) => void;
+  /** المدير العام بس: الحذف من كارت التليفون (والرفض من المصدر للباقي). */
+  canManageRecords?: boolean;
   onOpenStatementModal?: (client: Client, receiptTx?: FinanceTransaction | null) => void;
   onPrintStatement?: (client: Client) => void;
   onPrintReceipt?: (tx: FinanceTransaction) => void;
@@ -70,6 +72,7 @@ export const FinanceTab: React.FC<Props> = ({
   onOpenTransactionModal,
   onOpenAddTransaction,
   onEditTransaction,
+  canManageRecords = false,
   onOpenStatementModal,
   onPrintStatement,
   onPrintReceipt,
@@ -803,6 +806,26 @@ export const FinanceTab: React.FC<Props> = ({
                       <span>{tx.paymentMethod || 'نقداً'}</span>
                     </div>
                     {(tx.description || tx.notes) && <p className="mt-1 text-[10.5px] text-slate-500 dark:text-slate-400 line-clamp-2">{tx.description || tx.notes}</p>}
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {onEditTransaction && (
+                        <button
+                          onClick={() => onEditTransaction(tx)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.06] border border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold"
+                          title="تعديل الحركة المالية"
+                        >
+                          تعديل
+                        </button>
+                      )}
+                      {canManageRecords && onDeleteTransaction && (
+                        <button
+                          onClick={() => onDeleteTransaction(tx.id)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-[10.5px] font-bold"
+                          title="حذف الحركة المالية"
+                        >
+                          حذف
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
