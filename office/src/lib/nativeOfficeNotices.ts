@@ -6,7 +6,7 @@ export type FeedResult = { state: string; items: OfficeNoticeItem[]; checkedAt: 
 export type LocalAgendaRow = { sessionId: string; date: string; clock: string; morning: boolean };
 export type LocalAgendaStatus = { count: number; exact: boolean; allowed: boolean; truncated?: boolean };
 type NoticePlugin = {
-  scheduleLocalAgenda(input: { rows: LocalAgendaRow[] }): Promise<LocalAgendaStatus>;
+  scheduleLocalAgenda(input: { rows: LocalAgendaRow[]; diag?: string }): Promise<LocalAgendaStatus>;
   localAgendaStatus(): Promise<LocalAgendaStatus>;
   openExactAlarmSettings(): Promise<void>;
   configure(input: { hub: string; token: string; deviceId: string; reminders?: boolean; nightBefore?: string; sameDay?: string }): Promise<{ state: string }>;

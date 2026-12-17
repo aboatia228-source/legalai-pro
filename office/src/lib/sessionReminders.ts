@@ -246,7 +246,12 @@ export async function attachReminderTapHandler(onDismissed?: (reminderId: string
 /** يزامن جدول التنبيهات مع الجلسات الحالية. */
 export async function syncSessionReminders(
   sessions: any[],
-  options?: { settings?: ReminderSettings; onDismissed?: (reminderId: string) => void }
+  options?: {
+    settings?: ReminderSettings;
+    onDismissed?: (reminderId: string) => void;
+    /** تشخيص بيتكتب في لوج الجهاز: أعداد الجلسات والدور والإعدادات وقت بناء الخطة. */
+    diag?: Record<string, unknown>;
+  }
 ): Promise<{ platform: Platform; scheduled: number; skippedDismissed: number; reminders: SessionReminder[] }> {
   const settings = options?.settings || readReminderSettings();
   const dismissed = readDismissedReminders();
@@ -273,7 +278,17 @@ export async function syncSessionReminders(
     const plan = buildLocalAgendaPlan(sessions, settings, dismissed);
     // تشخيص: من غير السطر ده مفيش طريقة نعرف من الجهاز نفسه إذا كانت الجدولة اتنادت
     console.info('[reminders] android plan rows=' + plan.length + ' ' + JSON.stringify(plan).slice(0, 240));
-    const result = await OfficeNotices.scheduleLocalAgenda({ rows: plan });
+    const diag = {
+      ...(options?.diag || {}),
+      sessionsIn: Array.isArray(sessions) ? sessions.length : -1,
+      planRows: plan.length,
+      enabled: settings.enabled,
+      sameDay: settings.sameDay,
+      nightBefore: settings.nightBefore,
+      dismissed: Object.keys(dismissed || {}).length,
+      upcoming: totalUpcoming,
+    };
+    const result = await OfficeNotices.scheduleLocalAgenda({ rows: plan, diag: JSON.stringify(diag) });
     console.info('[reminders] android scheduled=' + result.count + ' exact=' + String((result as any).exact));
     return { platform, scheduled: result.count, skippedDismissed, reminders };
   }

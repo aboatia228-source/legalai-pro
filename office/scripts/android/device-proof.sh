@@ -86,8 +86,16 @@ adb shell dumpsys alarm | grep -ci legalai
 adb logcat -d 2>/dev/null | grep -iE "AgendaAlarm|scheduleLocalAgenda|localAgenda|OfficeNotices" | tail -20
 echo '--- لوج الجدولة الأصلي ---'
 adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -20
+echo '--- تشخيص الخطة من الويب (بيتكتب في اللوج الأصلي) ---'
+adb logcat -d 2>/dev/null | grep -F "diag=" | tail -3
+DIAG=$(adb logcat -d 2>/dev/null | grep -F "diag=" | tail -1 | sed -n 's/.*diag=//p')
+echo "DIAG_JSON=$DIAG"
+echo "$DIAG" | grep -q '"planRows":0' && echo 'PLAN_EMPTY_ON_DEVICE' || echo 'PLAN_HAS_ROWS'
+echo "$DIAG" | grep -q '"sessionsIn":0' && echo 'NO_SESSIONS_IN_STORE' || echo 'SESSIONS_IN_STORE_OK'
 adb logcat -d 2>/dev/null | grep -F "[reminders]" | tail -10
-echo "PREFS_XML=$(adb shell run-as "$PKG" ls /data/data/$PKG/shared_prefs 2>/dev/null | tr -d '\r' | grep -c local_agenda_alarms)"
+# ملاحظة أمانة: run-as مش بيشتغل على APK موقّع release، فالسطور اللي بتعتمد عليه
+# (زي PREFS_XML وDEVICE_ID) مش دليل — بنطبعها بس عشان تبان.
+echo "PREFS_XML=$(adb shell run-as "$PKG" ls /data/data/$PKG/shared_prefs 2>/dev/null | tr -d '\r' | grep -c local_agenda_alarms) (run-as غير موثوق على release)"
 echo '--- كونسول الويب ---'
 adb logcat -d 2>/dev/null | grep -F "Capacitor/Console" | tail -40
 echo '--- عيّنة من dumpsys alarm ---'

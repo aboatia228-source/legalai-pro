@@ -458,7 +458,14 @@ export default function App() {
         return;
       }
       if (isNativeShell() && !isActiveProfile(roleProfile)) return;
-      void syncSessionReminders((isNativeShell() ? visibleSessions : store.sessions) || []).catch(() => {
+      void syncSessionReminders((isNativeShell() ? visibleSessions : store.sessions) || [], {
+        diag: {
+          storeSessions: (store.sessions || []).length,
+          visibleSessions: (visibleSessions || []).length,
+          role: roleProfile?.role || '',
+          branch: roleProfile?.branchId || '',
+        },
+      }).catch(() => {
         /* Unlike the live feed, scheduled local reminders do not need a hub. */
       });
     };
