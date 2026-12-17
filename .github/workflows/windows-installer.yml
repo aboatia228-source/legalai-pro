@@ -314,12 +314,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set +e
           VERSION=$(node -p "require('./package.json').version")
+          ASSET="release/main/LegalAI-Pro-Setup-$VERSION.exe"
           echo "نشر v$VERSION"
-          gh release create "v$VERSION" "release/main/LegalAI-Pro-Setup-$VERSION.exe" \
-            --title "Legal AI Pro — Windows $VERSION" \
-            --notes "نسخة ويندوز $VERSION للمكتب الرئيسي. المثبّت بيشيل البرنامج وبياناته بالكامل عند إلغاء التثبيت، وبياناته بتتشال معاه." \
-            || gh release upload "v$VERSION" "release/main/LegalAI-Pro-Setup-$VERSION.exe" --clobber
+          ls -l "$ASSET" || { echo 'RELEASE_ASSET_MISSING'; exit 1; }
+          # تلات تشغيلات ممكن ينشروا نفس التاج في نفس اللحظة: كل محاولة بتشوف التاج
+          # الأول، وبتعمل create أو upload، وبتستنى وتعيد لو التاج لسه بيتعمل.
+          OK=0
+          for attempt in 1 2 3 4 5 6; do
+            if gh release view "v$VERSION" >/dev/null 2>&1; then
+              gh release upload "v$VERSION" "$ASSET" --clobber && { OK=1; break; }
+            else
+              gh release create "v$VERSION" "$ASSET" \
+                --title "Legal AI Pro — Windows $VERSION" \
+                --notes "نسخة ويندوز $VERSION للمكتب الرئيسي. المثبّت بيشيل البرنامج وبياناته بالكامل عند إلغاء التثبيت، وبياناته بتتشال معاه." && { OK=1; break; }
+            fi
+            echo "محاولة النشر $attempt فشلت، استنى $((attempt*10)) ثانية"
+            sleep $((attempt*10))
+          done
+          [ "$OK" = 1 ] || { echo 'RELEASE_PUBLISH_FAILED'; exit 1; }
+          gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -F "LegalAI-Pro-Setup-$VERSION.exe" || { echo 'RELEASE_ASSET_NOT_PUBLISHED'; exit 1; }
 
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7
