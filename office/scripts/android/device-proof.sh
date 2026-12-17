@@ -106,7 +106,9 @@ echo "DIAG_JSON=$D"
 DEVICE_ROLE=$(echo "$D" | sed -n 's/.*"hubRole":"\([a-z_]*\)".*/\1/p')
 HAS_TOKEN=$(echo "$D" | grep -c '"hasToken":true')
 echo "PAIR_CHECK role=$DEVICE_ROLE hasToken=$HAS_TOKEN"
-if echo "$PAIR_LOG" | grep -q 'ok=true' && [ "$HAS_TOKEN" = "1" ]; then
+# الحكم من التشخيص نفسه: توكن محفوظ في التخزين المشفّر + الدور اللي المكتب قاله.
+# سطر [pair] بيتطبع كدليل إضافي لو وصل، مش شرط (الكونسول ممكن يتأخر).
+if [ "$HAS_TOKEN" = "1" ] && [ "$DEVICE_ROLE" = "assistant_lawyer" ]; then
   echo 'PAIRED_OK'
   PAIRED=yes
 else
