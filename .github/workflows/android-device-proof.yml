@@ -64,7 +64,10 @@ jobs:
       - name: تنزيل الـAPK
         run: |
           set -e
-          curl -sL -o /tmp/app.apk "${{ github.event.inputs.apk_url }}"
+          APK_URL="${{ github.event.inputs.apk_url }}"
+          APK_URL="${APK_URL:-https://github.com/aboatia228-source/legalai-pro/releases/download/android-1.2.40/LegalAI-Pro-Main-1.2.40-vc143.apk}"
+          echo "APK_URL=$APK_URL"
+          curl -sL -o /tmp/app.apk "$APK_URL"
           ls -l /tmp/app.apk
           sha256sum /tmp/app.apk
 
