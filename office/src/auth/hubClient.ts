@@ -12,6 +12,7 @@ import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } fro
 import { syncChannelOfRole } from '../config/syncChannels';
 import { clearSecure, isSecureStoreAvailable, readSecure, writeSecure } from '../lib/secureStore';
 import { STORAGE_KEYS } from '../lib/storageKeys';
+import { getHubBaseUrl } from '../lib/hubEndpoint';
 
 const DEVICE_ID_KEY = STORAGE_KEYS.deviceId;
 const DEVICE_TOKEN_KEYS = ['legalai_device_token', 'legalai_auth_token', 'legalai_mesh_token'];
@@ -866,6 +867,26 @@ export async function hubPairDevice(input: {
   code?: string;
   deviceName?: string;
 }): Promise<PairingResult> {
+  // قاعدة أمنية: الربط بيتم على المكتب بس. أي عنوان جاي من كود الربط (أو العنوان
+  // المحفوظ للمكتب) هو اللي بيتكلم، مش عنوان التطبيق نفسه — وإلا التليفون كان
+  // بيربط على نفسه ويبقى هو المكتب.
+  const officeBase = String(input.hubUrl || getHubBaseUrl() || '').trim().replace(/\/+$/, '');
+  if (officeBase) {
+    const attempt = await hubPairDeviceAt(officeBase, {
+      code: input.code,
+      token: input.token,
+      deviceName: input.deviceName,
+    });
+    const ok = attempt.kind === 'ok';
+    return {
+      ok,
+      status: attempt.status,
+      message: attempt.message,
+      deviceToken: attempt.deviceToken || '',
+      hubUrl: attempt.hubUrl || officeBase,
+      profile: attempt.profile,
+    };
+  }
   const deviceId = ensureDeviceId();
   const payload = {
     deviceId,
