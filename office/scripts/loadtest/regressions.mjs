@@ -185,6 +185,43 @@ try {
     assert(rows.length > 0, 'القائمة فاضية');
     return `${rows.length} نسخة`;
   });
+  // استرجاع فعلي: نحذف موكل من المخزن، نسترجع النسخة، ونشوفه رجع
+  const restoreTarget = (await office('GET', '/api/sync')).body.clients?.[0];
+  const backupName = (await office('GET', '/api/mesh/backups')).body?.backups?.[0]?.fileName
+    || (await office('GET', '/api/mesh/backups')).body?.items?.[0]?.fileName;
+  if (restoreTarget && backupName) {
+    await office('POST', '/api/sync', { deletedIds: { [restoreTarget.id]: iso(Date.now()) } });
+    const afterDelete = await office('GET', '/api/sync');
+    const gone = !(afterDelete.body.clients || []).some((c) => c.id === restoreTarget.id);
+    const restored = await office('POST', `/api/mesh/backups/${encodeURIComponent(backupName)}/restore`, {});
+    const afterRestore = await office('GET', '/api/sync');
+    const back = (afterRestore.body.clients || []).some((c) => c.id === restoreTarget.id);
+    check('6ج) استرجاع نسخة احتياطية بيرجّع السجل اللي اتحذف', () => {
+      assert(gone, 'الحذف قبل الاسترجاع ماحصلش');
+      assert(restored.status === 200, `الاسترجاع فشل ${restored.status} ${JSON.stringify(restored.body).slice(0, 160)}`);
+      assert(back, 'السجل مارجعش بعد الاسترجاع');
+      return `${restoreTarget.id} رجع من ${backupName}`;
+    });
+  }
+
+  // الفشل الصامت: مجلد بيانات مش قابل للكتابة → الرد لازم يقول persisted:false بمساره
+  const readOnlyProbe = await (async () => {
+    try {
+      fs.chmodSync(DATA_DIR, 0o500);
+      const res = await office('POST', '/api/sync', { clients: [{ id: 'c_ro', name: 'قراءة فقط', client_name: 'قراءة فقط', branchId: 'main', updatedAt: Date.now(), updated_at: iso(Date.now()), version: 1 }] });
+      return res;
+    } finally {
+      fs.chmodSync(DATA_DIR, 0o700);
+    }
+  })();
+  check('7ب) حفظ مش قادر يكتب على القرص بيقول persisted:false بمساره', () => {
+    const body = readOnlyProbe.body || {};
+    assert(body.persisted === false, `الرد ما قالش persisted:false: ${JSON.stringify(body).slice(0, 200)}`);
+    assert(Boolean(body.persistError), 'مفيش سبب للفشل');
+    assert(Boolean(body.persistPath), 'مفيش مسار للمخزن');
+    return `persisted:false — ${String(body.persistError).slice(0, 80)}`;
+  });
+
   await stop();
   const mainPath = path.join(DATA_DIR, '.office_sync_db.json');
   fs.copyFileSync(mainPath, `${mainPath}.bak`);
@@ -193,7 +230,7 @@ try {
   const recovered = await office('GET', '/api/sync');
   const bootLines = log.match(/\[store\] boot \{[^}]*\}/g) || [];
   const bootLine = bootLines.length ? bootLines[bootLines.length - 1] : '';
-  check('6ج) ملف المخزن تلف → البرنامج بيرجع للـ.bak ومابيبدأش فاضي', () => {
+  check('6د) ملف المخزن تلف → البرنامج بيرجع للـ.bak ومابيبدأش فاضي', () => {
     const rows = (recovered.body?.clients || []).length;
     assert(rows > 0, `المخزن رجع فاضي: ${bootLine}`);
     assert(/recovered|loaded/.test(bootLine), `سطر الإقلاع مش بيقول تعافى: ${bootLine}`);
