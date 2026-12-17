@@ -99,7 +99,7 @@ jobs:
           emulator-boot-timeout: 2400
           disable-linux-hw-accel: auto
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash scripts/android/device-proof.sh
+          script: bash office/scripts/android/device-proof.sh
 
       - name: حفظ اللوج
         if: always()
