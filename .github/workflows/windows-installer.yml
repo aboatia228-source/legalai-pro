@@ -264,9 +264,9 @@ jobs:
             $body = @{ message = $c.q; messages = @(); officeSummary = @{ clientsCount = 0; casesCount = 0; documentsCount = 0; netBalance = 0; todaySessions = @(); upcomingSessions = @(); recentCases = @() } } | ConvertTo-Json -Depth 6
             $r = Invoke-RestMethod -Uri "$base/api/ai/assistant-chat" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
             $reply = [string]$r.result.reply
-            if ([string]::IsNullOrWhiteSpace($reply)) { Write-Error "سؤال $n رجع فاضي"; exit 1 }
+            if ([string]::IsNullOrWhiteSpace($reply)) { Write-Error "سؤال ${n} رجع فاضي"; exit 1 }
             foreach ($m in $c.must) {
-              if ($reply -notlike "*$m*") { Write-Error "سؤال $n: الرد مش بيذكر '$m'. الرد: $($reply.Substring(0,[Math]::Min(300,$reply.Length)))"; exit 1 }
+              if ($reply -notlike "*$m*") { Write-Error ("سؤال {0}: الرد مش بيذكر '{1}'. الرد: {2}" -f $n, $m, $reply.Substring(0,[Math]::Min(300,$reply.Length))); exit 1 }
             }
             $src = [string]$r.retrieval.source
             Write-Host ("PROGRAM_ANSWER_OK: q={0} source={1} chars={2}" -f $n, $src, $reply.Length)

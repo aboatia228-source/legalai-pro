@@ -25,7 +25,7 @@ jobs:
   emulator-proof:
     name: محاكي أندرويد — تنبيه وإشعار والمكتب مقفول
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,13 +76,24 @@ jobs:
           ls -l /tmp/app.apk
           sha256sum /tmp/app.apk
 
+      - name: فحص تسريع المحاكي على الـrunner
+        run: |
+          echo "nproc=$(nproc)"
+          ls -l /dev/kvm || echo 'NO_KVM_DEVICE'
+          grep -c -m1 -E 'vmx|svm' /proc/cpuinfo || echo 'NO_VMX_FLAG'
+          id
+          groups
       - name: تشغيل المحاكي وتنفيذ السيناريو
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: yes
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           disable-animations: true
+          emulator-boot-timeout: 2400
+          disable-linux-hw-accel: auto
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             set +e
