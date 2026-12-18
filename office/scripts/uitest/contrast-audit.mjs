@@ -40,10 +40,20 @@ const MEASURE = () => {
     return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
   };
   const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); const hi = Math.max(l1, l2), lo = Math.min(l1, l2); return (hi + 0.05) / (lo + 0.05); };
+  // الخلفية مش دايماً background-color: أزرار كتير خلفيتها gradient في
+  // background-image، والقراءة العمياء كانت بتعدّها أبيض وتطلع إنذار كاذب.
+  // بنقرأ أول لون في الـgradient ونستخدمه.
   const bgOf = (el) => {
     let node = el;
     while (node && node !== document.documentElement) {
-      const c = parse(getComputedStyle(node).backgroundColor);
+      const style = getComputedStyle(node);
+      const image = String(style.backgroundImage || '');
+      if (image && image !== 'none') {
+        const m = image.match(/rgba?\([^)]+\)/);
+        const g = m ? parse(m[0]) : null;
+        if (g && g.a > 0.5) return g;
+      }
+      const c = parse(style.backgroundColor);
       if (c && c.a > 0.5) return c;
       node = node.parentElement;
     }
