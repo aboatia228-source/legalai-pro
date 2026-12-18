@@ -2,8 +2,8 @@ apply plugin: 'com.android.application'
 
 // رقم الإصدار مصدره واحد: office/package.json (version وandroidVersionCode).
 // مفيش رقم مكتوب هنا، وأي بناء بيتأكد إن اللي في package.json هو اللي اتحزّم.
-def pkgVersion = "1.2.50"
-def pkgVersionCode = 153
+def pkgVersion = "1.2.51"
+def pkgVersionCode = 154
 try {
     def pkgJson = new groovy.json.JsonSlurper().parseText(file('../package.json').getText('UTF-8'))
     if (pkgJson.version) pkgVersion = pkgJson.version.toString()

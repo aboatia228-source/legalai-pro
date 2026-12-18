@@ -251,7 +251,18 @@ async function startEmbeddedHub() {
     const dataDir = app.getPath('userData');
     try { fs.mkdirSync(dataDir, { recursive: true }); } catch {}
     hubLogPath = path.join(dataDir, 'hub.log');
-    try { fs.writeFileSync(hubLogPath, `[${new Date().toISOString()}] starting hub from ${entry}\n`); } catch {}
+    // اللوج بيفضل تراكمي بين التشغيلات: كان بيتكتب من الأول كل مرة، فتاريخ أي
+    // مشكلة بيتمسح مع أول إعادة فتح. بنلفّه عند ٥ ميجا بدل ما نمسحه.
+    try {
+      try {
+        if (fs.existsSync(hubLogPath) && fs.statSync(hubLogPath).size > 5 * 1024 * 1024) {
+          fs.renameSync(hubLogPath, `${hubLogPath}.1`);
+        }
+      } catch {
+        /* التدوير مايمنعش الكتابة */
+      }
+      fs.appendFileSync(hubLogPath, `[${new Date().toISOString()}] starting hub from ${entry} (requested port ${HUB_PORT})\n`);
+    } catch {}
     const appendLog = (line) => {
       try { fs.appendFileSync(hubLogPath, line + '\n'); } catch {}
     };
