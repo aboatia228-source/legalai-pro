@@ -91,7 +91,7 @@ export const ClientStatementModal: React.FC<Props> = ({
       onClick={onClose}
     >
       <div 
-        className="w-full max-w-3xl liquid-glass rounded-3xl p-6 shadow-2xl border border-white/20 text-slate-800 dark:text-slate-100 max-h-[95vh] flex flex-col"
+        className="statement-print w-full max-w-3xl liquid-glass rounded-3xl p-6 shadow-2xl border border-white/20 text-slate-800 dark:text-slate-100 max-h-[95vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         dir="rtl"
       >
