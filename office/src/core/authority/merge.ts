@@ -388,9 +388,12 @@ export function mergeStore(
         return JSON.stringify(copy);
       };
       const behind = Boolean(current) && incomingVersion < currentVersion;
-      const sameVersionDifferent = Boolean(current) && incomingVersion === currentVersion && stripMeta(raw) !== stripMeta(current);
+      // نفس الإصدار بمحتوى مختلف مش تعارض: ده الشكل العادي لدفعة جهاز.
+      // التعارض الحقيقي: بند مفتوح، أو جهاز بيعدّل نسخة أقدم من اللي المكتب
+      // بيخدمها (يعني حد تاني عدّل من نفس القاعدة قبله).
+      void stripMeta;
       const competing = Boolean(
-        (base && current && base.deviceId !== device && incomingVersion === base.version && currentVersion > base.version) || behind || sameVersionDifferent,
+        (base && current && base.deviceId !== device && incomingVersion === base.version && currentVersion > base.version) || behind,
       );
       if (open || competing) {
         const item = ensureReview(raw.id, current);

@@ -19,7 +19,8 @@ const lanIp = Object.values(os.networkInterfaces())
 const branches = [{ id: 'main', name: 'المكتب الرئيسي' }, { id: 'f2', name: 'فرع المنصورة' }];
 const clients = [{ id: 'c_fin', name: 'موكل مالية 80001', phone: '01000008001', status: 'active', branchId: 'main' }];
 const cases = [{ id: 'k_fin', no: 'قضية مالية 80002', client: 'موكل مالية 80001', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }];
-const reviewCases = [{ id: 'rc_1', caseId: 'k_fin', caseNo: 'قضية مالية 80002', client: 'موكل مالية 80001', court: 'محكمة أسيوط', status: 'open', branchId: 'main', note: 'قيد الاطلاع عند المكتب' }];
+// قضايا قيد الاطلاع بتتوزّع بالاسم: القضية لازم تكون مخصصة للمحامي عشان تنزل له.
+const reviewCases = [{ id: 'rc_1', caseId: 'k_fin', caseNo: 'قضية مالية 80002', client: 'موكل مالية 80001', court: 'محكمة أسيوط', status: 'open', branchId: 'main', note: 'قيد الاطلاع عند المكتب', assigned_to: [{ uid: 'u_law', name: 'محامي مساعد' }] }];
 
 const financeTransactions = [
   { id: 'f_law_a', scope: 'field', device_type: 'mobile', type: 'expense', amount: 120, lawyerId: 'u_law', lawyerName: 'محامي مساعد', branchId: 'main', date: '2026-12-18', description: 'انتقال محكمة' },

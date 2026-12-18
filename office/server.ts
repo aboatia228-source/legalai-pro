@@ -638,6 +638,21 @@ async function startServer() {
     }
   }
 
+  // مين اللي بيطلب: معرّف المستخدم من الحساب، وإلا من سجل الجهاز.
+  function callerUidOf(req: express.Request): string {
+    const fromActor = String(hubActorOf(req).profile?.uid || hubActorOf(req).profile?.userId || '');
+    if (fromActor) return fromActor;
+    const deviceId = reqDeviceId(req);
+    if (!deviceId) return '';
+    try {
+      const store = ensureStoreInitialized();
+      const row = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find((d: any) => d && String(d.deviceId || '') === deviceId);
+      return String(row?.uid || row?.lawyerId || '');
+    } catch {
+      return '';
+    }
+  }
+
   // ── قنوات الفرز الثلاث على المكتب ────────────────────────────────────────
   // قناة المحامي المساعد، وقناة المدير العام، وقناة مدير الفرع. كل جهاز بيبعت
   // على قناة دوره، والمكتب بيلاقي كل حاجة متفرزة. القناة بتتحدد من الدور اللي
@@ -3141,6 +3156,20 @@ async function startServer() {
       sortByUpdatedDesc((Array.isArray(store.reviewCases) ? store.reviewCases : []).filter((r: any) => isAllowed(r, 'review_case')).map((r: any) => normalizeReviewCaseRecord(r)).filter(Boolean) as any[])
     );
 
+    // قضايا قيد الاطلاع بتتوزّع بالاسم: المحامي بياخد القضايا المخصصة له بس،
+    // والفلترة هنا على السيرفر — يعني ملفات زميله مش بتوصل جهازه أصلاً، مش
+    // إنها بتوصل وتتخفي في الشاشة. المدير العام ومدير الفرع بيشوفوا الكل
+    // (مدير الفرع جوه نطاق فرعه زي باقي السجلات).
+    const reviewCaseReaderRole = String((hubActorOf(req).profile as any)?.role || callerRoleOf(req) || '');
+    const reviewCaseReaderUid = callerUidOf(req);
+    const reviewCaseSeesAll = ['general_manager', 'branch_manager'].includes(reviewCaseReaderRole) || isLoopbackRequest(req);
+    const reviewCasesForReader = reviewCaseSeesAll
+      ? reviewCasesList
+      : reviewCasesList.filter((row: any) => {
+          const assigned = Array.isArray(row?.assigned_to) ? row.assigned_to : [];
+          return assigned.some((a: any) => String((a && (a.uid || a.id)) || a || '') === reviewCaseReaderUid);
+        });
+
     // بايتات المستندات مش بتروح مع كل مزامنة: ملف واحد ممسوح بيخلي الرد
     // مئات الميجابايت والتليفون بيفصل. المزامنة بتبقى ميتاداتا (كيلوبايتات)،
     // والجهاز بيطلب الملفات اللي ناقصاه في طلب منفصل (?docs=1) بعدها.
@@ -3210,7 +3239,7 @@ async function startServer() {
             deleted_field_expenses: deletedFieldExpensesForOffice,
           }
         : {}),
-      reviewCases: reviewCasesList,
+      reviewCases: reviewCasesForReader,
       ...(readerSeesFinance ? { financeTransactions: officeFinanceForReader } : {}),
       ...deletedBuckets,
       deletedIds: deletedBuckets.deletedIds,
