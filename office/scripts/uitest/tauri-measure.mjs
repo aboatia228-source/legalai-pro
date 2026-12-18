@@ -186,7 +186,10 @@ const readText = async () => {
 if (page) {
   for (let i = 0; i < 500; i += 1) {
     const text = await readText();
-    if (text.includes('بيجهّز')) prepSeen = true;
+    if (text.includes('بيجهّز') && !prepSeen) {
+      prepSeen = true;
+      try { await page.screenshot({ path: `${shotBase}-prep.png` }); log('PREP_SCREENSHOT', `${shotBase}-prep.png`); } catch {}
+    }
     if (text.includes(SHELL_MARK)) {
       shellPaintMs = Date.now() - t0;
       seenText = text;
@@ -272,6 +275,20 @@ await sleep(4000);
 const mem = treeMemoryMb(rootPid);
 log('MEMORY_MB', mem.mb);
 log('PROCESS_TREE', `${mem.count} processes (${mem.names.join(', ')})`);
+
+// ٧) حالة الفشل: بنوقف الهب ونشوف الشريط بيقول إيه (ومش بنسميها نجاح)
+if (page && shellPaintMs >= 0 && opt['fail-after']) {
+  try { execFileSync('taskkill', ['/IM', 'node.exe', '/F'], { stdio: 'ignore' }); } catch {}
+  let failText = '';
+  for (let i = 0; i < 120; i += 1) {
+    await sleep(250);
+    failText = await readText();
+    if (failText.includes('فشلت') || failText.includes('مش متاح')) break;
+  }
+  try { await page.screenshot({ path: `${shotBase}-fail.png` }); log('FAIL_SCREENSHOT', `${shotBase}-fail.png`); } catch {}
+  log('FAIL_STRIP_AMBER', failText.includes('خطوة فشلت') ? 'yes' : 'no');
+  log('FAIL_STRIP_TEXT', JSON.stringify((failText.match(/المكتب الرئيسي[^\n]{0,60}/) || [''])[0]));
+}
 
 log('FIRST_PAINT_MS', shellPaintMs >= 0 ? shellPaintMs : 'NOT_SEEN');
 log('FIRST_PAINT_METHOD', shellPaintMs >= 0 ? method : 'none');

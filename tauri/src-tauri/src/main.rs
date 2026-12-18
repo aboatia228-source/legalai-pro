@@ -278,7 +278,14 @@ fn window_size(app: &tauri::AppHandle) -> (f64, f64) {
 }
 
 fn open_office(app: &tauri::AppHandle, secret: &str) {
-    let url = format!("http://localhost:{}", HUB_PORT);
+    // نفتح على مسار الهب اللي بيحط كوكي هوية المكتب (httpOnly) وبعدها بيحوّل
+    // للواجهة: كده أول طلب في الواجهة بيطلع بهوية المكتب زي إلكترون بالحرف،
+    // بدل ما أول فحص اتصال ياخد 401 ويعلّم المكتب «مش متاح».
+    let url = if secret.is_empty() {
+        format!("http://localhost:{}", HUB_PORT)
+    } else {
+        format!("http://localhost:{}/office-ui?t={}", HUB_PORT, secret)
+    };
     let script = bridge_script(secret, env!("CARGO_PKG_VERSION"));
     let mut builder =
         WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))

@@ -119,7 +119,7 @@ jobs:
           $ErrorActionPreference = 'Continue'
           Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 4
-          node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=tauri --shot="$env:RUNNER_TEMP\tauri-screen"
+          node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=tauri --shot="$env:RUNNER_TEMP\tauri-screen" --fail-after=1
           Start-Sleep -Seconds 6
           Write-Host '== إقلاع دافئ (تاني فتح، زي الاستخدام اليومي):'
           node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=tauriwarm --shot="$env:RUNNER_TEMP\tauriwarm-screen"
@@ -151,6 +151,8 @@ jobs:
             ${{ runner.temp }}/electron-screen-webview.png
             ${{ runner.temp }}/tauriwarm-screen-window.png
             ${{ runner.temp }}/electronwarm-screen-window.png
+            ${{ runner.temp }}/tauri-screen-prep.png
+            ${{ runner.temp }}/tauri-screen-fail.png
             ${{ runner.temp }}/tauri.log
           if-no-files-found: warn
           retention-days: 14
