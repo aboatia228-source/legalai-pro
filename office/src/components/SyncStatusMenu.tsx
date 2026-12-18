@@ -34,10 +34,15 @@ interface MeshDevice {
   pairedAt?: string | null;
 }
 
+// على تليفون المحامي: مش «متزامن» المبهمة — التاريخ الفعلي لآخر رفع ناجح للمكتب.
+// المحامي بيبعت للمكتب ومابيستقبلش، فالمهم هو آخر مرة رفعه وصلت.
+const phoneSyncedLabel = (lastSyncTime?: string | null): string =>
+  lastSyncTime ? `آخر رفع ناجح: ${formatSyncTime(lastSyncTime)}` : 'لسه مرفعش للمكتب';
+
 const statusLabel: Record<string, string> = {
   idle: 'جاهز',
   syncing: 'جارٍ المزامنة',
-  synced: 'متمزامن',
+  synced: 'متزامن',
   offline: 'غير متصل',
   error: 'تعذرت المزامنة',
 };
@@ -152,10 +157,14 @@ export const SyncStatusMenu: React.FC<Props> = ({
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-600 dark:text-slate-400">المزامنة</span>
-              <span className={`font-bold ${statusColor}`}>{statusLabel[syncStatus] || syncStatus}</span>
+              <span className={`font-bold ${statusColor}`}>
+                {isPhone && syncStatus === 'synced'
+                  ? phoneSyncedLabel(lastSyncTime)
+                  : statusLabel[syncStatus] || syncStatus}
+              </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600 dark:text-slate-400">آخر مزامنة</span>
+              <span className="text-slate-600 dark:text-slate-400">{isPhone ? 'آخر رفع ناجح' : 'آخر مزامنة'}</span>
               <span className="text-slate-900 dark:text-slate-200 font-mono">{lastSyncTime || formatSyncTime(null)}</span>
             </div>
             {pushPending && (
