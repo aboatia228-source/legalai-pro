@@ -405,6 +405,42 @@ jobs:
           if (-not ($caseNos -contains 'قضية قفل وفتح 99999')) { Write-Error 'القضية ضاعت بعد قفل وفتح التطبيق'; exit 1 }
           $afterReopen = Snap 'after-reopen'
           if ($afterReopen -ne $afterQuit) { Write-Host "ملاحظة: ملف المخزن اتغير بعد إعادة الفتح ($afterQuit → $afterReopen) — بنتحقق من المحتوى فوق" }
+          # لقطة للنافذة نفسها بعد إعادة الفتح: الدليل إن الشاشة (مش الـAPI بس)
+          # بترجع بالسجلات بعد القفل والفتح.
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class WinShot {
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+}
+"@
+          $win = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if ($win) {
+            [WinShot]::SetForegroundWindow($win.MainWindowHandle) | Out-Null
+            Start-Sleep -Seconds 8
+            $r = New-Object WinShot+RECT
+            [WinShot]::GetWindowRect($win.MainWindowHandle, [ref]$r) | Out-Null
+            $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
+            if ($w -gt 200 -and $h -gt 200) {
+              $bmp = New-Object System.Drawing.Bitmap($w, $h)
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $hdc = $g.GetHdc()
+              [WinShot]::PrintWindow($win.MainWindowHandle, $hdc, 2) | Out-Null
+              $g.ReleaseHdc($hdc); $g.Dispose()
+              $shot = Join-Path $env:RUNNER_TEMP 'after-reopen-window.png'
+              $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+              $bmp.Dispose()
+              Write-Host "SCREENSHOT_AFTER_REOPEN: $shot ($w x $h)"
+            } else {
+              Write-Host "SCREENSHOT_SKIPPED: مقاس النافذة $w x $h"
+            }
+          } else {
+            Write-Host 'SCREENSHOT_SKIPPED: مفيش نافذة ظاهرة'
+          }
           Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host 'CLOSE_REOPEN_KEEPS_DATA_OK'
 
@@ -513,6 +549,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: LegalAI-Pro-Main-Setup-windows-x64
-          path: office/release/main/*.exe
+          path: |
+            office/release/main/*.exe
+            ${{ runner.temp }}/after-reopen-window.png
           if-no-files-found: error
           retention-days: 30
