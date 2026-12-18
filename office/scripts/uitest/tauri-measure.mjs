@@ -365,6 +365,21 @@ if (opt['fail-after']) {
     const report = page.locator('details').filter({ hasText: 'تقرير المزامنة' });
     await report.getByText(/الحفظ على القرص: تم/).waitFor({ timeout: 10000 });
     await page.screenshot({ path: `${shotBase}-sync-report.png` });
+    const pendingDiagnostic = page.waitForEvent('download', { timeout: 15000 });
+    await page.getByRole('button', { name: 'تنزيل تشخيص المزامنة' }).click({ timeout: 10000 });
+    const diagnostic = await pendingDiagnostic;
+    assert.equal(diagnostic.suggestedFilename(), 'legalai-office-diagnostics.json');
+    const diagnosticPath = path.join(process.env.RUNNER_TEMP, 'proof-office-diagnostic.json');
+    await diagnostic.saveAs(diagnosticPath);
+    const payload = JSON.parse(fs.readFileSync(diagnosticPath, 'utf8'));
+    assert.deepEqual(Object.keys(payload), ['schema', 'exportedAt', 'appVersion', 'officeStoreRead', 'officeStoreWrite']);
+    for (const step of [payload.officeStoreRead, payload.officeStoreWrite]) {
+      assert.deepEqual(Object.keys(step), ['at', 'elapsedMs', 'httpStatus', 'completed']);
+    }
+    assert.ok(!JSON.stringify(payload).includes(CLIENT_MARK));
+    fs.rmSync(diagnosticPath);
+    log('OFFICE_DIAGNOSTIC_EXPORT_OK', 'yes');
+
     await page.route('**/api/sync', async route => {
       if (route.request().method() !== 'POST') return route.continue();
       refused++;

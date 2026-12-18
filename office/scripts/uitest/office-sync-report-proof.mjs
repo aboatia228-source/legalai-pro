@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { startOffice } from './harness.mjs';
 
@@ -42,6 +43,21 @@ try {
   await strip.waitFor({ timeout: 12000 });
   assert.ok(refused > 0);
   await page.screenshot({ path: '/downloads/office-sync-amber-browser.png' });
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'تنزيل تشخيص المزامنة' }).click();
+  const download = await pending;
+  assert.equal(download.suggestedFilename(), 'legalai-office-diagnostics.json');
+  const payload = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+  assert.deepEqual(Object.keys(payload), ['schema', 'exportedAt', 'appVersion', 'officeStoreRead', 'officeStoreWrite']);
+  for (const step of [payload.officeStoreRead, payload.officeStoreWrite]) {
+    assert.deepEqual(Object.keys(step), ['at', 'elapsedMs', 'httpStatus', 'completed']);
+  }
+  assert.equal(payload.officeStoreRead.httpStatus, 200);
+  assert.equal(payload.officeStoreWrite.httpStatus, 403);
+  const compact = JSON.stringify(payload);
+  assert.ok(!compact.includes('موكل اختبار التقرير') && !compact.includes(office.officeUiSecret) && !compact.includes('client_proof'));
+  console.log('OFFICE_DIAGNOSTIC_EXPORT_PROOF_OK one download, allowlisted fields only');
+
   console.log('OFFICE_SYNC_REPORT_PROOF_OK read=200 write=200 rejected=403 amber=visible');
 } finally {
   await browser?.close();

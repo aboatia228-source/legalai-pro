@@ -1,3 +1,4 @@
+import { downloadOfficeDiagnostics } from '../lib/officeDiagnosticExport';
 import type { OfficeSyncReport } from '../hooks/useOfficeSyncEngine';
 import { formatSyncTime } from '../lib/format';
 import { UI } from '../lib/uiText';
@@ -195,6 +196,7 @@ export const SettingsTab: React.FC<Props> = ({
       />
       <div className={isFullscreen ? 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-4' : 'p-3 sm:p-5 space-y-4'}>
       {officeSyncReport && (
+        <div className="space-y-2">
         <details className="rounded-2xl border border-slate-200 dark:border-white/10 p-4" dir="rtl">
           <summary className="cursor-pointer font-bold text-sm">تقرير المزامنة</summary>
           <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
@@ -211,6 +213,12 @@ export const SettingsTab: React.FC<Props> = ({
             })}
           </div>
         </details>
+        <button type="button" className="px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-sm font-bold"
+          onClick={() => downloadOfficeDiagnostics(officeSyncReport)}
+          title="ملف تشخيص المزامنة من غير سجلات أو أسماء أو بيانات ربط">
+          تنزيل تشخيص المزامنة
+        </button>
+        </div>
       )}
       {/* Hidden file pickers for browsing local folders */}
       <input
