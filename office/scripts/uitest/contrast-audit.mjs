@@ -66,7 +66,14 @@ const MEASURE = () => {
     const large = size >= 24 || (size >= 18.66 && weight >= 700);
     const bg = bgOf(el);
     const r = ratio(fg, bg);
+    const kind = el.closest('button,[role=button]') ? 'button'
+      : el.closest('th') ? 'table-header'
+      : /badge|chip|rounded-full/.test(String(el.className || '') + String(el.parentElement?.className || '')) ? 'badge'
+      : el.matches('input,textarea,select') || el.closest('label') ? 'field'
+      : 'text';
     out.push({
+      kind,
+      disabled: Boolean(el.closest('[disabled],[aria-disabled=true]')),
       text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 48),
       fg: style.color, bg: `rgb(${bg.r}, ${bg.g}, ${bg.b})`,
       size: Math.round(size), large, ratio: Math.round(r * 100) / 100,
@@ -96,7 +103,8 @@ for (const palette of PALETTES) {
       const bad = pairs.filter((p) => !p.ok).sort((a, b) => a.ratio - b.ratio);
       const worst = bad[0];
       summary.push({ palette, mode, screen, checked: pairs.length, failing: bad.length, worst });
-      console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length}` + (worst ? ` | WORST ${worst.ratio}:1 "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size}` : ''));
+      const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
+      console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size}` : ''));
     }
     await page.screenshot({ path: `/downloads/contrast-${palette}-${mode}.png` });
     await ctx.close();
