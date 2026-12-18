@@ -5936,7 +5936,21 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
     }
     const rowRole = String(deviceRow?.role || '');
-    if (rowRole && String(claims.r || '') !== rowRole) {
+    // التوكن اللي المكتب نفسه وقّعه لنفس الجهاز هو الحقيقة: لو الصف قديم ودوره
+    // اتغيّر (أو الجهاز اتربط من جديد بدور تاني)، بنوفّق الصف مع التوكن بدل ما
+    // نرفض كل رفع. الرفض هنا كان بيخلي السحب شغال والرفع واقف — بالظبط اللي
+    // المستخدم شافه: بيانات بتنزل من المكتب ومفيش حاجة بتطلع.
+    const tokenDeviceMatchesRow = Boolean(claims.d) && Boolean(deviceRow) && String(claims.d) === String(deviceRow.deviceId || '');
+    if (rowRole && String(claims.r || '') !== rowRole && tokenDeviceMatchesRow) {
+      try {
+        (deviceRow as any).role = String(claims.r || rowRole);
+        (deviceRow as any).roleReconciledAt = new Date().toISOString();
+        persistOfficeDbStoreSync();
+        console.log('[sync] role-reconciled', JSON.stringify({ deviceId: deviceRow?.deviceId, from: rowRole, to: claims.r }));
+      } catch {
+        /* التوفيق مايكسرش الطلب */
+      }
+    } else if (rowRole && String(claims.r || '') !== rowRole) {
       return {
         error: 'TOKEN_ROLE_MISMATCH',
         message: 'التوكن بيقول دور غير الدور المسجل للجهاز عند المكتب. الطلب ما اتنفذش.',
@@ -5944,7 +5958,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         declared: number,
       };
     }
-    if (rowRole && number !== channelNumberForRole(rowRole)) {
+    const effectiveRole = String((deviceRow as any)?.role || rowRole);
+    if (effectiveRole && number !== channelNumberForRole(effectiveRole)) {
       return {
         error: 'TOKEN_CHANNEL_MISMATCH',
         message: `قناة التوكن (${number}) مش قناة دور الجهاز (${channelNumberForRole(rowRole)}). الطلب ما اتنفذش.`,
