@@ -101,6 +101,8 @@ export const DashboardTab: React.FC<Props> = ({
       return 0;
     }
   });
+  // زر طباعة واحد لكل الشاشة، والقايمة بتفتح مخرجات الشاشة دي بس.
+  const [printMenuOpen, setPrintMenuOpen] = React.useState(false);
   const [nowTick, setNowTick] = React.useState<number>(() => Date.now());
   React.useEffect(() => {
     const timer = setInterval(() => setNowTick(Date.now()), 60_000);
@@ -130,25 +132,6 @@ export const DashboardTab: React.FC<Props> = ({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() =>
-                printSessionsRollPdf({
-                  title: `رول جلسات الغد (${tomorrowStr})`,
-                  targetDateLabel: tomorrowStr,
-                  sessions: tomorrowSessions,
-                  executions: tomorrowExecutions,
-                  cases,
-                  profile,
-                  fileName: `رول_جلسات_الغد_${tomorrowStr}`,
-                  onNotify,
-                })
-              }
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-white/90 hover:bg-white text-slate-950 rounded-lg text-xs font-extrabold transition-colors cursor-pointer shadow-xs"
-              title={UI.t34}
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>معاينة وطباعة رول الغد</span>
-            </button>
             <button
               onClick={() => {
                 dismissRollAlert();
@@ -280,19 +263,57 @@ export const DashboardTab: React.FC<Props> = ({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void printLawyerProfilePdf({ profile, onNotify });
-              }}
-              title="طباعة بطاقة بيانات المحامي PDF"
-              aria-label="طباعة بطاقة بيانات المحامي"
-              className="p-2.5 liquid-glass-btn rounded-xl text-amber-500 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 shadow-[0_0_15px_var(--accent-glow)] transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <Scale className="w-5 h-5" />
-              <Printer className="w-4 h-4" />
-            </button>
+            <div className="relative" data-print-control="dashboard">
+              <button
+                type="button"
+                data-print-trigger="dashboard"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPrintMenuOpen((prev) => !prev);
+                }}
+                title="طباعة"
+                aria-label="طباعة"
+                aria-expanded={printMenuOpen}
+                className="p-2.5 liquid-glass-btn rounded-xl text-amber-500 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 shadow-[0_0_15px_var(--accent-glow)] transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <Scale className="w-5 h-5" />
+                <Printer className="w-4 h-4" />
+                <span className="text-xs font-bold">طباعة</span>
+              </button>
+              {printMenuOpen && (
+                <div data-print-menu="dashboard" className="absolute z-30 mt-1 end-0 w-56 rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/95 backdrop-blur p-1 shadow-2xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintMenuOpen(false);
+                      printSessionsRollPdf({
+                        title: `رول جلسات الغد (${tomorrowStr})`,
+                        targetDateLabel: tomorrowStr,
+                        sessions: tomorrowSessions,
+                        executions: tomorrowExecutions,
+                        cases,
+                        profile,
+                        fileName: `رول_جلسات_الغد_${tomorrowStr}`,
+                        onNotify,
+                      });
+                    }}
+                    className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-bold text-slate-200 hover:bg-white/10"
+                  >
+                    رول جلسات الغد
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrintMenuOpen(false);
+                      void printLawyerProfilePdf({ profile, onNotify });
+                    }}
+                    className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-bold text-slate-200 hover:bg-white/10"
+                  >
+                    بطاقة بيانات المحامي
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -344,26 +365,6 @@ export const DashboardTab: React.FC<Props> = ({
             )}
           </h3>
           <div className="flex items-center gap-2 flex-wrap">
-            {totalTomorrow > 0 && (
-              <button
-                onClick={() =>
-                  printSessionsRollPdf({
-                    title: `رول جلسات الغد (${tomorrowStr})`,
-                    targetDateLabel: tomorrowStr,
-                    sessions: tomorrowSessions,
-                    executions: tomorrowExecutions,
-                    cases,
-                    profile,
-                    fileName: `رول_جلسات_الغد_${tomorrowStr}`,
-                    onNotify,
-                  })
-                }
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-400/30 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>معاينة وطباعة رول الغد</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setIsAgendaFullscreen((prev) => !prev)}

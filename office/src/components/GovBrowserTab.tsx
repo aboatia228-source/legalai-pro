@@ -888,6 +888,7 @@ export const GovBrowserTab: React.FC<{
           {/* Utilities: Print, Zoom, Copy URL, Popout, Fullscreen */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
+                data-print-trigger="gov-browser"
               id="gov-browser-print-btn"
               onClick={handlePrint}
               title="طباعة الصفحة أو الإيصال أو رول الجلسات مباشرة"

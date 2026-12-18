@@ -811,6 +811,20 @@ async function startServer() {
         meshIp: String(ensureStoreInitialized().meshConfig?.meshIp || ''),
         bindMode: String(ensureStoreInitialized().meshConfig?.bindMode || 'all'),
         qrCarries: 'hubUrl',
+        // الواجهات اللي السيرفر بيسمع عليها فعلاً — اللوحة بتعرضها من هنا،
+        // مش من قيمة مخزنة. كل عنوان متاح للربط دلوقتي، بالاسم والنوع.
+        interfaces: (() => {
+          try {
+            const info = detectServerNetworkInterfaces();
+            return {
+              lan: (info as any)?.lanInterfaces || (info as any)?.allLanInterfaces || [],
+              mesh: (info as any)?.meshInterfaces || (info as any)?.allMeshInterfaces || [],
+            };
+          } catch {
+            return { lan: [], mesh: [] };
+          }
+        })(),
+        listening: String(ensureStoreInitialized().meshConfig?.bindMode || 'all') === 'vpn' ? 'vpn' : 'all',
       },
       // حالة الحفظ على القرص: لو فشل، الواجهة بتقولها للمستخدم بالمسار والسبب.
       storeRevision: STORE_REVISION,

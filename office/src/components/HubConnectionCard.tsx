@@ -8,7 +8,10 @@ import { getHubBaseUrl } from '../lib/hubEndpoint';
  * 3000 — رقمين لسيرفر واحد، والرقم اللي على الشاشة مش اللي شغّال.
  */
 export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void }> = ({ onNotify }) => {
-  const [conn, setConn] = React.useState<{ hubPort: number; hubUrl: string; meshPort: number } | null>(null);
+  const [conn, setConn] = React.useState<{
+    hubPort: number; hubUrl: string; meshPort: number;
+    listening?: string; interfaces?: { lan?: Array<{ name: string; ip: string }>; mesh?: Array<{ name: string; ip: string }> };
+  } | null>(null);
   // حالة واحدة صريحة بدل دوران أبدي: يا بنقرأ، يا مقروء، يا الجهاز مش مربوط
   // (فمفيش عنوان نقرأ منه أصلاً)، يا فشلت القراءة والسبب مكتوب.
   const [status, setStatus] = React.useState<'unpaired' | 'reading' | 'ok' | 'failed'>('reading');
@@ -35,7 +38,13 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void 
       .then((body) => {
         const c = body?.connection;
         if (!c) throw new Error('رد المكتب مفيهوش حالة اتصال');
-        setConn({ hubPort: Number(c.hubPort), hubUrl: String(c.hubUrl || ''), meshPort: Number(c.meshPort) });
+        setConn({
+          hubPort: Number(c.hubPort),
+          hubUrl: String(c.hubUrl || ''),
+          meshPort: Number(c.meshPort),
+          listening: String(c.listening || ''),
+          interfaces: c.interfaces || { lan: [], mesh: [] },
+        });
         setPortInput(String(c.hubPort));
         setStatus('ok');
       })
@@ -110,6 +119,34 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void 
             </button>
           </div>
           {saved && <p className="text-[11px] text-amber-200">{saved}</p>}
+          <div className="rounded-lg border border-slate-200/60 dark:border-white/10 px-2.5 py-2 space-y-1">
+            <p className="text-[11px] font-bold text-slate-300">العناوين اللي المكتب بيسمع عليها دلوقتي</p>
+            {(() => {
+              const lan = conn.interfaces?.lan || [];
+              const mesh = conn.interfaces?.mesh || [];
+              if (!lan.length && !mesh.length) {
+                return <p className="text-[11px] text-slate-400">مفيش عنوان شبكة ظاهر على المكتب غير 127.0.0.1، فالربط من جهاز تاني مش هينفع دلوقتي.</p>;
+              }
+              const shownHost = (conn.hubUrl || '').replace(/^https?:\/\//, '').split(':')[0];
+              return (
+                <ul className="space-y-0.5">
+                  {[...lan, ...mesh].map((i) => (
+                    <li key={i.name + i.ip} className="text-[11px] text-slate-300 flex items-center gap-2">
+                      <bdi className="font-mono text-slate-100" dir="ltr">{i.ip}</bdi>
+                      <span className="text-slate-500">- {i.name}</span>
+                      {i.ip === shownHost && (
+                        <span className="text-emerald-300 text-[10px]">العنوان اللي الـQR بيحمله</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
+            <p className="text-[10px] leading-4 text-slate-500 dark:text-slate-400">
+              القايمة دي مقروءة من المكتب نفسه وقت الفتح، مش محفوظة في الجهاز. العنوان اللي جنبه «الـQR بيحمله» هو اللي
+              الأجهزة بتتربط بيه.
+            </p>
+          </div>
           <p className="text-[10px] leading-4 text-slate-500 dark:text-slate-400">
             خدمة Mesh بتشتغل على منفذ منفصل (<bdi className="font-mono">{conn.meshPort}</bdi>) ومالهاش علاقة بالربط.
           </p>

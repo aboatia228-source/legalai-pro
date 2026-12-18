@@ -518,6 +518,7 @@ export const NotesTab: React.FC<Props> = ({
                         </button>
 
                         <button
+                          data-print-row="notes"
                           onClick={() => handlePrintNote(note)}
                           className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-200 border border-white/5 transition-colors cursor-pointer"
                           title="طباعة الملاحظة"

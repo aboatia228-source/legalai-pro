@@ -235,6 +235,7 @@ export const ClientDossierModal: React.FC<Props> = ({
 
           <div className="flex items-center gap-2 flex-wrap">
             <button
+                data-print-trigger="client-dossier"
               type="button"
               onClick={handlePrintClientPdf}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-extrabold transition-all border border-amber-400/50 shadow-xs cursor-pointer"

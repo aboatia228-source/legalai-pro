@@ -2293,6 +2293,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 </button>
 
                 <button
+                data-print-trigger="judicial-studio"
                   type="button"
                   onClick={handlePrint}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"

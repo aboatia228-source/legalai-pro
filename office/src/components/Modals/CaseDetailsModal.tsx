@@ -439,6 +439,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
 
           <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
             <button
+                data-print-trigger="case-details"
               onClick={handlePrintCaseReport}
               className="px-2.5 py-2 bg-white/85 hover:bg-white text-slate-950 rounded-xl transition-all border border-slate-950/15 cursor-pointer flex items-center gap-1.5 text-xs font-extrabold shadow-xs"
               title="معاينة وطباعة تقرير القضية وخط سيرها"

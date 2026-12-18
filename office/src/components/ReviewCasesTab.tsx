@@ -212,6 +212,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
           extraActions={
             <>
               <button
+                data-print-trigger="review-cases"
                 type="button"
                 onClick={handlePrintReport}
                 disabled={items.length === 0}

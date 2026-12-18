@@ -716,6 +716,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
             {/* زرار طباعة واحد: الاختيار جوه القائمة، مش صف أزرار على الشاشة. */}
             <div className="relative">
               <button
+                data-print-trigger="sessions-roll"
                 type="button"
                 onClick={() => setPrintMenuOpen((open) => !open)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer bg-amber-500/20 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 border-amber-400/40 shadow-xs"
@@ -725,7 +726,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 <span>طباعة</span>
               </button>
               {printMenuOpen && (
-                <div className="absolute z-50 mt-1 right-0 min-w-[190px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl p-1.5 space-y-1">
+                <div data-print-menu="sessions-roll" className="absolute z-50 mt-1 right-0 min-w-[190px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl p-1.5 space-y-1">
                   {[
                     { key: 'week', label: 'رول الأسبوع (السبت ← الخميس)' },
                     { key: 'month', label: 'رول الشهر' },
