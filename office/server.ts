@@ -3602,6 +3602,10 @@ async function startServer() {
         // محذوفات المكتب اللي الجهاز رجّعها: مفيش حذف جديد، مش خطأ.
         echoedDeletions,
         applied: report.applied.length,
+        ...(persisted ? { savedFieldExpenseIds: report.applied
+          .filter((r) => r.collection === 'financeTransactions' && r.change !== 'deleted' &&
+            data.financeTransactions?.some((row: any) => row.id === r.id && row.scope === 'field' && !row.isDeleted))
+          .map((r) => r.id) } : {}),
         unchanged: report.unchanged,
         conflicts: report.conflicts.length,
         underReview: report.underReview,

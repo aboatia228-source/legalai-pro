@@ -1,7 +1,7 @@
 import SHARED from '../shared/ui-strings.json';
 import { UI } from './lib/uiText';
 import React, { useState, useEffect } from 'react';
-import { formatDate } from './lib/format';
+import { formatDate, formatSyncTime } from './lib/format';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
 import { Sidebar } from './components/Sidebar';
 import { TopNavbar } from './components/TopNavbar';
@@ -641,6 +641,7 @@ export default function App() {
             pushPending={sync.pushPending}
             pushPendingMessage={sync.pushPendingMessage}
             lastSyncTime={sync.lastSyncTime}
+            lastSuccessfulUploadAt={sync.lastSuccessfulUploadAt}
             onTriggerSync={sync.handleManualSync}
             onOpenPhoneFiles={() => modals.setIsPhoneFilesOpen(true)}
             onOpenAIAssistant={() => setActiveTab('ai-assistant')}
@@ -1206,6 +1207,9 @@ export default function App() {
                 </div>
               );
             }
+            const phoneUploadLabel = sync.lastSuccessfulUploadAt
+              ? `آخر رفع ناجح: ${new Date(sync.lastSuccessfulUploadAt).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}`
+              : 'لسه مفيش رفع ناجح';
             const state = problem
               ? {
                   text: causeText,
@@ -1231,10 +1235,12 @@ export default function App() {
                     : 'جهاز المكتب غير متاح الآن. البرنامج يعمل من البيانات المحلية وسيزامن تلقائياً عند عودة الاتصال.',
                 }
               : {
-                  text: sync.syncStatus === 'syncing' ? 'جاري المزامنة…' : sync.syncStatus === 'synced' ? 'متصل بالمكتب' : 'مستني أول اتصال بالمكتب',
+                  text: sync.syncStatus === 'syncing' ? 'جاري المزامنة…' : sync.syncStatus === 'synced' ? (isNativeShell() ? phoneUploadLabel : 'متصل بالمكتب') : 'مستني أول اتصال بالمكتب',
                   cls: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
                   dot: 'bg-emerald-500',
-                  title: sync.lastSyncTime ? `آخر مزامنة: ${sync.lastSyncTime}` : 'لسه مفيش مزامنة مؤكدة',
+                  title: isNativeShell() && sync.lastSuccessfulUploadAt
+                    ? `آخر رفع ناجح: ${formatSyncTime(sync.lastSuccessfulUploadAt)}`
+                    : (sync.lastSyncTime ? `آخر مزامنة: ${sync.lastSyncTime}` : 'لسه مفيش مزامنة مؤكدة'),
                 };
             return (
               <div

@@ -323,6 +323,16 @@ export function useOfficeSyncEngine({
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(() => {
     return readOfficeCache(STORAGE_KEYS.lastSyncTime) || null;
   });
+  const uploadKey = () => {
+    const deviceId = readHubIdentity()?.deviceId;
+    const uid = readLiveProfile()?.uid;
+    return deviceId && uid ? `legalai_last_successful_upload:${deviceId}:${uid}` : '';
+  };
+  const [lastUpload, setLastUpload] = useState<{ key: string; at: string } | null>(null);
+  const activeUploadKey = uploadKey();
+  const lastSuccessfulUploadAt = activeUploadKey
+    ? (lastUpload?.key === activeUploadKey ? lastUpload.at : readOfficeCache(activeUploadKey))
+    : null;
   const [autoPullSecondsLeft, setAutoPullSecondsLeft] = useState<number>(20);
   // فترة السحب التلقائي بتتباعد لما مفيش جديد: 20 → 40 → 80 → 120 ثانية كحد أقصى.
   // كل دورة بترجع 20 تاني أول ما يوصل أي سجل أو المستخدم يعمل مزامنة يدوية.
@@ -1174,6 +1184,7 @@ export function useOfficeSyncEngine({
 
   const pushSnapshotToLocalApi = useCallback(
     async (override?: SnapshotOverride, options?: { strict?: boolean }) => {
+      const requestUploadKey = uploadKey();
       const nextCases = override?.cases ?? casesRef.current;
       const nextSessions = override?.sessions ?? sessionsRef.current;
       const nextClients = override?.clients ?? clientsRef.current;
@@ -1317,8 +1328,7 @@ export function useOfficeSyncEngine({
         // بنحفظه ونعيد نفس الدفعة مرة واحدة على القناة الصح — من غير ما
         // المستخدم يعمل حاجة، والطابور زي ما هو لو المحاولة التانية فشلت كمان.
         const sendOnce = async (): Promise<Response> => {
-          if (options?.strict) return requestOfficeSync('/api/sync', init);
-          return fetch('/api/sync', { ...init, headers: { ...(init.headers as Record<string, string>), ...deviceChannelHeaders() } });
+          return fetch('/api/sync', { ...init, signal: AbortSignal.timeout(30_000), headers: { ...(init.headers as Record<string, string>), ...deviceChannelHeaders() } });
         };
         let response = await sendOnce();
         if (!response.ok && response.status === 403) {
@@ -1355,11 +1365,10 @@ export function useOfficeSyncEngine({
         }
         // المكتب بيرد بنجاح لكن الحفظ على القرص فشل: ده مش نجاح. بنرمي خطأ
         // بالسبب عشان الشاشة تقول «ما اتحفظش» بدل ما تفتكر إنه اتحفظ.
-        try {
-          const ack = await response.clone().json();
-          if (ack && ack.persisted === false) {
-            throw new Error(ack.persistError || 'المكتب استقبل الدفعة بس ما قدرش يحفظها على القرص');
-          }
+        const ack = await response.json().catch(() => null);
+        if (ack?.success !== true) throw new OfficeSyncError('server');
+        if (ack.persisted === false) throw new OfficeSyncError('server', response.status, 'STORE_NOT_PERSISTED', 'المكتب ما قدرش يحفظ الدفعة على القرص');
+        {
           // سجلات المكتب رفضها أو اتجاهلت: بتتقال بالاسم والعدد بدل ما تختفي.
           // الرفض الصامت ده هو اللي خلّى «القضية ما وصلتش المكتب» تحتاج ليلة كاملة.
           const rejectedCount = Number(ack?.rejected || 0);
@@ -1385,9 +1394,14 @@ export function useOfficeSyncEngine({
             showToast(`⚠️ ${notice}`);
             console.warn('[sync] office did not take records:', notice, ack?.rejectedReasons || []);
           }
-        } catch (ackError) {
-          if (ackError instanceof Error && /القرص|persist/i.test(ackError.message)) throw ackError;
-          /* رد مش JSON: بنكمل، والفحص اللي بعده بيقول */
+        }
+        const confirmedAt = new Date().toISOString();
+        if (isNativeShell() && requestUploadKey && requestUploadKey === uploadKey() &&
+            ack.persisted === true && Number(ack.applied) > 0 &&
+            !Number(ack.droppedByScope || 0) && !Number(ack.rejected || 0) &&
+            !Number(ack.conflicts || 0) && !ack.underReview?.length && !ack.refusedRevival?.length) {
+          writeOfficeCache(requestUploadKey, confirmedAt);
+          setLastUpload({ key: requestUploadKey, at: confirmedAt });
         }
         // الصفوف اللي رفعناها بقت مستنية اعتماد المكتب: بنسجّلها، عشان السحب
         // مايغطّيش تعديل المستخدم قبل ما المكتب يحسمه. المكتب نفسه مش محتاجها.
@@ -1407,11 +1421,11 @@ export function useOfficeSyncEngine({
             (financeForPush || [])
               .filter((row: any) => String(row?.scope || '').toLowerCase().includes('field'))
               .map((row: any) => String(row?.id || ''))
-              .filter(Boolean)
+              .filter((id: string) => Array.isArray(ack.savedFieldExpenseIds) && ack.savedFieldExpenseIds.includes(id))
           );
-          if (fieldIds.size > 0) {
+          if (ack.persisted === true && requestUploadKey && requestUploadKey === uploadKey() && fieldIds.size > 0) {
             const marked = (financeRef.current || []).map((row: any) =>
-              fieldIds.has(String(row?.id || '')) ? { ...row, office_received_at: nowIso } : row
+              fieldIds.has(String(row?.id || '')) ? { ...row, office_received_at: confirmedAt } : row
             );
             financeRef.current = marked;
             setFinanceTransactions(marked);
@@ -2259,6 +2273,7 @@ export function useOfficeSyncEngine({
     syncErrorDetail,
     syncErrorKind,
     lastSyncTime,
+    lastSuccessfulUploadAt,
     autoPullSecondsLeft,
     isPullingNow,
     pendingApprovals,

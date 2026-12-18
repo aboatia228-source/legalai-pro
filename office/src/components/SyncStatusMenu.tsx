@@ -17,6 +17,7 @@ interface Props {
   pushPending?: boolean;
   pushPendingMessage?: string;
   lastSyncTime?: string | null;
+  lastSuccessfulUploadAt?: string | null;
   onTriggerSync?: () => void;
   onOpenPhoneFiles?: () => void;
   pendingApprovalsCount?: number;
@@ -37,7 +38,7 @@ interface MeshDevice {
 const statusLabel: Record<string, string> = {
   idle: 'جاهز',
   syncing: 'جارٍ المزامنة',
-  synced: 'متمزامن',
+  synced: 'متزامن',
   offline: 'غير متصل',
   error: 'تعذرت المزامنة',
 };
@@ -49,6 +50,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
   pushPending = false,
   pushPendingMessage = '',
   lastSyncTime,
+  lastSuccessfulUploadAt,
   onTriggerSync,
   onOpenPhoneFiles,
   pendingApprovalsCount = 0,
@@ -152,11 +154,15 @@ export const SyncStatusMenu: React.FC<Props> = ({
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-600 dark:text-slate-400">المزامنة</span>
-              <span className={`font-bold ${statusColor}`}>{statusLabel[syncStatus] || syncStatus}</span>
+              <span className={`font-bold ${statusColor}`}>
+                {isPhone && syncStatus === 'synced'
+                  ? 'متصل بالمكتب'
+                  : statusLabel[syncStatus] || syncStatus}
+              </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600 dark:text-slate-400">آخر مزامنة</span>
-              <span className="text-slate-900 dark:text-slate-200 font-mono">{lastSyncTime || formatSyncTime(null)}</span>
+              <span className="text-slate-600 dark:text-slate-400">{isPhone ? 'آخر رفع ناجح' : 'آخر مزامنة'}</span>
+              <span className="text-slate-900 dark:text-slate-200 font-mono">{isPhone ? (lastSuccessfulUploadAt ? formatSyncTime(lastSuccessfulUploadAt) : 'لسه مفيش رفع ناجح') : (lastSyncTime || formatSyncTime(null))}</span>
             </div>
             {pushPending && (
               <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-2 py-1.5 text-[11px] text-amber-300 leading-relaxed">

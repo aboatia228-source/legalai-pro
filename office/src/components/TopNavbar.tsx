@@ -75,6 +75,7 @@ interface Props {
   pushPending?: boolean;
   pushPendingMessage?: string;
   lastSyncTime?: string | null;
+  lastSuccessfulUploadAt?: string | null;
   onTriggerSync?: () => void;
   onOpenPhoneFiles?: () => void;
   onOpenAIAssistant?: () => void;
@@ -107,6 +108,7 @@ export const TopNavbar: React.FC<Props> = ({
   pushPending = false,
   pushPendingMessage = '',
   lastSyncTime,
+  lastSuccessfulUploadAt,
   onTriggerSync,
   onOpenPhoneFiles,
   onOpenAIAssistant,
@@ -376,6 +378,7 @@ export const TopNavbar: React.FC<Props> = ({
           pushPending={pushPending}
           pushPendingMessage={pushPendingMessage}
           lastSyncTime={lastSyncTime}
+          lastSuccessfulUploadAt={lastSuccessfulUploadAt}
           onTriggerSync={onTriggerSync}
           onOpenPhoneFiles={onOpenPhoneFiles}
           pendingApprovalsCount={pendingApprovals.length}
