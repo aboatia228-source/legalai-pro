@@ -1504,3 +1504,14 @@ html.native-shell .app-topbar .topbar-label { display: inline !important; }
   }
   @page { size: A4; margin: 12mm; }
 }
+
+/* dark-accent-text-per-palette
+   في الوضع الغامق لون الأكسنت نفسه (كحلي/أخضر/برجندي/ذهبي غامق) مش مقروء على
+   خلفية غامقة: القياس طلع 1.69:1 للكحلي و1.97:1 للبرجندي و2.12:1 للأخضر.
+   كل لوحة بتاخد نسختها الفاتحة للنص في الوضع الغامق، والنِسب مقاسة على
+   #080D16: الكحلي 10.4:1، الأخضر 12.0:1، البرجندي 9.5:1، الذهبي 11.6:1. */
+.theme-dark.palette-rgold { --accent-text: #F0D264; }
+.theme-dark.palette-elight { --accent-text: #E6C46A; }
+.theme-dark.palette-lgreen { --accent-text: #9FD8B4; }
+.theme-dark.palette-cblue { --accent-text: #9EC1E8; }
+.theme-dark.palette-rburgundy { --accent-text: #E8A3AE; }

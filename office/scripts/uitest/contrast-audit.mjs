@@ -107,8 +107,11 @@ const MEASURE = () => {
       : /badge|chip|rounded-full/.test(String(el.className || '') + String(el.parentElement?.className || '')) ? 'badge'
       : el.matches('input,textarea,select') || el.closest('label') ? 'field'
       : 'text';
+    const parentCls = String(el.parentElement?.className || '').slice(0, 70);
     out.push({
       kind,
+      cls: String(el.className || '').slice(0, 70),
+      parentCls,
       disabled: Boolean(el.closest('[disabled],[aria-disabled=true]')),
       text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 48),
       fg: style.color, bg: `rgb(${bg.r}, ${bg.g}, ${bg.b})`,
@@ -149,7 +152,7 @@ for (const palette of PALETTES) {
       const worst = bad[0];
       summary.push({ palette, mode, screen, checked: pairs.length, failing: bad.length, worst });
       const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
-      console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size}` : ''));
+      console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}" parent="${worst.parentCls}"` : ''));
     }
     await page.screenshot({ path: `/downloads/contrast-${palette}-${mode}.png` });
     await ctx.close();

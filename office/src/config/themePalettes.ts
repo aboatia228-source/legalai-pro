@@ -85,6 +85,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     border: 'rgba(184, 134, 11, 0.40)',
     bgSubtle: 'rgba(184, 134, 11, 0.10)',
     text: '#8A6408',
+    // في الوضع الغامق لون الأكسنت لازم يفتح عشان يبان على الخلفية الغامقة.
+    textDark: '#E6C46A',
     rgb: '184, 134, 11',
     appBg: '#F6F7F9',
     appSurface: '#FFFFFF',
@@ -111,6 +113,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     border: 'rgba(31, 81, 54, 0.38)',
     bgSubtle: 'rgba(31, 81, 54, 0.09)',
     text: '#1F5136',
+    // في الوضع الغامق لون الأكسنت لازم يفتح عشان يبان على الخلفية الغامقة.
+    textDark: '#9FD8B4',
     rgb: '31, 81, 54',
     appBg: '#F3F6F1',
     appSurface: '#FFFFFF',
@@ -137,6 +141,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     border: 'rgba(30, 58, 95, 0.38)',
     bgSubtle: 'rgba(30, 58, 95, 0.09)',
     text: '#1E3A5F',
+    // في الوضع الغامق لون الأكسنت لازم يفتح عشان يبان على الخلفية الغامقة.
+    textDark: '#9EC1E8',
     rgb: '30, 58, 95',
     appBg: '#F2F5FA',
     appSurface: '#FFFFFF',
@@ -163,6 +169,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     border: 'rgba(126, 31, 46, 0.40)',
     bgSubtle: 'rgba(126, 31, 46, 0.10)',
     text: '#7E1F2E',
+    // في الوضع الغامق لون الأكسنت لازم يفتح عشان يبان على الخلفية الغامقة.
+    textDark: '#E8A3AE',
     rgb: '126, 31, 46',
     appBg: '#FAF4F2',
     appSurface: '#FFFFFF',
