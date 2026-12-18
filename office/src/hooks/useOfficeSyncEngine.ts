@@ -1094,57 +1094,6 @@ export function useOfficeSyncEngine({
       }
 
       return changedCount;
-    
-      // ترجيع الصفوف اللي لسه مستنية اعتماد: السحب مايغطّيش تعديل المستخدم،
-      // ولو المكتب رجّع نفس الصف بمحتوى مختلف يبقى حسمه — بنشيله من المنتظر.
-      if (pendingRows.size > 0) {
-        const incomingById = new Map<string, any>();
-        for (const list of [d.cases, d.clients, d.sessions, d.hearings, d.executions, d.borrowings, d.notes, d.financeTransactions, d.reviewCases]) {
-          if (!Array.isArray(list)) continue;
-          for (const row of list) if (row && row.id) incomingById.set(String(row.id), row);
-        }
-        let changedPending = false;
-        const restore = (ref: any, setter: any, cacheKey: string) => {
-          const current = (ref?.current as any[]) || [];
-          if (!current.length) return;
-          let touched = false;
-          const next = current.map((row) => {
-            const id = String(row?.id || '');
-            if (!pendingRows.has(id)) return row;
-            const snapshot = pendingSnapshot.get(id);
-            const incoming = incomingById.get(id);
-            const incomingVersion = Number((incoming as any)?.version) || 0;
-            const snapshotVersion = Number((snapshot as any)?.version) || 0;
-            const officeMoved = incoming && snapshot && (
-              JSON.stringify(incoming) !== JSON.stringify(snapshot) || incomingVersion > snapshotVersion
-            );
-            if (officeMoved) {
-              pendingRows.delete(id);
-              changedPending = true;
-              return row;
-            }
-            if (snapshot && JSON.stringify(snapshot) !== JSON.stringify(row)) {
-              touched = true;
-              return snapshot;
-            }
-            return row;
-          });
-          if (touched) {
-            ref.current = next;
-            if (setter) setter(next);
-            writeOfficeCache(cacheKey, next);
-          }
-        };
-        restore(casesRef, setCases, 'pro_cases');
-        restore(clientsRef, setClients, 'pro_clients');
-        restore(sessionsRef, setSessions, 'pro_sessions');
-        restore(executionsRef, setExecutions, 'pro_execution');
-        restore(borrowingsRef, setBorrowings, 'pro_borrowing');
-        restore(notesRef, setNotes, 'pro_notes');
-        restore(financeRef, setFinanceTransactions, 'pro_finance_transactions');
-        restore(reviewCasesRef, setReviewCases, 'pro_review_cases');
-        if (changedPending) writePendingRows(pendingRows);
-      }
 },
     [
       applyRendererSettings,
