@@ -198,7 +198,19 @@ fn bridge_script(secret: &str, version: &str) -> String {
           const list = Array.isArray(json)
             ? json
             : (json && (json.devices || (json.data && json.data.devices) || json.data)) || [];
-          return {{ success: true, devices: Array.isArray(list) ? list : [] }};
+          // نفس معنى قائمة إلكترون: الأجهزة المربوطة (التليفونات)، مش جهاز المكتب
+          // نفسه. صف المكتب في الهب دوره general_manager، فبيتشال من العدّاد.
+          let selfId = '';
+          try {{ selfId = String(localStorage.getItem('legalai_device_id') || ''); }} catch (e) {{}}
+          const paired = (Array.isArray(list) ? list : []).filter((d) => {{
+            if (!d) return false;
+            const id = String(d.deviceId || d.device_id || '');
+            if (selfId && id === selfId) return false;
+            const role = String(d.role || d.roleProfile || '');
+            if (role === 'general_manager') return false;
+            return true;
+          }});
+          return {{ success: true, devices: paired }};
         }} catch (e) {{
           return {{ success: false, devices: [] }};
         }}

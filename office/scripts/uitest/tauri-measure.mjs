@@ -178,6 +178,16 @@ for (let i = 0; i < 300 && !browser; i += 1) {
 }
 log('CDP_CONNECTED', browser ? 'yes' : 'no');
 
+// صور متتابعة في أول لحظات الإقلاع: شاشة التحضير بتعيش نص ثانية،
+// فأول ما نتصل بالصفحة بنصوّر كام لقطة ورا بعض بدل ما نصوّر لحظة واحدة.
+if (page) {
+  for (let i = 1; i <= 6; i += 1) {
+    try { await page.screenshot({ path: `${shotBase}-boot-${i}.png` }); } catch {}
+    await sleep(150);
+  }
+  log('BOOT_CAPTURES', '6');
+}
+
 const readText = async () => {
   try { return await page.evaluate(() => document.body?.innerText || ''); } catch { return ''; }
 };
@@ -297,6 +307,17 @@ if (page && shellPaintMs >= 0 && opt['fail-after']) {
     const ps = `Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq ${rootPid} -and $_.Name -eq 'node.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`;
     execFileSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore' });
   } catch {}
+  await sleep(2000);
+  // نضغط زرار المزامنة بتاع البرنامج نفسه (مش بنخترع مسار)، والهب واقف،
+  // عشان خطوة الرفع تفشل والشريط يقولها.
+  let pressed = 'none';
+  for (const sel of ['[title*="مزامنة"]', '[aria-label*="مزامنة"]', 'button:has-text("مزامنة")']) {
+    try {
+      const el = page.locator(sel).first();
+      if (await el.count()) { await el.click({ timeout: 4000 }); pressed = sel; break; }
+    } catch {}
+  }
+  log('FAIL_TRIGGER', pressed);
   let failText = '';
   for (let i = 0; i < 120; i += 1) {
     await sleep(250);

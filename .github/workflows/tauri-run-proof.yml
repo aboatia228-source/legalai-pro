@@ -153,6 +153,7 @@ jobs:
             ${{ runner.temp }}/electronwarm-screen-window.png
             ${{ runner.temp }}/tauri-screen-prep.png
             ${{ runner.temp }}/tauri-screen-fail.png
+            ${{ runner.temp }}/tauri-screen-boot-*.png
             ${{ runner.temp }}/tauri.log
           if-no-files-found: warn
           retention-days: 14
