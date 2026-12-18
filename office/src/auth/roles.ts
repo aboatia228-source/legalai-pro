@@ -51,7 +51,8 @@ export type ModuleKey =
   | 'users-sync'
   | 'backup'
   | 'case-document-scanner'
-  | 'review-cases';
+  | 'review-cases'
+  | 'approvals';
 
 export const ALL_MODULES: ModuleKey[] = [
   'dashboard',
@@ -73,6 +74,7 @@ export const ALL_MODULES: ModuleKey[] = [
   'backup',
   'case-document-scanner',
   'review-cases',
+  'approvals',
 ];
 
 /**
@@ -103,6 +105,8 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   // الشاشة تظهر للجميع، لكن عمليات الإدارة داخلها للمدير العام فقط:
   // مدير الفرع يربط أجهزة فرعه، والمساعد يشوف الحالة ويختبر الاتصال.
   'mesh-sync': ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  // قائمة الاعتماد: قرار المكتب، فمش بتتفتح للمحامي المساعد.
+  'approvals': ['general_manager', 'branch_manager'],
   settings: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'users-permissions': ['general_manager'],
   // «المستخدمون والمزامنة»: عنصر واحد بشاشتين. تبويب المستخدمين جواه لسه

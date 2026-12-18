@@ -74,6 +74,7 @@ const MODULE_LABELS: Record<string, string> = {
   cases: 'القضايا',
   'case-document-scanner': 'ماسح مستندات القضية',
   'review-cases': 'مراجعة القضايا',
+  approvals: 'قائمة الاعتماد',
   finance: UI.t12,
   'field-expenses': 'المصروفات الميدانية',
   notes: 'المفكرة والملاحظات',

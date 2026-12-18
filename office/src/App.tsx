@@ -132,7 +132,7 @@ export default function App() {
 
   const [aiDraftSeed, setAiDraftSeed] = useState<JudicialDraftSeed | null>(null);
   // «المستخدمون والمزامنة» عنصر واحد في الشريط بمعرّف واحد وتبويبين جوّاه.
-  const [usersSyncTab, setUsersSyncTab] = useState<'users' | 'sync' | 'approvals'>('users');
+  const [usersSyncTab, setUsersSyncTab] = useState<'users' | 'sync'>('users');
 
   const demoMode = isDemoMode();
   const showToast = React.useCallback((msg: string) => {
@@ -1024,15 +1024,10 @@ export default function App() {
                   onClick={() => { setUsersSyncTab('sync'); setActiveTab('users-sync'); }}
                   className={`rounded-t-lg px-4 py-2 text-xs font-bold cursor-pointer transition ${usersSyncTab === 'sync' ? 'bg-white/10 text-amber-300 ring-1 ring-amber-400/40' : 'text-slate-400 hover:text-slate-200'}`}
                 >الربط والمزامنة</button>
-                <button
-                  type="button" role="tab" aria-selected={usersSyncTab === 'approvals'}
-                  onClick={() => { setUsersSyncTab('approvals'); setActiveTab('users-sync'); }}
-                  className={`rounded-t-lg px-4 py-2 text-xs font-bold cursor-pointer transition ${usersSyncTab === 'approvals' ? 'bg-white/10 text-amber-300 ring-1 ring-amber-400/40' : 'text-slate-400 hover:text-slate-200'}`}
-                >قائمة الاعتماد</button>
               </div>
             )}
 
-            {activeTab === 'users-sync' && usersSyncTab === 'approvals' && canAccess('mesh-sync') && (
+            {activeTab === 'approvals' && canAccess('approvals') && (
               <ApprovalListTab onNotify={showToast} />
             )}
 

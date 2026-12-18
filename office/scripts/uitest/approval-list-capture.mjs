@@ -36,12 +36,14 @@ const page = await ctx.newPage();
 await page.addInitScript(() => { window.electronAPI = { isElectron: true, platform: 'win32' }; });
 await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(6000);
-const side = page.getByRole('button', { name: 'المستخدمون والمزامنة', exact: false }).first();
+const side = page.getByRole('button', { name: 'قائمة الاعتماد', exact: false }).first();
 if (await side.count().catch(() => 0)) { await side.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(3500); console.log('CLICKED_SIDE'); }
-const tabs = await page.evaluate(() => Array.from(document.querySelectorAll('[role=tab]')).map((t) => (t.textContent || '').trim()));
-console.log('TABS=' + JSON.stringify(tabs));
-const tab = page.getByRole('tab', { name: 'قائمة الاعتماد', exact: false }).first();
-if (await tab.count().catch(() => 0)) { await tab.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(2500); console.log('CLICKED_TAB'); }
+const badge = await page.evaluate(() => {
+  const el = Array.from(document.querySelectorAll('button,a')).find((b) => /قائمة الاعتماد/.test(b.textContent || ''));
+  return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : 'not-found';
+});
+console.log('SIDEBAR_ENTRY=' + badge);
+await page.screenshot({ path: '/downloads/approval-list-sidebar.png', clip: { x: 940, y: 0, width: 500, height: 620 } });
 const item = page.locator('[data-approval-item]').first();
 const count = await item.count();
 console.log('APPROVAL_ITEMS=' + count);

@@ -10,7 +10,7 @@ import type { ElementType } from 'react';
 import {
   Home, Users, CalendarDays, FolderTree, ScanLine, FileSearch, Coins, Wallet,
   StickyNote, Stamp, FileSignature, BrainCircuit, Landmark, BookOpen,
-  SlidersHorizontal, ShieldCheck, Archive,
+  SlidersHorizontal, ShieldCheck, Archive, ClipboardCheck,
 } from 'lucide-react';
 import type { TabId } from '../types';
 
@@ -73,6 +73,14 @@ export const NAV_ITEMS: NavEntry[] = [
     icon: FileSearch,
     purpose: 'القضايا الواردة للمراجعة والاطلاع قبل اتخاذ إجراء، وهي شاشة عمل المحامي المساعد.',
     steps: ['«قضايا قيد الاطلاع» من القائمة (وعلى التليفون من شريط الأسفل).', 'اضغط «إضافة» لتسجيل قضية للاطلاع، وحدّد الموكل والمحكمة والملاحظات.'],
+  },
+  {
+    id: 'approvals',
+    label: 'قائمة الاعتماد',
+    shortLabel: 'قائمة الاعتماد',
+    icon: ClipboardCheck,
+    purpose: 'كل تعديل جاي من جهاز بيستنى قرار المكتب: القيمة المكتبية الحالية جنب كل نسخة، ويعتمد الأنسب.',
+    steps: ['افتح «قائمة الاعتماد» من القائمة.', 'قارن القيمة المكتبية بكل تعديل مستني، واضغط «اعتمد ده» أو ارفض التعديلات.'],
   },
   {
     id: 'finance',

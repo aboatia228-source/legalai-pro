@@ -422,6 +422,7 @@ export type TabId =
   | 'cases'
   | 'case-document-scanner'
   | 'review-cases'
+  | 'approvals'
   | 'finance'
   | 'notes'
   | 'execution-notices'
