@@ -5769,16 +5769,30 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     officeDbStore.updated_at = new Date().toISOString();
     // كتابة على ملف مؤقت وبعدين استبدال: لو العملية اتقطعت في النص، المخزن
     // القديم بيفضل سليم بدل ما يبقى نص ملف — مفيش حالة نصف مكتوبة.
-    // نسخة احتياطية من الملف الحالي قبل أي كتابة جديدة.
+    // نسخة احتياطية من الملف الحالي قبل أي كتابة جديدة — بنفس الطريقة الذرّية:
+    // لو العملية اتقطعت في نص النسخ، النسخة القديمة السليمة تفضل مكانها بدل ما
+    // يبقى عندنا ملفين نصهم مكتوب.
     try {
       if (fs.existsSync(DB_STORAGE_PATH)) {
-        fs.copyFileSync(DB_STORAGE_PATH, `${DB_STORAGE_PATH}.bak`);
+        const bakTmp = `${DB_STORAGE_PATH}.bak.tmp-${process.pid}`;
+        fs.copyFileSync(DB_STORAGE_PATH, bakTmp);
+        fs.renameSync(bakTmp, `${DB_STORAGE_PATH}.bak`);
       }
     } catch {
       /* النسخة الاحتياطية إضافة أمان، مش شرط للحفظ */
     }
+    // كتابة على ملف مؤقت، وتفريغه على القرص بالـfsync قبل الاستبدال: من غير
+    // الـfsync ممكن اسم الملف يتغيّر قبل ما محتواه يوصل للقرص، فيطلع ملف صفر
+    // أو نصّه بعد انقطاع كهرباء — وده بالظبط شكل الملف «غير المقروء».
     const tmpPath = `${DB_STORAGE_PATH}.tmp-${process.pid}`;
-    fs.writeFileSync(tmpPath, JSON.stringify(officeDbStore, null, 2), 'utf-8');
+    const payload = JSON.stringify(officeDbStore, null, 2);
+    const fd = fs.openSync(tmpPath, 'w');
+    try {
+      fs.writeFileSync(fd, payload, 'utf-8');
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.renameSync(tmpPath, DB_STORAGE_PATH);
     // نتأكد إن الملف على القرص فعلًا قبل ما نقول إن الحفظ تم.
     const onDisk = fs.readFileSync(DB_STORAGE_PATH, 'utf-8');
