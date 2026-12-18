@@ -15,8 +15,8 @@ const rules = [
   ['المكتب هو الأساس: تعديل جهاز متعارض بيترفض والمكتب بيفضل بنسخته', 'scripts/tests/office-master.test.ts'],
   ['الصف المحذوف ما بيرجعش لو جهاز بعته تاني', 'scripts/tests/deleted-row-cannot-return.test.ts'],
   ['زرار طباعة واحد بقائمة: أسبوع/شهر/يوم', 'scripts/uitest/print-menu-check.mjs'],
-  ['زرار طباعة واحد لكل شاشة + قائمة مخرجاتها', 'scripts/verify-print-controls.mjs'],
-  ['الرئيسية: زرار طباعة واحد وقائمته فيها مخرجاته', 'scripts/uitest/dashboard-print-menu-check.mjs'],
+  ['زرار طباعة واحد لكل مخرج + قائمة مخرجاته', 'scripts/verify-print-controls.mjs'],
+  ['الرئيسية: زرار رول بقائمة (يوم/أسبوع/شهر) + زرار كارت المحامي منفصل', 'scripts/uitest/dashboard-print-menu-check.mjs'],
 ];
 
 let failed = 0;

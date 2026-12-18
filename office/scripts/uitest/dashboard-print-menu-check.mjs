@@ -25,18 +25,24 @@ await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(6000);
 const triggers = await page.locator('[data-print-trigger]').count();
 console.log('PRINT_TRIGGERS=' + triggers);
-const trigger = page.locator('[data-print-trigger="dashboard"]').first();
+const cardTrigger = await page.locator('[data-print-trigger="dashboard:lawyer-card"]').count();
+console.log('LAWYER_CARD_TRIGGER=' + cardTrigger);
+const trigger = page.locator('[data-print-trigger="dashboard:roll"]').first();
 if (!(await trigger.count())) { console.log('DASHBOARD_TRIGGER_MISSING'); await browser.close(); child.kill('SIGKILL'); process.exit(1); }
+const cardBtn = page.locator('[data-print-trigger="dashboard:lawyer-card"]').first();
+const cbox = await cardBtn.boundingBox();
+if (cbox) await page.screenshot({ path: '/downloads/dashboard-lawyer-card-button.png', clip: { x: Math.max(0, cbox.x - 120), y: Math.max(0, cbox.y - 30), width: 300, height: 120 } });
 const box = await trigger.boundingBox();
 await page.screenshot({ path: '/downloads/dashboard-one-print-button.png', clip: { x: Math.max(0, box.x - 30), y: Math.max(0, box.y - 30), width: 340, height: 140 } });
 await trigger.click();
 await page.waitForTimeout(600);
-const menu = page.locator('[data-print-menu="dashboard"]').first();
+const menu = page.locator('[data-print-menu="dashboard:roll"]').first();
 const items = await menu.locator('button').allInnerTexts().catch(() => []);
 console.log('MENU_ITEMS=' + JSON.stringify(items.map((t) => t.trim())));
 const mbox = await menu.boundingBox();
 if (mbox) await page.screenshot({ path: '/downloads/dashboard-print-menu.png', clip: { x: Math.max(0, mbox.x - 20), y: Math.max(0, mbox.y - 70), width: Math.min(520, mbox.width + 60), height: mbox.height + 110 } });
-const ok = triggers === 1 && items.length === 2;
+// مخرجين مختلفين = زرارين مسموحين (رول + كارت المحامي)، لكن مفيش زرارين لنفس المخرج.
+const ok = triggers === 2 && cardTrigger === 1 && items.length === 3;
 console.log(ok ? 'DASHBOARD_PRINT_MENU_OK' : 'DASHBOARD_PRINT_MENU_FAILED');
 await browser.close(); child.kill('SIGKILL');
 process.exit(ok ? 0 : 1);

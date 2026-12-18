@@ -42,8 +42,11 @@ for (const file of files) {
   if (calls > 0 && triggers.length === 0 && rowTriggers.length === 0) {
     problems.push(`${file}: فيه ${calls} نداء طباعة ومفيش data-print-trigger — يعني زرار طباعة مش متعلّم بالقاعدة`);
   }
-  if (triggers.length > 1) {
-    problems.push(`${file}: ${triggers.length} أزرار طباعة في نفس الملف (${triggers.join(', ')}) — القاعدة: زرار واحد للشاشة`);
+  // القاعدة اللي اتفقت عليها: مخرج واحد = زرار واحد. الشاشة ممكن يكون فيها
+  // زرار للرول وزرار لكارت المحامي، لكن ممنوع زرارين لنفس المخرج.
+  const dup = triggers.filter((id, i) => triggers.indexOf(id) !== i);
+  if (dup.length) {
+    problems.push(`${file}: أكتر من زرار لنفس المخرج (${[...new Set(dup)].join(', ')}) — مخرج واحد = زرار واحد`);
   }
   if (calls > 1 && menus === 0 && rowTriggers.length === 0) {
     problems.push(`${file}: ${calls} مخرجات طباعة ومفيش data-print-menu — المخرجات لازم تبقى جوه قايمة واحدة`);
@@ -51,7 +54,7 @@ for (const file of files) {
 }
 
 for (const [id, where] of screens) {
-  if (where.length > 1) problems.push(`الشاشة «${id}» فيها زرار طباعة في أكتر من مكان: ${where.join(' + ')}`);
+  if (where.length > 1) problems.push(`المخرج «${id}» بيتطبع من أكتر من مكان: ${where.join(' + ')} — لازم يبقى مكان واحد`);
 }
 
 for (const r of rows) {

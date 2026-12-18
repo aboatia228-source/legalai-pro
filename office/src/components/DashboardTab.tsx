@@ -103,6 +103,36 @@ export const DashboardTab: React.FC<Props> = ({
   });
   // زر طباعة واحد لكل الشاشة، والقايمة بتفتح مخرجات الشاشة دي بس.
   const [printMenuOpen, setPrintMenuOpen] = React.useState(false);
+  // الرول بيتطبع لمدى (يوم/أسبوع/شهر) والمدى بيتحسب وقت الطباعة نفسها.
+  // الأسبوع من السبت للخميس زي باقي الشاشات، والجمعة مش جزء منه.
+  const printRollRange = (range: 'day' | 'week' | 'month') => {
+    const pad = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const base = new Date(`${todayStr}T00:00:00`);
+    let start = todayStr;
+    let end = todayStr;
+    if (range === 'week') {
+      const back = (base.getDay() + 1) % 7; // السبت = 0
+      const s1 = new Date(base); s1.setDate(s1.getDate() - back);
+      const e1 = new Date(s1); e1.setDate(s1.getDate() + 5); // الخميس
+      start = pad(s1); end = pad(e1);
+    } else if (range === 'month') {
+      start = pad(new Date(base.getFullYear(), base.getMonth(), 1));
+      end = pad(new Date(base.getFullYear(), base.getMonth() + 1, 0));
+    }
+    const inRange = (d?: string) => Boolean(d) && String(d) >= start && String(d) <= end;
+    const label = range === 'day' ? `رول جلسات اليوم (${start})` : range === 'week' ? `رول الأسبوع (${start} ← ${end})` : `رول الشهر (${start} ← ${end})`;
+    printSessionsRollPdf({
+      title: label,
+      targetDateLabel: range === 'day' ? start : `${start} ← ${end}`,
+      sessions: sessions.filter((x) => inRange(x.date)),
+      executions: executions.filter((x) => inRange((x as any).date)),
+      cases,
+      profile,
+      fileName: `رول_${start}_${end}`,
+      onNotify,
+    });
+  };
+
   const [nowTick, setNowTick] = React.useState<number>(() => Date.now());
   React.useEffect(() => {
     const timer = setInterval(() => setNowTick(Date.now()), 60_000);
@@ -263,57 +293,20 @@ export const DashboardTab: React.FC<Props> = ({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative" data-print-control="dashboard">
-              <button
-                type="button"
-                data-print-trigger="dashboard"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPrintMenuOpen((prev) => !prev);
-                }}
-                title="طباعة"
-                aria-label="طباعة"
-                aria-expanded={printMenuOpen}
-                className="p-2.5 liquid-glass-btn rounded-xl text-amber-500 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 shadow-[0_0_15px_var(--accent-glow)] transition-all cursor-pointer flex items-center gap-1.5"
-              >
-                <Scale className="w-5 h-5" />
-                <Printer className="w-4 h-4" />
-                <span className="text-xs font-bold">طباعة</span>
-              </button>
-              {printMenuOpen && (
-                <div data-print-menu="dashboard" className="absolute z-30 mt-1 end-0 w-56 rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/95 backdrop-blur p-1 shadow-2xl">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPrintMenuOpen(false);
-                      printSessionsRollPdf({
-                        title: `رول جلسات الغد (${tomorrowStr})`,
-                        targetDateLabel: tomorrowStr,
-                        sessions: tomorrowSessions,
-                        executions: tomorrowExecutions,
-                        cases,
-                        profile,
-                        fileName: `رول_جلسات_الغد_${tomorrowStr}`,
-                        onNotify,
-                      });
-                    }}
-                    className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-bold text-slate-200 hover:bg-white/10"
-                  >
-                    رول جلسات الغد
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPrintMenuOpen(false);
-                      void printLawyerProfilePdf({ profile, onNotify });
-                    }}
-                    className="w-full text-start px-2.5 py-2 rounded-lg text-xs font-bold text-slate-200 hover:bg-white/10"
-                  >
-                    بطاقة بيانات المحامي
-                  </button>
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              data-print-trigger="dashboard:lawyer-card"
+              onClick={(e) => {
+                e.stopPropagation();
+                void printLawyerProfilePdf({ profile, onNotify });
+              }}
+              title="طباعة بطاقة بيانات المحامي PDF"
+              aria-label="طباعة بطاقة بيانات المحامي"
+              className="p-2.5 liquid-glass-btn rounded-xl text-amber-500 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 shadow-[0_0_15px_var(--accent-glow)] transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Scale className="w-5 h-5" />
+              <Printer className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
@@ -365,6 +358,40 @@ export const DashboardTab: React.FC<Props> = ({
             )}
           </h3>
           <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative">
+              <button
+                type="button"
+                data-print-trigger="dashboard:roll"
+                onClick={() => setPrintMenuOpen((prev) => !prev)}
+                aria-expanded={printMenuOpen}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-400/30 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                title="طباعة الرول"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>طباعة</span>
+              </button>
+              {printMenuOpen && (
+                <div data-print-menu="dashboard:roll" className="absolute z-50 mt-1 right-0 min-w-[190px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl p-1.5 space-y-1">
+                  {[
+                    { key: 'day', label: 'رول اليوم' },
+                    { key: 'week', label: 'رول الأسبوع (السبت ← الخميس)' },
+                    { key: 'month', label: 'رول الشهر' },
+                  ].map((option) => (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => {
+                        setPrintMenuOpen(false);
+                        printRollRange(option.key as 'day' | 'week' | 'month');
+                      }}
+                      className="w-full text-right px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-amber-500/15"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => setIsAgendaFullscreen((prev) => !prev)}
