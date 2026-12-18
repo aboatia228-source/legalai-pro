@@ -790,6 +790,17 @@ async function createWindow() {
   const distDir = getDistDirectory();
   const indexPath = path.join(distDir, 'index.html');
 
+  // مستمعات قياس الإقلاع لازم تتسجّل قبل التحميل، وإلا أول حدث يضيع.
+  try {
+    mainWindow.webContents.on('console-message', (...args) => {
+      const message = typeof args[2] === 'string' ? args[2] : args[0] && args[0].message;
+      if (typeof message === 'string' && message.includes('[boot]')) bootLine(`renderer ${message}`);
+    });
+    mainWindow.webContents.on('did-finish-load', () => bootLine('did-finish-load'));
+  } catch {
+    /* ignore */
+  }
+
   if (fs.existsSync(indexPath)) {
     try {
       const hub = await startEmbeddedHub();
@@ -815,17 +826,6 @@ async function createWindow() {
   } else {
     // If running in development without build
     mainWindow.loadURL('http://localhost:3000');
-  }
-
-  // سطور [boot] من الواجهة بتتجمع في نفس الملف: أول رسم، أول سحب، أول سجلات.
-  try {
-    mainWindow.webContents.on('console-message', (...args) => {
-      const message = typeof args[2] === 'string' ? args[2] : args[0] && args[0].message;
-      if (typeof message === 'string' && message.includes('[boot]')) bootLine(`renderer ${message}`);
-    });
-    mainWindow.webContents.on('did-finish-load', () => bootLine('did-finish-load'));
-  } catch {
-    /* ignore */
   }
 
   mainWindow.on('closed', () => {
