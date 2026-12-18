@@ -45,3 +45,11 @@ test('reads an encrypted synthetic backup without changing either source', () =>
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test('compares desktop maps and the known finance alias, fails closed on conflicting aliases', () => {
+  const row = { id: 'f1', type: 'expense', amount: 45 };
+  assert.equal(compareForCutover({ financeTransactions: [row] }, { finance_transactions: { f1: row } }).eligible, true);
+  assert.equal(compareForCutover({ financeTransactions: [row] }, { finance_transactions: { f1: { ...row, amount: 65 } } }).eligible, false);
+  assert.equal(compareForCutover({ financeTransactions: [row] }, { finance_transactions: { f1: row }, financeTransactions: [row] }).eligible, false);
+});

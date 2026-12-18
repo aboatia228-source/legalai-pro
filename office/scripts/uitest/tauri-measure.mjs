@@ -2,6 +2,12 @@
 // بدء العملية لحد ما أسماء الموكلين تبان على الشاشة، ومعاه الذاكرة واللقطة.
 // نفس السكربت بيتشغل على Tauri وعلى Electron بنفس الطريقة عشان المقارنة تبقى عادلة.
 import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import snapshotTools from '../../electron/backupSnapshot.cjs';
+import restoreTools from '../../electron/backupRestore.cjs';
+import backupCrypto from '../../electron/backupCrypto.cjs';
+import backupZip from '../../electron/backupZip.cjs';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,14 +23,18 @@ const label = String(opt.label || 'APP').toLowerCase();
 const LABEL = label.toUpperCase();
 const shotBase = opt.shot || path.join(process.env.RUNNER_TEMP || '/tmp', `${label}-screen`);
 const cdpPort = Number(opt.port || 9222);
-const dataDir = opt['data-dir'] || path.join(process.env.APPDATA || '', 'LegalAIPro-Main');
+const verifiedRestore = opt['verified-restore'] === '1';
+if (verifiedRestore) assert.equal(process.env.GITHUB_ACTIONS, 'true', 'restore drill is CI-only');
+const restoreSandbox = verifiedRestore ? fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'tauri-restore-')) : null;
+const fixtureAppData = restoreSandbox ? path.join(restoreSandbox, 'target') : process.env.APPDATA;
+const dataDir = verifiedRestore ? path.join(fixtureAppData, 'LegalAIPro-Main') : (opt['data-dir'] || path.join(process.env.APPDATA || '', 'LegalAIPro-Main'));
 const CLIENTS = Number(opt.clients || 400);
 const CASES = Number(opt.cases || 200);
 const CLIENT_MARK = 'موكل قياس';
 
 const log = (k, v) => console.log(`${LABEL}_${k}=${v}`);
 
-function seedStore() {
+function seedStore(dir = dataDir) {
   const now = new Date().toISOString();
   const clients = [];
   for (let i = 0; i < CLIENTS; i += 1) {
@@ -51,8 +61,8 @@ function seedStore() {
     meshConfig: { officeId: 'legalai_master_office', officeName: 'المكتب القانوني الرئيسي' },
     officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: now,
   };
-  fs.mkdirSync(dataDir, { recursive: true });
-  const file = path.join(dataDir, '.office_sync_db.json');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, '.office_sync_db.json');
   fs.writeFileSync(file, JSON.stringify(store), 'utf8');
   return file;
 }
@@ -133,13 +143,54 @@ Write-Output ("SHOT {0}x{1}" -f $b.Width, $b.Height)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const storeFile = seedStore();
+async function runRestoreDrill() {
+  const source = path.join(restoreSandbox, 'source');
+  const sourceFile = seedStore(path.join(source, 'LegalAIPro-Main'));
+  const contents = fs.readFileSync(sourceFile);
+  const outgoing = path.join(restoreSandbox, 'outgoing');
+  const archive = path.join(restoreSandbox, 'backup.zip');
+  const encrypted = path.join(restoreSandbox, 'backup.enc');
+  const recovered = path.join(restoreSandbox, 'recovered.zip');
+  fs.mkdirSync(outgoing);
+  fs.mkdirSync(dataDir, { recursive: true });
+  const dest = path.join(dataDir, '.office_sync_db.json');
+  fs.writeFileSync(dest, '{"rollback":"keep original destination untouched in a separate folder"}');
+  const rootKey = crypto.randomBytes(32);
+  const freshKey = () => Buffer.from(rootKey);
+  const auth = (body, signature) => backupCrypto.manifestMac(freshKey, body, signature);
+  const unseal = () => { throw new Error('no legacy store in this fixture'); };
+  try {
+    await snapshotTools.snapshot(source, outgoing, unseal, {}, auth);
+    await backupZip.zipFromDirectory(outgoing, archive);
+    await backupCrypto.writeEncrypted(archive, encrypted, { makeRootKey: freshKey });
+    await backupCrypto.readEncrypted(encrypted, recovered, { readRootKey: freshKey });
+    const stage = fs.mkdtempSync(path.join(restoreTools.ensureStateRoot(fixtureAppData), 'incoming-'));
+    await backupZip.expandZipSafely(recovered, stage);
+    const manifest = snapshotTools.verifySnapshot(stage, unseal, auth);
+    assert.equal(manifest.editions[0].counts.clients, CLIENTS);
+    assert.equal(manifest.editions[0].counts.cases, CASES);
+    restoreTools.queueRestore(fixtureAppData, stage, unseal, auth);
+    const result = restoreTools.applyPendingRestore(fixtureAppData, unseal, auth);
+    assert.equal(result.ok, true);
+    assert.deepEqual(fs.readFileSync(dest), contents);
+    assert.deepEqual(fs.readFileSync(sourceFile), contents);
+    const rollback = path.join(result.setAside, 'LegalAIPro-Main', '.office_sync_db.json');
+    assert.equal(JSON.parse(fs.readFileSync(rollback, 'utf8')).rollback, 'keep original destination untouched in a separate folder');
+    log('VERIFIED_RESTORE_OK', 'archive encrypted, checked, restored, rollback retained');
+    return dest;
+  } finally {
+    rootKey.fill(0);
+  }
+}
+
+const storeFile = verifiedRestore ? await runRestoreDrill() : seedStore();
 cleanRunState();
 log('STORE_BYTES', fs.statSync(storeFile).size);
 log('SEEDED', `${CLIENTS} clients / ${CASES} cases`);
 
 const env = {
   ...process.env,
+  ...(verifiedRestore ? { APPDATA: fixtureAppData } : {}),
   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort}`,
   // الغلاف بيقرا الرقم ده ويفتح منفذ التصحيح بنفسه (Tauri).
   LEGALAI_TAURI_DEBUG_PORT: String(cdpPort),
@@ -353,4 +404,8 @@ try { if (browser) await browser.close(); } catch {}
 killTree(rootPid);
 await sleep(1500);
 log('KILLED', 'yes');
+if (verifiedRestore) {
+  proofFailed ||= recordsMs < 0 || hubClients !== CLIENTS;
+  log('RESTORED_RECORDS_ON_SCREEN', proofFailed ? 'not proven' : 'yes');
+}
 process.exit(proofFailed ? 1 : 0);

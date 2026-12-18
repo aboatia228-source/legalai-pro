@@ -150,6 +150,16 @@ jobs:
           node scripts/uitest/tauri-startup-guard-proof.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Tauri startup guard proof failed' }
 
+      - name: استرجاع نسخة مشفّرة وفتح السجلات المسترجعة في المثبّت
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          node --test electron/test/tauriMigrationPreflight.test.cjs electron/test/tauriHubRestore.test.cjs electron/test/fullBackup.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Backup and preflight tests failed' }
+          node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=taurirestore --port=9240 --shot="$env:RUNNER_TEMP\taurirestore-screen" --verified-restore=1
+          if ($LASTEXITCODE -ne 0) { throw 'Restored records did not render in the installed app' }
+
       - name: رفع اللقطات والسجل
         if: always()
         uses: actions/upload-artifact@v4
@@ -166,6 +176,7 @@ jobs:
             ${{ runner.temp }}/tauri-screen-fail.png
             ${{ runner.temp }}/tauri-screen-sync-report.png
             ${{ runner.temp }}/tauri-startup-blocked-*.png
+            ${{ runner.temp }}/taurirestore-screen-webview.png
             ${{ runner.temp }}/tauri-screen-boot-*.png
             ${{ runner.temp }}/tauri.log
           if-no-files-found: warn

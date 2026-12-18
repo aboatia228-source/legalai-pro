@@ -231,7 +231,9 @@ function countProfile(root, info, unseal, name) {
   const expected = databaseRelativePath(name);
   const file = info.files.find((f) => f.path === expected);
   if (!file && name === MASTER) throw new Error('ملف قاعدة بيانات المكتب غير موجود في مجلد البيانات الرئيسي.');
-  return file ? countRecords(readStore(path.join(root, ...file.path.split('/')), unseal)) : null;
+  if (file) return countRecords(readStore(path.join(root, ...file.path.split('/')), unseal));
+  const hub = info.files.find(f => f.path === '.office_sync_db.json');
+  return hub ? countRecords(readStore(path.join(root, hub.path), unseal)) : null;
 }
 
 /**
