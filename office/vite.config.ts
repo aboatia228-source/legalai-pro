@@ -24,6 +24,19 @@ export default defineConfig(() => {
     },
     plugins: [
       {
+        // لوحة الألوان في index.html كانت نسخة تالتة مكتوبة بالأرقام، وبتفضل
+        // ذهبي بعد أي تغيير في themePalettes.ts. بقت بتتولد من نفس الإعدادات
+        // وقت البناء، فمفيش نسخة تالتة تتفرقع.
+        name: 'inject-palettes-from-config',
+        transformIndexHtml: {
+          order: 'pre',
+          handler(html: string) {
+            const { PALETTE_CONFIGS } = require('./src/config/themePalettes.ts');
+            return html.replace('__PALETTES_JSON__', JSON.stringify(PALETTE_CONFIGS));
+          },
+        },
+      },
+      {
         name: 'suppress-vite-hmr-noise',
         transformIndexHtml: {
           order: 'pre',

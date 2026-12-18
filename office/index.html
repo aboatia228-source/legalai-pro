@@ -4,7 +4,7 @@
     // ثيم ولوحة قبل أول رسم: نفس القيم اللي useThemeAndSettings بيحطها بعد كده.
     (function () {
       try {
-        var PALETTES = {"rgold": {"primary": "#E6B325", "hover": "#F5CF58", "text": "#8A6408", "onPrimary": "#2A1D00", "gradient": "linear-gradient(135deg, #F8DC7A 0%, #E6B325 42%, #C08A00 100%)", "primaryDark": "#B8860B", "hoverDark": "#D4A017", "textDark": "#F0D264", "onPrimaryDark": "#FFF8E1", "gradientDark": "linear-gradient(135deg, #D4A017 0%, #B8860B 55%, #8A6408 100%)"}, "elight": {"primary": "#B8860B", "hover": "#96690A", "text": "#8A6408", "onPrimary": "#FFFFFF", "gradient": "none", "primaryDark": "", "hoverDark": "", "textDark": "", "onPrimaryDark": "", "gradientDark": ""}, "lgreen": {"primary": "#1F5136", "hover": "#17402A", "text": "#1F5136", "onPrimary": "#FFFFFF", "gradient": "none", "primaryDark": "", "hoverDark": "", "textDark": "", "onPrimaryDark": "", "gradientDark": ""}, "cblue": {"primary": "#1E3A5F", "hover": "#162C49", "text": "#1E3A5F", "onPrimary": "#FFFFFF", "gradient": "none", "primaryDark": "", "hoverDark": "", "textDark": "", "onPrimaryDark": "", "gradientDark": ""}, "rburgundy": {"primary": "#7E1F2E", "hover": "#631824", "text": "#7E1F2E", "onPrimary": "#FFFFFF", "gradient": "none", "primaryDark": "", "hoverDark": "", "textDark": "", "onPrimaryDark": "", "gradientDark": ""}};
+        var PALETTES = __PALETTES_JSON__;
         var theme = localStorage.getItem('app_active_theme') === 'dark' ? 'dark' : 'light';
         var key = localStorage.getItem('app_system_palette') || 'cblue';
         if (!PALETTES[key]) key = 'cblue';
