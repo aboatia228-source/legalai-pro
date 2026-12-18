@@ -32,6 +32,8 @@ const sessions = [
 ];
 
 await mod.printCaseSummaryPdf({ caseItem, sessions, notes: [], documents: [], profile, onNotify: (m) => console.log('notify:', m) });
+const friday = (() => { const d = new Date(today); const delta = (5 - d.getDay() + 7) % 7; d.setDate(d.getDate() + delta); return d.toISOString().slice(0, 10); })();
+sessions.push({ id: 's_fri', caseId: 'k_doc', no: 'قضية مستندات 91002', client: 'موكل المستندات', court: 'محكمة أسيوط الابتدائية', date: friday, action: 'مرافعة (جمعة)', decision: '', status: 'متداولة', branchId: 'main' });
 await mod.printSessionsRollPdf({ title: 'رول الجلسات', targetDateLabel: 'الشهر', sessions, cases: [caseItem], profile, fileName: 'رول', onNotify: (m) => console.log('notify:', m) });
 await mod.printClientInfoPdf({ client, cases: [caseItem], sessions, executions: [], borrowings: [], profile, onNotify: (m) => console.log('notify:', m) });
 

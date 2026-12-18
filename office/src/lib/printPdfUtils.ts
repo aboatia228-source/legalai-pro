@@ -1095,7 +1095,10 @@ export async function printSessionsRollPdf({
         let dayHeader = '';
         if (dateKey !== lastDate) {
           lastDate = dateKey;
-          dayHeader = `<tr class="roll-day"><td colspan="8"><strong>${escapeHtml(dateKey)} — ${escapeHtml(getArabicDayName(dateKey))}</strong></td></tr>`;
+          const dayName = getArabicDayName(dateKey);
+          // الجمعة أجازة: بتظهر في الرول بس لو فيه جلسة عليها، ومعلّمة إنها أجازة.
+          const holidayNote = dayName === 'الجمعة' ? ' — أجازة (فيه جلسة مسجلة)' : '';
+          dayHeader = `<tr class="roll-day"><td colspan="8"><strong>${escapeHtml(dateKey)} — ${escapeHtml(dayName)}${escapeHtml(holidayNote)}</strong></td></tr>`;
         }
         index += 1;
         return `${dayHeader}<tr>
