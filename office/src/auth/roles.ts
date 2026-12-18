@@ -86,7 +86,11 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   'calendar-sessions': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   cases: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   notes: ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  'field-expenses': ['assistant_lawyer'],
+  // المصروفات الميدانية: المحامي المساعد زي ما كان، وكمان المدير العام ومدير
+  // الفرع — لأنهم بيسجلوا مصروفاتهم الميدانية من الكمبيوتر زي ما كانوا بيعملوا
+  // في النسخة القديمة. ده ما بيفتحش مالية المكتب للمساعد: مالية المكتب لسه
+  // مقفولة عليه نهائياً (finance)، وكل واحد بيشوف مصروفاته هو.
+  'field-expenses': ['assistant_lawyer', 'general_manager', 'branch_manager'],
   // الأتعاب والدخل وحسابات الموكلين: المدير العام ومدير الفرع. المحامي المساعد
   // ما يوصلش لحسابات المكتب خالص — ولا حتى لو المكتب فتحله صلاحية المالية.
   // اللي ليه عنده: المصروفات الميدانية بس.

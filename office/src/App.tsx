@@ -70,6 +70,7 @@ import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from './lib/hubEndp
 import { clearDeviceToken, hubUnbindDevice, readHubIdentity } from './auth/hubClient';
 import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
+import { listUsers } from './auth/usersRepo';
 import { readHubReachability } from './lib/hubReachability';
 
 export default function App() {
@@ -91,6 +92,43 @@ export default function App() {
   // على جهاز المكتب نفسه: عدد الأجهزة المربوطة فعلاً، عشان الشريط يقول
   // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.
   const [officePairedDevices, setOfficePairedDevices] = useState<number | null>(null);
+  // جهاز المكتب بيدخل بهوية «جهاز المكتب» (uid=office). لما يسجّل مصروف
+  // ميداني من الكمبيوتر، لازم يتنسب للمستخدم اللي على الجهاز نفسه — مش لكيان
+  // «المكتب» — عشان يتحسب في مصروفاته هو وفي إجمالي المحامي الصح.
+  const [deskUserProfile, setDeskUserProfile] = useState<RoleProfile | null>(null);
+  useEffect(() => {
+    if (!roleProfile || roleProfile.uid !== 'office') {
+      setDeskUserProfile(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        let localDeviceId = '';
+        try { localDeviceId = localStorage.getItem('legalai_device_id') || ''; } catch { /* مش متاح */ }
+        const rows = await listUsers();
+        if (cancelled || !rows.length) return;
+        const byDevice = localDeviceId
+          ? rows.find((u) => Array.isArray(u.deviceIds) && u.deviceIds.includes(localDeviceId))
+          : undefined;
+        // لو الجهاز مش مربوط بحساب صراحة: أول حساب شغّال على المكتب هو المستخدم
+        // اللي على الجهاز (مدير عام أو مدير فرع)، وبعدها هوية جهاز المكتب.
+        const match = byDevice || rows.find((u) => !u.disabled) || null;
+        if (!match) return;
+        setDeskUserProfile({
+          uid: match.uid,
+          email: match.email,
+          displayName: match.displayName || match.username || 'مستخدم المكتب',
+          role: match.role,
+          branchId: match.branchId,
+        });
+      } catch {
+        /* القائمة مش متاحة: نكمل بهوية جهاز المكتب زي الأول */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [roleProfile]);
+
   const [aiDraftSeed, setAiDraftSeed] = useState<JudicialDraftSeed | null>(null);
   // «المستخدمون والمزامنة» عنصر واحد في الشريط بمعرّف واحد وتبويبين جوّاه.
   const [usersSyncTab, setUsersSyncTab] = useState<'users' | 'sync'>('users');
@@ -961,7 +999,7 @@ export default function App() {
 
             {activeTab === 'field-expenses' && canAccess('field-expenses') && (
               <FieldExpensesTab
-                actor={roleProfile}
+                actor={deskUserProfile || roleProfile}
                 transactions={visibleFinance}
                 cases={visibleCases}
                 onSave={store.handleSaveTransaction}
