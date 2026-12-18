@@ -3293,6 +3293,14 @@ async function startServer() {
         // كل سبب باسمه: الفرع، الوحدة المقفولة، سجلات المدير، والمالية.
         console.warn('[core] dropped', JSON.stringify({ dropped: pushed.dropped, ...(pushed.refused || {}) }));
       }
+      if (pushed.refused && pushed.refused.fieldFromOffice) {
+        // مصروف ميداني جاي من جهاز المكتب: مرفوض بالاسم، والإدخال من التليفون بس.
+        console.warn('[sync] refuse', JSON.stringify({
+          code: 'FIELD_EXPENSE_PHONE_ONLY',
+          count: pushed.refused.fieldFromOffice,
+          ids: pushed.refused.fieldFromOfficeIds || [],
+        }));
+      }
       data = stampBranchOnPush(req, pushed.data);
 
       // سجل بلا معرّف بيترفض هنا باسمه، وبيرجع في الرد — مش بيتخزن ويختفي.
@@ -3579,6 +3587,10 @@ async function startServer() {
         ...(pushed.dropped > 0 ? { droppedByScope: pushed.dropped } : {}),
         // وأسباب الرفض بالاسم: مالية، فرع، وحدة مقفولة، سجلات مدير.
         ...(pushed.dropped > 0 && pushed.refused ? { refused: pushed.refused } : {}),
+        // كود مسمّى للرفض الميداني: الواجهة تقول السبب بدل ما السجل يختفي.
+        ...(pushed.refused && pushed.refused.fieldFromOffice
+          ? { refusedFieldExpenses: pushed.refused.fieldFromOffice, refusedFieldExpenseCode: 'FIELD_EXPENSE_PHONE_ONLY' }
+          : {}),
         // محذوفات المكتب اللي الجهاز رجّعها: مفيش حذف جديد، مش خطأ.
         echoedDeletions,
         applied: report.applied.length,
@@ -7583,6 +7595,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return res.json({
       success: true,
       encrypted: false,
+      // لو فيه مصروف ميداني جاي من جهاز المكتب اترفض: الرقم والكود بيرجعوا
+      // للواجهة عشان تقول السبب بدل ما السجل يختفي في السكوت.
+      refusedFieldExpenses: Number(pushed?.refused?.fieldFromOffice || 0),
+      refusedFieldExpenseCode: pushed?.refused?.fieldFromOffice ? 'FIELD_EXPENSE_PHONE_ONLY' : '',
       recordsSent:
         cases.length +
         clients.length +

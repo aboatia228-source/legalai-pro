@@ -1000,6 +1000,7 @@ export default function App() {
             {activeTab === 'field-expenses' && canAccess('field-expenses') && (
               <FieldExpensesTab
                 actor={deskUserProfile || roleProfile}
+                readOnly={roleProfile?.uid === 'office'}
                 transactions={visibleFinance}
                 cases={visibleCases}
                 onSave={store.handleSaveTransaction}
