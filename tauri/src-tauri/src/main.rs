@@ -96,9 +96,11 @@ fn wait_for_hub(port: u16, timeout: Duration) -> bool {
 
 fn office_secret(dir: &Path) -> String {
     // الهب بيكتب السر بعد قيامه. بنستنى بدل ما نرجّع فاضي — الجلسة من غير سر = شاشة فاضية.
+    // ٣٠ ثانية مش ١٠: المنفذ بيفتح قبل ما السر يتكتب، والفرق ده كان بيخلي
+    // الجسر يتولّد بسر فاضي فالنافذة تفتح على شاشة «دخول الأجهزة» والبيانات على القرص.
     let file = dir.join(".office_ui_secret");
     let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(10) {
+    while started.elapsed() < Duration::from_secs(30) {
         if let Ok(value) = std::fs::read_to_string(&file) {
             let trimmed = value.trim().to_string();
             if trimmed.len() == 48 && trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -116,6 +118,13 @@ fn bridge_script(secret: &str, version: &str) -> String {
         r#"(function () {{
   if (window.electronAPI) return;
   const secret = {secret:?};
+  // نفس اللي إلكترون بيعمله بكوكي httpOnly: هوية المكتب على أصل الهب نفسه،
+  // قبل أي طلب، عشان أول قراءة تكون بهوية المكتب مش جهاز غير مربوط.
+  try {{
+    if (secret) {{
+      document.cookie = 'legalai_office_ui=' + secret + '; path=/; max-age=' + (180 * 24 * 3600) + '; samesite=lax';
+    }}
+  }} catch (e) {{}}
   window.electronAPI = {{
     isElectron: true,
     platform: 'win32',
@@ -197,11 +206,20 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
 fn open_office(app: &tauri::AppHandle, secret: &str) {
     let url = format!("http://localhost:{}", HUB_PORT);
     let script = bridge_script(secret, env!("CARGO_PKG_VERSION"));
-    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
         .title("إدارة مكاتب المحاماة الرقمية")
         .inner_size(1440.0, 900.0)
-        .initialization_script(&script)
-        .build();
+        .initialization_script(&script);
+    // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص)،
+    // عشان النسخة اللي بتتسلم مايكونش فيها قناة تحكم مفتوحة على الجهاز.
+    let debug_port = std::env::var("LEGALAI_TAURI_DEBUG_PORT").unwrap_or_default();
+    if !debug_port.trim().is_empty() {
+        builder = builder.additional_browser_args(&format!(
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={}",
+            debug_port.trim()
+        ));
+    }
+    let _ = builder.build();
 }
 
 fn main() {
@@ -219,6 +237,13 @@ fn main() {
             let ready = wait_for_hub(HUB_PORT, Duration::from_secs(30));
             let dir = data_dir();
             let secret = if ready { office_secret(&dir) } else { String::new() };
+            append_hub_log(
+                &dir,
+                &format!(
+                    "office ui secret {}",
+                    if secret.is_empty() { "MISSING" } else { "ready" }
+                ),
+            );
             if let Some(state) = app.try_state::<HubProcess>() {
                 if let Ok(mut slot) = state.0.lock() {
                     *slot = child;

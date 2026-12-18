@@ -141,6 +141,8 @@ log('SEEDED', `${CLIENTS} clients / ${CASES} cases`);
 const env = {
   ...process.env,
   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort}`,
+  // الغلاف بيقرا الرقم ده ويفتح منفذ التصحيح بنفسه (Tauri).
+  LEGALAI_TAURI_DEBUG_PORT: String(cdpPort),
 };
 const child = spawn(exe, [`--remote-debugging-port=${cdpPort}`], { env, stdio: 'ignore', windowsHide: false });
 const rootPid = child.pid;
@@ -151,9 +153,14 @@ log('EXE', exe);
 
 let browser = null;
 let page = null;
-let firstPaintMs = -1;
+let shellPaintMs = -1;
+let recordsMs = -1;
+let identityGate = false;
+let prepSeen = false;
 let seenText = '';
 let method = 'none';
+const SHELL_MARK = 'إدارة مكاتب المحاماة';
+const GATE_MARK = 'دخول الأجهزة';
 
 // ١) نستنى هدف CDP يظهر (الواجهة اتعملت)
 for (let i = 0; i < 300 && !browser; i += 1) {
@@ -171,32 +178,50 @@ for (let i = 0; i < 300 && !browser; i += 1) {
 }
 log('CDP_CONNECTED', browser ? 'yes' : 'no');
 
-// ٢) نستنى أسماء الموكلين تبان في نص الشاشة
+const readText = async () => {
+  try { return await page.evaluate(() => document.body?.innerText || ''); } catch { return ''; }
+};
+
+// ٢) أول رسم: الهيكل نفسه ظهر على الشاشة
 if (page) {
-  for (let i = 0; i < 400; i += 1) {
-    try {
-      const text = await page.evaluate(() => document.body?.innerText || '');
-      if (text.includes(CLIENT_MARK)) {
-        firstPaintMs = Date.now() - t0;
-        seenText = text;
-        method = 'cdp-dom';
-        break;
-      }
-    } catch {}
-    await sleep(120);
+  for (let i = 0; i < 500; i += 1) {
+    const text = await readText();
+    if (text.includes('بيجهّز')) prepSeen = true;
+    if (text.includes(SHELL_MARK)) {
+      shellPaintMs = Date.now() - t0;
+      seenText = text;
+      method = 'cdp-dom';
+      break;
+    }
+    await sleep(100);
   }
+  log('PREP_SEEN', prepSeen ? 'yes' : 'no');
 }
 
-// ٣) لو الشاشة ما بانتش، بنسجّل اللي شفناه ونكمّل بالـAPI كمرجع (مش بنسميه رسم)
-if (firstPaintMs < 0 && page) {
-  try {
-    const text = await page.evaluate(() => document.body?.innerText || '');
-    seenText = text;
-    log('PAGE_URL', page.url());
-    log('BODY_TEXT_HEAD', JSON.stringify(text.slice(0, 400)));
-  } catch (e) {
-    log('BODY_READ_FAILED', e && e.message);
+// ٣) السجلات: نفتح قسم الموكلين ونستنى أسماء الموكلين تبان
+if (page && shellPaintMs >= 0) {
+  const before = await readText();
+  if (before.includes(GATE_MARK)) identityGate = true;
+  if (!before.includes(CLIENT_MARK)) {
+    try {
+      const nav = page.getByText('الموكلون', { exact: false }).first();
+      if (await nav.count()) { await nav.click({ timeout: 8000 }).catch(() => {}); }
+    } catch {}
   }
+  for (let i = 0; i < 200; i += 1) {
+    const text = await readText();
+    if (text.includes(GATE_MARK)) identityGate = true;
+    if (text.includes(CLIENT_MARK)) {
+      recordsMs = Date.now() - t0;
+      seenText = text;
+      break;
+    }
+    await sleep(150);
+  }
+  if (!seenText) seenText = await readText();
+  log('IDENTITY_GATE', identityGate ? 'yes' : 'no');
+  try { log('PAGE_URL', page.url()); } catch {}
+  log('BODY_TEXT_HEAD', JSON.stringify(String(seenText).slice(0, 300)));
 }
 
 // ٤) سجل من الـhub نفسه: العدد اللي في المخزن (مرجع للأرقام)
@@ -239,16 +264,11 @@ const mem = treeMemoryMb(rootPid);
 log('MEMORY_MB', mem.mb);
 log('PROCESS_TREE', `${mem.count} processes (${mem.names.join(', ')})`);
 
-if (firstPaintMs >= 0) {
-  log('FIRST_PAINT_MS', firstPaintMs);
-  log('FIRST_PAINT_METHOD', method);
-  const rows = (seenText.match(new RegExp(CLIENT_MARK, 'g')) || []).length;
-  log('CLIENT_ROWS_ON_SCREEN', rows);
-  log('SCREEN_TEXT_HEAD', JSON.stringify(seenText.slice(0, 300)));
-} else {
-  log('FIRST_PAINT_MS', 'NOT_SEEN');
-  log('FIRST_PAINT_METHOD', 'none');
-}
+log('FIRST_PAINT_MS', shellPaintMs >= 0 ? shellPaintMs : 'NOT_SEEN');
+log('FIRST_PAINT_METHOD', shellPaintMs >= 0 ? method : 'none');
+log('RECORDS_ON_SCREEN_MS', recordsMs >= 0 ? recordsMs : 'NOT_SEEN');
+const rows = (String(seenText).match(new RegExp(CLIENT_MARK, 'g')) || []).length;
+log('CLIENT_ROWS_ON_SCREEN', rows);
 
 try { if (browser) await browser.close(); } catch {}
 killTree(rootPid);
