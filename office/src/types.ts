@@ -133,6 +133,7 @@ export interface ReviewCaseItem {
   clientName: string; // اسم الموكل
   court?: string;
   caseType?: string;
+  status?: string; // open | closed — الحالة اللي الورقة المطبوعة بتعرضها
   requiredAction: string; // المطلوب (قابل للتعديل المباشر)
   decision: string; // القرار (قابل للتعديل المباشر)
   created_by?: string;

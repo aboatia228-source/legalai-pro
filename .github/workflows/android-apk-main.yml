@@ -99,6 +99,12 @@ jobs:
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/legalai-release.jks"
           echo "keystore restored ($(wc -c < "$RUNNER_TEMP/legalai-release.jks") bytes)"
 
+      - name: بوابة القواعد — أنواع صارمة وكود ميت ومصفوفة القواعد
+        working-directory: office
+        run: |
+          npx tsc --noEmit
+          node scripts/verify-rules.mjs
+
       - name: بناء APK موقّع بمفتاح الإصدار
         working-directory: office/android
         env:

@@ -17,7 +17,9 @@
     "verify:duplication": "node scripts/verify-no-duplication.mjs",
     "verify:menus": "node scripts/verify-menus.mjs",
     "cap:sync": "node scripts/build-normalizer.cjs && vite build && cap sync android && node scripts/prepare-android-assets.cjs",
-    "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug"
+    "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "verify:rules": "node scripts/verify-rules.mjs",
+    "verify:all": "npm run lint && npm run verify:rules"
   },
   "dependencies": {
     "dotenv": "^17.2.3",

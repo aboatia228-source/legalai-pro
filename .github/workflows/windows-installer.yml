@@ -111,6 +111,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Error 'فحص الواجهة فشل'; exit 1 }
           Write-Host 'UI_OK: الشاشات بتفتح والإضافة بتتحفظ وبتفضل بعد إعادة التحميل'
 
+      - name: بوابة القواعد — أنواع صارمة وكود ميت ومصفوفة القواعد
+        working-directory: office
+        run: |
+          npx tsc --noEmit
+          node scripts/verify-rules.mjs
+
       - name: بناء المثبّت
         working-directory: office
         run: npx electron-builder --win nsis --x64 --publish never --config electron-builder.json
