@@ -81,6 +81,32 @@ export const CalendarSessionsTab: React.FC<Props> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(initialSessionId || null);
   const [isFullscreenTable, setIsFullscreenTable] = useState<boolean>(false);
+  const [printMenuOpen, setPrintMenuOpen] = useState(false);
+  // حدود الأسبوع بتتحسب جوه الطباعة نفسها (مش وقت الرسم) عشان ما تعتمدش
+  // على ترتيب التعريفات في الكومبوننت.
+  const printRoll = (kind: 'week' | 'month' | 'day') => {
+    const now = new Date(`${todayStr}T12:00:00`);
+    const sinceSaturday = (now.getDay() + 1) % 7;
+    const start = new Date(now); start.setDate(now.getDate() - sinceSaturday);
+    const end = new Date(start); end.setDate(start.getDate() + 5);
+    const weekRange = { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
+    const inRange = (date: string) => {
+      if (kind === 'day') return date === todayStr;
+      if (kind === 'month') return date.slice(0, 7) === todayStr.slice(0, 7);
+      return date >= weekRange.from && date <= weekRange.to;
+    };
+    const list = sessions.filter((row) => inRange(String(row.date || '')));
+    const label = kind === 'day' ? `يوم ${todayStr}` : kind === 'month' ? `شهر ${todayStr.slice(0, 7)}` : `أسبوع ${weekRange.from} ← ${weekRange.to}`;
+    printSessionsRollPdf({
+      title: `رول الجلسات — ${label}`,
+      targetDateLabel: label,
+      sessions: list,
+      cases,
+      profile,
+      fileName: `رول_${label.replace(/\s/g, '_')}`,
+      onNotify,
+    });
+  };
 
   // Sync when initialSelectedDate or initialSessionId changes from external navigation (e.g. Push Notification)
   useEffect(() => {
@@ -687,50 +713,39 @@ export const CalendarSessionsTab: React.FC<Props> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Preview tomorrow's roll before printing */}
-            <button
-              type="button"
-              onClick={() => {
-                const tomSessions = sessions.filter((s) => s.date === tomorrowStr);
-                const tomExecs = executions.filter((e) => e.date === tomorrowStr);
-                printSessionsRollPdf({
-                  title: `رول جلسات الغد (${tomorrowStr})`,
-                  targetDateLabel: tomorrowStr,
-                  sessions: tomSessions,
-                  executions: tomExecs,
-                  cases,
-                  profile,
-                  fileName: `رول_جلسات_الغد_${tomorrowStr}`,
-                  onNotify,
-                });
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer bg-amber-500/20 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 border-amber-400/40 shadow-xs"
-              title={UI.t34}
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>معاينة وطباعة رول الغد</span>
-            </button>
-
-            {/* Preview the current roll before printing */}
-            <button
-              type="button"
-              onClick={() => {
-                printSessionsRollPdf({
-                  title: 'كشف رول الجلسات المحدد',
-                  targetDateLabel: datePreset === 'tomorrow' ? tomorrowStr : datePreset === 'today' ? todayStr : 'السجل المعروض',
-                  sessions: filteredSessions,
-                  cases,
-                  profile,
-                  fileName: 'رول_الجلسات_المحدد',
-                  onNotify,
-                });
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer liquid-glass-btn bg-white dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-white/10"
-              title="معاينة وطباعة الجدول المعروض"
-            >
-              <Printer className="w-3.5 h-3.5 text-sky-400" />
-              <span className="hidden sm:inline">طباعة الجدول</span>
-            </button>
+            {/* زرار طباعة واحد: الاختيار جوه القائمة، مش صف أزرار على الشاشة. */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setPrintMenuOpen((open) => !open)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer bg-amber-500/20 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 border-amber-400/40 shadow-xs"
+                title="طباعة الرول"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>طباعة</span>
+              </button>
+              {printMenuOpen && (
+                <div className="absolute z-50 mt-1 right-0 min-w-[190px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 shadow-2xl p-1.5 space-y-1">
+                  {[
+                    { key: 'week', label: 'رول الأسبوع (السبت ← الخميس)' },
+                    { key: 'month', label: 'رول الشهر' },
+                    { key: 'day', label: 'رول اليوم' },
+                  ].map((option) => (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => {
+                        setPrintMenuOpen(false);
+                        printRoll(option.key as 'week' | 'month' | 'day');
+                      }}
+                      className="w-full text-right px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-amber-500/15"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* Fullscreen Expand Toggle Button */}
             <button
