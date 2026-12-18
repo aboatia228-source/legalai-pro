@@ -1310,15 +1310,16 @@ html.native-shell .mobile-bottomnav .nav-item svg {
   --accent-gradient: none;
 }
 .palette-rburgundy {
-  --accent-primary: #7E1F2E;
-  --accent-primary-hover: #631824;
-  --accent-glow: rgba(126, 31, 46, 0.22);
-  --accent-border: rgba(126, 31, 46, 0.40);
-  --accent-bg-subtle: rgba(126, 31, 46, 0.10);
-  --accent-text: #7E1F2E;
-  --accent-rgb: 126, 31, 46;
+  /* برجندي حريري: لازم يطابق PALETTE_CONFIGS.rburgundy */
+  --accent-primary: #5C1A2B;
+  --accent-primary-hover: #75223A;
+  --accent-glow: rgba(92, 26, 43, 0.24);
+  --accent-border: rgba(92, 26, 43, 0.42);
+  --accent-bg-subtle: rgba(92, 26, 43, 0.10);
+  --accent-text: #5C1A2B;
+  --accent-rgb: 92, 26, 43;
   --app-on-primary: #FFFFFF;
-  --accent-gradient: none;
+  --accent-gradient: linear-gradient(135deg, #7A2740 0%, #5C1A2B 55%, #451320 100%);
 }
 
 /* أسطح عامة حسب الوضع: فاتح = فاتح، غامق = غامق (نفس قاعدة useThemeAndSettings) */
