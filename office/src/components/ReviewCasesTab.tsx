@@ -25,6 +25,8 @@ import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
 
+import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
+
 interface Props {
   items: ReviewCaseItem[];
   cases: CaseItem[];
@@ -63,6 +65,8 @@ export const ReviewCasesTab: React.FC<Props> = ({
   canDelete = true,
   onNotify,
 }) => {
+  // صفوف لسه مستنية قرار المكتب: بتتعلم على الشاشة بدل ما تختفي.
+  const pendingApprovalIds = usePendingApprovalRows();
   const [searchQuery, setSearchQuery] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -351,6 +355,15 @@ export const ReviewCasesTab: React.FC<Props> = ({
                       >
                         {item.caseNo}
                       </button>
+                      {pendingApprovalIds.has(String(item.id)) && (
+                        <span
+                          data-pending-approval={item.id}
+                          className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40"
+                          title="التعديل ده وصل المكتب ومستني قرار المدير العام"
+                        >
+                          في انتظار الاعتماد
+                        </span>
+                      )}
                       {(item.court || item.caseType) && (
                         <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug truncate" title={[item.court, item.caseType].filter(Boolean).join(' · ')}>
                           {[item.court, item.caseType].filter(Boolean).join(' · ')}

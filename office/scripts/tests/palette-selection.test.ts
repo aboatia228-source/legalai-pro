@@ -40,11 +40,13 @@ const run = async () => {
   const results: Array<{ palette: string; expected: string; classOk: boolean; hex: string; accentOk: boolean; htmlClass: string }> = [];
   for (const palette of Object.keys(PALETTE_CONFIGS) as Array<keyof typeof PALETTE_CONFIGS>) {
     const expected = hexOf((PALETTE_CONFIGS[palette] as any).primary);
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
     const page = await ctx.newPage();
     await page.addInitScript((p: string) => {
       localStorage.setItem('app_system_palette', p);
       localStorage.setItem('app_active_theme', 'light');
+      (window as any).__initPalette = p;
+      (window as any).__initRead = localStorage.getItem('app_system_palette');
     }, String(palette));
     await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(3500);
@@ -53,11 +55,16 @@ const run = async () => {
     const seen = await page.evaluate(() => ({
       htmlClass: document.documentElement.className,
       accent: getComputedStyle(document.documentElement).getPropertyValue('--accent-primary').trim(),
+      stored: localStorage.getItem('app_system_palette'),
+      frames: Array.from(document.querySelectorAll('iframe')).length,
+      initPalette: (window as any).__initPalette || null,
+      initRead: (window as any).__initRead || null,
+      url: location.href,
     }));
     const classOk = seen.htmlClass.includes(`palette-${String(palette)}`);
     const accentOk = hexOf(seen.accent) === expected;
     results.push({ palette: String(palette), expected, classOk, hex: seen.accent, accentOk, htmlClass: seen.htmlClass });
-    console.log(`${classOk && accentOk ? 'PASS' : 'FAIL'}  ${palette}  class=${seen.htmlClass}  accent=${seen.accent} (متوقع ${expected})`);
+    console.log(`${classOk && accentOk ? 'PASS' : 'FAIL'}  ${palette}  class=${seen.htmlClass}  accent=${seen.accent} (متوقع ${expected})  مخزّن=${(seen as any).stored} iframes=${(seen as any).frames} init=${(seen as any).initPalette}/${(seen as any).initRead} url=${(seen as any).url}`);
     await ctx.close();
   }
   await browser.close();
