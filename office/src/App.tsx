@@ -800,6 +800,7 @@ export default function App() {
                 onOpenCaseDetails={modals.handleOpenCaseDetails}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onNotify={showToast}
+                canDelete={roleProfile?.role === 'general_manager' || !roleProfile}
               />
             )}
 

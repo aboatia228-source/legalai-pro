@@ -44,6 +44,8 @@ interface Props {
   onOpenCaseDetails?: (caseItem: CaseItem) => void;
   onOpenClientDossier?: (client: Client) => void;
   onNotify?: (msg: string) => void;
+  /** هل الدور ده يقدر يحذف؟ المحامي ما بيحذفش — الزرار ما يتـرسمش له أصلاً. */
+  canDelete?: boolean;
 }
 
 export const ReviewCasesTab: React.FC<Props> = ({
@@ -58,6 +60,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
   onClearAll,
   onOpenCaseDetails,
   onOpenClientDossier,
+  canDelete = true,
   onNotify,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -401,14 +404,14 @@ export const ReviewCasesTab: React.FC<Props> = ({
                     </td>
 
                     <td className="px-2 py-1.5 text-center">
-                      <button
+                      {canDelete ? <button
                         type="button"
                         onClick={() => onDeleteItem(item.id)}
                         className="inline-flex items-center justify-center p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer"
                         title="إزالة من قيد الاطلاع"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </button> : null}
                     </td>
                   </tr>
                 );
