@@ -29,11 +29,37 @@ for (let i = 0; i < 120; i++) { try { const r = await fetch(base + '/api/health'
 let secret = ''; for (let i = 0; i < 40; i++) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
 
 const MEASURE = () => {
+  // Tailwind v4 بيطلع الألوان بصيغة oklch، وقراءتها كأنها rgb بيدي أرقام غلط.
+  const parseOklch = (text) => {
+    const m = String(text || '').match(/oklch\(([^)]+)\)/);
+    if (!m) return null;
+    const parts = m[1].replace(/\//g, ' ').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    if (parts.length < 3 || parts.some((n) => Number.isNaN(n))) return null;
+    const [L, C, H] = parts;
+    const a = C * Math.cos((H * Math.PI) / 180);
+    const b2 = C * Math.sin((H * Math.PI) / 180);
+    const l_ = L + 0.3963377774 * a + 0.2158037573 * b2;
+    const m_ = L - 0.1055613458 * a - 0.0638541728 * b2;
+    const s_ = L - 0.0894841775 * a - 1.2914855480 * b2;
+    const l = l_ ** 3, mm = m_ ** 3, ss = s_ ** 3;
+    const lin = [
+      4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * ss,
+      -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * ss,
+      -0.0041960863 * l - 0.7034186147 * mm + 1.7076147010 * ss,
+    ];
+    const toS = (v) => {
+      const c = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.max(v, 0), 1 / 2.4) - 0.055;
+      return Math.max(0, Math.min(255, Math.round(c * 255)));
+    };
+    return { r: toS(lin[0]), g: toS(lin[1]), b: toS(lin[2]), a: 1 };
+  };
   const parse = (value) => {
     const m = String(value || '').match(/rgba?\(([^)]+)\)/);
-    if (!m) return null;
-    const parts = m[1].split(',').map((x) => parseFloat(x.trim()));
-    return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+    if (m) {
+      const parts = m[1].split(',').map((x) => parseFloat(x.trim()));
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+    }
+    return parseOklch(value);
   };
   const lum = (c) => {
     const f = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
@@ -49,7 +75,7 @@ const MEASURE = () => {
       const style = getComputedStyle(node);
       const image = String(style.backgroundImage || '');
       if (image && image !== 'none') {
-        const m = image.match(/rgba?\([^)]+\)/);
+        const m = image.match(/(?:rgba?\([^)]+\)|oklch\([^)]+\))/);
         const g = m ? parse(m[0]) : null;
         if (g && g.a > 0.5) return g;
       }
@@ -99,13 +125,22 @@ for (const palette of PALETTES) {
   for (const mode of MODES) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
     const page = await ctx.newPage();
+    // بنسيب المتصفح على حاله (من غير electronAPI): في نسخة المكتب بيتقري
+    // الكاش المحلي، فلازم نضبط اللوحة والوضع من التخزين نفسه.
     await page.addInitScript(({ palette, mode }) => {
-      window.electronAPI = { isElectron: true, platform: 'win32' };
       localStorage.setItem('app_system_palette', palette);
       localStorage.setItem('app_active_theme', mode);
     }, { palette, mode });
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(5000);
+    await page.waitForTimeout(2500);
+    await page.evaluate(({ palette, mode }) => {
+      localStorage.setItem('app_system_palette', palette);
+      localStorage.setItem('app_active_theme', mode);
+    }, { palette, mode });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(4500);
+    const applied = await page.evaluate(() => document.documentElement.className);
+    console.log(`THEME_APPLIED ${palette}/${mode} => ${applied}`);
     for (const screen of SCREENS) {
       const nav = page.getByRole('button', { name: screen, exact: false }).first();
       if (await nav.count().catch(() => 0)) { await nav.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(1200); }
