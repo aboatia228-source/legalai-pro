@@ -467,7 +467,8 @@ jobs:
 
           $launchAt = Get-Date
           Start-Process -FilePath $exe
-          Start-Sleep -Seconds 3
+          # لقطة مبكرة: شاشة التحضير بتظهر لثواني، فلازم تصوير قبل ما المكتب يفتح.
+          Start-Sleep -Milliseconds 1200
           # لقطة شاشة التحضير وهي شغالة
           Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
