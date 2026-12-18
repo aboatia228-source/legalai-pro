@@ -12,18 +12,14 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
-const HUB_PORT: u16 = 3000;
+const HUB_PORT_FIRST: u16 = 3000;
+const HUB_PORT_LAST: u16 = 3099;
 const DISPLAY_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "T");
+/// سجل إعداد المكتب: بيتكتب مرة واحدة على الجهاز ده، وبيحمل اسم المكتب
+/// وبياناته. وجوده معناه إن التنصيب ده اتظبط ومبقى مكتب مستقل.
+const SETUP_FILE: &str = ".office_setup.json";
 
 struct HubProcess(Mutex<Option<Child>>);
-
-/// مجلد بيانات المكتب: نفس مسار إلكترون بالحرف، عشان المخزن ما يتنقلش.
-fn data_dir() -> PathBuf {
-    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
-    let dir = PathBuf::from(base).join("LegalAIPro-Main");
-    let _ = std::fs::create_dir_all(&dir);
-    dir
-}
 
 /// ملفات الهب: في التطوير من الشجرة، وفي المثبت من مجلد الموارد.
 fn resolve_server(app: &tauri::AppHandle) -> Option<PathBuf> {
@@ -88,8 +84,8 @@ fn port_open(port: u16) -> bool {
 /// الهب بيكتب ملف السر أول ما يوصل له أول طلب على /api. عشان الغلاف مايفضلش
 /// مستني على الفاضي (والواجهة تفتح على «دخول الأجهزة»)، بنبعت الطلب بنفسنا
 /// مرة واحدة بعد ما المنفذ يفتح.
-fn poke_hub() {
-    if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", HUB_PORT)) {
+fn poke_hub(port: u16) {
+    if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) {
         let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
         let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
         let _ = stream
@@ -119,6 +115,16 @@ fn office_secret_wait(dir: &Path, secs: u64) -> String {
     String::new()
 }
 
+/// إلغاء الإعداد: مفيش مكتب اتفتح، فمفيش سبب إن البرنامج يفضل شغال. بنسيب
+/// الرسالة تبان لحظة وبعدها بنقفل.
+#[tauri::command]
+fn abandon_distribution_setup(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1500));
+        app.exit(0);
+    });
+}
+
 /// الواجهة بتنده الدالة دي أول ما الهوية تبقى جاهزة وأول شاشة ترسم.
 /// النافذة بتفضل مستخبية لحد ساعتها، عشان مايبانش وميض شاشة «دخول الأجهزة»
 /// في أول نص ثانية قبل ما السر يوصل.
@@ -128,6 +134,285 @@ fn ui_ready(app: tauri::AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+    // المكتب رسم: نافذة الإعداد خلصت شغلها.
+    if let Some(setup) = app.get_webview_window("setup") {
+        let _ = setup.close();
+    }
+}
+
+// ---------- المكتب على الجهاز: مجلد لكل مكتب، ومنفذ بيتحدد وقت الإعداد ----------
+
+/// جذر مكاتب الجهاز: كل مكتب بياخد مجلد جواه باسم مفتاحه، فمكتبين على نفس
+/// حساب ويندوز ما يتشاركوش مخزن ولا سجلات.
+fn offices_root() -> PathBuf {
+    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
+    let dir = PathBuf::from(base).join("LegalAIPro-Offices");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+/// مكتب على الجهاز ده، مقروء من سجل إعداده.
+struct Office {
+    key: String,
+    dir: PathBuf,
+    name: String,
+    port: u16,
+}
+
+/// بيانات الإعداد اللي كتبها صاحب المكتب على الجهاز ده.
+fn setup_record(dir: &Path) -> Option<serde_json::Value> {
+    let raw = std::fs::read_to_string(dir.join(SETUP_FILE)).ok()?;
+    serde_json::from_str::<serde_json::Value>(&raw).ok()
+}
+
+fn record_text(value: &serde_json::Value, key: &str) -> String {
+    value
+        .get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+fn office_from_dir(dir: PathBuf) -> Option<Office> {
+    let record = setup_record(&dir)?;
+    let name = record_text(&record, "officeName");
+    let key = record_text(&record, "officeKey");
+    let port = record.get("hubPort").and_then(|v| v.as_u64()).unwrap_or(0);
+    if name.is_empty() || key.is_empty() || port == 0 || port > u16::MAX as u64 {
+        return None;
+    }
+    Some(Office { key, dir, name, port: port as u16 })
+}
+
+/// المكتب اللي البرنامج بيفتحه: اللي سجل الإعداد بيقول إنه الأخير المستخدم.
+fn load_office() -> Option<Office> {
+    let root = offices_root();
+    let key = std::fs::read_to_string(root.join("active-office"))
+        .map(|value| value.trim().to_string())
+        .unwrap_or_default();
+    if !key.is_empty() {
+        if let Some(office) = office_from_dir(root.join(&key)) {
+            return Some(office);
+        }
+    }
+    // مؤشر المكتب الأخير ضاع (قفل مفاجئ مثلًا): لو فيه مكتب واحد مسجّل على
+    // الجهاز، هو المكتب. أكتر من واحد من غير مؤشر = مش هنختار بالنيابة عن حد.
+    let mut found = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(&root) {
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            if let Some(office) = office_from_dir(dir) {
+                found.push(office);
+            }
+        }
+    }
+    if found.len() == 1 {
+        return found.pop();
+    }
+    None
+}
+
+/// أقل منفذ فاضي من 3000 وطالع. المنفذ جزء من إعداد المكتب، مش ثابت في البناء:
+/// مكتب تاني شغال على الجهاز (أو نسخة قديمة) مايمنعش المكتب الجديد من الفتح.
+fn free_port() -> Option<u16> {
+    for port in HUB_PORT_FIRST..=HUB_PORT_LAST {
+        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return Some(port);
+        }
+    }
+    None
+}
+
+/// مكتب قديم في المسار المشترك القديم (نسخة اتعملت قبل التوزيع).
+/// لو موجود، التنصيب الجديد ما يفتحش مكتب جديد جنبه من غير ما حد يقرر.
+fn legacy_install_present() -> bool {
+    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
+    let old = PathBuf::from(base).join("LegalAIPro-Main");
+    old.join(".office_sync_db.json").exists()
+        || old
+            .join("LegalAIPro_MasterStorage")
+            .join("legal_office_database.json")
+            .exists()
+}
+
+/// عدد المكاتب المسجّلة على الجهاز.
+fn office_count(root: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter(|entry| entry.path().join(SETUP_FILE).exists())
+        .count()
+}
+
+/// هل فيه مخزن على الجهاز من غير سجل إعداد؟ يبقى مش بتاعنا، وما نلمسوش.
+fn foreign_store_present(dir: &Path) -> bool {
+    let candidates = [
+        dir.join(".office_sync_db.json"),
+        dir.join(".office_sync_db.json.bak"),
+        dir.join("LegalAIPro_MasterStorage").join("legal_office_database.json"),
+    ];
+    candidates.iter().any(|p| p.exists())
+}
+
+fn open_setup(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let mut builder = WebviewWindowBuilder::new(
+        app,
+        "setup",
+        WebviewUrl::App("setup-office.html".into()),
+    )
+    .title("إعداد المكتب")
+    .inner_size(1024.0, 720.0)
+    .min_inner_size(880.0, 620.0);
+    if let Some(args) = proof_browser_args() {
+        builder = builder.additional_browser_args(&args);
+    }
+    builder.build()?;
+    Ok(())
+}
+
+fn field_text(fields: &serde_json::Value, key: &str, max: usize) -> String {
+    fields
+        .get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(max)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+/// تثبيت هوية المكتب من مسار المكتب المعلن (POST /api/office/identity) بعد
+/// الإعداد بالظبط. الهب نفسه ما بيخترعش هوية في أي مسار تاني، عشان مكتب
+/// مسترجَع من نسخة ناقصة ما ياخدش هوية جديدة بدل هويته.
+fn mint_office_identity(port: u16, dir: &Path) {
+    let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) else {
+        append_hub_log(dir, "identity mint: hub not reachable");
+        return;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+    let request = "POST /api/office/identity HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    if stream.write_all(request.as_bytes()).is_err() || stream.flush().is_err() {
+        append_hub_log(dir, "identity mint: request not sent");
+        return;
+    }
+    let mut response = String::new();
+    let _ = stream.read_to_string(&mut response);
+    let status = response.lines().next().unwrap_or("").trim().to_string();
+    let body = response
+        .split("\r\n\r\n")
+        .nth(1)
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(200)
+        .collect::<String>();
+    append_hub_log(dir, &format!("identity mint: {} {}", status, body));
+}
+
+/// يبدأ الهب ويفتح نافذة المكتب. بيرجّع سبب الفشل بدل ما يفتح مكتب نصّ نص.
+fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -> Result<(), String> {
+    if port_open(office.port) {
+        append_hub_log(&office.dir, "startup blocked: office port already in use");
+        return Err("port".into());
+    }
+    let Some((mut child, ready_signal)) = start_hub(app, office) else {
+        append_hub_log(&office.dir, "startup blocked: hub could not start");
+        return Err("hub".into());
+    };
+    let ready = ready_signal.recv_timeout(Duration::from_secs(30)).is_ok();
+    append_hub_log(&office.dir, &format!("hub ready {}", ready));
+    if ready {
+        poke_hub(office.port);
+    }
+    let secret = if ready {
+        office_secret_wait(&office.dir, 8)
+    } else {
+        String::new()
+    };
+    if secret.is_empty() {
+        let _ = child.kill();
+        let _ = child.wait();
+        append_hub_log(&office.dir, "startup blocked: own hub or office identity not ready");
+        return Err("hub".into());
+    }
+    if let Some(state) = app.try_state::<HubProcess>() {
+        if let Ok(mut slot) = state.0.lock() {
+            *slot = Some(child);
+        }
+    }
+    if mint_identity {
+        mint_office_identity(office.port, &office.dir);
+    }
+    append_hub_log(&office.dir, "opening office window");
+    open_office(app, &secret, office.port, office.dir.clone());
+    Ok(())
+}
+
+/// حفظ إعداد المكتب: كتابة ذرّية، وبعدها بس يبدأ المكتب. لو الفتح فشل
+/// بنشيل سجل الإعداد، فالتشغيل الجاي يرجع لشاشة الإعداد مش لمكتب نصّه مفتوح.
+#[tauri::command]
+fn finish_distribution_setup(
+    app: tauri::AppHandle,
+    fields: serde_json::Value,
+) -> Result<(), String> {
+    let name = field_text(&fields, "officeName", 100);
+    if name.is_empty() {
+        return Err("OFFICE_NAME_REQUIRED".into());
+    }
+    let root = offices_root();
+    let key = format!("office-{}", now_iso());
+    let dir = root.join(&key);
+    if dir.exists() || setup_record(&dir).is_some() || office_count(&root) > 0 {
+        return Err("SETUP_ALREADY_DONE".into());
+    }
+    // مخزن قديم في مسار مش بتاعنا: ما نفتحوش وما نكتبش فيه.
+    if foreign_store_present(&root) || legacy_install_present() {
+        append_hub_log(&root, "setup refused: a store already exists without a setup record");
+        return Err("FOREIGN_STORE".into());
+    }
+    let Some(port) = free_port() else {
+        append_hub_log(&root, "setup refused: no free local port");
+        return Err("NO_FREE_PORT".into());
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let record = serde_json::json!({
+        "officeKey": key.clone(),
+        "officeName": name,
+        "branch": field_text(&fields, "branch", 100),
+        "phone": field_text(&fields, "phone", 45),
+        "address": field_text(&fields, "address", 250),
+        "hubPort": port,
+        "createdAt": now_iso(),
+        "formatVersion": 1,
+    });
+    let marker = dir.join(SETUP_FILE);
+    let tmp = dir.join(format!("{}.tmp", SETUP_FILE));
+    std::fs::write(&tmp, serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &marker).map_err(|e| e.to_string())?;
+    std::fs::write(root.join("active-office"), &key).map_err(|e| e.to_string())?;
+    append_hub_log(&dir, &format!("setup saved for office: {} on port {}", name, port));
+    let office = Office { key, dir: dir.clone(), name, port };
+    if let Err(reason) = launch_office(&app, &office, true) {
+        let _ = std::fs::remove_file(&marker);
+        let _ = std::fs::remove_file(root.join("active-office"));
+        append_hub_log(&dir, &format!("setup rolled back: {}", reason));
+        return Err(reason);
+    }
+    // مش بنقفل نافذة الإعداد هنا: لو قفلناها قبل ما نافذة المكتب تتبني، البرنامج
+    // بيقفل نفسه (آخر نافذة اتقفلت) والطلب اللي فاضي يبني المكتب ما بيتنفذش.
+    // الإعداد بيتقفل من ui_ready بعد ما المكتب يرسم.
+    Ok(())
 }
 
 fn now_iso() -> String {
@@ -150,7 +435,7 @@ fn append_hub_log(dir: &Path, line: &str) {
 }
 
 /// الجسر: نفس الشكل اللي الواجهة بتستدعيه، فالواجهة ما تتغيرش.
-fn bridge_script(secret: &str, version: &str) -> String {
+fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     format!(
         r#"(function () {{
   if (window !== window.top || location.origin !== 'http://localhost:{port}' || window.electronAPI) return;
@@ -225,28 +510,30 @@ fn bridge_script(secret: &str, version: &str) -> String {
 }})();"#,
         secret = secret,
         version = version,
-        port = HUB_PORT
+        port = port
     )
 }
 
-fn start_hub(app: &tauri::AppHandle) -> Option<(Child, mpsc::Receiver<()>)> {
+fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Receiver<()>)> {
     let server = resolve_server(app)?;
     let node = resolve_node(app);
-    let dir = data_dir();
+    let dir = office.dir.clone();
     let web_dir = resolve_web_dir(app)?;
     append_hub_log(
         &dir,
         &format!(
             "starting hub from {} (requested port {})",
             server.display(),
-            HUB_PORT
+            office.port
         ),
     );
     append_hub_log(&dir, &format!("web dir {}", web_dir.display()));
     let mut cmd = Command::new(node);
-    cmd.arg(server)
-        .current_dir(&dir)
-        .env("PORT", HUB_PORT.to_string())
+    cmd.arg(server).current_dir(&dir);
+    // اسم المكتب والمنفذ من إعداد صاحب المكتب، مش قيم متحوّلة في البناء.
+    cmd.env("LEGALAI_OFFICE_NAME", &office.name);
+    cmd.env("LEGALAI_OFFICE_KEY", &office.key);
+    cmd.env("PORT", office.port.to_string())
         .env("NODE_ENV", "production")
         .env("LEGALAI_DATA_DIR", &dir)
         .env("LEGALAI_APP_VERSION", DISPLAY_VERSION)
@@ -272,9 +559,10 @@ fn start_hub(app: &tauri::AppHandle) -> Option<(Child, mpsc::Receiver<()>)> {
     // وإلا اللوج يبقى فيه سطور الغلاف بس وأسطر [sync] تضيع.
     if let Some(stdout) = child.stdout.take() {
         let log_dir = dir.clone();
+        let ready_line = format!("Server running on http://0.0.0.0:{} (Mesh VPN API)", office.port);
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if line == format!("Server running on http://0.0.0.0:{} (Mesh VPN API)", HUB_PORT) {
+                if line == ready_line {
                     let _ = ready_tx.send(());
                 }
                 append_hub_log(&log_dir, &line);
@@ -312,30 +600,59 @@ fn window_size(app: &tauri::AppHandle) -> (f64, f64) {
     (width, height)
 }
 
-fn open_office(app: &tauri::AppHandle, secret: &str) {
+fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf) {
     // نفتح على أصل الهب نفسه (localhost:PORT) — نفس أصل إلكترون بالحرف،
     // لأن الـlocalStorage والكوكي مربوطين بالأصل.
-    let url = format!("http://localhost:{}", HUB_PORT);
-    let script = bridge_script(secret, DISPLAY_VERSION);
-    let mut builder =
-        WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
-            .title("إدارة مكاتب المحاماة الرقمية")
-            .visible(false)
-            .inner_size(window_size(app).0, window_size(app).1)
-            .min_inner_size(1024.0, 700.0)
-            .initialization_script(&script);
-    // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص)،
-    // عشان النسخة اللي بتتسلم مايكونش فيها قناة تحكم مفتوحة على الجهاز.
-    if let Some(args) = proof_browser_args() {
-        builder = builder.additional_browser_args(&args);
-    }
-    let _ = builder.build();
+    let url = format!("http://localhost:{}", port);
+    let script = bridge_script(secret, DISPLAY_VERSION, port);
+    let handle = app.clone();
+    // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من
+    // خيط أمر مش الخيط الرئيسي، وبناء نافذة من خيط تاني بيفشل.
+    let log_dir_for_build = log_dir.clone();
+    // الطلب بيتبعت من خيط تاني: أمر الإعداد نفسه بيشتغل على الخيط الرئيسي،
+    // وطلب نافذة من نفس الخيط وهو مشغول بيتأجل بلا نهاية — وده اللي كان بيخلي
+    // «opening office window» يتكتب ومافيش نافذة ولا سطر نجاح ولا فشل.
+    let queued_log_dir = log_dir.clone();
+    let spawned = std::thread::spawn(move || {
+      let handle_for_queue = handle.clone();
+      let log_dir_inner = log_dir_for_build.clone();
+      let result = handle_for_queue.run_on_main_thread(move || {
+        append_hub_log(&log_dir_inner, &format!("office window building on port {}", port));
+        let mut builder =
+            WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url.parse().unwrap()))
+                .title("إدارة مكاتب المحاماة الرقمية")
+                .visible(false)
+                .inner_size(window_size(&handle).0, window_size(&handle).1)
+                .min_inner_size(1024.0, 700.0)
+                .initialization_script(&script);
+        // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص).
+        if let Some(args) = proof_browser_args() {
+            builder = builder.additional_browser_args(&args);
+        }
+        match builder.build() {
+            Ok(_) => append_hub_log(&log_dir_inner, &format!("office window built on port {}", port)),
+            Err(err) => append_hub_log(
+                &log_dir_inner,
+                &format!("office window failed on port {}: {}", port, err),
+            ),
+        }
+      });
+      if let Err(err) = result {
+        append_hub_log(
+          &queued_log_dir,
+          &format!("office window could not be queued on the main thread: {}", err),
+        );
+      } else {
+        append_hub_log(&queued_log_dir, &format!("office window queued for port {}", port));
+      }
+    });
+    let _ = spawned;
     // شبكة أمان: لو الواجهة ما بلّغتش (عطل مثلًا)، النافذة تبان بعد ٢٠ ثانية
     // بدل ما البرنامج يفضل مخفي ومحدش شايف حاجة.
-    let handle = app.clone();
+    let fallback = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(20));
-        if let Some(window) = handle.get_webview_window("main") {
+        if let Some(window) = fallback.get_webview_window("main") {
             if !window.is_visible().unwrap_or(true) {
                 let _ = window.show();
             }
@@ -369,38 +686,32 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![ui_ready])
+        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
-            let dir = data_dir();
-            if port_open(HUB_PORT) {
-                append_hub_log(&dir, "startup blocked: office port already in use");
-                return open_startup_problem(&handle, "port");
-            }
-            if dir.join("LegalAIPro_MasterStorage").join("legal_office_database.json").exists() {
-                append_hub_log(&dir, "startup blocked: legacy desktop store requires migration");
-                return open_startup_problem(&handle, "legacy");
-            }
-            let Some((mut child, ready_signal)) = start_hub(&handle) else {
-                return open_startup_problem(&handle, "hub");
+            let root = offices_root();
+            let Some(office) = load_office() else {
+                // أول تشغيل على الجهاز ده: مفيش مكتب مسجّل. لو لقينا مخزن موجود
+                // بالفعل — هنا أو في المسار القديم — يبقى مش بتاعنا، وما نفتحوش.
+                if foreign_store_present(&root) || legacy_install_present() {
+                    append_hub_log(&root, "startup blocked: a store exists but this install has no setup record");
+                    return open_startup_problem(&handle, "foreign-store");
+                }
+                // أكتر من مكتب على نفس حساب ويندوز: مش هنختار بالنيابة عن حد.
+                if office_count(&root) > 1 {
+                    append_hub_log(&root, "startup blocked: more than one office on this account");
+                    return open_startup_problem(&handle, "many-offices");
+                }
+                append_hub_log(&root, "first run: no office setup record, opening office setup");
+                open_setup(&handle)?;
+                return Ok(());
             };
-            let ready = ready_signal.recv_timeout(Duration::from_secs(30)).is_ok();
-            append_hub_log(&dir, &format!("hub ready {} +{}ms", ready, boot.elapsed().as_millis()));
-            if ready { poke_hub(); }
-            let secret = if ready { office_secret_wait(&dir, 8) } else { String::new() };
-            if secret.is_empty() {
-                let _ = child.kill();
-                let _ = child.wait();
-                append_hub_log(&dir, "startup blocked: own hub or office identity not ready");
-                return open_startup_problem(&handle, "hub");
+            append_hub_log(&office.dir, &format!("office setup found: {} port {}", office.name, office.port));
+            if let Err(reason) = launch_office(&handle, &office, false) {
+                return open_startup_problem(&handle, &reason);
             }
-            append_hub_log(&dir, &format!("office ui secret ready +{}ms", boot.elapsed().as_millis()));
-            if let Some(state) = app.try_state::<HubProcess>() {
-                if let Ok(mut slot) = state.0.lock() { *slot = Some(child); }
-            }
-            append_hub_log(&dir, &format!("opening window +{}ms", boot.elapsed().as_millis()));
-            open_office(&handle, &secret);
+            append_hub_log(&office.dir, &format!("office window opened +{}ms", boot.elapsed().as_millis()));
 
             let open_item = MenuItem::with_id(app, "open", "افتح المكتب", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "خروج نهائي", true, None::<&str>)?;
@@ -422,11 +733,21 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if window.label() != "main" { return; }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                // زي إلكترون: القفل بيخفي في التري، والخروج النهائي من القائمة.
-                api.prevent_close();
-                let _ = window.hide();
+                if window.label() == "main" {
+                    // زي إلكترون: القفل بيخفي في التري، والخروج النهائي من القائمة.
+                    api.prevent_close();
+                    let _ = window.hide();
+                    return;
+                }
+                if window.label() == "setup" {
+                    // إلغاء الإعداد: مفيش مكتب اتفتح، فما ينفعش البرنامج يفضل شغال
+                    // من غير نافذة. اللي اتصرف كله بيضيع، والمرة الجاية تبدأ من الأول.
+                    let app = window.app_handle();
+                    if app.get_webview_window("main").is_none() {
+                        app.exit(0);
+                    }
+                }
             }
         })
         .build(tauri::generate_context!())
