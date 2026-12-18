@@ -19,6 +19,7 @@ const rules = [
   ['الرئيسية: زرار رول بقائمة (يوم/أسبوع/شهر) + زرار كارت المحامي منفصل', 'scripts/uitest/dashboard-print-menu-check.mjs'],
   ['قضايا قيد الاطلاع: المحامي بياخد المخصص له بس — من رد السيرفر', 'scripts/uitest/review-assignment-scope.mjs'],
   ['اختيار اللوحة بينزل فعلًا: كلاس html ولون الأكسنت مطابقين للإعدادات', 'scripts/tests/palette-selection.test.ts'],
+  ['بانر الاستعادة: مكتب قام من .bak بيقولها على الشاشة', 'scripts/uitest/recovered-store-banner.mjs'],
 ];
 
 let failed = 0;

@@ -42,11 +42,14 @@ const run = async () => {
     const expected = hexOf((PALETTE_CONFIGS[palette] as any).primary);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
     const page = await ctx.newPage();
+    // المفاتيح في البرنامج معزولة ببادئة النسخة (legalai-main::)، والكتابة
+    // على المفتاح المجرّد مش بتوصل للتطبيق أصلاً — ده اللي كان بيخلي اللوحة
+    // ترجع للافتراضي في الاختبار.
     await page.addInitScript((p: string) => {
-      localStorage.setItem('app_system_palette', p);
-      localStorage.setItem('app_active_theme', 'light');
+      localStorage.setItem('legalai-main::app_system_palette', p);
+      localStorage.setItem('legalai-main::app_active_theme', 'light');
       (window as any).__initPalette = p;
-      (window as any).__initRead = localStorage.getItem('app_system_palette');
+      (window as any).__initRead = localStorage.getItem('legalai-main::app_system_palette');
     }, String(palette));
     await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(3500);
@@ -55,7 +58,7 @@ const run = async () => {
     const seen = await page.evaluate(() => ({
       htmlClass: document.documentElement.className,
       accent: getComputedStyle(document.documentElement).getPropertyValue('--accent-primary').trim(),
-      stored: localStorage.getItem('app_system_palette'),
+      stored: localStorage.getItem('legalai-main::app_system_palette'),
       frames: Array.from(document.querySelectorAll('iframe')).length,
       initPalette: (window as any).__initPalette || null,
       initRead: (window as any).__initRead || null,
