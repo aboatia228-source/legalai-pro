@@ -21,6 +21,7 @@ const rules = [
   ['اختيار اللوحة بينزل فعلًا: كلاس html ولون الأكسنت مطابقين للإعدادات', 'scripts/tests/palette-selection.test.ts'],
   ['بانر الاستعادة: مكتب قام من .bak بيقولها على الشاشة', 'scripts/uitest/recovered-store-banner.mjs'],
   ['هجرة التخزين: إعداد بالبادئة القديمة بينتقل للمفتاح المجرّد', 'scripts/tests/storage-migration.test.ts'],
+  ['قراءة تفضيل فاشلة: مفيش كتابة افتراضي فوق قيمة موجودة', 'scripts/tests/storage-failure.test.ts'],
 ];
 
 let failed = 0;
