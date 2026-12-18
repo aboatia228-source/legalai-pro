@@ -36,13 +36,21 @@ try {
   check('التليفون اتربط', Boolean(token), token ? 'توكن موقّع' : 'مفيش توكن');
 
   // ?phone=1 بيخلي الواجهة تعتبر نفسها نسخة تليفون (زي Capacitor) فالنسخة الحقيقية بتشتغل
-  const app = await openApp(office.lanBase + '/?phone=1', {
+  const app = await openApp(office.lanBase + '/', {
     viewport: { width: 390, height: 844 },
     identity: { deviceId: 'phone_sw', token },
     officeHeader: false,
   });
   browser = app.browser;
   const page = app.page;
+  // الواجهة بتعتبر نفسها تليفون (?phone=1) فالنسخة الأصلية بتشتغل زي Capacitor
+  page.on('console', (m) => {
+    const text = m.text();
+    if (text.includes('[field-mark]') || text.includes('[sync]')) console.log('PAGE:', text.slice(0, 240));
+  });
+  page.on('response', (r) => {
+    if (r.url().includes('/api/sync')) console.log('NET:', r.request().method(), r.status(), r.url().replace(/^https?:\/\/[^/]+/, ''));
+  });
   await page.waitForTimeout(6000);
 
   const nav = page.getByText('مصروفاتي', { exact: false }).first();
@@ -72,6 +80,7 @@ try {
   });
   const localField = (localRows || []).filter((r) => String(r?.scope || '').includes('field'));
   console.log('الصف على التليفون:', JSON.stringify(localField.map((r) => ({ id: r.id, version: r.version, approval: r.approval_status }))));
+  await page.waitForTimeout(3000);
   const pendingIds = await page.evaluate(() => {
     try { return JSON.parse(localStorage.getItem('legalai_pending_rows') || '[]'); } catch { return []; }
   });
@@ -80,9 +89,14 @@ try {
   await page.evaluate(() => {
     localStorage.setItem('legalai_field_purge_last', String(Date.now() - 8 * 24 * 60 * 60 * 1000));
   });
-  // إعادة تحميل بتشغّل المسحة (زي ما التطبيق بيعمل عند الفتح)
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(7000);
+  // نفتح بوضع التليفون (?phone=1) عشان المسحة تشتغل زي النسخة الأصلية
+  await page.goto(office.lanBase + '/?phone=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(8000);
+  // نفتح قسم المصروفات تاني بعد التحميل (الواجهة بترجع للرئيسية)
+  for (const label of ['مصروفاتي', 'المصروفات الميدانية']) {
+    const navEl = page.getByText(label, { exact: false }).first();
+    if (await navEl.count()) { await navEl.click().catch(() => {}); await page.waitForTimeout(2500); break; }
+  }
   const nav2 = page.getByText('مصروفاتي', { exact: false }).first();
   if (await nav2.count()) { await nav2.click().catch(() => {}); }
   await page.waitForTimeout(2500);
