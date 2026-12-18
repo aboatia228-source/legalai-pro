@@ -134,6 +134,17 @@ fn office_secret_now() -> String {
     office_secret_wait(&data_dir(), 20)
 }
 
+/// الواجهة بتنده الدالة دي أول ما الهوية تبقى جاهزة وأول شاشة ترسم.
+/// النافذة بتفضل مستخبية لحد ساعتها، عشان مايبانش وميض شاشة «دخول الأجهزة»
+/// في أول نص ثانية قبل ما السر يوصل.
+#[tauri::command]
+fn ui_ready(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 fn now_iso() -> String {
     match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
         Ok(d) => format!("{}", d.as_millis()),
@@ -178,6 +189,24 @@ fn bridge_script(secret: &str, version: &str) -> String {
       return value;
     }} catch (e) {{ return ''; }}
   }};
+  let reported = false;
+  const reportReady = async () => {{
+    if (reported) return;
+    try {{
+      // نستنى أول ما الهوية تبقى موجودة وأول هيكل يترسم، وبعدها نبلّغ الغلاف.
+      const started = Date.now();
+      while (Date.now() - started < 15000) {{
+        const hasShell = Boolean(document.querySelector('footer') || document.querySelector('nav'));
+        if (hasShell) break;
+        await new Promise((r) => setTimeout(r, 120));
+      }}
+      await readSecret();
+      await new Promise((r) => setTimeout(r, 400));
+      reported = true;
+      if (invoke) await invoke('ui_ready');
+    }} catch (e) {{}}
+  }};
+  reportReady();
   window.electronAPI = {{
     isElectron: true,
     platform: 'win32',
@@ -316,6 +345,7 @@ fn open_office(app: &tauri::AppHandle, secret: &str) {
     let mut builder =
         WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
             .title("إدارة مكاتب المحاماة الرقمية")
+            .visible(false)
             .inner_size(window_size(app).0, window_size(app).1)
             .min_inner_size(1024.0, 700.0)
             .initialization_script(&script);
@@ -329,6 +359,17 @@ fn open_office(app: &tauri::AppHandle, secret: &str) {
         ));
     }
     let _ = builder.build();
+    // شبكة أمان: لو الواجهة ما بلّغتش (عطل مثلًا)، النافذة تبان بعد ٢٠ ثانية
+    // بدل ما البرنامج يفضل مخفي ومحدش شايف حاجة.
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(20));
+        if let Some(window) = handle.get_webview_window("main") {
+            if !window.is_visible().unwrap_or(true) {
+                let _ = window.show();
+            }
+        }
+    });
 }
 
 fn main() {
@@ -340,7 +381,7 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![office_secret_now])
+        .invoke_handler(tauri::generate_handler![office_secret_now, ui_ready])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();

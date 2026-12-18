@@ -311,12 +311,21 @@ if (page && shellPaintMs >= 0 && opt['fail-after']) {
   // نضغط زرار المزامنة بتاع البرنامج نفسه (مش بنخترع مسار)، والهب واقف،
   // عشان خطوة الرفع تفشل والشريط يقولها.
   let pressed = 'none';
-  for (const sel of ['[title*="مزامنة"]', '[aria-label*="مزامنة"]', 'button:has-text("مزامنة")']) {
-    try {
-      const el = page.locator(sel).first();
-      if (await el.count()) { await el.click({ timeout: 4000 }); pressed = sel; break; }
-    } catch {}
-  }
+  // محاولة حقيقية: نضيف موكل والهب واقف — خطوة الحفظ لازم تفشل والشريط يقولها.
+  try {
+    const addBtn = page.getByText('إضافة موكل', { exact: false }).first();
+    if (await addBtn.count()) {
+      await addBtn.click({ timeout: 6000 });
+      pressed = 'add-client';
+      await sleep(1500);
+      const nameInput = page.locator('input[type="text"], input:not([type])').first();
+      if (await nameInput.count()) { await nameInput.fill('موكل اختبار الفشل'); }
+      for (const label of ['حفظ', 'إضافة', 'تأكيد', 'موافق']) {
+        const btn = page.getByRole('button', { name: label }).first();
+        if (await btn.count()) { await btn.click({ timeout: 4000 }).catch(() => {}); break; }
+      }
+    }
+  } catch (e) { pressed = 'add-client-failed'; }
   log('FAIL_TRIGGER', pressed);
   let failText = '';
   for (let i = 0; i < 120; i += 1) {
