@@ -777,6 +777,9 @@ async function createWindow() {
     try {
       const hub = await startEmbeddedHub();
       if (hub) {
+        // كوكي جلسة المكتب كمان، مش الهيدر بس: لو أي نداء من الواجهة (XHR أو
+        // تحميل صفحة) مامشيش على الـfetch الملفوف، الكوكي بيمشّيه بهوية المكتب.
+        void setOfficeUiCookie(mainWindow, hub);
         mainWindow.loadURL(`http://localhost:${hub}`);
         return;
       }
@@ -1344,18 +1347,54 @@ ipcMain.handle('ui:get-zoom-factor', async () => {
 });
 
 // IPC: Get App Version
-ipcMain.handle('app:notify', (_event, payload) => showNativeNotification(payload || {}));
-
-// سر واجهة المكتب: نفس الملف اللي السيرفر بيقراه، وبيتقري بس لما الميزة مفعّلة.
-ipcMain.handle('app:office-ui-secret', () => {
+// كوكي هوية المكتب: بيتقرا السر من مجلد البيانات ويتحط على أصل الهب.
+async function setOfficeUiCookie(win, hubPort) {
   try {
     const fs = require('fs');
     const path = require('path');
     const file = path.join(process.env.LEGALAI_DATA_DIR || app.getPath('userData'), '.office_ui_secret');
-    return String(fs.readFileSync(file, 'utf8')).trim();
-  } catch {
-    return '';
+    let secret = '';
+    for (let i = 0; i < 100 && !secret; i++) {
+      try {
+        const value = String(fs.readFileSync(file, 'utf8')).trim();
+        if (/^[a-f0-9]{48}$/.test(value)) secret = value;
+      } catch {}
+      if (!secret) await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!secret) return;
+    const session = win?.webContents?.session;
+    if (!session) return;
+    for (const host of ['localhost', '127.0.0.1']) {
+      await session.cookies.set({
+        url: `http://${host}:${hubPort}`,
+        name: 'legalai_office_ui',
+        value: secret,
+        httpOnly: true,
+        sameSite: 'lax',
+      });
+    }
+  } catch (error) {
+    console.warn('[office-ui] cookie failed:', error?.message || error);
   }
+}
+
+ipcMain.handle('app:notify', (_event, payload) => showNativeNotification(payload || {}));
+
+// سر واجهة المكتب: نفس الملف اللي السيرفر بيقراه، وبيتقري بس لما الميزة مفعّلة.
+ipcMain.handle('app:office-ui-secret', async () => {
+  const fs = require('fs');
+  const path = require('path');
+  const file = path.join(process.env.LEGALAI_DATA_DIR || app.getPath('userData'), '.office_ui_secret');
+  // الهب بيكتب السر أول ما يقوم. لو النافذة سألت قبله، الرجوع فاضي معناه جلسة
+  // من غير هوية = شاشات فاضية وبيانات موجودة على القرص. فبنستنى بدل ما نرجّع فاضي.
+  for (let i = 0; i < 100; i++) {
+    try {
+      const value = String(fs.readFileSync(file, 'utf8')).trim();
+      if (/^[a-f0-9]{48}$/.test(value)) return value;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return '';
 });
 ipcMain.handle('app:set-auto-start', (_event, enabled) => {
   try {

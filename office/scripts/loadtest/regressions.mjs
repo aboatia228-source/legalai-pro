@@ -68,13 +68,22 @@ async function start() {
   throw new Error('hub did not start:\n' + log.slice(-1200));
 }
 async function stop() { if (!child) return; try { child.kill('SIGKILL'); } catch {} await sleep(500); child = null; }
-const office = async (method, url, body) => { const res = await fetch(BASE + url, { method, headers: PC, body: body ? JSON.stringify(body) : undefined }); let j = null; try { j = await res.json(); } catch {} return { status: res.status, body: j }; };
+// السر المحلي بيتقرا من القرص كل نداء: السيرفر بيعمل سر جديد لو الملف اتمسح أو اتعاد تشغيله.
+const officeSecret = () => {
+  try { return fs.readFileSync(path.join(DATA_DIR, '.office_ui_secret'), 'utf8').trim(); } catch { return ''; }
+};
+// هوية المكتب = السر المحلي بس. مفيش توكن جهاز ومفيش معرّف جهاز: التوكن الناقص بيترفض بالاسم.
+const office = async (method, url, body) => { const sec = officeSecret(); const headers = { 'content-type': 'application/json', ...(sec ? { 'x-legalai-office-ui': sec } : {}) }; const res = await fetch(BASE + url, { method, headers, body: body ? JSON.stringify(body) : undefined }); let j = null; try { j = await res.json(); } catch {} return { status: res.status, body: j }; };
 const dev = (deviceId, token) => ({ 'x-legalai-device-id': deviceId, 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) });
 const devReq = async (method, url, deviceId, token, body) => { const res = await fetch(LAN + url, { method, headers: dev(deviceId, token), body: body ? JSON.stringify(body) : undefined }); let j = null; try { j = await res.json(); } catch {} return { status: res.status, body: j }; };
 const pair = async (deviceId, uid) => { const code = await office('POST', '/api/access/pairing-token', { uid }); return devReq('POST', '/api/access/pair-device', deviceId, '', { deviceId, code: code.body?.pairing?.code, deviceName: deviceId }); };
 
 try {
   await start();
+  // واجهة المكتب نفسها بتحمل السر المحلي (زي التطبيق): /api/sync مش بيفتح من غير هوية.
+  try {
+    PC['x-legalai-office-ui'] = fs.readFileSync(path.join(DATA_DIR, '.office_ui_secret'), 'utf8').trim();
+  } catch (e) { console.log('WARN مفيش سر محلي:', e?.message || e); }
   await office('POST', '/api/office/identity', {});
 
   // ── 1) الربط ─────────────────────────────────────────────────────────

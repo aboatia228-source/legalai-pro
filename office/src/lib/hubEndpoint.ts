@@ -131,14 +131,26 @@ let installed = false;
 let officeUiSecretCache = '';
 /** سر واجهة المكتب (إلكترون بس): بيتقرا مرة واحدة وبيتحقن في كل طلب. */
 export async function loadOfficeUiSecret(): Promise<void> {
-  try {
-    const api = (window as any).electronAPI;
-    if (typeof api?.getOfficeUiSecret === 'function') {
-      officeUiSecretCache = String((await api.getOfficeUiSecret()) || '');
+  // السر بيتقرا قبل أول رسم. لو رجع فاضي (الهب لسه بيكتب الملف) بنعيد المحاولة،
+  // لأن جلسة من غير سر = كل قراءة 401 = شاشات فاضية وبياناتها موجودة على القرص.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      const api = (window as any).electronAPI;
+      if (typeof api?.getOfficeUiSecret === 'function') {
+        const value = String((await api.getOfficeUiSecret()) || '');
+        if (value) {
+          officeUiSecretCache = value;
+          return;
+        }
+      } else {
+        return; // متصفح عادي: مفيش سر، والهوية بتيجي من الكوكي
+      }
+    } catch {
+      /* جرّب تاني */
     }
-  } catch {
-    officeUiSecretCache = '';
+    await new Promise((r) => setTimeout(r, 250));
   }
+  officeUiSecretCache = '';
 }
 
 export function installHubFetchRewrite(): void {

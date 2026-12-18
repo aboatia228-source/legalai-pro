@@ -96,8 +96,14 @@ async function stopServer() {
   await sleep(600);
   child = null;
 }
+// هوية المكتب = السر المحلي (زي التطبيق): /api/sync مش بيفتح من غير هوية.
+const officeSecret = () => {
+  try { return fs.readFileSync(path.join(DATA_DIR, '.office_ui_secret'), 'utf8').trim(); } catch { return ''; }
+};
 const officeReq = async (method, url, body) => {
-  const res = await fetch(BASE + url, { method, headers: PC, body: body ? JSON.stringify(body) : undefined });
+  const sec = officeSecret();
+  const headers = { 'content-type': 'application/json', ...(sec ? { 'x-legalai-office-ui': sec } : {}) };
+  const res = await fetch(BASE + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, body: json };
 };
