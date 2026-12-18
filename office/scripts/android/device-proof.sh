@@ -189,6 +189,9 @@ adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -20
 
 # ٧) حذف الحساب من المكتب: التليفون لازم يمسح كل حاجة ويرجع لشاشة الربط
 echo '--- حذف الحساب من المكتب ---'
+# السر المحلي بيتمرر مع كل نداء إداري (هوية المكتب بقت محتاجاه)
+OFFICE_SECRET=$(cat /tmp/office-proof/.office_ui_secret 2>/dev/null || true)
+echo "SECRET_LEN=${#OFFICE_SECRET}"
 # المكتب كان اتقفل في خطوة «التنبيه والمكتب مقفول» — بنرجّعه عشان الحذف يتم
 if ! curl -sf http://127.0.0.1:3311/api/health >/dev/null 2>&1; then
   ( cd /home/runner/work/legalai-pro/legalai-pro/office 2>/dev/null || cd "$(dirname "$0")/../../.."; LEGALAI_DATA_DIR=/tmp/office-proof PORT=3311 nohup node dist/server.cjs > /tmp/hub2.log 2>&1 & )
