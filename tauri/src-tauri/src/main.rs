@@ -2,7 +2,7 @@
 //! القاعدة: الواجهة زي ما هي، والهب زي ما هو، واللي بيتغير الغلاف بس.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -217,8 +217,8 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
         .env("NODE_ENV", "production")
         .env("LEGALAI_DATA_DIR", &dir)
         .env("LEGALAI_APP_VERSION", env!("CARGO_PKG_VERSION"))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     if let Some(web) = web_dir {
         cmd.env("LEGALAI_WEB_DIR", web);
     }
@@ -235,7 +235,26 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
     if let Some(corpus) = corpus {
         cmd.env("LEGALAI_ASSISTANT_CORPUS", corpus);
     }
-    cmd.spawn().ok()
+    let mut child = cmd.spawn().ok()?;
+    // نفس اللي إلكترون بيعمله: كل اللي الهب بيقوله بيتكتب في hub.log،
+    // وإلا اللوج يبقى فيه سطور الغلاف بس وأسطر [sync] تضيع.
+    if let Some(stdout) = child.stdout.take() {
+        let log_dir = dir.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                append_hub_log(&log_dir, &line);
+            }
+        });
+    }
+    if let Some(stderr) = child.stderr.take() {
+        let log_dir = dir.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                append_hub_log(&log_dir, &format!("[err] {}", line));
+            }
+        });
+    }
+    Some(child)
 }
 
 /// نفس مقاس نافذة إلكترون (1360x860)، ومقصوص على مساحة الشاشة الفعلية:
