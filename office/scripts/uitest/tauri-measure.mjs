@@ -231,6 +231,21 @@ if (page && shellPaintMs >= 0) {
     await sleep(150);
   }
   if (!seenText) seenText = await readText();
+  try {
+    const diag = await page.evaluate(() => {
+      const footer = document.querySelector('footer');
+      return {
+        apiType: typeof window.electronAPI,
+        isElectron: Boolean(window.electronAPI && window.electronAPI.isElectron),
+        platform: (window.electronAPI && window.electronAPI.platform) || '',
+        hasSecretFn: typeof (window.electronAPI && window.electronAPI.getOfficeUiSecret),
+        cookieHas: document.cookie.includes('legalai_office_ui'),
+        footerClass: footer ? footer.className.slice(0, 120) : 'NO_FOOTER',
+        footerText: footer ? String(footer.innerText || '').replace(/\n/g, ' | ').slice(0, 200) : '',
+      };
+    });
+    log('DIAG', JSON.stringify(diag));
+  } catch (e) { log('DIAG_FAILED', e && e.message); }
   log('IDENTITY_GATE', identityGate ? 'yes' : 'no');
   try { log('PAGE_URL', page.url()); } catch {}
   log('BODY_TEXT_HEAD', JSON.stringify(String(seenText).slice(0, 300)));
@@ -278,7 +293,10 @@ log('PROCESS_TREE', `${mem.count} processes (${mem.names.join(', ')})`);
 
 // ٧) حالة الفشل: بنوقف الهب ونشوف الشريط بيقول إيه (ومش بنسميها نجاح)
 if (page && shellPaintMs >= 0 && opt['fail-after']) {
-  try { execFileSync('taskkill', ['/IM', 'node.exe', '/F'], { stdio: 'ignore' }); } catch {}
+  try {
+    const ps = `Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq ${rootPid} -and $_.Name -eq 'node.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`;
+    execFileSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore' });
+  } catch {}
   let failText = '';
   for (let i = 0; i < 120; i += 1) {
     await sleep(250);
