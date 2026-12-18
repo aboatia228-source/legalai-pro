@@ -141,10 +141,14 @@ jobs:
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
           cp "$APK" "LegalAI-Pro-Main-$VN-vc$VC.apk"
           echo "نشر android-$VN"
+          # التاج موجود = ممنوع الكتابة فوقه: نفس حادثة 1.2.40 ما تتكررش.
+          if gh release view "android-$VN" >/dev/null 2>&1; then
+            echo "التاج android-$VN موجود بالفعل — مش هنكتب فوقه. زوّد رقم النسخة."
+            exit 1
+          fi
           gh release create "android-$VN" "LegalAI-Pro-Main-$VN-vc$VC.apk" \
             --title "Legal AI Pro — Android $VN (vc$VC)" \
-            --notes "نسخة أندرويد $VN (versionCode $VC) للمكتب الرئيسي." \
-            || gh release upload "android-$VN" "LegalAI-Pro-Main-$VN-vc$VC.apk" --clobber
+            --notes "نسخة أندرويد $VN (versionCode $VC) للمكتب الرئيسي." 
 
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7
