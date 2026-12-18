@@ -59,19 +59,21 @@ jobs:
           if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
           Write-Host 'RESOURCES_READY'
 
-      - name: بناء Tauri
+      - name: بناء Tauri بالحزمة
         working-directory: tauri/src-tauri
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          cargo build --release 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/cargo.log"
+          npx --yes '@tauri-apps/cli@^2' build --verbose 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/tauri.log"
           if ($LASTEXITCODE -ne 0) { Write-Error 'بناء Tauri فشل'; exit 1 }
-          Write-Host "TAURI_BIN: $((Get-Item 'target/release/legalai-tauri.exe').Length) بايت"
+          Get-ChildItem 'target/release/bundle/nsis' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("BUNDLE: {0} {1} بايت" -f $_.Name, $_.Length) }
 
-      - name: رفع الملف التنفيذي
+      - name: رفع الملفات
         uses: actions/upload-artifact@v4
         with:
           name: LegalAI-Pro-T-windows
-          path: tauri/src-tauri/target/release/legalai-tauri.exe
+          path: |
+            tauri/src-tauri/target/release/legalai-tauri.exe
+            tauri/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 14
