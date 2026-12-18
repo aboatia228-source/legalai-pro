@@ -1,4 +1,5 @@
 import React from 'react';
+import { bootLog } from '../lib/bootLog';
 
 /**
  * شاشة تحضير المكتب: البرنامج ما بيفتحش على مكتب نصّه فاضي.
@@ -13,6 +14,12 @@ export function StartupPrepScreen({
   detail?: string;
   onRetry?: () => void;
 }) {
+  // دليل قاطع على التسلسل: الشاشة ظهرت في اللحظة كذا واختفت في اللحظة كذا،
+  // والمكتب ما اترسمش في النص. أصدق من لقطة شاشة بتصادف توقيتها.
+  React.useEffect(() => {
+    bootLog(`prep-shown step=${step}`);
+    return () => bootLog('prep-hidden');
+  }, [step]);
   return (
     <div
       data-testid="startup-prep"
