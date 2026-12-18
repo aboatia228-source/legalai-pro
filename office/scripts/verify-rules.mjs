@@ -12,7 +12,7 @@ const rules = [
   ['المخزن اللي ما اتحمّلش ما بيتخدمش فاضي', 'scripts/uitest/store-guard-test.mjs'],
   ['الكتابة على المخزن ما بتطلعش ملف نصّه مكتوب', 'scripts/uitest/store-atomicity-test.mjs'],
   ['المستندات: ملف القضية والرول وورقة الموكل وقيد الاطلاع', 'scripts/uitest/document-prints-proof.mjs'],
-  ['المكتب هو الأساس: تعديل جهاز متعارض بيترفض والمكتب بيفضل بنسخته', 'scripts/tests/office-master.test.ts'],
+  ['قائمة الاعتماد: تعديل الجهاز بيبقى مرشح والمكتب بيخدم نسخته لحد القرار', 'scripts/tests/approval-list.test.ts'],
   ['الصف المحذوف ما بيرجعش لو جهاز بعته تاني', 'scripts/tests/deleted-row-cannot-return.test.ts'],
   ['زرار طباعة واحد بقائمة: أسبوع/شهر/يوم', 'scripts/uitest/print-menu-check.mjs'],
   ['زرار طباعة واحد لكل مخرج + قائمة مخرجاته', 'scripts/verify-print-controls.mjs'],

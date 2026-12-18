@@ -30,6 +30,14 @@ export interface MergeReport {
 export interface ReviewCandidate {
   deviceId: string;
   row: Row;
+  channel?: string;
+  /** مين عمل التعديل: معرّف المستخدم واسمه زي ما الجهاز بعتهم */
+  authorUid?: string;
+  authorName?: string;
+  /** وقت وصول التعديل — للعرض والترتيب بس، مش للفصل بين التعديلات */
+  submittedAt?: string;
+  /** الفرق مقابل النسخة المكتبية وقت فتح البند: الحقل والقيمة القديمة والجديدة */
+  fields?: Array<{ field: string; oldValue: unknown; newValue: unknown }>;
 }
 
 /**
@@ -46,6 +54,30 @@ export interface ReviewItem {
   status: 'open' | 'approved' | 'rejected' | 'superseded-by-office';
   decidedDeviceId?: string;
   openedAt: string;
+  changeKind?: 'update' | 'add' | 'delete';
+  decidedAt?: string;
+  decidedByUid?: string;
+  decisionNote?: string;
+}
+
+/**
+ * فرق الحقول بين النسخة المكتبية والنسخة اللي الجهاز بعتها. بيتحسب وقت
+ * الوصول، عشان شاشة الاعتماد تعرض «الحقل: القديم ← الجديد» مش الصف كله.
+ * الحقول الإدارية (الإصدار ووقت التحديث) مش تعديل بيعرض للمستخدم.
+ */
+export function diffRowFields(baseRow: Row | null, row: Row): Array<{ field: string; oldValue: unknown; newValue: unknown }> {
+  const skip = new Set(['version', 'updatedAt', 'updated_at', 'syncedAt', 'lastSyncedAt', 'serverTime']);
+  const keys = new Set([...Object.keys(baseRow || {}), ...Object.keys(row || {})]);
+  const out: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
+  for (const key of keys) {
+    if (skip.has(key)) continue;
+    const before = (baseRow as Row | null)?.[key];
+    const after = (row as Row)?.[key];
+    if (JSON.stringify(before ?? null) !== JSON.stringify(after ?? null)) {
+      out.push({ field: key, oldValue: before ?? null, newValue: after ?? null });
+    }
+  }
+  return out;
 }
 
 export interface MergeOptions {
@@ -55,6 +87,17 @@ export interface MergeOptions {
   isOffice?: boolean;
   /** the clock is passed in, never read here */
   at?: string;
+  /** اسم الجهاز أو القناة اللي التعديل جه منها — بيتعرض في قائمة الاعتماد */
+  deviceName?: string;
+  /** مين عدّل: معرّف المستخدم واسمه، بيتخزنوا مع المرشح */
+  authorUid?: string;
+  authorName?: string;
+  /**
+   * بوابة الصلاحية قبل ما التعديل يتحول لمرشح: نفس اللي بيتطبق على الكتابة
+   * العادية (صف المحامي لنفسه، نطاق الفرع، المالية). لو رجّعت false، التعديل
+   * بيترفض ومابيتحولش لمرشح — يعني مفيش تعديل غير مسموح بيوصل للقائمة.
+   */
+  canEdit?: (row: Row, previous: Row | null) => boolean;
 }
 
 /** التصنيف مطبّع: الهمزات والمسافات والألف المقصورة مش بتفرق. */
@@ -279,34 +322,81 @@ export function mergeStore(
     const prevRows = Array.isArray(previous?.[collection]) ? previous[collection] : [];
     const incomingRows = Array.isArray(incoming?.[collection]) ? incoming[collection] : [];
     const openReviewFor = (id: string) => reviews.find((r) => r.collection === collection && r.id === id && r.status === 'open');
+
+    // تعديل الجهاز ما بيرجعش مرفوض ومش بيرجع لقاعدة: بيتحول لمرشح في بند
+    // اعتماد مفتوح، والمكتب بيفضل بيخدم نسخته الحالية لحد ما المدير يقرر.
+    // الوقت مش هو الحكم: حتى لو تعديل الجهاز أقدم، بيفضل ظاهر ومستني قرار.
     const device = String(options.deviceId || '');
     const fromDevice = Boolean(device) && !options.isOffice;
+    const deviceName = String(options.deviceName || '');
+    const authorUid = String(options.authorUid || '');
+    const authorName = String(options.authorName || '');
 
-    // a device editing a record that already has an open review joins that review; it is not applied
-    const deferred: Row[] = [];
+    const ensureReview = (id: string, currentRow: Row | null): ReviewItem => {
+      const open = openReviewFor(id);
+      if (open) return open;
+      const item: ReviewItem = {
+        collection,
+        id,
+        baseVersion: versionOf(currentRow || {}) || 1,
+        baseRow: currentRow,
+        candidates: [],
+        status: 'open',
+        openedAt: at,
+        changeKind: currentRow ? 'update' : 'add',
+      };
+      reviews.push(item);
+      return item;
+    };
+    const addCandidate = (item: ReviewItem, raw: Row) => {
+      const candidate: ReviewCandidate = {
+        deviceId: device,
+        channel: deviceName,
+        authorUid: authorUid || String(raw.created_by_uid || ''),
+        authorName: authorName || String(raw.created_by_name || raw.created_by || ''),
+        submittedAt: at,
+        row: raw,
+        fields: diffRowFields(item.baseRow, raw),
+      };
+      const existing = item.candidates.findIndex((c) => c.deviceId === device);
+      if (existing >= 0) item.candidates[existing] = candidate;
+      else item.candidates.push(candidate);
+    };
+
     const passable: Row[] = [];
     for (const raw of incomingRows) {
       if (!raw || typeof raw.id !== 'string') continue;
-      const open = openReviewFor(raw.id);
-      if (open && fromDevice) {
-        // المكتب هو الأساس: تعديل جهاز على صف مفتوح للمراجعة ما بيتحولش لمرشح
-        // ينافس نسخة المكتب. بيتسجل مرفوض بالاسم، والمكتب بيفضل زي ما هو.
-        report.conflicts.push({ collection, id: raw.id, reason: 'office-is-master', kept: open.baseRow || null, rejected: raw });
-        deferred.push(raw);
+      if (!fromDevice) { passable.push(raw); continue; }
+      const current = prevRows.find((r) => r.id === raw.id) || null;
+      if (options.canEdit && !options.canEdit(raw, current)) {
+        // مش مسموح له يعدّل الصف ده أصلاً: بيترفض عند الباب، ومابيدخلش القائمة.
+        report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
         continue;
       }
-      if (!open && fromDevice) {
-        // is this a competing edit of a row another device already changed from the same base?
-        const base = editBases[`${collection}:${raw.id}`];
-        const current = prevRows.find((r) => r.id === raw.id);
-        const incomingVersion = versionOf(raw);
-        if (base && current && base.deviceId !== device && incomingVersion === base.version && versionOf(current) > base.version) {
-          // تعارض بين تعديل جهاز ونسخة أحدث عند المكتب: نسخة المكتب تفضل،
-          // وتعديل الجهاز يتسجل مرفوض بالاسم. مفيش «رجوع لقاعدة» ولا مرشحين.
-          report.conflicts.push({ collection, id: raw.id, reason: 'office-is-master', kept: current, rejected: raw });
-          deferred.push(raw);
-          continue;
-        }
+      const open = openReviewFor(raw.id);
+      const base = editBases[`${collection}:${raw.id}`];
+      // تعديل بيدخل القائمة لو: (أ) فيه بند اعتماد مفتوح لنفس الصف، أو
+      // (ب) الجهاز عدّل نسخة أقدم من اللي المكتب بيخدمها، أو (ج) نفس إصدار
+      // المكتب بمحتوى مختلف — يعني اتنين عدّلوا من نفس القاعدة. الوقت مش
+      // الحكم، والمكتب ما بيرجعش لقاعدة.
+      const currentVersion = versionOf(current || {});
+      const incomingVersion = versionOf(raw);
+      const stripMeta = (row: Row | null) => {
+        if (!row) return '';
+        const copy: Row = { ...row };
+        for (const k of ['version', 'updatedAt', 'updated_at', 'syncedAt', 'lastSyncedAt', 'serverTime']) delete copy[k];
+        return JSON.stringify(copy);
+      };
+      const behind = Boolean(current) && incomingVersion < currentVersion;
+      const sameVersionDifferent = Boolean(current) && incomingVersion === currentVersion && stripMeta(raw) !== stripMeta(current);
+      const competing = Boolean(
+        (base && current && base.deviceId !== device && incomingVersion === base.version && currentVersion > base.version) || behind || sameVersionDifferent,
+      );
+      if (open || competing) {
+        const item = ensureReview(raw.id, current);
+        addCandidate(item, raw);
+        report.underReview.push({ collection, id: raw.id, deviceId: device });
+        continue;
       }
       passable.push(raw);
     }
@@ -330,15 +420,8 @@ export function mergeStore(
         if (before) editBases[`${collection}:${raw.id}`] = { version: versionOf(before), row: before, deviceId: device };
       }
     }
-    // the office's own edit is not a conflict with itself: it settles any open review
-    if (options.isOffice) {
-      for (const raw of incomingRows) {
-        if (!raw || typeof raw.id !== 'string') continue;
-        const open = openReviewFor(raw.id);
-        if (open) open.status = 'superseded-by-office';
-      }
-    }
-    void deferred;
+    // تعديل المكتب بيتطبق فورًا، لكنه ما بيقفلش بند الاعتماد: تعديل الجهاز
+    // بيفضل ظاهر ومستني قرار المدير — مفيش تعديل بيختفي في السكوت.
   }
   store.tombstones = tombstones;
   // deletedIds بيفضل خريطة id → وقت زي ما الواجهة بتقراه، والtombstones فيها التفاصيل.
@@ -370,9 +453,8 @@ export function decideReview(
     item.status = 'approved';
     item.decidedDeviceId = decision.approveDeviceId;
   } else {
-    if (idx >= 0) {
-      if (item.baseRow) rows[idx] = item.baseRow; else rows.splice(idx, 1);
-    }
+    // الرفض معناه: المكتب بيفضل بنسخته الحالية زي ما هي (حتى لو عدّلها بعد ما
+    // البند اتفتح)، والجهاز بيمسح تعديله وياخد نسخة المكتب. مفيش رجوع لقاعدة.
     item.status = 'rejected';
   }
   next[collection] = rows;
