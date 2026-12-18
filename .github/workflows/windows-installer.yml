@@ -117,6 +117,13 @@ jobs:
           npx tsc --noEmit
           node scripts/verify-rules.mjs
 
+      - name: بوابة التباين (كل لوحة في الوضعين)
+        working-directory: office
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          node scripts/uitest/contrast-audit.mjs --gate
+
       - name: بناء المثبّت
         working-directory: office
         run: npx electron-builder --win nsis --x64 --publish never --config electron-builder.json

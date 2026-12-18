@@ -105,6 +105,13 @@ jobs:
           npx tsc --noEmit
           node scripts/verify-rules.mjs
 
+      - name: بوابة التباين (كل لوحة في الوضعين)
+        working-directory: office
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          node scripts/uitest/contrast-audit.mjs --gate
+
       - name: بناء APK موقّع بمفتاح الإصدار
         working-directory: office/android
         env:

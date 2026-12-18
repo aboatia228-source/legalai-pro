@@ -15,6 +15,7 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
+const GATE = process.argv.includes('--gate');
 const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
 const MODES = arg('mode', 'all') === 'all' ? ['light', 'dark'] : [arg('mode')];
 const SCREENS = ['الرئيسية وبطاقة المحامي', 'الموكلون والملفات الشاملة', 'ملفات القضايا والدعاوى', 'المالية وحسابات الموكلين', 'المفكرة وملاحظات القضايا'];
@@ -160,6 +161,8 @@ for (const palette of PALETTES) {
 }
 const totalFailing = summary.reduce((sum, s) => sum + s.failing, 0);
 console.log(`CONTRAST_TOTAL checked=${summary.reduce((sum, s) => sum + s.checked, 0)} failing=${totalFailing} combinations=${summary.length}`);
+if (GATE) console.log(totalFailing === 0 ? 'CONTRAST_GATE_OK' : `CONTRAST_GATE_FAILED ${totalFailing}`);
 await browser.close();
 child.kill('SIGKILL');
-process.exit(0);
+// --gate: أي زوج تحت الحد يفشّل البناء. من غير --gate الأداة بتقرير بس.
+process.exit(GATE && totalFailing > 0 ? 1 : 0);
