@@ -14,6 +14,7 @@ export interface Client {
   notes?: string;
   folder_path?: string; // مسار مجلد الموكل الخاص بالجهاز
   created_by?: string;
+  /** المحامي/المحامون المكلّفون بالقضية. السيرفر بيفلتر على الأساس ده. */
   device_type?: 'desktop' | 'mobile';
   isDeleted?: boolean;
   created_at?: string;
@@ -137,6 +138,8 @@ export interface ReviewCaseItem {
   requiredAction: string; // المطلوب (قابل للتعديل المباشر)
   decision: string; // القرار (قابل للتعديل المباشر)
   created_by?: string;
+  /** المحامي/المحامون المكلّفون بالقضية. فلترة السيرفر على الأساس ده. */
+  assigned_to?: Array<{ uid: string; name?: string; assignedAt?: string }>;
   device_type?: 'desktop' | 'mobile';
   device_name?: string;
   isDeleted?: boolean;

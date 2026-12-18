@@ -985,7 +985,7 @@ export function useOfficeDataStore({
   const handleUpdateReviewCase = useCallback(
     (
       id: string,
-      updates: Partial<Pick<ReviewCaseItem, 'requiredAction' | 'decision'>>
+      updates: Partial<Pick<ReviewCaseItem, 'requiredAction' | 'decision' | 'assigned_to'>>
     ) => {
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();

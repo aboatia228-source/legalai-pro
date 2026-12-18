@@ -26,6 +26,7 @@ import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
 
 import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
+import { hubListUsers } from '../auth/hubClient';
 
 interface Props {
   items: ReviewCaseItem[];
@@ -39,7 +40,7 @@ interface Props {
   ) => number;
   onUpdateItem: (
     id: string,
-    updates: Partial<Pick<ReviewCaseItem, 'requiredAction' | 'decision'>>
+    updates: Partial<Pick<ReviewCaseItem, 'requiredAction' | 'decision' | 'assigned_to'>>
   ) => void;
   onDeleteItem: (id: string) => void;
   onClearAll: () => void;
@@ -48,6 +49,8 @@ interface Props {
   onNotify?: (msg: string) => void;
   /** هل الدور ده يقدر يحذف؟ المحامي ما بيحذفش — الزرار ما يتـرسمش له أصلاً. */
   canDelete?: boolean;
+  /** هل الدور ده بيسند قضايا لمحامين؟ المدير العام ومدير الفرع بس. */
+  canAssign?: boolean;
 }
 
 export const ReviewCasesTab: React.FC<Props> = ({
@@ -63,10 +66,65 @@ export const ReviewCasesTab: React.FC<Props> = ({
   onOpenCaseDetails,
   onOpenClientDossier,
   canDelete = true,
+  canAssign: canAssignProp,
   onNotify,
 }) => {
   // صفوف لسه مستنية قرار المكتب: بتتعلم على الشاشة بدل ما تختفي.
   const pendingApprovalIds = usePendingApprovalRows();
+  // الإسناد: مين مسؤول عن القضية. السيرفر بيفلتر على `assigned_to`، فالشاشة
+  // لازم تكتب نفس الشكل. المدير العام ومدير الفرع بس هما اللي بيسندوا.
+  const canAssign =
+    canAssignProp !== undefined
+      ? canAssignProp
+      : !profile || profile.role === 'general_manager' || profile.role === 'branch_manager';
+  const [assignUsers, setAssignUsers] = useState<Array<{ uid: string; name: string; role?: string }>>([]);
+  const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
+  const [bulkAssignee, setBulkAssignee] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    if (!canAssign) return () => { alive = false; };
+    void (async () => {
+      try {
+        const users = await hubListUsers();
+        if (!alive || !users) return;
+        setAssignUsers(
+          users
+            .filter((u: any) => u && u.uid && !u.disabled)
+            .map((u: any) => ({ uid: String(u.uid), name: String(u.displayName || u.email || u.uid), role: String(u.role || '') }))
+        );
+      } catch {
+        /* قائمة المستخدمين مش أساس الشاشة: الشاشة بتشتغل من غيرها */
+      }
+    })();
+    return () => { alive = false; };
+  }, [canAssign]);
+
+  const assigneeOf = (item: ReviewCaseItem): string => {
+    const first = Array.isArray(item.assigned_to) ? item.assigned_to[0] : null;
+    return first && first.uid ? String(first.uid) : '';
+  };
+
+  const applyAssignment = (ids: string[], uid: string) => {
+    if (ids.length === 0) {
+      onNotify?.('ℹ️ اختر قضية واحدة على الأقل أولاً');
+      return;
+    }
+    const user = assignUsers.find((u) => u.uid === uid);
+    const assigned_to = uid ? [{ uid, name: user?.name || '', assignedAt: new Date().toISOString() }] : [];
+    ids.forEach((id) => onUpdateItem(id, { assigned_to }));
+    setSelectedRowIds([]);
+    setBulkAssignee('');
+    onNotify?.(
+      uid
+        ? `تم إسناد ${ids.length} قضية إلى ${user?.name || 'المحامي'}`
+        : `تم إلغاء إسناد ${ids.length} قضية`
+    );
+  };
+
+  const toggleRowSelected = (id: string) =>
+    setSelectedRowIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
   const [searchQuery, setSearchQuery] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -112,6 +170,27 @@ export const ReviewCasesTab: React.FC<Props> = ({
         (it.caseType || '').toLowerCase().includes(trimmed)
     );
   }, [items, trimmed]);
+
+  // الأقسام: «غير مخصصة» الأول، وبعدها قسم لكل محامي، وأي إسناد مش معروف في الآخر.
+  const groupedItems = useMemo(() => {
+    const groups: Array<{ key: string; label: string; items: ReviewCaseItem[]; startIndex: number }> = [];
+    const unassigned = filteredItems.filter((it) => !assigneeOf(it));
+    if (unassigned.length > 0) groups.push({ key: '__none__', label: 'غير مخصصة', items: unassigned, startIndex: 0 });
+    let running = unassigned.length;
+    const knownUids = new Set(assignUsers.map((u) => u.uid));
+    assignUsers.forEach((user) => {
+      const list = filteredItems.filter((it) => assigneeOf(it) === user.uid);
+      if (list.length === 0) return;
+      groups.push({ key: user.uid, label: user.name, items: list, startIndex: running });
+      running += list.length;
+    });
+    const orphans = filteredItems.filter((it) => {
+      const uid = assigneeOf(it);
+      return uid && !knownUids.has(uid);
+    });
+    if (orphans.length > 0) groups.push({ key: '__other__', label: 'إسناد غير معروف', items: orphans, startIndex: running });
+    return groups;
+  }, [filteredItems, assignUsers]);
 
   const pickerTrimmed = pickerSearch.trim().toLowerCase();
   const filteredOfficeCases = useMemo(() => {
@@ -235,6 +314,32 @@ export const ReviewCasesTab: React.FC<Props> = ({
                 </span>
               </button>
 
+              {canAssign && items.length > 0 && (
+                <div className="flex items-center gap-1.5 shrink-0" data-bulk-assign-bar="1">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    محدد: <span className="font-mono tabular-nums">{selectedRowIds.length}</span>
+                  </span>
+                  <select
+                    data-bulk-assign="1"
+                    value={bulkAssignee}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setBulkAssignee('');
+                      if (!value) return;
+                      applyAssignment(selectedRowIds, value === '__clear__' ? '' : value);
+                    }}
+                    aria-label="إسناد القضايا المحددة"
+                    className="rounded-xl px-2 py-2 text-[11px] font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="">إسناد المحدد إلى…</option>
+                    {assignUsers.map((u) => (
+                      <option key={u.uid} value={u.uid}>{u.name}</option>
+                    ))}
+                    <option value="__clear__">إلغاء الإسناد</option>
+                  </select>
+                </div>
+              )}
+
               {items.length > 0 &&
                 (confirmClearAll ? (
                   <div className="flex items-center gap-1.5 bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-500/30 rounded-xl px-2.5 py-1.5 shrink-0">
@@ -307,16 +412,27 @@ export const ReviewCasesTab: React.FC<Props> = ({
           <table className="w-full text-right text-[11.5px]">
             <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
               <tr>
+                {canAssign && <th className="px-2 py-2 whitespace-nowrap w-8 text-center">تحديد</th>}
                 <th className="px-2 py-2 whitespace-nowrap w-9 text-center">م</th>
                 <th className="px-2 py-2 whitespace-nowrap min-w-[115px]">رقم الدعوى</th>
                 <th className="px-2 py-2 whitespace-nowrap min-w-[125px]">اسم الموكل</th>
                 <th className="px-2 py-2 whitespace-nowrap min-w-[165px]">المطلوب (قابل للتعديل)</th>
                 <th className="px-2 py-2 whitespace-nowrap min-w-[165px]">القرار (قابل للتعديل)</th>
+                <th className="px-2 py-2 whitespace-nowrap min-w-[135px]">الإسناد</th>
                 <th className="px-2 py-2 text-center whitespace-nowrap w-14">إجراءات</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/70 dark:divide-white/5">
-              {filteredItems.map((item, idx) => {
+              {groupedItems.map((group) => (
+                <React.Fragment key={group.key}>
+                  {canAssign && (
+                    <tr data-assign-group={group.key} className="bg-slate-50 dark:bg-slate-900/60">
+                      <td colSpan={8} className="px-2 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        {group.label} <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">({group.items.length})</span>
+                      </td>
+                    </tr>
+                  )}
+              {group.items.map((item, idx) => {
                 const matchedCase = cases.find(
                   (c) =>
                     c.id === item.caseId ||
@@ -333,8 +449,20 @@ export const ReviewCasesTab: React.FC<Props> = ({
                     key={item.id}
                     className="hover:bg-amber-50/50 dark:hover:bg-white/[0.03] transition-colors align-top"
                   >
+                    {canAssign && (
+                      <td className="px-2 py-1.5 text-center">
+                        <input
+                          type="checkbox"
+                          data-assign-checkbox={item.id}
+                          checked={selectedRowIds.includes(item.id)}
+                          onChange={() => toggleRowSelected(item.id)}
+                          aria-label={`تحديد القضية ${item.caseNo}`}
+                          className="h-3.5 w-3.5 accent-amber-500 cursor-pointer"
+                        />
+                      </td>
+                    )}
                     <td className="px-2 py-1.5 text-center font-mono tabular-nums font-bold text-slate-600 dark:text-slate-300">
-                      {idx + 1}
+                      {group.startIndex + idx + 1}
                     </td>
 
                     <td className="px-2 py-1.5 max-w-[150px]">
@@ -417,6 +545,32 @@ export const ReviewCasesTab: React.FC<Props> = ({
                       />
                     </td>
 
+                    <td className="px-1.5 py-1.5 min-w-[150px]">
+                      {canAssign ? (
+                        <select
+                          data-assign-select={item.id}
+                          value={assigneeOf(item)}
+                          onChange={(e) => applyAssignment([item.id], e.target.value)}
+                          aria-label={`إسناد القضية ${item.caseNo}`}
+                          className="w-full min-w-[130px] rounded-lg px-1.5 py-1 text-[11px] bg-white/90 dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-amber-500"
+                        >
+                          <option value="">غير مخصصة</option>
+                          {assignUsers.map((u) => (
+                            <option key={u.uid} value={u.uid}>{u.name}</option>
+                          ))}
+                          {assigneeOf(item) && !assignUsers.some((u) => u.uid === assigneeOf(item)) && (
+                            <option value={assigneeOf(item)}>
+                              {(item.assigned_to && item.assigned_to[0] && item.assigned_to[0].name) || 'إسناد غير معروف'}
+                            </option>
+                          )}
+                        </select>
+                      ) : (
+                        <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                          {(item.assigned_to && item.assigned_to[0] && item.assigned_to[0].name) || '—'}
+                        </span>
+                      )}
+                    </td>
+
                     <td className="px-2 py-1.5 text-center">
                       {canDelete ? <button
                         type="button"
@@ -430,6 +584,8 @@ export const ReviewCasesTab: React.FC<Props> = ({
                   </tr>
                 );
               })}
+                </React.Fragment>
+              ))}
             </tbody>
           </table>
         </DataTableContainer>
