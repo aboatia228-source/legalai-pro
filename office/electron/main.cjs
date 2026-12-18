@@ -71,6 +71,22 @@ function resolveEditionPorts() {
 const EDITION_PORTS = resolveEditionPorts();
 const HUB_PORT = EDITION_PORTS.hub;
 const UI_PORT = EDITION_PORTS.ui;
+// المنفذ اللي التطبيق بيشتغل عليه بيتكتب في الإعداد مرة واحدة، وكل حاجة بعد كده
+// (الشاشة، التليفون، اختبار الاتصال، اللوج) بتقرا من نفس الملف — مفيش رقم تاني مخترع.
+try {
+  const portsPath = path.join(app.getPath('userData'), 'ports.json');
+  let existing = {};
+  try {
+    if (fs.existsSync(portsPath)) existing = JSON.parse(fs.readFileSync(portsPath, 'utf-8')) || {};
+  } catch {
+    existing = {};
+  }
+  if (Number(existing.hub) !== HUB_PORT || Number(existing.ui) !== UI_PORT) {
+    fs.writeFileSync(portsPath, JSON.stringify({ ...existing, hub: HUB_PORT, ui: UI_PORT }, null, 2));
+  }
+} catch (error) {
+  console.warn('[ports] could not persist ports.json:', error?.message || error);
+}
 
 // لو المنفذ المفضّل مشغول: النسخة بتاخد منفذ فاضي وتعلن الرقم الحقيقي،
 // ومبتفشلش ومبتسكتش. الرقم الحقيقي هو اللي بيتحفظ في بيانات الربط.
@@ -235,7 +251,18 @@ async function startEmbeddedHub() {
     const dataDir = app.getPath('userData');
     try { fs.mkdirSync(dataDir, { recursive: true }); } catch {}
     hubLogPath = path.join(dataDir, 'hub.log');
-    try { fs.writeFileSync(hubLogPath, `[${new Date().toISOString()}] starting hub from ${entry}\n`); } catch {}
+    // اللوج بيفضل تراكمي بين التشغيلات: كان بيتكتب من الأول كل مرة، فتاريخ أي
+    // مشكلة بيتمسح مع أول إعادة فتح. بنلفّه عند ٥ ميجا بدل ما نمسحه.
+    try {
+      try {
+        if (fs.existsSync(hubLogPath) && fs.statSync(hubLogPath).size > 5 * 1024 * 1024) {
+          fs.renameSync(hubLogPath, `${hubLogPath}.1`);
+        }
+      } catch {
+        /* التدوير مايمنعش الكتابة */
+      }
+      fs.appendFileSync(hubLogPath, `[${new Date().toISOString()}] starting hub from ${entry} (requested port ${HUB_PORT})\n`);
+    } catch {}
     const appendLog = (line) => {
       try { fs.appendFileSync(hubLogPath, line + '\n'); } catch {}
     };

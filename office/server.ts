@@ -204,6 +204,26 @@ function detectServerNetworkInterfaces() {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  // مصدر واحد للمنفذ: ملف الإعداد ports.json في مجلد البيانات. لو مش موجود
+  // (زي جهاز المستخدم النهاردة) بنكتبه بالقيمة الفعلية اللي الهب اشتغل عليها،
+  // عشان شاشة الإعدادات تعرض رقم حقيقي مش رقم مخترع في مكان تاني.
+  try {
+    const portsFile = path.join(DATA_DIR, 'ports.json');
+    let cfg: any = {};
+    try {
+      if (fs.existsSync(portsFile)) cfg = JSON.parse(fs.readFileSync(portsFile, 'utf-8')) || {};
+    } catch {
+      cfg = {};
+    }
+    if (Number(cfg.hub) !== PORT) {
+      cfg.hub = PORT;
+      if (!Number(cfg.ui)) cfg.ui = PORT + 1;
+      fs.writeFileSync(portsFile, JSON.stringify(cfg, null, 2));
+      console.log('[hub] ports.json written', JSON.stringify({ hub: cfg.hub, ui: cfg.ui }));
+    }
+  } catch (err) {
+    console.warn('[hub] could not persist ports.json:', String(err));
+  }
 
   // ---------- CORS: التطبيق على الهاتف يعمل من أصل مختلف عن المكتب ----------
   // الواجهة داخل الـ WebView تُحمَّل من http://localhost، والمكتب على
@@ -735,6 +755,9 @@ async function startServer() {
   if (legacyDataFound.length) {
     console.warn('[hub] بيانات نسخة قديمة موجودة ومش بتتقرا:', legacyDataFound.join(' | '));
   }
+  // عدّاد تغيّر المخزن: شاشة المكتب بتسأل عنه كل ثواني وتعرض الجديد.
+  // أوضح وأرخص من مقارنة وقت التعديل، وبيزيد مع كل حفظ ناجح.
+  let STORE_REVISION = 1;
   const HUB_VERSION_INFO = {
     version: APP_VERSION,
     apiVersion: HUB_API_VERSION,
@@ -759,6 +782,7 @@ async function startServer() {
         qrCarries: 'hubUrl',
       },
       // حالة الحفظ على القرص: لو فشل، الواجهة بتقولها للمستخدم بالمسار والسبب.
+      storeRevision: STORE_REVISION,
       store: {
         path: DB_STORAGE_PATH,
         okAt: lastPersistOkAt,
@@ -3371,13 +3395,38 @@ async function startServer() {
       // الجهاز ما بيختارش قناة وما بيعلنش حاجة — ودفعة بتوكن مش حامل رقم قناة
       // أو بتوكن مش بتاع الجهاز بترفض باسمها قبل أي كتابة.
       const bearerToken = extractBearerTokenFromReq(req);
+      // كل رفض في مسار الرفع بيتكتب بسطر واحد فيه السبب والجهاز ودور التوكن
+      // ودور الصف — عشان «آخر مزامنة غير مكتملة» تبقى ليها سبب مكتوب مش تخمين.
+      const logRefusal = (code: string, detail: Record<string, unknown> = {}) => {
+        try {
+          const claims = parseDeviceToken(bearerToken);
+          console.log(
+            '[sync] refuse',
+            JSON.stringify({
+              at: new Date().toISOString(),
+              code,
+              path: req.path,
+              deviceId,
+              tokenRole: String(claims?.r || ''),
+              tokenChannel: Number(claims?.c || 0),
+              storedRole: String(deviceRow?.role || ''),
+              rowRole: deviceRole,
+              ...detail,
+            })
+          );
+        } catch {
+          /* اللوج مايكسرش الرد */
+        }
+      };
       const tokenRefusal = tokenChannelRefusal(req, deviceRow, bearerToken);
       if (tokenRefusal) {
+        logRefusal(String((tokenRefusal as any).error || 'TOKEN_REFUSED'), tokenRefusal as any);
         return res.status(403).json({ success: false, ...tokenRefusal });
       }
       const tokenClaims = parseDeviceToken(bearerToken);
       const tokenChannel = CHANNEL_NAME_BY_NUMBER[Number(tokenClaims?.c || 0)] || '';
       if (tokenChannel && deviceRole && tokenChannel !== syncChannelOfRole(deviceRole)) {
+        logRefusal('TOKEN_CHANNEL_MISMATCH', { tokenChannelName: tokenChannel });
         return res.status(403).json({
           success: false,
           error: 'TOKEN_CHANNEL_MISMATCH',
@@ -3388,6 +3437,7 @@ async function startServer() {
       }
       const wrongChannel = channelRefusal(req, rawBody, deviceRole);
       if (wrongChannel) {
+        logRefusal(String((wrongChannel as any).error || 'WRONG_CHANNEL'), wrongChannel as any);
         return res.status(403).json({ success: false, ...wrongChannel });
       }
 
@@ -3406,6 +3456,7 @@ async function startServer() {
       const requestedNewDeletions = Object.keys(incomingDeletedIds).filter((id) => !knownDeletionIds.has(id));
       const echoedDeletions = Object.keys(incomingDeletedIds).length - requestedNewDeletions.length;
       if (!isOffice && !deviceIsManager && requestedNewDeletions.length > 0) {
+        logRefusal('DELETE_REQUIRES_MANAGER', { requestedDeletions: requestedNewDeletions.slice(0, 5), count: requestedNewDeletions.length });
         return res.status(403).json({
           success: false,
           error: 'DELETE_REQUIRES_MANAGER',
@@ -5546,6 +5597,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   function persistOfficeDbStoreSync(): boolean {
     try {
       persistOfficeDbStoreSyncInner();
+      STORE_REVISION += 1;
       lastPersistOkAt = new Date().toISOString();
       lastPersistError = '';
       return true;
@@ -5936,7 +5988,36 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
     }
     const rowRole = String(deviceRow?.role || '');
-    if (rowRole && String(claims.r || '') !== rowRole) {
+    // التوكن اللي المكتب نفسه وقّعه لنفس الجهاز هو الحقيقة: لو الصف قديم ودوره
+    // اتغيّر (أو الجهاز اتربط من جديد بدور تاني)، بنوفّق الصف مع التوكن بدل ما
+    // نرفض كل رفع. الرفض هنا كان بيخلي السحب شغال والرفع واقف — بالظبط اللي
+    // المستخدم شافه: بيانات بتنزل من المكتب ومفيش حاجة بتطلع.
+    const tokenDeviceMatchesRow = Boolean(claims.d) && Boolean(deviceRow) && String(claims.d) === String(deviceRow.deviceId || '');
+    if (rowRole && String(claims.r || '') !== rowRole && tokenDeviceMatchesRow) {
+      try {
+        (deviceRow as any).role = String(claims.r || rowRole);
+        (deviceRow as any).roleReconciledAt = new Date().toISOString();
+        // المستخدم صف تاني غير صف الجهاز، وممكن يختلف معاه. بنوفّق الاتنين:
+        // شاشة «المستخدمون والأجهزة» بتقرا من صف الجهاز، والصلاحيات بتتقرا من
+        // صف المستخدم — فاختلافهم بيعمل «الدور مدير» و«الرفع مرفوض» في نفس الوقت.
+        let userFrom = '';
+        try {
+          const users: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
+          const owner = users.find((u) => u && (String(u.uid || '') === String(deviceRow?.uid || '') || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceRow?.deviceId || '')))));
+          if (owner && String(owner.role || '') !== String(claims.r || '')) {
+            userFrom = String(owner.role || '');
+            owner.role = String(claims.r || '');
+            owner.roleReconciledAt = new Date().toISOString();
+          }
+        } catch {
+          /* صف المستخدم اختياري */
+        }
+        persistOfficeDbStoreSync();
+        console.log('[sync] role-reconciled', JSON.stringify({ deviceId: deviceRow?.deviceId, from: rowRole, to: claims.r, userFrom, userTo: userFrom ? claims.r : '' }));
+      } catch {
+        /* التوفيق مايكسرش الطلب */
+      }
+    } else if (rowRole && String(claims.r || '') !== rowRole) {
       return {
         error: 'TOKEN_ROLE_MISMATCH',
         message: 'التوكن بيقول دور غير الدور المسجل للجهاز عند المكتب. الطلب ما اتنفذش.',
@@ -5944,7 +6025,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         declared: number,
       };
     }
-    if (rowRole && number !== channelNumberForRole(rowRole)) {
+    const effectiveRole = String((deviceRow as any)?.role || rowRole);
+    if (effectiveRole && number !== channelNumberForRole(effectiveRole)) {
       return {
         error: 'TOKEN_CHANNEL_MISMATCH',
         message: `قناة التوكن (${number}) مش قناة دور الجهاز (${channelNumberForRole(rowRole)}). الطلب ما اتنفذش.`,

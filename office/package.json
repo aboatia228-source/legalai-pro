@@ -1,8 +1,8 @@
 {
   "name": "legalai-office",
   "private": true,
-  "version": "1.2.43",
-  "androidVersionCode": 146,
+  "version": "1.2.55",
+  "androidVersionCode": 158,
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

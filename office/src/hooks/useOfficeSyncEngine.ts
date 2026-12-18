@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { wipeDeviceStorage } from '../auth/syncScope';
 import { dropLocallyPurged } from '../lib/fieldExpenseRetention';
 import { formatTime } from '../lib/format';
+import { bootLog } from '../lib/bootLog';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { resolveFinanceForPush } from '../lib/financePushScope';
 import { decideDirection } from '../core/authority/merge';
@@ -1988,6 +1989,47 @@ export function useOfficeSyncEngine({
     },
     [showToast]
   );
+
+  // المكتب هو مصدر الحقيقة، لكن شاشته كانت بتقرا نسخته المحلية مرة واحدة عند الفتح.
+  // فلما التليفون يرفع جلسة أو حذف، المخزن بيتغيّر والشاشة بتفضل قديمة — «التعديل
+  // ما وصلش». هنا بنسأل الهب كل ٥ ثواني: المخزن اتغيّر؟ لو أيوه، بنقراه ونعيد عرضه.
+  useEffect(() => {
+    bootLog(`office-watch-start host=${isOfficeHostEdition() ? 'yes' : 'no'}`);
+    if (!isOfficeHostEdition()) return;
+    let lastStamp = '';
+    let stopped = false;
+    const tick = async () => {
+      if (stopped) return;
+      try {
+        // عدّاد الإصدار من /api/health: رخيص جدًا، وبيزيد مع كل حفظ في المكتب.
+        const health = await fetch('/api/health', { headers: { Accept: 'application/json' } });
+        if (!health.ok) return;
+        const hb = await health.json().catch(() => null);
+        const stamp = String(hb?.storeRevision ?? '');
+        bootLog(`office-watch-poll rev=${stamp || 'none'} last=${lastStamp || 'none'}`);
+        if (!stamp) return;
+        if (lastStamp && stamp !== lastStamp) {
+          const res = await fetch('/api/sync', { headers: { Accept: 'application/json' } });
+          if (res.ok) {
+            const body = await res.json().catch(() => null);
+            if (body) {
+              bootLog(`office-store-changed rev=${stamp}`);
+              ingestIncomingOfficeData(body, { notifyOnNew: true });
+            }
+          }
+        }
+        lastStamp = stamp;
+      } catch {
+        /* الهب مش متاح: بنحاول تاني في الدورة الجاية */
+      }
+    };
+    void tick();
+    const timer = setInterval(tick, 5000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [ingestIncomingOfficeData]);
 
   useEffect(() => {
     const timer = setInterval(() => {
