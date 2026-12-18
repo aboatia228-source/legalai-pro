@@ -10,11 +10,21 @@ import { isOfficeHostEdition } from '../../lib/hubEndpoint';
  * كل قراءة وكتابة للكاش في البرنامج بتمر من هنا؛ مفيش localStorage.setItem
  * مباشر لمفاتيح pro_* في أي مكان تاني.
  */
+let officeCacheReadFailure = '';
+
+/** سبب فشل قراءة كاش السجلات — فاضي يعني القراءة نجحت. الشاشة بتقراه وتعرضه. */
+export function getOfficeCacheReadFailure(): string {
+  return officeCacheReadFailure;
+}
+
 export function readOfficeCache(key: string): string | null {
   try {
     if (isOfficeHostEdition()) return null;
     return localStorage.getItem(key);
-  } catch {
+  } catch (err) {
+    // فشل القراءة مش معناه «مفيش بيانات»: بنسجّل السبب عشان الشاشة تقوله
+    // بدل ما المكتب يفتح فاضي ويبان كأن السجلات اتشالت.
+    officeCacheReadFailure = String((err as Error)?.message || err) || 'unknown';
     return null;
   }
 }

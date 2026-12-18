@@ -1,5 +1,6 @@
 import SHARED from '../shared/ui-strings.json';
 import { UI } from './lib/uiText';
+import { getOfficeCacheReadFailure } from './renderer/core/officeCache';
 import { getSecureStoreInitError } from './lib/secureStore';
 import React, { useState, useEffect } from 'react';
 import { formatDate, formatSyncTime } from './lib/format';
@@ -1030,6 +1031,17 @@ export default function App() {
             )}
 
             <RecoveredStoreBanner />
+
+            {getOfficeCacheReadFailure() !== '' && (
+              <div
+                data-office-cache-read-failed="1"
+                role="alert"
+                className="mx-1 mb-2 rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 py-2 text-[11.5px] leading-5 text-rose-800 dark:text-rose-200"
+              >
+                <b>مقدرناش نقرأ بيانات المكتب من التخزين.</b> مفيش حاجة اتمسحت، بس البرنامج مش شايف السجلات
+                دلوقتي. متعدّلش ولا تضيف حاجة لحد ما تقفله وتفتحه تاني، ولو المشكلة فضلت قول للمكتب.
+              </div>
+            )}
 
             {getHubBaseUrlResult().ok === false && (
               <div
