@@ -3371,13 +3371,38 @@ async function startServer() {
       // الجهاز ما بيختارش قناة وما بيعلنش حاجة — ودفعة بتوكن مش حامل رقم قناة
       // أو بتوكن مش بتاع الجهاز بترفض باسمها قبل أي كتابة.
       const bearerToken = extractBearerTokenFromReq(req);
+      // كل رفض في مسار الرفع بيتكتب بسطر واحد فيه السبب والجهاز ودور التوكن
+      // ودور الصف — عشان «آخر مزامنة غير مكتملة» تبقى ليها سبب مكتوب مش تخمين.
+      const logRefusal = (code: string, detail: Record<string, unknown> = {}) => {
+        try {
+          const claims = parseDeviceToken(bearerToken);
+          console.log(
+            '[sync] refuse',
+            JSON.stringify({
+              at: new Date().toISOString(),
+              code,
+              path: req.path,
+              deviceId,
+              tokenRole: String(claims?.r || ''),
+              tokenChannel: Number(claims?.c || 0),
+              storedRole: String(deviceRow?.role || ''),
+              rowRole: deviceRole,
+              ...detail,
+            })
+          );
+        } catch {
+          /* اللوج مايكسرش الرد */
+        }
+      };
       const tokenRefusal = tokenChannelRefusal(req, deviceRow, bearerToken);
       if (tokenRefusal) {
+        logRefusal(String((tokenRefusal as any).error || 'TOKEN_REFUSED'), tokenRefusal as any);
         return res.status(403).json({ success: false, ...tokenRefusal });
       }
       const tokenClaims = parseDeviceToken(bearerToken);
       const tokenChannel = CHANNEL_NAME_BY_NUMBER[Number(tokenClaims?.c || 0)] || '';
       if (tokenChannel && deviceRole && tokenChannel !== syncChannelOfRole(deviceRole)) {
+        logRefusal('TOKEN_CHANNEL_MISMATCH', { tokenChannelName: tokenChannel });
         return res.status(403).json({
           success: false,
           error: 'TOKEN_CHANNEL_MISMATCH',
@@ -3388,6 +3413,7 @@ async function startServer() {
       }
       const wrongChannel = channelRefusal(req, rawBody, deviceRole);
       if (wrongChannel) {
+        logRefusal(String((wrongChannel as any).error || 'WRONG_CHANNEL'), wrongChannel as any);
         return res.status(403).json({ success: false, ...wrongChannel });
       }
 
@@ -3406,6 +3432,7 @@ async function startServer() {
       const requestedNewDeletions = Object.keys(incomingDeletedIds).filter((id) => !knownDeletionIds.has(id));
       const echoedDeletions = Object.keys(incomingDeletedIds).length - requestedNewDeletions.length;
       if (!isOffice && !deviceIsManager && requestedNewDeletions.length > 0) {
+        logRefusal('DELETE_REQUIRES_MANAGER', { requestedDeletions: requestedNewDeletions.slice(0, 5), count: requestedNewDeletions.length });
         return res.status(403).json({
           success: false,
           error: 'DELETE_REQUIRES_MANAGER',
@@ -5945,8 +5972,23 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       try {
         (deviceRow as any).role = String(claims.r || rowRole);
         (deviceRow as any).roleReconciledAt = new Date().toISOString();
+        // المستخدم صف تاني غير صف الجهاز، وممكن يختلف معاه. بنوفّق الاتنين:
+        // شاشة «المستخدمون والأجهزة» بتقرا من صف الجهاز، والصلاحيات بتتقرا من
+        // صف المستخدم — فاختلافهم بيعمل «الدور مدير» و«الرفع مرفوض» في نفس الوقت.
+        let userFrom = '';
+        try {
+          const users: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
+          const owner = users.find((u) => u && (String(u.uid || '') === String(deviceRow?.uid || '') || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceRow?.deviceId || '')))));
+          if (owner && String(owner.role || '') !== String(claims.r || '')) {
+            userFrom = String(owner.role || '');
+            owner.role = String(claims.r || '');
+            owner.roleReconciledAt = new Date().toISOString();
+          }
+        } catch {
+          /* صف المستخدم اختياري */
+        }
         persistOfficeDbStoreSync();
-        console.log('[sync] role-reconciled', JSON.stringify({ deviceId: deviceRow?.deviceId, from: rowRole, to: claims.r }));
+        console.log('[sync] role-reconciled', JSON.stringify({ deviceId: deviceRow?.deviceId, from: rowRole, to: claims.r, userFrom, userTo: userFrom ? claims.r : '' }));
       } catch {
         /* التوفيق مايكسرش الطلب */
       }
