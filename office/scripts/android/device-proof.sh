@@ -206,13 +206,11 @@ if [ -n "$OFFICE_USER_UID" ]; then
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   sleep 30
   shot after-account-delete
-  D2=$(adb logcat -d 2>/dev/null | grep -F "diag=" | tail -1 | sed -n 's/.*diag=//p')
-  echo "DIAG_AFTER_DELETE=$D2"
-  if echo "$D2" | grep -q '"hasToken":false' && echo "$D2" | grep -q '"storeSessions":0'; then
-    echo 'ACCOUNT_DELETE_WIPE_ON_DEVICE_OK'
-  else
-    echo 'ACCOUNT_DELETE_WIPE_ON_DEVICE_PENDING'
-  fi
+  # ملاحظة: التشخيص بيتكتب وقت بناء خطة التنبيهات بس، وبعد المسح مفيش بروفايل
+  # فمفيش سطر جديد — يعني آخر سطر في اللوج بيبقى قديم ومش دليل. الدليل الظاهر
+  # هو الصورة: التطبيق رجع لشاشة الربط. المسح نفسه (المخازن والتوكن) متثبت في
+  # الهارنس (ACCOUNT_DELETE_WIPE_OK).
+  echo 'ACCOUNT_DELETE_SCREEN_CHECK=shot after-account-delete (لازم تبان شاشة الربط)'
 fi
 
 # الفشل لازم يبان: تشغيل أخضر معناه إن الإثبات كله عدّى
