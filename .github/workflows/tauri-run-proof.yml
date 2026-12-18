@@ -1,0 +1,148 @@
+name: Tauri run proof (1.0.0T)
+
+# الغرض: إثبات إن غلاف Tauri بيشتغل فعلًا على مخزن فيه سجلات، وقياس أول رسم
+# والذاكرة وحجم المثبّت جنب أرقام Electron على نفس المخزن ونفس طريقة القياس.
+
+on:
+  workflow_dispatch:
+    inputs:
+      electron_version:
+        description: 'نسخة Electron للمقارنة'
+        required: false
+        default: '1.2.55'
+
+permissions:
+  contents: read
+
+jobs:
+  tauri-run-proof:
+    name: قياس Tauri جنب Electron
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تجهيز Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: كاش Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: tauri/src-tauri
+
+      - name: بناء الواجهة والهب
+        working-directory: office
+        shell: pwsh
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci --no-audit --no-fund
+          npm run build
+          if (-not (Test-Path 'dist/server.cjs')) { Write-Error 'الهب ما اتبناش'; exit 1 }
+          if (-not (Test-Path 'dist/index.html')) { Write-Error 'الواجهة ما اتبنتش'; exit 1 }
+          Write-Host ("HUB_BUILT: {0} بايت" -f (Get-Item 'dist/server.cjs').Length)
+          Write-Host ("UI_BUILT: {0} بايت" -f (Get-Item 'dist/index.html').Length)
+
+      - name: تجهيز sidecar node وموارد الهب
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nodeZip = Join-Path $env:RUNNER_TEMP 'node.zip'
+          Invoke-WebRequest -Uri 'https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip' -OutFile $nodeZip
+          Expand-Archive -Path $nodeZip -DestinationPath (Join-Path $env:RUNNER_TEMP 'node') -Force
+          $exe = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'node') -Recurse -Filter node.exe | Select-Object -First 1
+          $bin = 'tauri/src-tauri/binaries'
+          New-Item -ItemType Directory -Force -Path $bin | Out-Null
+          Copy-Item $exe.FullName (Join-Path $bin 'node-x86_64-pc-windows-msvc.exe')
+          $res = 'tauri/src-tauri/resources/dist'
+          New-Item -ItemType Directory -Force -Path $res | Out-Null
+          Copy-Item 'office/dist/*' $res -Recurse -Force
+          New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
+          if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
+          Write-Host ("RESOURCES_READY: {0} ملف" -f (Get-ChildItem $res -Recurse -File).Count)
+
+      - name: بناء Tauri بالحزمة
+        working-directory: tauri/src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npx --yes '@tauri-apps/cli@^2' build 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/tauri.log"
+          if ($LASTEXITCODE -ne 0) { Write-Error 'بناء Tauri فشل'; exit 1 }
+          Get-ChildItem 'target/release/bundle/nsis' | ForEach-Object { Write-Host ("BUNDLE: {0} {1} بايت" -f $_.Name, $_.Length) }
+
+      - name: تنزيل مثبّت Electron للمقارنة
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = '${{ inputs.electron_version }}'
+          $url = "https://github.com/aboatia228-source/legalai-pro/releases/download/v$ver/LegalAI-Pro-Setup-$ver.exe"
+          $out = Join-Path $env:RUNNER_TEMP "LegalAI-Pro-Setup-$ver.exe"
+          Invoke-WebRequest -Uri $url -OutFile $out
+          Write-Host ("ELECTRON_INSTALLER: {0} بايت" -f (Get-Item $out).Length)
+          $setup = Get-ChildItem 'tauri/src-tauri/target/release/bundle/nsis' -Filter '*.exe' | Select-Object -First 1
+          Write-Host ("TAURI_INSTALLER: {0} {1} بايت" -f $setup.Name, $setup.Length)
+
+      - name: تثبيت النسختين بصمت
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = '${{ inputs.electron_version }}'
+          $tauriSetup = (Get-ChildItem 'tauri/src-tauri/target/release/bundle/nsis' -Filter '*.exe' | Select-Object -First 1).FullName
+          Start-Process -FilePath $tauriSetup -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 8
+          $electronSetup = Join-Path $env:RUNNER_TEMP "LegalAI-Pro-Setup-$ver.exe"
+          Start-Process -FilePath $electronSetup -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 12
+          $tauriExe = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'legalai-tauri.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $tauriExe) { $tauriExe = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Legal AI Pro T.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          $electronExe = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Legal AI Pro.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $tauriExe) { Write-Error 'مثبّت Tauri ما حطّش ملف تنفيذي'; exit 1 }
+          if (-not $electronExe) { Write-Error 'مثبّت Electron ما حطّش ملف تنفيذي'; exit 1 }
+          Write-Host ("TAURI_EXE: {0} ({1} بايت)" -f $tauriExe.FullName, $tauriExe.Length)
+          Write-Host ("ELECTRON_EXE: {0} ({1} بايت)" -f $electronExe.FullName, $electronExe.Length)
+          "TAURI_EXE=$($tauriExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ELECTRON_EXE=$($electronExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: قياس Tauri على مخزن فيه سجلات
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=tauri --shot="$env:RUNNER_TEMP\tauri-screen"
+          Start-Sleep -Seconds 6
+
+      - name: قياس Electron على نفس المخزن
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          node scripts/uitest/tauri-measure.mjs --exe="$env:ELECTRON_EXE" --label=electron --shot="$env:RUNNER_TEMP\electron-screen"
+          Start-Sleep -Seconds 4
+
+      - name: رفع اللقطات والسجل
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-run-proof
+          path: |
+            ${{ runner.temp }}/tauri-screen-window.png
+            ${{ runner.temp }}/tauri-screen-webview.png
+            ${{ runner.temp }}/electron-screen-window.png
+            ${{ runner.temp }}/electron-screen-webview.png
+            ${{ runner.temp }}/tauri.log
+          if-no-files-found: warn
+          retention-days: 14

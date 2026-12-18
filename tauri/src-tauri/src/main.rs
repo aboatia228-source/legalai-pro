@@ -39,6 +39,24 @@ fn resolve_server(app: &tauri::AppHandle) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.exists())
 }
 
+/// مجلد الواجهة (index.html) اللي الهب بيخدمه. من غيره الهب بيخدم فاضي
+/// والنافذة بتفتح على 404 — وده اللي بيخلي الشاشة فاضية والبيانات على القرص.
+fn resolve_web_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(dir) = app.path().resource_dir() {
+        candidates.push(dir.join("dist"));
+        candidates.push(dir.join("resources").join("dist"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("dist"));
+            candidates.push(parent.join("resources").join("dist"));
+        }
+    }
+    candidates.push(PathBuf::from("../office/dist"));
+    candidates.into_iter().find(|p| p.join("index.html").exists())
+}
+
 fn resolve_node(app: &tauri::AppHandle) -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
@@ -113,10 +131,45 @@ fn bridge_script(secret: &str, version: &str) -> String {
     )
 }
 
+fn append_hub_log(dir: &Path, line: &str) {
+    use std::io::Write;
+    let file = dir.join("hub.log");
+    if let Ok(meta) = std::fs::metadata(&file) {
+        if meta.len() > 5 * 1024 * 1024 {
+            let _ = std::fs::rename(&file, dir.join("hub.log.1"));
+        }
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+        let _ = writeln!(f, "[{}] {}", now_iso(), line);
+    }
+}
+
+fn now_iso() -> String {
+    // طابع زمني بسيط بالشكل اللي اللوج القديم متعود عليه.
+    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => format!("{}", d.as_millis()),
+        Err(_) => String::from("0"),
+    }
+}
+
 fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
     let server = resolve_server(app)?;
     let node = resolve_node(app);
     let dir = data_dir();
+    let web_dir = resolve_web_dir(app);
+    append_hub_log(
+        &dir,
+        &format!(
+            "starting hub from {} (requested port {})",
+            server.display(),
+            HUB_PORT
+        ),
+    );
+    if let Some(web) = web_dir.as_ref() {
+        append_hub_log(&dir, &format!("web dir {}", web.display()));
+    } else {
+        append_hub_log(&dir, "web dir MISSING — the window will open empty");
+    }
     let mut cmd = Command::new(node);
     cmd.arg(server)
         .current_dir(&dir)
@@ -126,6 +179,18 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
         .env("LEGALAI_APP_VERSION", env!("CARGO_PKG_VERSION"))
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    if let Some(web) = web_dir {
+        cmd.env("LEGALAI_WEB_DIR", web);
+    }
+    let corpus = app
+        .path()
+        .resource_dir()
+        .map(|d| d.join("resources").join("data").join("assistant-corpus.json.gz"))
+        .ok()
+        .filter(|p| p.exists());
+    if let Some(corpus) = corpus {
+        cmd.env("LEGALAI_ASSISTANT_CORPUS", corpus);
+    }
     cmd.spawn().ok()
 }
 
