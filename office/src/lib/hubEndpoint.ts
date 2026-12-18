@@ -25,9 +25,25 @@ export function normalizeHubUrl(value: string): string {
  * جهاز المكتب هو اللي بيخدم الواجهة بنفسه: أي عنوان متخزّن عليه (من محاولة
  * ربط قديمة أو إدخال يدوي) بيتجاهَل، وكل النداءات تروح للـloopback.
  */
+/**
+ * «أنا نسخة المكتب» حقيقة واحدة بتتحدد مرة واحدة عند أول استخدام وبعدها ما
+ * بتتغيّرش. قبل كده كانت بتتحسب من خاصية واحدة في الجسر في كل نداء، وأي
+ * اختلاف فيها كان بيخلي نسخة المكتب تتصرف كجهاز عميل وتقرا عنوان هب من
+ * التخزين المحلي — وده اللي كان بيخلي الشريط يقول «متصل بالمكتب» على المكتب.
+ */
+let officeHostEditionFact: boolean | null = null;
 export function isOfficeHostEdition(): boolean {
   if (typeof window === 'undefined') return false;
-  return Boolean((window as any).electronAPI?.isElectron);
+  if (officeHostEditionFact !== null) return officeHostEditionFact;
+  const api = (window as any).electronAPI;
+  // أي علامة من قشرة سطح المكتب معناها «أنا النسخة اللي بتشغّل المخزن».
+  officeHostEditionFact = Boolean(api && (api.isElectron === true || api.getAllData || api.openPdf));
+  return officeHostEditionFact;
+}
+
+/** للاختبارات والقياس: تثبيت الحقيقة صريحاً بدل استنتاجها من الجسر. */
+export function setOfficeHostEditionForTests(value: boolean | null): void {
+  officeHostEditionFact = value;
 }
 
 export function getHubBaseUrl(): string {
