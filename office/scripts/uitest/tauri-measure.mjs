@@ -4,10 +4,10 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import snapshotTools from '../../electron/backupSnapshot.cjs';
-import restoreTools from '../../electron/backupRestore.cjs';
-import backupCrypto from '../../electron/backupCrypto.cjs';
-import backupZip from '../../electron/backupZip.cjs';
+import snapshotTools from '../../tools/shared/backupSnapshot.cjs';
+import restoreTools from '../../tools/shared/backupRestore.cjs';
+import backupCrypto from '../../tools/shared/backupCrypto.cjs';
+import backupZip from '../../tools/shared/backupZip.cjs';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -3,10 +3,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { snapshot, verifySnapshot, MANIFEST_NAME, RECOVERY_NAME, KEY_NAME, MASTER } from '../../electron/backupSnapshot.cjs';
-import { zipFromDirectory, digestArchive, extractArchive } from '../../electron/backupZip.cjs';
-import { seal, open } from '../../electron/portableArchive.cjs';
-import { wrapRecovery, unwrapRecovery, manifestMac } from '../../electron/backupCrypto.cjs';
+import { snapshot, verifySnapshot, MANIFEST_NAME, RECOVERY_NAME, KEY_NAME, MASTER } from '../shared/backupSnapshot.cjs';
+import { zipFromDirectory, digestArchive, extractArchive } from '../shared/backupZip.cjs';
+import { seal, open } from '../shared/portableArchive.cjs';
+import { wrapRecovery, unwrapRecovery, manifestMac } from '../shared/backupCrypto.cjs';
 
 let failures = 0;
 const check = (n, ok, d) => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${ok || d === undefined ? '' : '  -> ' + JSON.stringify(d)}`); };
