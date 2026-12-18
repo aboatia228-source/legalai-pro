@@ -1154,15 +1154,16 @@ export default function App() {
               );
             }
             if (officeHost && problem) {
-              // المكتب الرئيسي بيفضل المكتب الرئيسي حتى لو آخر دورة مزامنة فشلت؛
-              // الغلط بيتقال كسبب، مش كإنه جهاز فقد الاتصال بمكتبه.
+              // المكتب الرئيسي هو المكتب: ما ينفعش يقول عن نفسه «غير متاح» لأن خطوة
+              // رفع فشلت (مالية مثلًا) وهو بيقرا ويكتب عادي. الغلط بيتقال باسمه
+              // وباللون الكهرماني، مش أحمر «فقد الاتصال».
               return (
                 <div
-                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 bg-rose-500/10 border-rose-500/30 text-rose-400"
-                  title={sync.syncErrorDetail || 'آخر دورة مزامنة داخلية فشلت. سجل المكتب على القرص سليم.'}
+                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 bg-amber-500/10 border-amber-500/30 text-amber-300"
+                  title={sync.syncErrorDetail || 'خطوة في دورة المزامنة الداخلية فشلت. سجل المكتب على القرص سليم.'}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-                  <span className="truncate">المكتب الرئيسي — {causeText}</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                  <span className="truncate">المكتب الرئيسي — خطوة فشلت: {causeText}</span>
                 </div>
               );
             }
