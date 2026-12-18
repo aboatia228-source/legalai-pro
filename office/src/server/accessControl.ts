@@ -75,6 +75,9 @@ export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
 /** أسباب رفض السجلات عند المصدر — كل سبب بعدّده ومسمّى. */
 export interface PushRefusals {
   module: number;
+  /** مصروف ميداني مصدره جهاز المكتب: الإدخال من التليفون بس. */
+  fieldFromOffice?: number;
+  fieldFromOfficeIds?: string[];
   branch: number;
   managerOnly: number;
   finance: number;
@@ -264,7 +267,36 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
     if (mode !== 'enforce' || !data || typeof data !== 'object') return { data, dropped: 0 };
     const actor: ResolvedActor | undefined = (req as any).legalaiActor;
     const profile = actor?.profile || null;
-    if (!isActiveProfile(profile) || profile.role === 'general_manager') return { data, dropped: 0 };
+    if (!isActiveProfile(profile)) return { data, dropped: 0 };
+    // جهاز المكتب: كل حاجة مسموحة له إلا إدخال مصروف ميداني — القاعدة إن
+    // المصروف الميداني بيتسجل من تليفون المحامي وبيطلع للمكتب، والمكتب
+    // بيتابعه ويصرفه. الرفض هنا بالاسم، مش زر مخفي.
+    if (String(actor?.source || '') === 'office') {
+      const refusedOffice: PushRefusals = {
+        module: 0,
+        branch: 0,
+        managerOnly: 0,
+        finance: 0,
+        financeIds: [],
+        fieldFromOffice: 0,
+        fieldFromOfficeIds: [],
+      };
+      let droppedOffice = 0;
+      const out: any = { ...data };
+      ['financeTransactions', 'fieldExpenses', 'field_expenses'].forEach((key) => {
+        if (!Array.isArray((data as any)[key])) return;
+        out[key] = (data as any)[key].filter((row: any) => {
+          if (String(row?.scope || '') !== 'field') return true;
+          refusedOffice.fieldFromOffice = (refusedOffice.fieldFromOffice || 0) + 1;
+          droppedOffice += 1;
+          if (row?.id) (refusedOffice.fieldFromOfficeIds as string[]).push(String(row.id));
+          return false;
+        });
+      });
+      if (droppedOffice === 0) return { data, dropped: 0 };
+      return { data: out, dropped: droppedOffice, refused: refusedOffice };
+    }
+    if (profile.role === 'general_manager') return { data, dropped: 0 };
 
     let dropped = 0;
     // كل سبب لوحده: الرقم العام مش بيقول للمستخدم ليه سجله مرفوض.

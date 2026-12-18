@@ -1,4 +1,5 @@
 import { CATEGORY_COURT_FEES, CATEGORY_EXPERT_FEES } from '../types';
+import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import React, { useMemo, useState } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
@@ -8,6 +9,8 @@ import type { RoleProfile } from '../auth/roles';
 
 interface Props {
   actor: RoleProfile;
+  /** جهاز المكتب: عرض ومتابعة بس — الإدخال من التليفون. */
+  readOnly?: boolean;
   transactions: FinanceTransaction[];
   cases: CaseItem[];
   onSave: (transaction: FinanceTransaction) => void;
@@ -28,12 +31,16 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Assistant lawyer screen: field expenses only.
  * No income, no agreed fees, no client accounts, no office totals.
  */
-export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, onSave, onDelete, onNotify }) => {
+export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, onSave, onDelete, onNotify, readOnly }) => {
   const [date, setDate] = useState(today());
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<TransactionCategory>('انتقالات وبدل سفر');
   const [caseId, setCaseId] = useState('');
   const [description, setDescription] = useState('');
+  // جهاز المكتب: الشاشة للمتابعة والمراجعة بس. الإدخال من تليفون المحامي،
+  // والهب نفسه بيرفض أي مصروف ميداني مصدره جهاز المكتب بكود مسمّى.
+  // جهاز المكتب بيتعرف بطريقتين: الغلاف (إلكترون/Tauri) أو هوية الهب (uid=office).
+  const viewOnly = readOnly !== undefined ? readOnly : isOfficeHostEdition() || actor?.uid === 'office';
 
   const mine = useMemo(
     () =>
@@ -52,6 +59,10 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (viewOnly) {
+      onNotify('المصروفات الميدانية بتتسجل من تليفون المحامي. الشاشة دي للمتابعة والمراجعة بس.');
+      return;
+    }
     // الإلزامي: المبلغ، و«اتصرفت في إيه» بكلام المحامي نفسه. القضية اختيارية —
     // ركن عربية أو أكل وشرب مالهمش قضية، وبيتسجلوا عادي وينزلوا من الخزنة.
     const missing: string[] = [];
@@ -104,7 +115,17 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <form onSubmit={handleSubmit} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+        {viewOnly && (
+          <div className="lg:col-span-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[11px] font-bold text-amber-200 flex items-center gap-2">
+            <Info className="w-4 h-4 shrink-0" />
+            <span>
+              الشاشة دي للمتابعة والمراجعة بس. المصروفات الميدانية بتتسجل من تليفون المحامي،
+              وبتوصل هنا وتتخصم من الخزنة على طول. الإدخال من جهاز المكتب مرفوض.
+            </span>
+          </div>
+        )}
+        <form onSubmit={handleSubmit} className={`liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3 ${viewOnly ? 'opacity-60 pointer-events-none select-none' : ''}`}>
+          <fieldset disabled={viewOnly} className="space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <Plus className="w-4 h-4 text-emerald-400" />
             <span>مصروف جديد</span>
@@ -188,6 +209,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
             <Plus className="w-4 h-4" />
             <span>تسجيل المصروف</span>
           </button>
+          </fieldset>
         </form>
 
         <div className="lg:col-span-2 liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
