@@ -592,6 +592,21 @@ async function startServer() {
     return { profile: actor.profile || null, deviceId: actor.deviceId || '' };
   }
 
+  function isMainOfficeActor(req: express.Request): boolean {
+    return (req as any).legalaiActor?.source === 'office';
+  }
+
+  function isFieldFinanceRow(row: any): boolean {
+    return row?.scope === 'field' ||
+      (!row?.scope && row?.device_type === 'mobile' && row?.type !== 'income');
+  }
+
+  function visibleSyncReviews(req: express.Request, rows: any[]): any[] {
+    const mainOffice = isMainOfficeActor(req);
+    return rows.filter(row => row?.status === 'open' && (mainOffice || row.collection !== 'financeTransactions' ||
+      !(isFieldFinanceRow(row.baseRow) || row.candidates?.some((c: any) => isFieldFinanceRow(c?.row)))));
+  }
+
   // دور اللي بيطلب: من الحساب لو معروف، وإلا من سجل الجهاز نفسه.
   function callerRoleOf(req: express.Request): string {
     const fromActor = String(hubActorOf(req).profile?.role || '');
@@ -3138,14 +3153,11 @@ async function startServer() {
     // المالية (المقبوض/الدخل/حسابات الموكلين) تتبع صلاحية شاشة «المالية» للحساب،
     // مش اسم الدور حرفياً: أي حساب عنده الشاشة بياخد بياناته، والجهاز المجهول لأ.
     const readerSeesFinance = !callerAuth || canReadOfficeFinance(readerProfile);
-    const officeFinanceForReader = readerSeesFinance
-      ? sortByUpdatedDesc(
-          (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
-            .filter((r: any) => isAllowed(r, 'expense'))
-            .map((r: any) => r)
-            .filter(Boolean) as any[]
-        )
+    const financeRowsForReader = readerSeesFinance
+      ? (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
+        .filter((row: any) => isMainOfficeActor(req) || !isFieldFinanceRow(row))
       : [];
+    const officeFinanceForReader = sortByUpdatedDesc(financeRowsForReader.filter((r: any) => isAllowed(r, 'expense')));
 
     const deltaPayload: Record<string, any> = {
       cases: outCases,
@@ -3200,7 +3212,7 @@ async function startServer() {
     // المراجعات المفتوحة فيها قيم أجهزة تانية: بتتبعت لمن يقدر يعتمد بس.
     const readerCanApprove = officeReader || readerRole === 'general_manager' || readerRole === 'branch_manager';
     if (readerCanApprove) {
-      deltaPayload.reviews = (store.reviews || []).filter((r: any) => r.status === 'open');
+      deltaPayload.reviews = visibleSyncReviews(req, store.reviews || []);
     }
 
     if (isMobileCaller && callerAuth?.device?.deviceId) {
@@ -3220,7 +3232,7 @@ async function startServer() {
         'document'
       ),
       notes: countActive(store.notes, 'note'),
-      financeTransactions: readerSeesFinance ? countActive(store.financeTransactions, 'expense') : 0,
+      financeTransactions: countActive(financeRowsForReader, 'expense'),
     };
 
     // المكتب هو السلطة: لا يخرج من الخادم إلا ما يخص فرع الطالب ودوره.
@@ -3609,7 +3621,7 @@ async function startServer() {
         unchanged: report.unchanged,
         conflicts: report.conflicts.length,
         underReview: report.underReview,
-        reviews: (nextStore.reviews || []).filter((r: any) => r.status === 'open'),
+        reviews: visibleSyncReviews(req, nextStore.reviews || []),
         server_time: officeDbStore.updated_at || new Date().toISOString(),
         ...(refusedRevival.length > 0 ? { refusedRevival } : {}),
         ...(pairingResult ? { pairing: pairingResult } : {}),
@@ -3664,7 +3676,7 @@ async function startServer() {
   app.get('/api/sync/reviews', (req, res) => {
     try {
       const store = ensureStoreInitialized();
-      const open = (store.reviews || []).filter((r: any) => r.status === 'open');
+      const open = visibleSyncReviews(req, store.reviews || []);
       return res.json({ success: true, reviews: open });
     } catch (err) {
       return res.status(500).json({ success: false, error: String(err) });
@@ -7062,7 +7074,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // قناة الفرز: ?channel=assistant|general_manager|branch_manager يفتح قناة
     // واحدة بس. الغياب معناه كل القنوات.
     const channelFilter = String(req.query?.channel || '').trim().toLowerCase();
-    const allApprovals = (Array.isArray(store.pendingApprovals) ? store.pendingApprovals : []).filter(Boolean);
+    const allApprovals = (Array.isArray(store.pendingApprovals) ? store.pendingApprovals : []).filter((item: any) => item &&
+      (isMainOfficeActor(req) || (item.entityType !== 'field_expense' && !isFieldFinanceRow(item.record))));
     const byStatus = statusFilter === 'all'
       ? allApprovals
       : allApprovals.filter((i: any) => i.status === statusFilter);

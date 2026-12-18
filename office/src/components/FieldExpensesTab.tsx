@@ -51,6 +51,17 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
   }, [transactions, actor.uid, viewOnly]);
 
   const total = useMemo(() => computeFinanceTotals(mine).expense, [mine]);
+  const lawyerTotals = useMemo(() => {
+    if (!viewOnly) return [];
+    const byLawyer = new Map<string, { name: string; rows: FinanceTransaction[] }>();
+    for (const row of mine) {
+      const key = row.created_by_uid || row.created_by || 'unknown';
+      const group = byLawyer.get(key) || { name: row.created_by || row.created_by_uid || 'محامي غير محدد', rows: [] };
+      group.rows.push(row);
+      byLawyer.set(key, group);
+    }
+    return Array.from(byLawyer, ([key, group]) => ({ key, name: group.name, amount: computeFinanceTotals(group.rows).expense }));
+  }, [mine, viewOnly]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,10 +113,9 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
           <Wallet className="w-5 h-5" />
           <span className="text-xs font-bold tracking-wide uppercase">المصروفات الميدانية</span>
         </div>
-        <h2 className="text-xl font-black text-slate-100">تسجيل مصروفات العمل الميداني</h2>
+        <h2 className="text-xl font-black text-slate-100">{viewOnly ? 'مراجعة مصروفات العمل الميداني' : 'تسجيل مصروفات العمل الميداني'}</h2>
         <p className="text-xs text-slate-500 dark:text-slate-300/80 max-w-2xl leading-relaxed">
-          هنا تسجّل انتقالاتك ورسوم المحاكم والخبراء والمحضرين. لا تظهر لك مالية المكتب ولا حسابات
-          الموكلين ولا الأتعاب.
+          {viewOnly ? 'المصروفات الواردة من تليفونات المحامين وإجمالي كل محامي.' : 'هنا تسجّل انتقالاتك ورسوم المحاكم والخبراء والمحضرين. لا تظهر لك مالية المكتب ولا حسابات الموكلين ولا الأتعاب.'}
         </p>
       </div>
 
@@ -209,6 +219,15 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
             <span className="text-xs font-black text-amber-300">{formatNumber(total)} ج.م</span>
           </div>
 
+          {lawyerTotals.length > 0 && (
+            <div className="flex flex-wrap gap-2" aria-label="الإجمالي لكل محامي">
+              {lawyerTotals.map(({ key, name, amount }) => (
+                <span key={key} className="rounded-lg border border-slate-200 dark:border-white/10 px-2 py-1 text-xs">
+                  {name}: {formatNumber(amount)} ج.م
+                </span>
+              ))}
+            </div>
+          )}
           {mine.length === 0 ? (
             <p className="text-[11px] text-slate-500 dark:text-slate-400">لا توجد مصروفات مسجّلة بعد.</p>
           ) : (
@@ -240,6 +259,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
                     <span className="text-[11px] font-bold text-rose-300">
                       {formatNumber((Number(tx.amount) || 0))} ج.م
                     </span>
+                    {!viewOnly && (
                     <button
                       type="button"
                       onClick={() => onDelete(tx.id)}
@@ -248,6 +268,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -257,8 +278,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
           <div className="flex items-start gap-2 text-[10px] text-slate-500 dark:text-slate-400 border-t border-slate-200/70 dark:border-white/10 pt-2">
             <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             <span>
-              المصروفات الميدانية تُحفظ في نفس قاعدة البيانات وتظهر للمدير العام ومدير الفرع داخل قسم
-              المالية، ولا يمكن للمحامي المساعد قراءة أي حركة مالية أخرى.
+              {viewOnly ? 'المصروفات دي محسوبة في خزينة المكتب.' : 'المصروفات الميدانية بتترفع للمكتب. مالية المكتب ما بتظهرش لحساب المحامي المساعد.'}
             </span>
           </div>
         </div>
