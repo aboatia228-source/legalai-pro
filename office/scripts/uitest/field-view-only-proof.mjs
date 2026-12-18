@@ -183,7 +183,8 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     const rows2 = await pull({ Authorization: `Bearer ${token2}`, 'x-legalai-device-id': 'phone_a2' });
     const rowsOffice = await pull({ 'x-legalai-office-ui': office.officeUiSecret });
 
-    check('الخصوصية: المحامي الأول شايف مصروفه هو بس', rows1.length === 1 && rows1[0].created_by_uid === 'u_a1', `عدد=${rows1.length}`);
+    // قرار المكتب: المحامي بيبعت ومابيستقبلش — القائمة الفاضية على تليفونه سلوك صح.
+    check('الخصوصية: المحامي مابيستقبلش مصروفات من المكتب (بيبعت بس)', rows1.length === 0, `عدد=${rows1.length}`);
     check('الخصوصية: المحامي التاني مايشوفش مصروف الأول', !rows2.some((r) => r.created_by_uid === 'u_a1'), `عدد=${rows2.length}`);
     check('الخصوصية: المكتب الرئيسي شايف الاتنين', rowsOffice.length >= 2, `عدد=${rowsOffice.length}`);
 
@@ -194,7 +195,7 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     if (await nav.count()) { await nav.click().catch(() => {}); }
     await app.page.waitForTimeout(2500);
     const text = await screenText(app.page);
-    check('الخصوصية: شاشة التاني فيها مصروفه', text.includes('مصروف المحامي التاني'), '');
+    check('الخصوصية: شاشة المحامي مافيهاش مصروفات مستلمة من المكتب', !text.includes('مصروف المحامي التاني') && !text.includes('مصروف المحامي الأول'), '');
     check('الخصوصية: شاشة التاني مفيهاش مصروف الأول', !text.includes('مصروف المحامي الأول'), '');
     await app.page.screenshot({ path: '/downloads/field-privacy-assistant2.png' });
     await app.browser.close();

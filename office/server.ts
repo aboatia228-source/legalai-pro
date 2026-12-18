@@ -3189,19 +3189,12 @@ async function startServer() {
         deltaPayload[key] = list.filter((row: any) => String(row?.branchId || 'main') === readerBranch);
       }
     }
-    // المصروفات الميدانية للتليفون: كل محامي بياخد مصروفاته هو بس، والمكتب
-    // الرئيسي بياخد الكل. قبل كده المفتاح ده ماكانش بيتبعت لجهاز محمول خالص،
-    // فمصروفات المحامي ماكانتش بتنزل له بعد إعادة تثبيت أو على تليفون تاني.
+    // المصروفات الميدانية: المحامي بيبعت ومابيستقبلش. قرار المكتب — قائمة
+    // المصروفات على تليفون المحامي بتفضل زي ما هي محليًا، والمكتب الرئيسي هو
+    // المكان الوحيد اللي بيقرا كل المصروفات. (اتعكس بعد ما كان بينزل له صفّه.)
     if (isMobileCaller) {
-      const allFieldRows = (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
-        .filter((r: any) => r && r.scope === 'field' && !r.isDeleted)
-        .map((x: any) => normalizeFieldExpenseRecord(x))
-        .filter(Boolean);
-      const ownFieldRows =
-        readerRole === 'general_manager'
-          ? allFieldRows
-          : allFieldRows.filter((r: any) => String(r.created_by_uid || '') === String(readerProfile?.uid || ''));
-      (deltaPayload as any).fieldExpenses = wire('field_expense', ownFieldRows as any[]);
+      delete (deltaPayload as any).fieldExpenses;
+      delete (deltaPayload as any).field_expenses;
     }
 
     // المراجعات المفتوحة فيها قيم أجهزة تانية: بتتبعت لمن يقدر يعتمد بس.
