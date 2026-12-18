@@ -45,6 +45,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           npm ci --no-audit --no-fund
+          $config = Get-Content '../tauri/src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
+          $env:APP_VERSION_NAME = "$($config.version)T"
           npm run build
           if (-not (Test-Path 'dist/server.cjs')) { Write-Error 'الهب ما اتبناش'; exit 1 }
           if (-not (Test-Path 'dist/index.html')) { Write-Error 'الواجهة ما اتبنتش'; exit 1 }
@@ -140,6 +142,14 @@ jobs:
           node scripts/uitest/tauri-measure.mjs --exe="$env:ELECTRON_EXE" --label=electronwarm --shot="$env:RUNNER_TEMP\electronwarm-screen"
           Start-Sleep -Seconds 4
 
+      - name: إثبات منع فتح مخزن قديم أو منفذ مشغول
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          node scripts/uitest/tauri-startup-guard-proof.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Tauri startup guard proof failed' }
+
       - name: رفع اللقطات والسجل
         if: always()
         uses: actions/upload-artifact@v4
@@ -155,6 +165,7 @@ jobs:
             ${{ runner.temp }}/tauri-screen-prep.png
             ${{ runner.temp }}/tauri-screen-fail.png
             ${{ runner.temp }}/tauri-screen-sync-report.png
+            ${{ runner.temp }}/tauri-startup-blocked-*.png
             ${{ runner.temp }}/tauri-screen-boot-*.png
             ${{ runner.temp }}/tauri.log
           if-no-files-found: warn

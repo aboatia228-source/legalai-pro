@@ -35,6 +35,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           npm ci --no-audit --no-fund
+          $config = Get-Content '../tauri/src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
+          $env:APP_VERSION_NAME = "$($config.version)T"
           npm run build
           if (-not (Test-Path 'dist/server.cjs')) { Write-Error 'الهب ما اتبناش'; exit 1 }
           Write-Host "HUB_BUILT: $((Get-Item dist/server.cjs).Length) بايت"

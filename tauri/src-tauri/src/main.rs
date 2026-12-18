@@ -6,13 +6,14 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 const HUB_PORT: u16 = 3000;
+const DISPLAY_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "T");
 
 struct HubProcess(Mutex<Option<Child>>);
 
@@ -84,22 +85,13 @@ fn port_open(port: u16) -> bool {
     }
 }
 
-fn wait_for_hub(port: u16, timeout: Duration) -> bool {
-    let started = Instant::now();
-    while started.elapsed() < timeout {
-        if port_open(port) {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(150));
-    }
-    false
-}
-
 /// الهب بيكتب ملف السر أول ما يوصل له أول طلب على /api. عشان الغلاف مايفضلش
 /// مستني على الفاضي (والواجهة تفتح على «دخول الأجهزة»)، بنبعت الطلب بنفسنا
 /// مرة واحدة بعد ما المنفذ يفتح.
 fn poke_hub() {
     if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", HUB_PORT)) {
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+        let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
         let _ = stream
             .write_all(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
         let _ = stream.flush();
@@ -125,13 +117,6 @@ fn office_secret_wait(dir: &Path, secs: u64) -> String {
         std::thread::sleep(Duration::from_millis(100));
     }
     String::new()
-}
-
-/// السر بيتقري عند الطلب من الواجهة كمان، مش مرة واحدة عند بناء النافذة:
-/// لو الهب كتب الملف متأخر، القراءة المتأخرة بتنقذ الجلسة بدل شاشة «غير مربوط».
-#[tauri::command]
-fn office_secret_now() -> String {
-    office_secret_wait(&data_dir(), 20)
 }
 
 /// الواجهة بتنده الدالة دي أول ما الهوية تبقى جاهزة وأول شاشة ترسم.
@@ -168,7 +153,7 @@ fn append_hub_log(dir: &Path, line: &str) {
 fn bridge_script(secret: &str, version: &str) -> String {
     format!(
         r#"(function () {{
-  if (window.electronAPI) return;
+  if (window !== window.top || location.origin !== 'http://localhost:{port}' || window.electronAPI) return;
   const baked = {secret:?};
   const setCookie = (value) => {{
     try {{
@@ -179,16 +164,7 @@ fn bridge_script(secret: &str, version: &str) -> String {
   setCookie(baked);
   const invoke = (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke)
     || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
-  let cached = baked;
-  const readSecret = async () => {{
-    if (cached) return cached;
-    try {{
-      if (!invoke) return '';
-      const value = String((await invoke('office_secret_now')) || '');
-      if (value) {{ cached = value; setCookie(value); }}
-      return value;
-    }} catch (e) {{ return ''; }}
-  }};
+  const readSecret = async () => baked;
   let reported = false;
   const reportReady = async () => {{
     if (reported) return;
@@ -253,11 +229,11 @@ fn bridge_script(secret: &str, version: &str) -> String {
     )
 }
 
-fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
+fn start_hub(app: &tauri::AppHandle) -> Option<(Child, mpsc::Receiver<()>)> {
     let server = resolve_server(app)?;
     let node = resolve_node(app);
     let dir = data_dir();
-    let web_dir = resolve_web_dir(app);
+    let web_dir = resolve_web_dir(app)?;
     append_hub_log(
         &dir,
         &format!(
@@ -266,22 +242,17 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
             HUB_PORT
         ),
     );
-    match web_dir.as_ref() {
-        Some(web) => append_hub_log(&dir, &format!("web dir {}", web.display())),
-        None => append_hub_log(&dir, "web dir MISSING — the window will open empty"),
-    }
+    append_hub_log(&dir, &format!("web dir {}", web_dir.display()));
     let mut cmd = Command::new(node);
     cmd.arg(server)
         .current_dir(&dir)
         .env("PORT", HUB_PORT.to_string())
         .env("NODE_ENV", "production")
         .env("LEGALAI_DATA_DIR", &dir)
-        .env("LEGALAI_APP_VERSION", env!("CARGO_PKG_VERSION"))
+        .env("LEGALAI_APP_VERSION", DISPLAY_VERSION)
+        .env("LEGALAI_WEB_DIR", web_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if let Some(web) = web_dir {
-        cmd.env("LEGALAI_WEB_DIR", web);
-    }
     let corpus = app
         .path()
         .resource_dir()
@@ -296,12 +267,16 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
         cmd.env("LEGALAI_ASSISTANT_CORPUS", corpus);
     }
     let mut child = cmd.spawn().ok()?;
+    let (ready_tx, ready_rx) = mpsc::channel();
     // نفس اللي إلكترون بيعمله: كل اللي الهب بيقوله بيتكتب في hub.log،
     // وإلا اللوج يبقى فيه سطور الغلاف بس وأسطر [sync] تضيع.
     if let Some(stdout) = child.stdout.take() {
         let log_dir = dir.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if line == format!("Server running on http://0.0.0.0:{} (Mesh VPN API)", HUB_PORT) {
+                    let _ = ready_tx.send(());
+                }
                 append_hub_log(&log_dir, &line);
             }
         });
@@ -314,7 +289,7 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
             }
         });
     }
-    Some(child)
+    Some((child, ready_rx))
 }
 
 /// نفس مقاس نافذة إلكترون (1360x860)، ومقصوص على مساحة الشاشة الفعلية:
@@ -341,7 +316,7 @@ fn open_office(app: &tauri::AppHandle, secret: &str) {
     // نفتح على أصل الهب نفسه (localhost:PORT) — نفس أصل إلكترون بالحرف،
     // لأن الـlocalStorage والكوكي مربوطين بالأصل.
     let url = format!("http://localhost:{}", HUB_PORT);
-    let script = bridge_script(secret, env!("CARGO_PKG_VERSION"));
+    let script = bridge_script(secret, DISPLAY_VERSION);
     let mut builder =
         WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
             .title("إدارة مكاتب المحاماة الرقمية")
@@ -351,12 +326,8 @@ fn open_office(app: &tauri::AppHandle, secret: &str) {
             .initialization_script(&script);
     // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص)،
     // عشان النسخة اللي بتتسلم مايكونش فيها قناة تحكم مفتوحة على الجهاز.
-    let debug_port = std::env::var("LEGALAI_TAURI_DEBUG_PORT").unwrap_or_default();
-    if !debug_port.trim().is_empty() {
-        builder = builder.additional_browser_args(&format!(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={}",
-            debug_port.trim()
-        ));
+    if let Some(args) = proof_browser_args() {
+        builder = builder.additional_browser_args(&args);
     }
     let _ = builder.build();
     // شبكة أمان: لو الواجهة ما بلّغتش (عطل مثلًا)، النافذة تبان بعد ٢٠ ثانية
@@ -372,48 +343,63 @@ fn open_office(app: &tauri::AppHandle, secret: &str) {
     });
 }
 
+fn proof_browser_args() -> Option<String> {
+    let port = std::env::var("LEGALAI_TAURI_DEBUG_PORT").ok()?.parse::<u16>().ok()?;
+    if port == 0 { return None; }
+    Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={}", port))
+}
+
+fn open_startup_problem(app: &tauri::AppHandle, reason: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let mut builder = WebviewWindowBuilder::new(app, "startup-problem", WebviewUrl::App(format!("index.html?reason={}", reason).into()))
+        .title("تعذّر فتح المكتب")
+        .inner_size(660.0, 380.0);
+    if let Some(args) = proof_browser_args() {
+        builder = builder.additional_browser_args(&args);
+    }
+    builder.build()?;
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = app.get_webview_window("main").or_else(|| app.get_webview_window("startup-problem")) {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![office_secret_now, ui_ready])
+        .invoke_handler(tauri::generate_handler![ui_ready])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
-            let child = start_hub(&handle);
-            let ready = wait_for_hub(HUB_PORT, Duration::from_secs(30));
             let dir = data_dir();
-            append_hub_log(
-                &dir,
-                &format!("hub ready {} +{}ms", ready, boot.elapsed().as_millis()),
-            );
-            // الهب بيكتب السر عند أول طلب، فبنبعت الطلب وبعدها بنستنى الملف.
-            if ready {
-                poke_hub();
+            if port_open(HUB_PORT) {
+                append_hub_log(&dir, "startup blocked: office port already in use");
+                return open_startup_problem(&handle, "port");
             }
+            if dir.join("LegalAIPro_MasterStorage").join("legal_office_database.json").exists() {
+                append_hub_log(&dir, "startup blocked: legacy desktop store requires migration");
+                return open_startup_problem(&handle, "legacy");
+            }
+            let Some((mut child, ready_signal)) = start_hub(&handle) else {
+                return open_startup_problem(&handle, "hub");
+            };
+            let ready = ready_signal.recv_timeout(Duration::from_secs(30)).is_ok();
+            append_hub_log(&dir, &format!("hub ready {} +{}ms", ready, boot.elapsed().as_millis()));
+            if ready { poke_hub(); }
             let secret = if ready { office_secret_wait(&dir, 8) } else { String::new() };
-            append_hub_log(
-                &dir,
-                &format!(
-                    "office ui secret {} +{}ms",
-                    if secret.is_empty() { "MISSING" } else { "ready" },
-                    boot.elapsed().as_millis()
-                ),
-            );
-            if let Some(state) = app.try_state::<HubProcess>() {
-                if let Ok(mut slot) = state.0.lock() {
-                    *slot = child;
-                }
+            if secret.is_empty() {
+                let _ = child.kill();
+                let _ = child.wait();
+                append_hub_log(&dir, "startup blocked: own hub or office identity not ready");
+                return open_startup_problem(&handle, "hub");
             }
-            append_hub_log(
-                &dir,
-                &format!("opening window +{}ms", boot.elapsed().as_millis()),
-            );
+            append_hub_log(&dir, &format!("office ui secret ready +{}ms", boot.elapsed().as_millis()));
+            if let Some(state) = app.try_state::<HubProcess>() {
+                if let Ok(mut slot) = state.0.lock() { *slot = Some(child); }
+            }
+            append_hub_log(&dir, &format!("opening window +{}ms", boot.elapsed().as_millis()));
             open_office(&handle, &secret);
 
             let open_item = MenuItem::with_id(app, "open", "افتح المكتب", true, None::<&str>)?;
@@ -436,6 +422,7 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() != "main" { return; }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 // زي إلكترون: القفل بيخفي في التري، والخروج النهائي من القائمة.
                 api.prevent_close();
