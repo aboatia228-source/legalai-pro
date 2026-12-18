@@ -364,16 +364,16 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     if (api?.saveAllData) void api.saveAllData({ applicationSettings: next }).catch(() => {});
   }, [profile, clientAgreedFees, clientSettlements, basePath, clientsBasePath, themeMode, palette, opacity, uiZoom, isSidebarCollapsed, welcomeUser, welcomeRole, pushSoundEnabled]);
 
-  useEffect(() => { writePreference('app_lawyer_profile', profile); }, [profile]);
-  useEffect(() => { localStorage.setItem('app_clients_base_path', clientsBasePath); }, [clientsBasePath]);
-  useEffect(() => { localStorage.setItem('app_base_encyclopedia_path', basePath); }, [basePath]);
+  // قاعدة القراءة الفاشلة: لو القراءة فشلت مفيش أي كتابة، لأن الكتابة دي هتطمس قيمة موجودة في التخزين.
+  useEffect(() => { if (!preferencesReadable) return; writePreference('app_lawyer_profile', profile); }, [profile, preferencesReadable]);
+  useEffect(() => { if (!preferencesReadable) return; localStorage.setItem('app_clients_base_path', clientsBasePath); }, [clientsBasePath, preferencesReadable]);
+  useEffect(() => { if (!preferencesReadable) return; localStorage.setItem('app_base_encyclopedia_path', basePath); }, [basePath, preferencesReadable]);
   useEffect(() => { if (!preferencesReadable) return; localStorage.setItem('app_active_theme', themeMode); }, [themeMode, preferencesReadable]);
-  // ممنوع نكتب الافتراضي لو القراءة فشلت: الكتابة دي هي اللي كانت هتطمس قيمة موجودة.
   useEffect(() => { if (!preferencesReadable) return; localStorage.setItem('app_system_palette', palette); }, [palette, preferencesReadable]);
-  useEffect(() => { localStorage.setItem('app_glass_opacity', String(opacity)); }, [opacity]);
-  useEffect(() => { localStorage.setItem('app_ui_zoom', String(uiZoom)); }, [uiZoom]);
-  useEffect(() => { writeOfficeCache('pro_client_agreed_fees', clientAgreedFees); }, [clientAgreedFees]);
-  useEffect(() => { writeOfficeCache('pro_client_settlements', clientSettlements); }, [clientSettlements]);
+  useEffect(() => { if (!preferencesReadable) return; localStorage.setItem('app_glass_opacity', String(opacity)); }, [opacity, preferencesReadable]);
+  useEffect(() => { if (!preferencesReadable) return; localStorage.setItem('app_ui_zoom', String(uiZoom)); }, [uiZoom, preferencesReadable]);
+  useEffect(() => { if (!preferencesReadable) return; writeOfficeCache('pro_client_agreed_fees', clientAgreedFees); }, [clientAgreedFees, preferencesReadable]);
+  useEffect(() => { if (!preferencesReadable) return; writeOfficeCache('pro_client_settlements', clientSettlements); }, [clientSettlements, preferencesReadable]);
 
   const orbBackgrounds = useMemo(() => {
     return ORB_BACKGROUNDS_BY_PALETTE[palette] || ORB_BACKGROUNDS_BY_PALETTE.rgold;
@@ -476,6 +476,8 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   }, [showToast]);
 
   return {
+    preferencesReadable,
+    preferencesReadError: initialPreferenceReads.current.error || '',
     profile,
     setProfile,
     welcomeUser,

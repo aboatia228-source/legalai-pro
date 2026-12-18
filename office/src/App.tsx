@@ -1030,6 +1030,17 @@ export default function App() {
 
             <RecoveredStoreBanner />
 
+            {settings.preferencesReadable === false && (
+              <div
+                data-preferences-read-failed="1"
+                role="alert"
+                className="mx-1 mb-2 rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 py-2 text-[11.5px] leading-5 text-rose-800 dark:text-rose-200"
+              >
+                <b>مقدرناش نقرأ إعداداتك المحفوظة من التخزين.</b> الثيم واللوحة والتكبير شغالين بالقيم الافتراضية،
+                ومش بنحفظ أي تغيير فوق إعداداتك القديمة لحد ما التخزين يرجع. جرّب تقفل البرنامج وتفتحه تاني، ولو المشكلة فضلت قول للمكتب.
+              </div>
+            )}
+
             {activeTab === 'approvals' && canAccess('approvals') && (
               <ApprovalListTab onNotify={showToast} />
             )}
