@@ -407,37 +407,21 @@ jobs:
           if ($afterReopen -ne $afterQuit) { Write-Host "ملاحظة: ملف المخزن اتغير بعد إعادة الفتح ($afterQuit → $afterReopen) — بنتحقق من المحتوى فوق" }
           # لقطة للنافذة نفسها بعد إعادة الفتح: الدليل إن الشاشة (مش الـAPI بس)
           # بترجع بالسجلات بعد القفل والفتح.
+          Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
-          Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class WinShot {
-  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-}
-"@
           $win = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
           if ($win) {
-            [WinShot]::SetForegroundWindow($win.MainWindowHandle) | Out-Null
+            try { (New-Object -ComObject WScript.Shell).AppActivate($win.Id) | Out-Null } catch {}
             Start-Sleep -Seconds 8
-            $r = New-Object WinShot+RECT
-            [WinShot]::GetWindowRect($win.MainWindowHandle, [ref]$r) | Out-Null
-            $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
-            if ($w -gt 200 -and $h -gt 200) {
-              $bmp = New-Object System.Drawing.Bitmap($w, $h)
-              $g = [System.Drawing.Graphics]::FromImage($bmp)
-              $hdc = $g.GetHdc()
-              [WinShot]::PrintWindow($win.MainWindowHandle, $hdc, 2) | Out-Null
-              $g.ReleaseHdc($hdc); $g.Dispose()
-              $shot = Join-Path $env:RUNNER_TEMP 'after-reopen-window.png'
-              $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
-              $bmp.Dispose()
-              Write-Host "SCREENSHOT_AFTER_REOPEN: $shot ($w x $h)"
-            } else {
-              Write-Host "SCREENSHOT_SKIPPED: مقاس النافذة $w x $h"
-            }
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($bounds.X, $bounds.Y, 0, 0, $bmp.Size)
+            $g.Dispose()
+            $shot = Join-Path $env:RUNNER_TEMP 'after-reopen-window.png'
+            $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+            Write-Host "SCREENSHOT_AFTER_REOPEN: $shot ($($bounds.Width) x $($bounds.Height))"
           } else {
             Write-Host 'SCREENSHOT_SKIPPED: مفيش نافذة ظاهرة'
           }
