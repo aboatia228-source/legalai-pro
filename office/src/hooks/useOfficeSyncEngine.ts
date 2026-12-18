@@ -1397,7 +1397,12 @@ export function useOfficeSyncEngine({
         // بالسبب عشان الشاشة تقول «ما اتحفظش» بدل ما تفتكر إنه اتحفظ.
         const ack = await response.json().catch(() => null);
         if (ack?.success !== true) throw new OfficeSyncError('server');
-        if (ack.persisted === false) throw new OfficeSyncError('server', response.status, 'STORE_NOT_PERSISTED', 'المكتب ما قدرش يحفظ الدفعة على القرص');
+        // دفعة اترفضت كلها بقاعدة دور: مفيش حاجة اتحفظت، لكن السبب مش فشل حفظ —
+        // السبب إن السجلات مرفوضة بالاسم، والرسالة لازم تقول السبب ده.
+        const rejectedBeforePersist = Number(ack?.rejected || 0);
+        if (ack.persisted === false && rejectedBeforePersist === 0) {
+          throw new OfficeSyncError('server', response.status, 'STORE_NOT_PERSISTED', 'المكتب ما قدرش يحفظ الدفعة على القرص');
+        }
         {
           // سجلات المكتب رفضها أو اتجاهلت: بتتقال بالاسم والعدد بدل ما تختفي.
           // الرفض الصامت ده هو اللي خلّى «القضية ما وصلتش المكتب» تحتاج ليلة كاملة.
