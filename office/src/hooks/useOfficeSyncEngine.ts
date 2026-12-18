@@ -1989,6 +1989,38 @@ export function useOfficeSyncEngine({
     [showToast]
   );
 
+  // المكتب هو مصدر الحقيقة، لكن شاشته كانت بتقرا نسخته المحلية مرة واحدة عند الفتح.
+  // فلما التليفون يرفع جلسة أو حذف، المخزن بيتغيّر والشاشة بتفضل قديمة — «التعديل
+  // ما وصلش». هنا بنسأل الهب كل ٥ ثواني: المخزن اتغيّر؟ لو أيوه، بنقراه ونعيد عرضه.
+  useEffect(() => {
+    if (!isOfficeHostEdition()) return;
+    let lastStamp = '';
+    let stopped = false;
+    const tick = async () => {
+      if (stopped) return;
+      try {
+        const res = await fetch('/api/sync', { headers: { Accept: 'application/json' } });
+        if (res.ok) {
+          const body = await res.json().catch(() => null);
+          const stamp = String(body?.updated_at || body?.updatedAt || '');
+          if (body && stamp && lastStamp && stamp !== lastStamp) {
+            bootLog(`office-store-changed ${stamp}`);
+            ingestIncomingOfficeData(body, { notifyOnNew: true });
+          }
+          if (stamp) lastStamp = stamp;
+        }
+      } catch {
+        /* الهب مش متاح: بنحاول تاني في الدورة الجاية */
+      }
+    };
+    void tick();
+    const timer = setInterval(tick, 5000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [ingestIncomingOfficeData]);
+
   useEffect(() => {
     const timer = setInterval(() => {
       setAutoPullSecondsLeft((prev) => {
