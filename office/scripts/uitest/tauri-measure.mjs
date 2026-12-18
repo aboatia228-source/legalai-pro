@@ -186,7 +186,7 @@ const readText = async () => {
 if (page) {
   for (let i = 0; i < 500; i += 1) {
     const text = await readText();
-    if (text.includes('بيجهّز') && !prepSeen) {
+    if ((text.includes('بنقرا سجلات المكتب') || text.includes('بيجهّز قاعدة البيانات')) && !prepSeen) {
       prepSeen = true;
       try { await page.screenshot({ path: `${shotBase}-prep.png` }); log('PREP_SCREENSHOT', `${shotBase}-prep.png`); } catch {}
     }

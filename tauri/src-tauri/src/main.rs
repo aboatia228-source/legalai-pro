@@ -185,6 +185,25 @@ fn bridge_script(secret: &str, version: &str) -> String {
     getOfficeUiSecret: () => readSecret(),
     getAppVersion: () => Promise.resolve({version:?}),
     getPorts: () => Promise.resolve({{ hub: {port}, ui: {port} }}),
+    // الأجهزة المربوطة: في إلكترون بتيجي من IPC، وهنا من نفس الهب —
+    // عشان شريط الحالة يقول «مفيش أجهزة مربوطة» أو العدد زي إلكترون بالحرف.
+    p2p: {{
+      getDevices: async () => {{
+        try {{
+          const value = await readSecret();
+          const res = await fetch('/api/mesh/devices', {{
+            headers: value ? {{ 'x-legalai-office-ui': value }} : {{}},
+          }});
+          const json = await res.json().catch(() => ({{}}));
+          const list = Array.isArray(json)
+            ? json
+            : (json && (json.devices || (json.data && json.data.devices) || json.data)) || [];
+          return {{ success: true, devices: Array.isArray(list) ? list : [] }};
+        }} catch (e) {{
+          return {{ success: false, devices: [] }};
+        }}
+      }},
+    }},
   }};
 }})();"#,
         secret = secret,
