@@ -51,6 +51,7 @@ import { CaseDocumentScanner } from './components/CaseDocumentScanner';
 import { useThemeAndSettings } from './hooks/useThemeAndSettings';
 import { useOfficeDataStore, SnapshotOverride } from './hooks/useOfficeDataStore';
 import { useOfficeSyncEngine } from './hooks/useOfficeSyncEngine';
+import { StartupPrepScreen } from './components/StartupPrepScreen';
 import { useAppModals } from './hooks/useAppModals';
 import type { JudicialDraftSeed } from './lib/judicialAiClient';
 import { useSession } from './auth/session';
@@ -518,8 +519,17 @@ export default function App() {
         />
       </div>
 
+      {/* شاشة تحضير مسمّاة: المكتب ما يبانش فاضي ولا نصّه فاضي وهو بيجهّز */}
+      {sync.firstLoadPending && (
+        <StartupPrepScreen
+          step={sync.syncStatus === 'syncing' ? 'بنوصل بالمكتب…' : 'بيجهّز قاعدة البيانات… بنقرا سجلات المكتب'}
+          detail={sync.syncErrorDetail || undefined}
+          onRetry={sync.handleManualSync}
+        />
+      )}
+
       {/* Main App Wrapper */}
-      <div className="relative z-10 flex flex-1 min-h-0 overflow-hidden">
+      <div className={`relative z-10 flex flex-1 min-h-0 overflow-hidden${sync.firstLoadPending ? ' invisible' : ''}`}>
         {/* Sidebar */}
         <Sidebar
           activeTab={activeTab}

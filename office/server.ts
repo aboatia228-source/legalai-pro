@@ -2159,6 +2159,8 @@ async function startServer() {
   // مصدر المخزن اللي في الذاكرة: ملف سليم، نسخة احتياطية، جديد، أو فشل تحميل.
   // أي كتابة على القرص لازم تعرف الإجابة دي — مخزن ما اتحمّلش مايتكتبش فوق مخزن موجود.
   let storeLoadSource: 'loaded' | 'recovered' | 'fresh' | 'failed' = 'fresh';
+  // قياس قراءة المخزن: مسار واحد ثابت، مش بحث في مجلدات. بنسجّل الحجم والزمن.
+  const storeLoadStartedAt = Date.now();
   try {
     if (fs.existsSync(DB_STORAGE_PATH)) {
       const saved = fs.readFileSync(DB_STORAGE_PATH, 'utf-8');
@@ -2209,7 +2211,12 @@ async function startServer() {
       JSON.stringify({
         path: DB_STORAGE_PATH,
         source: storeLoadSource,
-        officeId: String((officeDbStore as any)?.officeId || ''),
+        sizeBytes: (() => { try { return fs.statSync(DB_STORAGE_PATH).size; } catch { return -1; } })(),
+        loadMs: Date.now() - storeLoadStartedAt,
+        // هوية المكتب: ممكن تكون في officeId أو في meshConfig.officeId (بتتولد أول ربط).
+        // بنطبع الفعّالة، وبنقول صريح لو لسه مفيش هوية.
+        officeId: String((officeDbStore as any)?.officeId || (officeDbStore as any)?.meshConfig?.officeId || ''),
+        officeIdSource: (officeDbStore as any)?.officeId ? 'store' : ((officeDbStore as any)?.meshConfig?.officeId ? 'meshConfig' : 'none'),
         clients: countOf('clients'),
         cases: countOf('cases'),
         sessions: countOf('sessions'),
@@ -2952,6 +2959,23 @@ async function startServer() {
       });
     }
     const store = ensureStoreInitialized();
+    // سطر لكل قراءة: مين طلب، وبإيه، ورجع له كام صف. ده اللي بيبان في hub.log
+    // عشان «الشاشة فاضية والمخزن فيه ١٤١ صف» تبقى حالة معروفة مش تخمين.
+    try {
+      const actor = (req as any).legalaiActor;
+      console.log(
+        '[sync] read',
+        JSON.stringify({
+          source: actor?.source || 'none',
+          deviceId: actor?.deviceId || String(req.headers['x-legalai-device-id'] || ''),
+          role: actor?.profile?.role || '',
+          clients: Array.isArray((store as any)?.clients) ? (store as any).clients.length : 0,
+          cases: Array.isArray((store as any)?.cases) ? (store as any).cases.length : 0,
+        })
+      );
+    } catch {
+      /* اللوج مايكسرش القراءة */
+    }
     // جهاز مربوط = عنده توكن. مفيش خطاف بيخلّي طلب محلي يبان كجهاز: ده كان
     // باب اختبار سايب على المسار الحقيقي.
     const isMobileCaller = Boolean(callerAuth);

@@ -133,6 +133,13 @@ export function createAccessController(options: AccessControllerOptions): Access
   const resolveActor = async (req: Request): Promise<ResolvedActor> => {
     const { deviceId, uid } = actorFromReq(req);
 
+    // واجهة المكتب نفسها (سر محلي أو كوكي) هي المكتب — حتى لو معاها معرّف جهاز.
+    // من غير ده، تطبيق المكتب اللي عنده صف جهاز قديم بياخد نطاق الجهاز بدل المكتب،
+    // فبيقرا صفر سجلات والمخزن فيه ١٤١ صف. السر دليل هوية الواجهة، والجهاز لأ.
+    if (options.isOfficeRequest && options.isOfficeRequest(req)) {
+      return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
+    }
+
     // جهاز مربوط بيقول هويته: هويته هي اللي تمشي، حتى لو الطلب جاي من نفس جهاز المكتب.
     // (المحاكي بتبان طلباته loopback، فكان بياخد هوية المكتب بدل هويته — والأخطر إن
     // أي عملية على جهاز المكتب كانت تقدر تاخد سلطة المكتب بمجرد ما تبعت device id.)

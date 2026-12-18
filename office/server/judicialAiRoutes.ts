@@ -5,6 +5,8 @@ import {
   evidenceLines,
   recordCitationUsage,
   searchLegalCorpus,
+  corpusCandidates,
+  corpusFileIfPresent,
   listLibraryDocuments,
   getLibraryDocument,
   libraryInventory,
@@ -619,18 +621,21 @@ export function registerJudicialAiRoutes(app: Express): void {
     });
   });
 
-  // تسخين الموسوعة عند الإقلاع: أول بحث بيكلف ~4.7 ثانية (فك ضغط 18 ميجا وبناء الفهرس)،
-  // وبعده ~0.2 ثانية. من غير التسخين أول سؤال قانوني بعد فتح البرنامج بيعدّي الوقت
-  // المسموح ويرجع «مش قادر أجاوب» — والموسوعة أصلاً فيها الإجابة.
+  // الموسوعة مش بتتسخّن عند الإقلاع. بناء الفهرس بيمشي متزامن ويقفل حلقة الأحداث،
+  // وعلى جهاز بطيء بياخد دقايق — والمكتب وقتها بيبان فاضي وهو مستني. الفهرس بيتبني
+  // أول ما حد يستخدم المساعد (أو أول نداء بحث)، مش قبل ما المكتب يفتح.
+  // هنا بنقول بس: الملف موجود ولا لأ، وبأي مسار — فحص واحد سريع واسمه واضح في اللوج.
   setTimeout(() => {
     try {
-      const started = Date.now();
-      const warm = searchLegalCorpus('قانون', { limit: 1 });
-      console.log('[assistant] corpus warm', JSON.stringify({ ms: Date.now() - started, found: warm.found }));
+      const found = corpusFileIfPresent();
+      console.log(
+        '[assistant] corpus',
+        JSON.stringify({ present: Boolean(found), path: found || '', candidates: found ? undefined : corpusCandidates() })
+      );
     } catch (err) {
-      console.warn('[assistant] corpus warm failed:', String((err as any)?.message || err));
+      console.warn('[assistant] corpus check failed:', String((err as any)?.message || err));
     }
-  }, 1500);
+  }, 100);
 
   // بحث مباشر في المكتبة: يستخدمه الهاتف عبر جهاز المكتب، ويُعيد النصوص باستشهاداتها.
   app.post('/api/assistant/search', (req: Request, res: Response) => {

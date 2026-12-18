@@ -103,6 +103,18 @@ export function corpusCandidates(): string[] {
   return list;
 }
 
+/** المسار الفعلي للموسوعة لو موجود، من غير ما يبني الفهرس ومن غير ما يرمي. */
+export function corpusFileIfPresent(): string | null {
+  for (const candidate of corpusCandidates()) {
+    try {
+      if (existsSync(candidate)) return candidate;
+    } catch {
+      /* مسار مش مقروء: نكمّل */
+    }
+  }
+  return null;
+}
+
 function corpusPath(): string {
   for (const candidate of corpusCandidates()) {
     if (existsSync(candidate)) return candidate;

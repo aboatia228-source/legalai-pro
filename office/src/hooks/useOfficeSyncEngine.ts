@@ -295,6 +295,9 @@ export function useOfficeSyncEngine({
   // 5 دقايق بدل ما نلف في حلقة، والرسالة بتقول السبب الحقيقي.
   const syncFailureStreakRef = React.useRef(0);
   const syncPausedUntilRef = React.useRef(0);
+  // لسه ما وصلناش سجلات من المكتب في الجلسة دي: الشاشة بتقول «بيجهّز» بدل ما تبان
+  // مكتب فاضي (الفرق بين «بيحمّل» و«بياناتك ضاعت»).
+  const [firstLoadPending, setFirstLoadPending] = React.useState(true);
   // سبب آخر فشل مزامنة — بيظهر للمستخدم بدل ما يشوف «مشكلة في المزامنة» وبس.
   const [syncErrorDetail, setSyncErrorDetail] = useState<string>(() => {
     try {
@@ -1788,6 +1791,10 @@ export function useOfficeSyncEngine({
           advanceSyncCursor();
           // من هنا ورايح: السحب والدمج خلصوا، واللي جاي رفع بس.
           pullSucceeded = true;
+          // ده البوابة الوحيدة لفتح المكتب: أول قراءة موثّقة رجّعت المخزن.
+          // فشل الرفع بعد كده (مالية مرفوضة مثلًا) مش سبب يخلّي المكتب مقفول.
+          setFirstLoadPending(false);
+          bootLog('first-read-ok');
           markSyncStage('دفع التغييرات للمكتب');
           await pushSnapshotToLocalApi(undefined, { strict: true });
         }
@@ -1827,6 +1834,8 @@ export function useOfficeSyncEngine({
         setPushPendingMessage('');
         syncFailureStreakRef.current = 0;
         syncPausedUntilRef.current = 0;
+        setFirstLoadPending(false);
+        bootLog('first-sync-ok');
         setSyncErrorKind(null);
         rememberSyncError('');
         setLastSyncTime(nowStr);
@@ -1881,9 +1890,17 @@ export function useOfficeSyncEngine({
         }
         const friendly = describeSyncFailure(err);
         syncFailureStreakRef.current += 1;
-        // محاولة تلقائية مستمرة: 30 ثانية، دقيقة، دقيقتين، ثم كل 5 دقايق كحد أقصى.
-        // أول ما المكتب يرجع أو النت يرجع بنحاول فورًا (شوف online تحت).
-        const backoffMs = Math.min(30000 * Math.pow(2, Math.min(syncFailureStreakRef.current - 1, 4)), 5 * 60 * 1000);
+        bootLog(`first-sync-fail ${err instanceof OfficeSyncError ? err.replyCode : 'network'} streak=${syncFailureStreakRef.current}`);
+        // الإقلاع مش زي انقطاع الشبكة: أول ثواني البرنامج بيفتح، والسيرفر ممكن يكون
+        // لسه بيقوم. الانتظار دقيقة أو دقيقتين هنا بيخلّي المكتب يبان فاضي وكأن
+        // البيانات ضاعت. فبنعيد المحاولة بسرعة في أول ٦ محاولات، وبعدها الباك أوف
+        // الطويل بتاع الانقطاع الحقيقي.
+        const startupBackoff = [1000, 2000, 3000, 5000, 8000, 13000];
+        const streak = syncFailureStreakRef.current;
+        const backoffMs =
+          streak <= startupBackoff.length
+            ? startupBackoff[streak - 1]
+            : Math.min(30000 * Math.pow(2, Math.min(streak - startupBackoff.length - 1, 4)), 5 * 60 * 1000);
         syncPausedUntilRef.current = Date.now() + backoffMs;
         const stage = readSyncStage();
         rememberSyncError(`عند «${stage}»: ${friendly}`);
@@ -2173,6 +2190,7 @@ export function useOfficeSyncEngine({
   ]);
 
   return {
+    firstLoadPending,
     syncStatus,
     pushPending,
     pushPendingMessage,

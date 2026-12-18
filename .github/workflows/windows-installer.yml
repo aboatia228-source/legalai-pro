@@ -428,6 +428,93 @@ jobs:
           Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host 'CLOSE_REOPEN_KEEPS_DATA_OK'
 
+      - name: قياس الإقلاع — شاشة تحضير مسمّاة، وبعدها المكتب بيفتح مرة واحدة
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          $dataDir = Join-Path $env:APPDATA 'LegalAIPro-Main'
+          $store = Join-Path $dataDir '.office_sync_db.json'
+          $bootLog = Join-Path $dataDir 'boot.log'
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+
+          # مخزن بحجم قريب من مخزن المكتب الحقيقي (360 كيلو) قبل التشغيل
+          $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+          $clients = @()
+          for ($i = 0; $i -lt 400; $i++) {
+            $clients += [ordered]@{ id = "c$i"; clientId = "c$i"; fullName = "موكل قياس $i"; name = "موكل قياس $i"; phone = "0100000$i"; address = 'أسيوط — شارع الجمهورية — عمارة 12 — الدور الثالث'; notes = ('ملاحظات ' * 20); branchId = 'main'; status = 'active'; createdAt = $now; updatedAt = $now }
+          }
+          $cases = @()
+          for ($i = 0; $i -lt 200; $i++) {
+            $cases += [ordered]@{ id = "k$i"; caseId = "k$i"; caseNumber = "2024/$i"; title = "قضية قياس $i"; clientId = "c$i"; clientName = "موكل قياس $i"; court = 'محكمة أسيوط الابتدائية'; branchId = 'main'; status = 'active'; description = ('وصف ' * 30); createdAt = $now; updatedAt = $now }
+          }
+          $seed = [ordered]@{
+            users = @([ordered]@{ uid = 'u_gm'; email = 'gm@office.example'; displayName = 'المدير العام'; role = 'general_manager'; branchId = 'main'; disabled = $false; deviceIds = @('pc_local') })
+            lawyerDevices = @([ordered]@{ deviceId = 'pc_local'; uid = 'u_gm'; role = 'general_manager'; branchId = 'main'; lawyerName = 'المدير العام'; deviceName = 'كمبيوتر المكتب'; authToken = 'PCTOKEN'; isActive = $true; status = 'active'; pairedAt = $now })
+            clients = $clients; cases = $cases; sessions = @(); documents = @(); notes = @(); hearings = @(); executions = @(); archive = @(); borrowings = @(); audio_notes = @(); reviewCases = @(); financeTransactions = @()
+            pendingApprovals = @(); pendingConflicts = @(); auditLog = @()
+            meshConfig = [ordered]@{ officeId = 'legalai_master_office'; officeName = 'المكتب القانوني الرئيسي' }
+            officeId = 'legalai_master_office'; tombstones = [ordered]@{}; deletedIds = [ordered]@{}; updated_at = $now
+          }
+          $json = $seed | ConvertTo-Json -Depth 8 -Compress
+          [IO.File]::WriteAllText($store, $json, (New-Object Text.UTF8Encoding($false)))
+          Write-Host ("SEED_STORE: {0} بايت — {1} موكل، {2} قضية" -f (Get-Item $store).Length, $clients.Count, $cases.Count)
+          Remove-Item $bootLog -ErrorAction SilentlyContinue
+
+          $launchAt = Get-Date
+          Start-Process -FilePath $exe
+          Start-Sleep -Seconds 3
+          # لقطة شاشة التحضير وهي شغالة
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          function Shot($path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
+            $g.Dispose()
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+          }
+          $prepShot = Join-Path $env:RUNNER_TEMP 'startup-prep.png'
+          Shot $prepShot
+          Write-Host "SCREENSHOT_PREP: $prepShot"
+
+          # استنى لحد ما المكتب يفتح بالسجلات
+          $base = $null
+          for ($i = 0; $i -lt 120 -and -not $base; $i++) {
+            foreach ($port in 3000,3001,3002,3003) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+            }
+            if (-not $base) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $base) { Write-Error 'المكتب ما فتحش'; exit 1 }
+          $secret = (Get-Content (Join-Path $dataDir '.office_ui_secret') -Raw).Trim()
+          $headers = @{ 'x-legalai-office-ui' = $secret }
+          $openMs = -1
+          for ($i = 0; $i -lt 240; $i++) {
+            try {
+              $snap = Invoke-RestMethod -Uri "$base/api/sync" -Headers $headers -TimeoutSec 5
+              if (@($snap.clients).Count -ge 400) { $openMs = [int]((Get-Date) - $launchAt).TotalMilliseconds; break }
+            } catch {}
+            Start-Sleep -Milliseconds 500
+          }
+          $openShot = Join-Path $env:RUNNER_TEMP 'startup-open.png'
+          Start-Sleep -Seconds 4
+          Shot $openShot
+          Write-Host "SCREENSHOT_OPEN: $openShot"
+          if ($openMs -lt 0) { Write-Error 'المكتب ما فتحش بالسجلات في الوقت المسموح'; exit 1 }
+          Write-Host ("OPENED_WITH_RECORDS: {0} موكل بعد {1}ms من بدء التشغيل" -f @($snap.clients).Count, $openMs)
+
+          Write-Host '== سطور boot.log (من أول لحظة في العملية):'
+          if (Test-Path $bootLog) { Get-Content $bootLog | ForEach-Object { Write-Host $_ } } else { Write-Host 'BOOTLOG_MISSING' }
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'STARTUP_MEASURED_OK'
+
       - name: إثبات تنبيه ويندوز والبرنامج مقفول (Tray + تشغيل تلقائي)
         working-directory: office
         shell: pwsh
@@ -536,5 +623,7 @@ jobs:
           path: |
             office/release/main/*.exe
             ${{ runner.temp }}/after-reopen-window.png
+            ${{ runner.temp }}/startup-prep.png
+            ${{ runner.temp }}/startup-open.png
           if-no-files-found: error
           retention-days: 30

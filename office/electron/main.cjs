@@ -21,6 +21,23 @@ const APP_ICON_PATH = path.join(__dirname, 'assets', process.platform === 'win32
 // ============================================================================
 const APP_EDITION = 'main';
 
+// ============================================================================
+// قياس الإقلاع: سطر بكل مرحلة في boot.log جنب المخزن — من أول لحظة في العملية
+// لحد ما النافذة ترسم. عشان «أربع دقايق مكتب فاضي» تتحوّل أرقام مش إحساس.
+// ============================================================================
+const BOOT_T0 = Date.now();
+function bootLine(message) {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = process.env.LEGALAI_DATA_DIR || app.getPath('userData');
+    fs.appendFileSync(path.join(dir, 'boot.log'), `${new Date().toISOString()} ${message} +${Date.now() - BOOT_T0}ms\n`);
+  } catch {
+    /* اللوج مايكسرش الإقلاع */
+  }
+}
+bootLine('main-start');
+
 // مجلد بيانات المكتب — لازم يتظبط قبل طلب قفل النسخة الواحدة، لأن القفل
 // مربوط بمجلد البيانات.
 try {
@@ -776,6 +793,7 @@ async function createWindow() {
   if (fs.existsSync(indexPath)) {
     try {
       const hub = await startEmbeddedHub();
+      bootLine(hub ? `hub-ready port=${hub}` : 'hub-failed');
       if (hub) {
         // كوكي جلسة المكتب كمان، مش الهيدر بس: لو أي نداء من الواجهة (XHR أو
         // تحميل صفحة) مامشيش على الـfetch الملفوف، الكوكي بيمشّيه بهوية المكتب.
@@ -797,6 +815,17 @@ async function createWindow() {
   } else {
     // If running in development without build
     mainWindow.loadURL('http://localhost:3000');
+  }
+
+  // سطور [boot] من الواجهة بتتجمع في نفس الملف: أول رسم، أول سحب، أول سجلات.
+  try {
+    mainWindow.webContents.on('console-message', (...args) => {
+      const message = typeof args[2] === 'string' ? args[2] : args[0] && args[0].message;
+      if (typeof message === 'string' && message.includes('[boot]')) bootLine(`renderer ${message}`);
+    });
+    mainWindow.webContents.on('did-finish-load', () => bootLine('did-finish-load'));
+  } catch {
+    /* ignore */
   }
 
   mainWindow.on('closed', () => {
@@ -1731,8 +1760,11 @@ if (process.env.LEGALAI_SMOKE === '1') {
 }
 
 app.whenReady().then(async () => {
+  bootLine('app-ready');
   if (!applyBackupRestoreAtStartup()) return;
+  bootLine('backup-restore-done');
   initMeshSubsystem();
+  bootLine('mesh-init-done');
   // جرد وظلّ المخزنين (قراءة فقط): بنقول على الورق إذا كان المخزنين متطابقين ولا
   // مختلفين، ومن غير ما نكتب ولا بايت. مفيش اختيار فايز من نفسه — الفرق بيطلع
   // لصاحب المكتب يقرر. لو المخزن المشفّر مقفول، بنقول مقفول.
@@ -1748,10 +1780,13 @@ app.whenReady().then(async () => {
   } catch (shadowErr) {
     console.warn('[unify] shadow failed:', String(shadowErr && shadowErr.message ? shadowErr.message : shadowErr));
   }
+  bootLine('shadow-done');
   startAutomaticBackup();
   registerAutoStart();
+  bootLine('autobackup+autostart-done');
   // Must match build.appId so the Windows taskbar/shortcut use this app's icon, not Electron's.
   if (process.platform === 'win32') app.setAppUserModelId('com.legalai.lawyerpro');
+  bootLine('createWindow-call');
   createWindow();
 
   // ==============================================================================
