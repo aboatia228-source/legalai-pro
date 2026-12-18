@@ -3152,6 +3152,8 @@ async function startServer() {
     const readerProfile = hubActorOf(req).profile;
     // المالية (المقبوض/الدخل/حسابات الموكلين) تتبع صلاحية شاشة «المالية» للحساب،
     // مش اسم الدور حرفياً: أي حساب عنده الشاشة بياخد بياناته، والجهاز المجهول لأ.
+    // مدير الفرع: مالية فرعه بس. فلوس الفروع بتتجمّع في مالية المكتب، لكن
+    // اللي بيروح له هو صفوف فرعه هو — مش صفوف المكتب الرئيسي ولا فروع تانية.
     const readerSeesFinance = !callerAuth || canReadOfficeFinance(readerProfile);
     const financeRowsForReader = readerSeesFinance
       ? (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
@@ -3417,6 +3419,50 @@ async function startServer() {
       const deviceRole = String(callerAuth?.device?.role || deviceRow?.role || 'assistant_lawyer');
       const deviceIsManager = deviceRole === 'general_manager' || deviceRole === 'branch_manager';
 
+      // ── قاعدة الصلاحيات على الخادم، مش إخفاء زرار في الشاشة ──
+      // العملاء: إضافة وتعديل وحذف للمدير العام بس.
+      // القضايا: بيانات القضية الأساسية مش من جهاز محامي (الجلسات والقرارات مفتوحة له).
+      // أي صف بيتشال من الدفعة قبل الدمج، وبيرجع في الرد باسمه.
+      if (!isOffice && deviceRole !== 'general_manager') {
+        const beforeClients = new Map<string, any>(
+          (Array.isArray(store.clients) ? store.clients : []).map((row: any) => [String(row?.id || ''), row])
+        );
+        const clientFields = ['name', 'phone', 'status', 'address', 'nationalId', 'isDeleted'];
+        const clientSig = (row: any) => clientFields.map((f) => String(row?.[f] ?? '')).join('|');
+        const keptClients: any[] = [];
+        for (const row of Array.isArray((data as any).clients) ? (data as any).clients : []) {
+          const old = beforeClients.get(String(row?.id || ''));
+          if (!old || clientSig(old) !== clientSig(row)) {
+            rejectedRecords.push({ collection: 'clients', id: row?.id || '', error: 'CLIENT_MANAGER_ONLY', role: deviceRole });
+            continue;
+          }
+          keptClients.push(row);
+        }
+        if (Array.isArray((data as any).clients)) (data as any).clients = keptClients;
+      }
+      if (!isOffice && deviceRole === 'assistant_lawyer') {
+        const CORE_CASE_FIELDS = ['no', 'client', 'clientId', 'court', 'caseType', 'type', 'year', 'branchId', 'opponent'];
+        const beforeCases = new Map<string, any>(
+          (Array.isArray(store.cases) ? store.cases : []).map((row: any) => [String(row?.id || ''), row])
+        );
+        const keptCases: any[] = [];
+        for (const row of Array.isArray((data as any).cases) ? (data as any).cases : []) {
+          const old = beforeCases.get(String(row?.id || ''));
+          const coreChanged =
+            !old || CORE_CASE_FIELDS.some((f) => String(row?.[f] ?? '') !== String(old?.[f] ?? ''));
+          if (coreChanged) {
+            rejectedRecords.push({ collection: 'cases', id: row?.id || '', error: 'CASE_CORE_OFFICE_ONLY', role: deviceRole });
+            continue;
+          }
+          keptCases.push(row);
+        }
+        if (Array.isArray((data as any).cases)) (data as any).cases = keptCases;
+      }
+      if (rejectedRecords.length) {
+        console.warn('[sync] role rule', JSON.stringify({ deviceId, role: deviceRole, rejected: rejectedRecords.slice(0, 10) }));
+      }
+
+
       // قناة الفرز: لو الجهاز بعت على قناة مش قناته، المكتب بيرفض الطلب هنا
       // قبل أي كتابة. القناة من سجل الجهاز، والدور اللي في الجسم مش بيفرق.
       // القناة بقت جوّه التوكن: المكتب بيقرا رقمها من التوكن ويصنّف الدفعة بيه.
@@ -3579,7 +3625,9 @@ async function startServer() {
         ? nextStore.sessions.map((row: any) => normalizeSessionRecord(row, nextStore.cases || [], 'desktop'))
         : [];
       officeDbStore = nextStore;
-      const persisted = persistOfficeDbStoreSync();
+      // دفعة اترفضت بالكامل بقاعدة دور: مفيش أي سجل دخل، فمفيش كتابة على المخزن.
+      const nothingApplied = report.applied.length === 0 && rejectedRecords.length > 0;
+      const persisted = nothingApplied ? false : persistOfficeDbStoreSync();
       // سطر واحد لكل مزامنة ناجحة: مين، وكم سجل دخل، وكم اترفض، وهل الحفظ تم.
       console.log(
         '[sync] ok',
