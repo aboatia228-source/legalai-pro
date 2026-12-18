@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { wipeDeviceStorage } from '../auth/syncScope';
 import { dropLocallyPurged } from '../lib/fieldExpenseRetention';
 import { formatTime } from '../lib/format';
+import { bootLog } from '../lib/bootLog';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { resolveFinanceForPush } from '../lib/financePushScope';
 import { decideDirection } from '../core/authority/merge';
