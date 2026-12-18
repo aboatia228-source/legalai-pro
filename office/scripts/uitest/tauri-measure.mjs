@@ -159,7 +159,7 @@ let identityGate = false;
 let prepSeen = false;
 let seenText = '';
 let method = 'none';
-const SHELL_MARK = 'إدارة مكاتب المحاماة';
+const SHELL_MARK = 'الموكلون والملفات الشاملة';
 const GATE_MARK = 'دخول الأجهزة';
 
 // ١) نستنى هدف CDP يظهر (الواجهة اتعملت)
@@ -200,8 +200,17 @@ if (page) {
 
 // ٣) السجلات: نفتح قسم الموكلين ونستنى أسماء الموكلين تبان
 if (page && shellPaintMs >= 0) {
-  const before = await readText();
-  if (before.includes(GATE_MARK)) identityGate = true;
+  let before = await readText();
+  if (before.includes(GATE_MARK)) {
+    identityGate = true;
+    // فرصة تانية: لو الهوية وصلت بعد أول قراءة، زرار «إعادة المحاولة» بياخدها.
+    try {
+      const retry = page.getByText('إعادة المحاولة', { exact: false }).first();
+      if (await retry.count()) { await retry.click({ timeout: 5000 }).catch(() => {}); await sleep(1500); }
+    } catch {}
+    before = await readText();
+    if (!before.includes(GATE_MARK)) identityGate = false;
+  }
   if (!before.includes(CLIENT_MARK)) {
     try {
       const nav = page.getByText('الموكلون', { exact: false }).first();

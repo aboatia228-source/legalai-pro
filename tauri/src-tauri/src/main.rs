@@ -2,6 +2,7 @@
 //! القاعدة: الواجهة زي ما هي، والهب زي ما هو، واللي بيتغير الغلاف بس.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -94,16 +95,30 @@ fn wait_for_hub(port: u16, timeout: Duration) -> bool {
     false
 }
 
-fn office_secret(dir: &Path) -> String {
-    // الهب بيكتب السر بعد قيامه. بنستنى بدل ما نرجّع فاضي — الجلسة من غير سر = شاشة فاضية.
-    // ٣٠ ثانية مش ١٠: المنفذ بيفتح قبل ما السر يتكتب، والفرق ده كان بيخلي
-    // الجسر يتولّد بسر فاضي فالنافذة تفتح على شاشة «دخول الأجهزة» والبيانات على القرص.
+/// الهب بيكتب ملف السر أول ما يوصل له أول طلب على /api. عشان الغلاف مايفضلش
+/// مستني على الفاضي (والواجهة تفتح على «دخول الأجهزة»)، بنبعت الطلب بنفسنا
+/// مرة واحدة بعد ما المنفذ يفتح.
+fn poke_hub() {
+    if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", HUB_PORT)) {
+        let _ = stream
+            .write_all(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        let _ = stream.flush();
+        let mut buf = [0u8; 512];
+        let _ = stream.read(&mut buf);
+    }
+}
+
+fn is_secret(value: &str) -> bool {
+    value.len() == 48 && value.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+fn office_secret_wait(dir: &Path, secs: u64) -> String {
     let file = dir.join(".office_ui_secret");
     let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(30) {
+    while started.elapsed() < Duration::from_secs(secs) {
         if let Ok(value) = std::fs::read_to_string(&file) {
             let trimmed = value.trim().to_string();
-            if trimmed.len() == 48 && trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
+            if is_secret(&trimmed) {
                 return trimmed;
             }
         }
@@ -112,36 +127,21 @@ fn office_secret(dir: &Path) -> String {
     String::new()
 }
 
-/// الجسر: نفس الشكل اللي الواجهة بتستدعيه، فالواجهة ما تتغيرش.
-fn bridge_script(secret: &str, version: &str) -> String {
-    format!(
-        r#"(function () {{
-  if (window.electronAPI) return;
-  const secret = {secret:?};
-  // نفس اللي إلكترون بيعمله بكوكي httpOnly: هوية المكتب على أصل الهب نفسه،
-  // قبل أي طلب، عشان أول قراءة تكون بهوية المكتب مش جهاز غير مربوط.
-  try {{
-    if (secret) {{
-      document.cookie = 'legalai_office_ui=' + secret + '; path=/; max-age=' + (180 * 24 * 3600) + '; samesite=lax';
-    }}
-  }} catch (e) {{}}
-  window.electronAPI = {{
-    isElectron: true,
-    platform: 'win32',
-    edition: 'main',
-    getOfficeUiSecret: () => Promise.resolve(secret),
-    getAppVersion: () => Promise.resolve({version:?}),
-    getPorts: () => Promise.resolve({{ hub: {port}, ui: {port} }}),
-  }};
-}})();"#,
-        secret = secret,
-        version = version,
-        port = HUB_PORT
-    )
+/// السر بيتقري عند الطلب من الواجهة كمان، مش مرة واحدة عند بناء النافذة:
+/// لو الهب كتب الملف متأخر، القراءة المتأخرة بتنقذ الجلسة بدل شاشة «غير مربوط».
+#[tauri::command]
+fn office_secret_now() -> String {
+    office_secret_wait(&data_dir(), 20)
+}
+
+fn now_iso() -> String {
+    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => format!("{}", d.as_millis()),
+        Err(_) => String::from("0"),
+    }
 }
 
 fn append_hub_log(dir: &Path, line: &str) {
-    use std::io::Write;
     let file = dir.join("hub.log");
     if let Ok(meta) = std::fs::metadata(&file) {
         if meta.len() > 5 * 1024 * 1024 {
@@ -153,12 +153,44 @@ fn append_hub_log(dir: &Path, line: &str) {
     }
 }
 
-fn now_iso() -> String {
-    // طابع زمني بسيط بالشكل اللي اللوج القديم متعود عليه.
-    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(d) => format!("{}", d.as_millis()),
-        Err(_) => String::from("0"),
-    }
+/// الجسر: نفس الشكل اللي الواجهة بتستدعيه، فالواجهة ما تتغيرش.
+fn bridge_script(secret: &str, version: &str) -> String {
+    format!(
+        r#"(function () {{
+  if (window.electronAPI) return;
+  const baked = {secret:?};
+  const setCookie = (value) => {{
+    try {{
+      if (!value) return;
+      document.cookie = 'legalai_office_ui=' + value + '; path=/; max-age=' + (180 * 24 * 3600) + '; samesite=lax';
+    }} catch (e) {{}}
+  }};
+  setCookie(baked);
+  const invoke = (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke)
+    || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
+  let cached = baked;
+  const readSecret = async () => {{
+    if (cached) return cached;
+    try {{
+      if (!invoke) return '';
+      const value = String((await invoke('office_secret_now')) || '');
+      if (value) {{ cached = value; setCookie(value); }}
+      return value;
+    }} catch (e) {{ return ''; }}
+  }};
+  window.electronAPI = {{
+    isElectron: true,
+    platform: 'win32',
+    edition: 'main',
+    getOfficeUiSecret: () => readSecret(),
+    getAppVersion: () => Promise.resolve({version:?}),
+    getPorts: () => Promise.resolve({{ hub: {port}, ui: {port} }}),
+  }};
+}})();"#,
+        secret = secret,
+        version = version,
+        port = HUB_PORT
+    )
 }
 
 fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
@@ -174,10 +206,9 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
             HUB_PORT
         ),
     );
-    if let Some(web) = web_dir.as_ref() {
-        append_hub_log(&dir, &format!("web dir {}", web.display()));
-    } else {
-        append_hub_log(&dir, "web dir MISSING — the window will open empty");
+    match web_dir.as_ref() {
+        Some(web) => append_hub_log(&dir, &format!("web dir {}", web.display())),
+        None => append_hub_log(&dir, "web dir MISSING — the window will open empty"),
     }
     let mut cmd = Command::new(node);
     cmd.arg(server)
@@ -194,7 +225,11 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
     let corpus = app
         .path()
         .resource_dir()
-        .map(|d| d.join("resources").join("data").join("assistant-corpus.json.gz"))
+        .map(|d| {
+            d.join("resources")
+                .join("data")
+                .join("assistant-corpus.json.gz")
+        })
         .ok()
         .filter(|p| p.exists());
     if let Some(corpus) = corpus {
@@ -206,10 +241,11 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
 fn open_office(app: &tauri::AppHandle, secret: &str) {
     let url = format!("http://localhost:{}", HUB_PORT);
     let script = bridge_script(secret, env!("CARGO_PKG_VERSION"));
-    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
-        .title("إدارة مكاتب المحاماة الرقمية")
-        .inner_size(1440.0, 900.0)
-        .initialization_script(&script);
+    let mut builder =
+        WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
+            .title("إدارة مكاتب المحاماة الرقمية")
+            .inner_size(1440.0, 900.0)
+            .initialization_script(&script);
     // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص)،
     // عشان النسخة اللي بتتسلم مايكونش فيها قناة تحكم مفتوحة على الجهاز.
     let debug_port = std::env::var("LEGALAI_TAURI_DEBUG_PORT").unwrap_or_default();
@@ -231,12 +267,17 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![office_secret_now])
         .setup(|app| {
             let handle = app.handle().clone();
             let child = start_hub(&handle);
             let ready = wait_for_hub(HUB_PORT, Duration::from_secs(30));
             let dir = data_dir();
-            let secret = if ready { office_secret(&dir) } else { String::new() };
+            // الهب بيكتب السر عند أول طلب، فبنبعت الطلب وبعدها بنستنى الملف.
+            if ready {
+                poke_hub();
+            }
+            let secret = if ready { office_secret_wait(&dir, 8) } else { String::new() };
             append_hub_log(
                 &dir,
                 &format!(
