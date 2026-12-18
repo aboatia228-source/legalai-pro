@@ -4,7 +4,7 @@
  * بكود مسمّى (FIELD_EXPENSE_PHONE_ONLY) — مش زر مخفي بس.
  */
 import fs from 'node:fs';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText } from './harness.mjs';
 
 const clients = [{ id: 'c_vo', name: 'موكل متابعة 11111', phone: '01000000011', status: 'active', branchId: 'main' }];
 const cases = [{ id: 'k_vo', no: 'قضية متابعة 22222', client: 'موكل متابعة 11111', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }];
@@ -27,7 +27,7 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     if (await nav.count()) { await nav.click().catch(() => {}); }
     await app.page.waitForTimeout(2500);
     const text = await screenText(app.page);
-    check('المكتب: القسم ظاهر للمدير العام للمتابعة', text.includes('تسجيل مصروفات العمل الميداني'), text.slice(0, 90));
+    check('المكتب: القسم ظاهر للمدير العام للمتابعة', text.includes('مراجعة مصروفات العمل الميداني'), text.slice(0, 90));
     check('المكتب: مفيش فورم إدخال خالص', !text.includes('مصروف جديد') && !text.includes('تسجيل المصروف'), text.includes('مصروف جديد') ? 'الفورم موجود' : 'مفيش فورم');
     check('المكتب: مفيش شريط تحذير كهرماني', !text.includes('الشاشة دي للمتابعة والمراجعة بس'), '');
     const amount = app.page.locator('input[type="number"]').first();
