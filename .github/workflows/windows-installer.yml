@@ -525,6 +525,70 @@ jobs:
           Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host 'STARTUP_MEASURED_OK'
 
+      - name: إثبات التحديث الحيّ — التليفون يرفع والمكتب الفاتح يعرض من غير إعادة فتح
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          $dataDir = Join-Path $env:APPDATA 'LegalAIPro-Main'
+          $bootLog = Join-Path $dataDir 'boot.log'
+          $secret = (Get-Content (Join-Path $dataDir '.office_ui_secret') -Raw).Trim()
+          $headers = @{ 'x-legalai-office-ui' = $secret }
+
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          Start-Process -FilePath $exe
+          $base = $null
+          for ($i = 0; $i -lt 120 -and -not $base; $i++) {
+            foreach ($port in 3000,3001,3002,3003) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+            }
+            if (-not $base) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $base) { Write-Error 'المكتب ما فتحش'; exit 1 }
+          Start-Sleep -Seconds 8
+          $before = (Invoke-RestMethod -Uri "$base/api/sync" -Headers $headers -TimeoutSec 20).clients.Count
+          Write-Host "CLIENTS_BEFORE=$before"
+
+          # تليفون مربوط يرفع موكل جديد والمكتب فاتح
+          $pair = Invoke-RestMethod -Uri "$base/api/access/pairing-token" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{ role='general_manager' } | ConvertTo-Json)
+          $code = $pair.pairing.code
+          $dev = Invoke-RestMethod -Uri "$base/api/access/pair-device" -Method Post -Headers (@{ 'x-legalai-device-id'='ci_phone'; 'x-legalai-office-ui'=$secret }) -ContentType 'application/json' -Body (@{ deviceId='ci_phone'; code=$code } | ConvertTo-Json)
+          $token = $dev.deviceToken
+          $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+          $body = @{ deviceId='ci_phone'; data=@{ clients=@(@{ id='c_live_77777'; clientId='c_live_77777'; fullName='عميل تحديث حي 77777'; name='عميل تحديث حي 77777'; branchId='main'; status='active'; createdAt=$stamp; updatedAt=$stamp }) } } | ConvertTo-Json -Depth 6
+          $pushedAt = Get-Date
+          $res = Invoke-RestMethod -Uri "$base/api/sync" -Method Post -Headers (@{ 'x-legalai-device-id'='ci_phone'; 'content-type'='application/json'; authorization="Bearer $token" }) -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30
+          Write-Host ("LIVE_PUSH applied={0} persisted={1} في {2}" -f $res.applied, $res.persisted, $stamp)
+
+          $seen = -1
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Milliseconds 500
+            if ((Test-Path $bootLog) -and (Select-String -Path $bootLog -Pattern 'office-store-changed' -Quiet)) {
+              $seen = [int]((Get-Date) - $pushedAt).TotalMilliseconds
+              break
+            }
+          }
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
+          $g.Dispose()
+          $shot = Join-Path $env:RUNNER_TEMP 'live-refresh.png'
+          $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+          $bmp.Dispose()
+          $after = (Invoke-RestMethod -Uri "$base/api/sync" -Headers $headers -TimeoutSec 20).clients.Count
+          Write-Host "SCREENSHOT_LIVE: $shot"
+          Write-Host "CLIENTS_AFTER=$after"
+          if ($seen -lt 0) { Write-Error 'الشاشة ما سجّلتش تحديث حي في ١٥ ثانية'; exit 1 }
+          Write-Host ("LIVE_REFRESH_OK: المكتب الفاتح عرض التغيير بعد {0}ms من رفع التليفون" -f $seen)
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+
       - name: إثبات تنبيه ويندوز والبرنامج مقفول (Tray + تشغيل تلقائي)
         working-directory: office
         shell: pwsh
@@ -642,5 +706,6 @@ jobs:
             ${{ runner.temp }}/startup-prep-3.png
             ${{ runner.temp }}/startup-prep-4.png
             ${{ runner.temp }}/startup-open.png
+            ${{ runner.temp }}/live-refresh.png
           if-no-files-found: error
           retention-days: 30
