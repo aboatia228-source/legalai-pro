@@ -1481,11 +1481,13 @@ html.native-shell .app-topbar .topbar-ai { display: flex !important; }
 html.native-shell .app-topbar .topbar-label { display: inline !important; }
 
 /* ورقة الكشف: تتطبع لوحدها — مفيش قائمة جانبية ولا شريط سفلي ولا سطر إصدار
-   ولا أي حاجة وراها. اللي في الصفحة هو كشف الحساب بس. */
+   ولا أي حاجة وراها. القاعدة مشغّلة بس لما الكشف مفتوح (:has)، عشان طباعة
+   أي شاشة تانية في البرنامج ما تتأثرش. */
 @media print {
-  body * { visibility: hidden !important; }
-  .statement-print, .statement-print * { visibility: visible !important; }
-  .statement-print {
+  body:has(.statement-print) * { visibility: hidden !important; }
+  body:has(.statement-print) .statement-print,
+  body:has(.statement-print) .statement-print * { visibility: visible !important; }
+  body:has(.statement-print) .statement-print {
     position: absolute !important;
     inset: 0 !important;
     width: 100% !important;
