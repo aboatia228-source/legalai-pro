@@ -269,10 +269,15 @@ fn main() {
         .manage(HubProcess(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![office_secret_now])
         .setup(|app| {
+            let boot = Instant::now();
             let handle = app.handle().clone();
             let child = start_hub(&handle);
             let ready = wait_for_hub(HUB_PORT, Duration::from_secs(30));
             let dir = data_dir();
+            append_hub_log(
+                &dir,
+                &format!("hub ready {} +{}ms", ready, boot.elapsed().as_millis()),
+            );
             // الهب بيكتب السر عند أول طلب، فبنبعت الطلب وبعدها بنستنى الملف.
             if ready {
                 poke_hub();
@@ -281,8 +286,9 @@ fn main() {
             append_hub_log(
                 &dir,
                 &format!(
-                    "office ui secret {}",
-                    if secret.is_empty() { "MISSING" } else { "ready" }
+                    "office ui secret {} +{}ms",
+                    if secret.is_empty() { "MISSING" } else { "ready" },
+                    boot.elapsed().as_millis()
                 ),
             );
             if let Some(state) = app.try_state::<HubProcess>() {
@@ -290,6 +296,10 @@ fn main() {
                     *slot = child;
                 }
             }
+            append_hub_log(
+                &dir,
+                &format!("opening window +{}ms", boot.elapsed().as_millis()),
+            );
             open_office(&handle, &secret);
 
             let open_item = MenuItem::with_id(app, "open", "افتح المكتب", true, None::<&str>)?;

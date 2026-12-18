@@ -120,8 +120,9 @@ jobs:
           Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 4
           node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=tauri --shot="$env:RUNNER_TEMP\tauri-screen"
-          Write-Host '== hub.log بعد تشغيل Tauri:'
-          Get-Content (Join-Path $env:APPDATA 'LegalAIPro-Main\hub.log') -ErrorAction SilentlyContinue | Select-Object -Last 12 | ForEach-Object { Write-Host $_ }
+          Start-Sleep -Seconds 6
+          Write-Host '== إقلاع دافئ (تاني فتح، زي الاستخدام اليومي):'
+          node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=tauriwarm --shot="$env:RUNNER_TEMP\tauriwarm-screen"
           Start-Sleep -Seconds 6
 
       - name: قياس Electron على نفس المخزن
@@ -133,8 +134,9 @@ jobs:
           Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 4
           node scripts/uitest/tauri-measure.mjs --exe="$env:ELECTRON_EXE" --label=electron --shot="$env:RUNNER_TEMP\electron-screen"
-          Write-Host '== hub.log بعد تشغيل Electron:'
-          Get-Content (Join-Path $env:APPDATA 'LegalAIPro-Main\hub.log') -ErrorAction SilentlyContinue | Select-Object -Last 12 | ForEach-Object { Write-Host $_ }
+          Start-Sleep -Seconds 6
+          Write-Host '== إقلاع دافئ لإلكترون:'
+          node scripts/uitest/tauri-measure.mjs --exe="$env:ELECTRON_EXE" --label=electronwarm --shot="$env:RUNNER_TEMP\electronwarm-screen"
           Start-Sleep -Seconds 4
 
       - name: رفع اللقطات والسجل
@@ -147,6 +149,8 @@ jobs:
             ${{ runner.temp }}/tauri-screen-webview.png
             ${{ runner.temp }}/electron-screen-window.png
             ${{ runner.temp }}/electron-screen-webview.png
+            ${{ runner.temp }}/tauriwarm-screen-window.png
+            ${{ runner.temp }}/electronwarm-screen-window.png
             ${{ runner.temp }}/tauri.log
           if-no-files-found: warn
           retention-days: 14

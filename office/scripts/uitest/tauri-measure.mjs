@@ -279,6 +279,11 @@ log('RECORDS_ON_SCREEN_MS', recordsMs >= 0 ? recordsMs : 'NOT_SEEN');
 const rows = (String(seenText).match(new RegExp(CLIENT_MARK, 'g')) || []).length;
 log('CLIENT_ROWS_ON_SCREEN', rows);
 
+try {
+  const hubLog = fs.readFileSync(path.join(dataDir, 'hub.log'), 'utf8').trim().split('\n').slice(-10);
+  for (const line of hubLog) console.log(`${LABEL}_HUBLOG: ${line}`);
+} catch {}
+
 try { if (browser) await browser.close(); } catch {}
 killTree(rootPid);
 await sleep(1500);
