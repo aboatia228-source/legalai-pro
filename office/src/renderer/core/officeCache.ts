@@ -36,3 +36,34 @@ export function removeOfficeCache(key: string): void {
     /* ignore */
   }
 }
+
+/**
+ * تفضيلات الواجهة (لوحة الألوان، الوضع، التكبير، الصوت، المسارات، الملف الشخصي)
+ * مش سجلات. القاعدة اللي كانت بتقفل الكاش على نسخة المكتب كانت بتقفل معاها
+ * التفضيلات، فالمكتب ما كانش بياخد اللوحة اللي المستخدم اختارها (٤ لوحات من ٥
+ * كانت بترجع للأزرق الافتراضي). التفضيل بيتقرأ ويتكتب على كل نسخة؛ اللي
+ * بيتقفل على المكتب هو كاش السجلات بس، لأن المخزن هو الحقيقة هناك.
+ */
+export function readPreference(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writePreference(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+  } catch {
+    /* التفضيل مش حقيقة: فشل الكتابة مايفشّلش العملية */
+  }
+}
+
+export function removePreference(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}

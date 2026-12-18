@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { readOfficeCache, readPreference, writePreference, removePreference, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import {
   LawyerProfile,
   Palette,
@@ -32,11 +32,13 @@ import { applyNativeAppBars } from '../lib/appBars';
 export function useThemeAndSettings(showToast: (msg: string) => void) {
   const [profile, setProfile] = useState<LawyerProfile>(() => {
     try {
-      const saved = readOfficeCache('app_lawyer_profile');
+      const saved = readPreference('app_lawyer_profile');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.name === 'المستشار رئيس المكتب' || parsed.union === '184920' || parsed.national === '28809141203456') {
-          removeOfficeCache('app_lawyer_profile');
+        // النسخة القديمة كانت بتحفظ ملف شخصي افتراضي بأرقام مش صاحب المكتب؛
+        // بنمسحه بالاسم الافتراضي بس، عشان ما يبقاش في البناء أرقام شخص بعينه.
+        if (parsed.name === 'المستشار رئيس المكتب') {
+          removePreference('app_lawyer_profile');
           return DEFAULT_LAWYER_PROFILE;
         }
         return parsed;
@@ -48,9 +50,9 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   });
 
   const [welcomeUser, setWelcomeUser] = useState<string>(() => {
-    const saved = readOfficeCache('app_welcome_user');
+    const saved = readPreference('app_welcome_user');
     if (saved === 'المستشار رئيس المكتب') {
-      removeOfficeCache('app_welcome_user');
+      removePreference('app_welcome_user');
       return '';
     }
     return saved || '';
@@ -58,42 +60,42 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
 
   const [welcomeRole, setWelcomeRole] = useState<string>(() => {
     return (
-      readOfficeCache('app_welcome_role') ||
+      readPreference('app_welcome_role') ||
       UI.t30
     );
   });
 
   const [basePath, setBasePath] = useState<string>(() => {
-    const saved = readOfficeCache('app_base_encyclopedia_path');
+    const saved = readPreference('app_base_encyclopedia_path');
     if (saved && saved.includes('speedlink')) {
-      removeOfficeCache('app_base_encyclopedia_path');
+      removePreference('app_base_encyclopedia_path');
       return DEFAULT_APP_BASE_PATH;
     }
     return saved || DEFAULT_APP_BASE_PATH;
   });
 
   const [clientsBasePath, setClientsBasePath] = useState<string>(() => {
-    const saved = readOfficeCache('app_clients_base_path');
+    const saved = readPreference('app_clients_base_path');
     if (saved && saved.includes('speedlink')) {
-      removeOfficeCache('app_clients_base_path');
+      removePreference('app_clients_base_path');
       return DEFAULT_CLIENTS_BASE_PATH;
     }
     return saved || DEFAULT_CLIENTS_BASE_PATH;
   });
 
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
-    return (readOfficeCache('app_active_theme') as ThemeMode) || 'light';
+    return (readPreference('app_active_theme') as ThemeMode) || 'light';
   });
 
   const [palette, setPalette] = useState<Palette>(() => {
-    const saved = readOfficeCache('app_system_palette') || '';
+    const saved = readPreference('app_system_palette') || '';
     if (THEME_ORDER.includes(saved as Palette)) return saved as Palette;
     // الافتراضي بقى الأزرق المؤسسي بدل الذهبي (المستخدم ما بيطيقش الكهرماني).
     return LEGACY_PALETTE_MAP[saved] || 'cblue';
   });
 
   const [opacity, setOpacity] = useState<number>(() => {
-    const saved = readOfficeCache('app_glass_opacity');
+    const saved = readPreference('app_glass_opacity');
     if (saved !== null) {
       const parsed = parseFloat(saved);
       if (Number.isFinite(parsed)) return Math.max(0, Math.min(1, parsed));
@@ -103,7 +105,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
 
   const [uiZoom, setUiZoom] = useState<number>(() => {
     try {
-      const saved = readOfficeCache('app_ui_zoom');
+      const saved = readPreference('app_ui_zoom');
       if (saved !== null) {
         return clampUiZoom(saved);
       }
@@ -112,7 +114,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   });
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
-    return readOfficeCache('app_sidebar_collapsed') === 'true';
+    return readPreference('app_sidebar_collapsed') === 'true';
   });
 
   const [clientAgreedFees, setClientAgreedFees] = useState<Record<string, number>>(() => {
@@ -135,7 +137,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
 
   const [pushSoundEnabled, setPushSoundEnabled] = useState<boolean>(() => {
     try {
-      return readOfficeCache('pro_push_sound') !== 'disabled';
+      return readPreference('pro_push_sound') !== 'disabled';
     } catch {
       return true;
     }
@@ -185,7 +187,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     };
 
     if (value.profile && typeof value.profile === 'object' && !Array.isArray(value.profile)) {
-      updateIfChanged('profile', value.profile, setProfile, (v) => writeOfficeCache('app_lawyer_profile', v));
+      updateIfChanged('profile', value.profile, setProfile, (v) => writePreference('app_lawyer_profile', v));
     }
     if (value.clientAgreedFees && typeof value.clientAgreedFees === 'object' && !Array.isArray(value.clientAgreedFees)) {
       updateIfChanged('clientAgreedFees', value.clientAgreedFees, setClientAgreedFees, (v) => writeOfficeCache('pro_client_agreed_fees', v));
@@ -352,7 +354,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     if (api?.saveAllData) void api.saveAllData({ applicationSettings: next }).catch(() => {});
   }, [profile, clientAgreedFees, clientSettlements, basePath, clientsBasePath, themeMode, palette, opacity, uiZoom, isSidebarCollapsed, welcomeUser, welcomeRole, pushSoundEnabled]);
 
-  useEffect(() => { writeOfficeCache('app_lawyer_profile', profile); }, [profile]);
+  useEffect(() => { writePreference('app_lawyer_profile', profile); }, [profile]);
   useEffect(() => { localStorage.setItem('app_clients_base_path', clientsBasePath); }, [clientsBasePath]);
   useEffect(() => { localStorage.setItem('app_base_encyclopedia_path', basePath); }, [basePath]);
   useEffect(() => { localStorage.setItem('app_active_theme', themeMode); }, [themeMode]);
@@ -439,7 +441,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
 
   const handleSaveProfile = useCallback((prof: LawyerProfile) => {
     setProfile(prof);
-    writeOfficeCache('app_lawyer_profile', prof);
+    writePreference('app_lawyer_profile', prof);
     showToast('✅ تم حفظ بيانات بطاقة المحامي بنجاح');
   }, [showToast]);
 

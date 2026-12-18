@@ -1,7 +1,7 @@
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { formatTime } from '../lib/format';
-import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { readOfficeCache, readPreference, writePreference, removePreference, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import {
   BellRing,
   Clock,
@@ -163,7 +163,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
   // Sound preference state
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     try {
-      return readOfficeCache('pro_push_sound') !== 'disabled';
+      return readPreference('pro_push_sound') !== 'disabled';
     } catch {
       return true;
     }
@@ -339,7 +339,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
         setSoundEnabled(detail.enabled);
       } else {
         try {
-          setSoundEnabled(readOfficeCache('pro_push_sound') !== 'disabled');
+          setSoundEnabled(readPreference('pro_push_sound') !== 'disabled');
         } catch {}
       }
     };

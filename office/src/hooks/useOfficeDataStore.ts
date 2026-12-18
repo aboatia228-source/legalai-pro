@@ -1,6 +1,7 @@
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { formatDate } from '../lib/format';
+import { THEME_ORDER, LEGACY_PALETTE_MAP } from '../config/themePalettes';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import {
@@ -1229,9 +1230,15 @@ export function useOfficeDataStore({
               ? data.clientsBasePath
               : rendererSettingsRef.current.clientsBasePath,
           themeMode: data.themeMode === 'light' || data.themeMode === 'dark' ? data.themeMode : rendererSettingsRef.current.themeMode,
-          palette: ['gold', 'blue', 'emerald', 'crimson'].includes(data.palette)
-            ? data.palette
-            : rendererSettingsRef.current.palette,
+          // أسماء اللوحات القديمة (gold/blue/emerald/crimson) بقت أسماء تانية،
+          // والقايمة القديمة كانت بترمي أي لوحة جديدة وترجع للافتراضي — يعني
+          // الاختيار بيضيع عند أي استيراد إعدادات. بنمرّر بالخريطة الرسمية.
+          palette: (() => {
+            const raw = String(data.palette || '');
+            if (THEME_ORDER.includes(raw as Palette)) return raw as Palette;
+            const mapped = LEGACY_PALETTE_MAP[raw];
+            return mapped || rendererSettingsRef.current.palette;
+          })(),
           opacity: Number.isFinite(Number(data.opacity))
             ? Math.max(0, Math.min(1, Number(data.opacity)))
             : rendererSettingsRef.current.opacity,
