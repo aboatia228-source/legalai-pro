@@ -1234,10 +1234,18 @@ export function useOfficeDataStore({
           // والقايمة القديمة كانت بترمي أي لوحة جديدة وترجع للافتراضي — يعني
           // الاختيار بيضيع عند أي استيراد إعدادات. بنمرّر بالخريطة الرسمية.
           palette: (() => {
+            // التفضيل المحلي هو صاحب القرار: القيمة الجاية من المكتب لو هي
+            // مجرد الافتراضي (cblue) ما بتلغيش لوحة المستخدم المختارة.
+            const localPref = (() => {
+              try { return String(localStorage.getItem('app_system_palette') || ''); } catch { return ''; }
+            })();
             const raw = String(data.palette || '');
-            if (THEME_ORDER.includes(raw as Palette)) return raw as Palette;
-            const mapped = LEGACY_PALETTE_MAP[raw];
-            return mapped || rendererSettingsRef.current.palette;
+            const mapped = THEME_ORDER.includes(raw as Palette) ? (raw as Palette) : LEGACY_PALETTE_MAP[raw];
+            if (!mapped) return rendererSettingsRef.current.palette;
+            if (localPref && THEME_ORDER.includes(localPref as Palette) && mapped === 'cblue' && localPref !== 'cblue') {
+              return localPref as Palette;
+            }
+            return mapped;
           })(),
           opacity: Number.isFinite(Number(data.opacity))
             ? Math.max(0, Math.min(1, Number(data.opacity)))
