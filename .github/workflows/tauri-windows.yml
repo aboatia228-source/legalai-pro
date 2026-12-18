@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: tauri-migration
+          ref: main
 
       - name: تجهيز Rust
         uses: dtolnay/rust-toolchain@stable
