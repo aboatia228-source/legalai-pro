@@ -46,7 +46,26 @@ function safeStorage(): Storage | null {
 }
 
 /** Stable per-install device id, created on first use. */
+let deviceIdReadFailure = '';
+
+/** سبب فشل قراءة هوية الجهاز — فاضي يعني القراءة نجحت. الشاشة بتقراه وتعرضه. */
+export function getDeviceIdReadFailure(): string {
+  return deviceIdReadFailure;
+}
+
 export function ensureDeviceId(): string {
+  // قاعدة القراءة الفاشلة: فشل القراءة ما يوقفش التطبيق ولا يخترع هوية.
+  // بترجّع نص فاضي ومعاه سبب مقروء، والشاشة بتقول للمستخدم إن المزامنة واقفة.
+  try {
+    deviceIdReadFailure = '';
+    return ensureDeviceIdUnsafe();
+  } catch (err) {
+    deviceIdReadFailure = String((err as Error)?.message || err) || 'unknown';
+    return '';
+  }
+}
+
+function ensureDeviceIdUnsafe(): string {
   // على التليفون: معرّف الجهاز في التخزين المشفّر (Keystore)، مش في localStorage.
   if (isSecureStoreAvailable()) {
     let secureId = readSecure('deviceId');

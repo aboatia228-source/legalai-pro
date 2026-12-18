@@ -69,7 +69,7 @@ import {
 } from './auth/roles';
 import { SessionGate } from './components/SessionGate';
 import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from './lib/hubEndpoint';
-import { clearDeviceToken, hubUnbindDevice, readHubIdentity } from './auth/hubClient';
+import { clearDeviceToken, getDeviceIdReadFailure, hubUnbindDevice, readHubIdentity } from './auth/hubClient';
 import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
 import { listUsers } from './auth/usersRepo';
@@ -1029,6 +1029,18 @@ export default function App() {
             )}
 
             <RecoveredStoreBanner />
+
+            {getDeviceIdReadFailure() !== '' && (
+              <div
+                data-device-id-read-failed="1"
+                role="alert"
+                className="mx-1 mb-2 rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 py-2 text-[11.5px] leading-5 text-rose-800 dark:text-rose-200"
+              >
+                <b>مش عارفين هوية الجهاز على التخزين.</b> يعني البرنامج مش قادر يقول للمكتب مين الجهاز،
+                فالمزامنة مع المكتب واقفة والبيانات بتتحفظ على الجهاز بس. جرّب تقفل البرنامج وتفتحه تاني،
+                ولو المشكلة فضلت قول للمكتب.
+              </div>
+            )}
 
             {settings.preferencesReadable === false && (
               <div

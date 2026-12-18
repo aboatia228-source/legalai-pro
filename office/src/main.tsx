@@ -20,7 +20,10 @@ if (isNativeShell()) document.documentElement.classList.add('native-shell');
 // التوكن ومعرّف الجهاز بيتحملوا من التخزين المشفّر قبل أول رسم، عشان أي قراءة
 // متزامنة بعد كده تلاقيهم في الذاكرة — ومفيش نسخة منهم في localStorage.
 bootLog('renderer-start');
-void Promise.all([initSecureStore(), loadOfficeUiSecret()]).finally(() => {
+void Promise.all([initSecureStore(), loadOfficeUiSecret()]).catch((err) => {
+  // فشل تحميل التوكن ما يمنعش الرسم: الشاشة بتفتح وبتقول للمستخدم إن المزامنة واقفة.
+  bootLog('secret+store-failed: ' + String((err as Error)?.message || err));
+}).finally(() => {
   bootLog('secret+store-ready');
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
