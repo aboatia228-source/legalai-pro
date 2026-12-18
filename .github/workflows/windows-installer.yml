@@ -428,6 +428,27 @@ jobs:
           Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host 'CLOSE_REOPEN_KEEPS_DATA_OK'
 
+      - name: إثبات المنفذ الواحد واللوج اللي بيفضل بين التشغيلات
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dataDir = Join-Path $env:APPDATA 'LegalAIPro-Main'
+          $hubLog = Join-Path $dataDir 'hub.log'
+          $portsFile = Join-Path $dataDir 'ports.json'
+          if (-not (Test-Path $portsFile)) { Write-Error 'ports.json ما اتكتبش — المنفذ مش مصدره واحد'; exit 1 }
+          $ports = Get-Content $portsFile -Raw
+          Write-Host "PORTS_JSON: $ports"
+          $cfg = $ports | ConvertFrom-Json
+          if (-not $cfg.hub) { Write-Error 'ports.json مفيهوش منفذ الهب'; exit 1 }
+          if (-not (Test-Path $hubLog)) { Write-Error 'hub.log مش موجود'; exit 1 }
+          $starts = (Select-String -Path $hubLog -Pattern 'starting hub' -AllMatches).Count
+          Write-Host "HUB_LOG_STARTS=$starts (لازم ٢ على الأقل: التشغيلات السابقة ما بتمسحش اللوج)"
+          Select-String -Path $hubLog -Pattern 'starting hub|ports.json written|Server running on' | Select-Object -Last 6 | ForEach-Object { Write-Host $_.Line }
+          if ($starts -lt 2) { Write-Error 'اللوج ما احتفظش بأكتر من إقلاع واحد'; exit 1 }
+          Write-Host ("PORT_AND_LOG_OK: المنفذ {0} من ports.json، واللوج فيه {1} إقلاع" -f $cfg.hub, $starts)
+
       - name: قياس الإقلاع — شاشة تحضير مسمّاة، وبعدها المكتب بيفتح مرة واحدة
         working-directory: office
         shell: pwsh
