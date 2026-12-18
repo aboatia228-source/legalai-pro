@@ -27,6 +27,7 @@ import { BackupScreen } from './components/BackupScreen';
 import { BackupBanner, useBackupState } from './components/FullBackupPanel';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
 import { ApprovalListTab } from './components/ApprovalListTab';
+import { RecoveredStoreBanner } from './components/RecoveredStoreBanner';
 import { ClientModal } from './components/Modals/ClientModal';
 import { SessionModal } from './components/Modals/SessionModal';
 import { CaseModal } from './components/Modals/CaseModal';
@@ -1026,6 +1027,8 @@ export default function App() {
                 >الربط والمزامنة</button>
               </div>
             )}
+
+            <RecoveredStoreBanner />
 
             {activeTab === 'approvals' && canAccess('approvals') && (
               <ApprovalListTab onNotify={showToast} />
