@@ -816,6 +816,10 @@ async function startServer() {
       storeRevision: STORE_REVISION,
       store: {
         path: DB_STORAGE_PATH,
+        // مصدر المخزن الحالي: ملف سليم، نسخة احتياطية قديمة، جديد، أو فشل.
+        // الشاشة لازم تقول «فتح من نسخة احتياطية» لو دي الحالة، مش تسكت.
+        source: storeLoadSource,
+        recoveredFromBackup: storeLoadSource === 'recovered',
         okAt: lastPersistOkAt,
         error: lastPersistError,
         clients: Array.isArray(ensureStoreInitialized().clients) ? ensureStoreInitialized().clients.length : 0,
