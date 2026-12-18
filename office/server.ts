@@ -3668,6 +3668,18 @@ async function startServer() {
         { ...data, deletedIds: incomingDeletedIds },
         { deviceId, isOffice, at: new Date().toISOString() },
       );
+      // المكتب هو الأساس: أي تعارض بين تعديل جهاز ونسخة المكتب بيترفض بالاسم،
+      // وبيرجع للجهاز في نفس الرد عشان يعرف ليه تعديله ما اتنفذش.
+      if (!isOffice && Array.isArray(report?.conflicts)) {
+        for (const conflict of report.conflicts) {
+          rejectedRecords.push({
+            collection: String((conflict as any)?.collection || ''),
+            id: String((conflict as any)?.id || ''),
+            error: 'OFFICE_IS_MASTER',
+            role: deviceRole,
+          });
+        }
+      }
       // الجهاز مابيغيّرش حسابات المكتب ولا أجهزته؛ ده قرار المكتب لوحده.
       if (!isOffice) {
         nextStore.users = store.users;

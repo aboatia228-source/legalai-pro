@@ -12,12 +12,15 @@ const rules = [
   ['المخزن اللي ما اتحمّلش ما بيتخدمش فاضي', 'scripts/uitest/store-guard-test.mjs'],
   ['الكتابة على المخزن ما بتطلعش ملف نصّه مكتوب', 'scripts/uitest/store-atomicity-test.mjs'],
   ['المستندات: ملف القضية والرول وورقة الموكل وقيد الاطلاع', 'scripts/uitest/document-prints-proof.mjs'],
+  ['المكتب هو الأساس: تعديل جهاز متعارض بيترفض والمكتب بيفضل بنسخته', 'scripts/tests/office-master.test.ts'],
 ];
 
 let failed = 0;
 for (const [name, script] of rules) {
   const started = Date.now();
-  const res = spawnSync(process.execPath, [script], { encoding: 'utf8', timeout: 240000 });
+  const runner = script.endsWith('.ts') ? 'npx' : process.execPath;
+  const args = script.endsWith('.ts') ? ['tsx', script] : [script];
+  const res = spawnSync(runner, args, { encoding: 'utf8', timeout: 240000 });
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const ok = res.status === 0;
   if (!ok) failed += 1;

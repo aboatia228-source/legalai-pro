@@ -1401,6 +1401,7 @@ export function useOfficeSyncEngine({
                 CASE_CORE_OFFICE_ONLY: 'بيانات القضية الأساسية بتتعدل من المكتب',
                 SESSION_OWNER_ONLY: 'تقدر تعدّل اللي أنت كتبته بس',
                 DELETE_REQUIRES_MANAGER: 'الحذف للمدير العام بس',
+                OFFICE_IS_MASTER: 'المكتب عدّل السجل ده، ونسخته هي المعتمدة',
               };
               return map[code] || code;
             };

@@ -14,7 +14,7 @@ export type Collection = 'clients' | 'cases' | 'sessions' | 'financeTransactions
 export interface Conflict {
   collection: Collection | 'deletions';
   id: string;
-  reason: 'older-version' | 'deleted-elsewhere' | 'two-edits-one-base';
+  reason: 'older-version' | 'deleted-elsewhere' | 'two-edits-one-base' | 'office-is-master';
   kept: Row | null;
   rejected: Row | null;
 }
@@ -289,11 +289,9 @@ export function mergeStore(
       if (!raw || typeof raw.id !== 'string') continue;
       const open = openReviewFor(raw.id);
       if (open && fromDevice) {
-        const candidate = decideDirection(raw, open.baseRow);
-        if (!open.candidates.some((c) => c.deviceId === device)) {
-          open.candidates.push({ deviceId: device, row: candidate });
-        }
-        report.underReview.push({ collection, id: raw.id, deviceId: device });
+        // المكتب هو الأساس: تعديل جهاز على صف مفتوح للمراجعة ما بيتحولش لمرشح
+        // ينافس نسخة المكتب. بيتسجل مرفوض بالاسم، والمكتب بيفضل زي ما هو.
+        report.conflicts.push({ collection, id: raw.id, reason: 'office-is-master', kept: open.baseRow || null, rejected: raw });
         deferred.push(raw);
         continue;
       }
@@ -303,20 +301,9 @@ export function mergeStore(
         const current = prevRows.find((r) => r.id === raw.id);
         const incomingVersion = versionOf(raw);
         if (base && current && base.deviceId !== device && incomingVersion === base.version && versionOf(current) > base.version) {
-          const currentCandidate = current;
-          const candidate = decideDirection(raw, base.row);
-          reviews.push({
-            collection, id: raw.id, baseVersion: base.version, baseRow: base.row,
-            candidates: [{ deviceId: base.deviceId, row: currentCandidate }, { deviceId: device, row: candidate }],
-            status: 'open', openedAt: at,
-          });
-          // neither edit stands: the office record goes back to the base it had
-          if (base.row) {
-            const idx = prevRows.findIndex((r) => r.id === raw.id);
-            if (idx >= 0) prevRows[idx] = base.row; else prevRows.push(base.row);
-          }
-          report.underReview.push({ collection, id: raw.id, deviceId: base.deviceId });
-          report.underReview.push({ collection, id: raw.id, deviceId: device });
+          // تعارض بين تعديل جهاز ونسخة أحدث عند المكتب: نسخة المكتب تفضل،
+          // وتعديل الجهاز يتسجل مرفوض بالاسم. مفيش «رجوع لقاعدة» ولا مرشحين.
+          report.conflicts.push({ collection, id: raw.id, reason: 'office-is-master', kept: current, rejected: raw });
           deferred.push(raw);
           continue;
         }
