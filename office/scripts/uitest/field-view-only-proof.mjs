@@ -28,14 +28,10 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     await app.page.waitForTimeout(2500);
     const text = await screenText(app.page);
     check('المكتب: القسم ظاهر للمدير العام للمتابعة', text.includes('تسجيل مصروفات العمل الميداني'), text.slice(0, 90));
-    check('المكتب: مكتوب إن الإدخال من التليفون بس', text.includes('الشاشة دي للمتابعة والمراجعة بس'), '');
-    const submit = app.page.getByText('تسجيل المصروف', { exact: false }).first();
-    const disabled = await submit.isDisabled().catch(() => false);
+    check('المكتب: مفيش فورم إدخال خالص', !text.includes('مصروف جديد') && !text.includes('تسجيل المصروف'), text.includes('مصروف جديد') ? 'الفورم موجود' : 'مفيش فورم');
+    check('المكتب: مفيش شريط تحذير كهرماني', !text.includes('الشاشة دي للمتابعة والمراجعة بس'), '');
     const amount = app.page.locator('input[type="number"]').first();
-    const amountDisabled = await amount.isDisabled().catch(() => false);
-    check('المكتب: الفورم مقفول (الزر والحقل معطّلين)', disabled || amountDisabled, `submit=${disabled} amount=${amountDisabled}`);
-    // محاولة إدخال مباشرة: الحقل معطّل، فالمفروض مايتكتبش حاجة
-    if (amountDisabled) { await amount.fill('90').catch(() => {}); }
+    check('المكتب: مفيش حقل مبلغ', (await amount.count()) === 0, `عدد الحقول=${await amount.count()}`);
     await app.page.waitForTimeout(800);
     check('المكتب: مفيش مصروف اتسجل من الجهاز', fieldRows(office.dataDir).length === 0, `عدد=${fieldRows(office.dataDir).length}`);
     await app.page.screenshot({ path: '/downloads/field-viewonly-office.png' });
