@@ -7607,10 +7607,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return res.json({
       success: true,
       encrypted: false,
-      // لو فيه مصروف ميداني جاي من جهاز المكتب اترفض: الرقم والكود بيرجعوا
-      // للواجهة عشان تقول السبب بدل ما السجل يختفي في السكوت.
-      refusedFieldExpenses: Number(pushed?.refused?.fieldFromOffice || 0),
-      refusedFieldExpenseCode: pushed?.refused?.fieldFromOffice ? 'FIELD_EXPENSE_PHONE_ONLY' : '',
       recordsSent:
         cases.length +
         clients.length +

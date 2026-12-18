@@ -1,3 +1,5 @@
+import type { OfficeSyncReport } from '../hooks/useOfficeSyncEngine';
+import { formatSyncTime } from '../lib/format';
 import { UI } from '../lib/uiText';
 import React, { useState, useRef, useEffect } from 'react';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
@@ -76,6 +78,7 @@ interface Props {
     onPaired: () => void;
     onOpenMeshPanel?: () => void;
   };
+  officeSyncReport?: OfficeSyncReport;
   onResetAllData?: () => void;
   onNotify?: (msg: string) => void;
   clients?: Client[];
@@ -107,6 +110,7 @@ export const SettingsTab: React.FC<Props> = ({
   onSaveProfile,
   onOpenFolder,
   pairing,
+  officeSyncReport,
   onResetAllData,
   onNotify,
 }) => {
@@ -190,6 +194,24 @@ export const SettingsTab: React.FC<Props> = ({
         onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
       />
       <div className={isFullscreen ? 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-4' : 'p-3 sm:p-5 space-y-4'}>
+      {officeSyncReport && (
+        <details className="rounded-2xl border border-slate-200 dark:border-white/10 p-4" dir="rtl">
+          <summary className="cursor-pointer font-bold text-sm">تقرير المزامنة</summary>
+          <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+            {(['read', 'write'] as const).map(kind => {
+              const step = officeSyncReport[kind];
+              return <section key={kind} className="rounded-xl bg-slate-100 dark:bg-white/5 p-3 space-y-1">
+                <h4 className="font-bold">{kind === 'read' ? 'آخر قراءة لمخزن المكتب' : 'آخر محاولة حفظ في مخزن المكتب'}</h4>
+                {step ? <>
+                  <p>{formatSyncTime(step.at)} · {step.ok ? 'تمت' : 'ما كملتش'}</p>
+                  <p>{step.status ? `HTTP ${step.status}` : 'من غير رد'} · {step.ms} مللي ثانية</p>
+                  <p>{step.detail}</p>
+                </> : <p>لسه مفيش محاولة مسجّلة من وقت فتح البرنامج.</p>}
+              </section>;
+            })}
+          </div>
+        </details>
+      )}
       {/* Hidden file pickers for browsing local folders */}
       <input
         type="file"

@@ -256,6 +256,15 @@ function isUnpairedNativeDevice(): boolean {
   return !readHubIdentity()?.token;
 }
 
+export interface OfficeSyncStep {
+  at: string;
+  ms: number;
+  status: number;
+  ok: boolean;
+  detail: string;
+}
+export type OfficeSyncReport = Partial<Record<'read' | 'write', OfficeSyncStep>>;
+
 export function useOfficeSyncEngine({
   applyRendererSettings,
   desktopStorageHydratedRef,
@@ -328,6 +337,23 @@ export function useOfficeSyncEngine({
     const uid = readLiveProfile()?.uid;
     return deviceId && uid ? `legalai_last_successful_upload:${deviceId}:${uid}` : '';
   };
+  const [officeSyncReport, setOfficeSyncReport] = useState<OfficeSyncReport>({});
+  const recordOfficeStep = useCallback((step: 'read' | 'write', start: number, status: number, ok: boolean, detail: string) => {
+    setOfficeSyncReport(prev => ({ ...prev, [step]: { at: new Date().toISOString(), ms: Date.now() - start, status, ok, detail } }));
+  }, []);
+  const readOfficeSnapshot = useCallback(async () => {
+    const started = Date.now();
+    let status = 0;
+    try {
+      const body = await requestOfficeSync('/api/sync', { headers: syncAuthHeaders() }, fetch, meta => { status = meta.status; });
+      const rows = (key: string) => Array.isArray(body[key]) ? body[key].length : 0;
+      recordOfficeStep('read', started, status, true, `الموكلون: ${rows('clients')}، القضايا: ${rows('cases')}، الجلسات: ${rows('sessions')}، المالية: ${rows('financeTransactions')}`);
+      return body;
+    } catch (error) {
+      recordOfficeStep('read', started, error instanceof OfficeSyncError ? error.status : status, false, 'قراءة مخزن المكتب ما كملتش.');
+      throw error;
+    }
+  }, [recordOfficeStep]);
   const [lastUpload, setLastUpload] = useState<{ key: string; at: string } | null>(null);
   const activeUploadKey = uploadKey();
   const lastSuccessfulUploadAt = activeUploadKey
@@ -1287,9 +1313,13 @@ export function useOfficeSyncEngine({
         rememberSyncError(financeDecision.message);
         console.warn('[sync] finance withheld:', financeDecision.reason);
       }
-      const financeForPush = financeDecision.rows;
+      const financeForPush = isOfficeHostEdition()
+        ? financeDecision.rows.filter(row => row?.scope !== 'field')
+        : financeDecision.rows;
       // المكتب هو مصدر الحقيقة: جهاز المكتب نفسه يدفع نسخته للمكتب كذلك.
       if (isUnpairedNativeDevice()) return;
+      const officeWrite = isOfficeHostEdition();
+      const writeStarted = Date.now();
       try {
         const init: RequestInit = {
           method: 'POST',
@@ -1395,6 +1425,13 @@ export function useOfficeSyncEngine({
             console.warn('[sync] office did not take records:', notice, ack?.rejectedReasons || []);
           }
         }
+        if (officeWrite) {
+          const rejected = Number(ack.rejected || 0) + Number(ack.droppedByScope || 0);
+          const conflicts = Number(ack.conflicts || 0);
+          const ok = ack.persisted === true && !rejected && !conflicts;
+          recordOfficeStep('write', writeStarted, response.status, ok,
+            `الحفظ على القرص: ${ack.persisted === true ? 'تم' : 'غير مؤكّد'}، اتطبق: ${Number(ack.applied || 0)}، مفيش تغيير: ${Number(ack.unchanged || 0)}، مرفوض: ${rejected}، تعارض: ${conflicts}`);
+        }
         const confirmedAt = new Date().toISOString();
         if (isNativeShell() && requestUploadKey && requestUploadKey === uploadKey() &&
             ack.persisted === true && Number(ack.applied) > 0 &&
@@ -1435,6 +1472,14 @@ export function useOfficeSyncEngine({
         setPendingSyncCount(0);
       } catch (error) {
         console.warn('Local sync push failed:', error);
+        if (officeWrite) {
+          const status = error instanceof OfficeSyncError ? error.status : 0;
+          const detail = status === 403 ? 'المكتب رفض خطوة الحفظ بسبب الصلاحيات.' : 'خطوة الحفظ في مخزن المكتب ما كملتش.';
+          recordOfficeStep('write', writeStarted, status, false, detail);
+          setSyncStatus('error');
+          setSyncErrorKind(classifySyncFailure(error));
+          rememberSyncError(detail);
+        }
         // الدفع فشل: السجلات لسه محفوظة محلياً وهتتحاول تاني، والعدد بيظهر
         // للجهاز عشان يعرف فيه كام سجل مستني — مش رسالة «متصل» كدابة.
         try {
@@ -1452,6 +1497,8 @@ export function useOfficeSyncEngine({
       }
     },
     [
+      recordOfficeStep,
+      rememberSyncError,
       audioNotesRef,
       borrowingsRef,
       casesRef,
@@ -1626,16 +1673,16 @@ export function useOfficeSyncEngine({
             if (localRows === 0) {
               try {
                 markSyncStage('قراءة مخزن المكتب');
-                const ownPull = await requestOfficeSync('/api/sync', { headers: syncAuthHeaders() });
+                const ownPull = await readOfficeSnapshot();
                 totalReceived += ingestIncomingOfficeData(ownPull, { notifyOnNew: false, sourceHint: 'desktop' });
               } catch {
                 /* المخزن مش متاح: بنكمل، والدفع هيحاول تاني */
               }
             }
             try {
-              await pushSnapshotToLocalApi(undefined, {});
-            } catch {
-              /* المخزن مش متاح: التعديل محفوظ محلياً والدفع يتأجل */
+              await pushSnapshotToLocalApi(undefined, { strict: true });
+            } catch (error) {
+              syncErrors.push(error instanceof Error ? error.message : String(error));
             }
           }
         } else if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
@@ -2042,14 +2089,10 @@ export function useOfficeSyncEngine({
         bootLog(`office-watch-poll rev=${stamp || 'none'} last=${lastStamp || 'none'}`);
         if (!stamp) return;
         if (lastStamp && stamp !== lastStamp) {
-          const res = await fetch('/api/sync', { headers: { Accept: 'application/json' } });
-          if (res.ok) {
-            const body = await res.json().catch(() => null);
-            if (body) {
-              bootLog(`office-store-changed rev=${stamp}`);
-              ingestIncomingOfficeData(body, { notifyOnNew: true });
-            }
-          }
+          const body = await readOfficeSnapshot();
+          if (stopped) return;
+          bootLog(`office-store-changed rev=${stamp}`);
+          ingestIncomingOfficeData(body, { notifyOnNew: true });
         }
         lastStamp = stamp;
       } catch {
@@ -2062,7 +2105,7 @@ export function useOfficeSyncEngine({
       stopped = true;
       clearInterval(timer);
     };
-  }, [ingestIncomingOfficeData]);
+  }, [ingestIncomingOfficeData, readOfficeSnapshot]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -2274,6 +2317,7 @@ export function useOfficeSyncEngine({
     syncErrorKind,
     lastSyncTime,
     lastSuccessfulUploadAt,
+    officeSyncReport,
     autoPullSecondsLeft,
     isPullingNow,
     pendingApprovals,

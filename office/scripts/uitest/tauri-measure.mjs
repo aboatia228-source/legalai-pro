@@ -257,7 +257,7 @@ if (page && shellPaintMs >= 0) {
     log('DIAG', JSON.stringify(diag));
   } catch (e) { log('DIAG_FAILED', e && e.message); }
   log('IDENTITY_GATE', identityGate ? 'yes' : 'no');
-  try { log('PAGE_URL', page.url()); } catch {}
+  try { log('PAGE_URL', new URL(page.url()).origin); } catch {}
   log('BODY_TEXT_HEAD', JSON.stringify(String(seenText).slice(0, 300)));
 }
 
@@ -301,51 +301,41 @@ const mem = treeMemoryMb(rootPid);
 log('MEMORY_MB', mem.mb);
 log('PROCESS_TREE', `${mem.count} processes (${mem.names.join(', ')})`);
 
-// ٧) حالة الفشل: بنوقف الهب ونشوف الشريط بيقول إيه (ومش بنسميها نجاح)
-if (page && shellPaintMs >= 0 && opt['fail-after']) {
+// اختبر رد الرفض في نافذة Tauri المثبتة، على بيانات القياس فقط.
+let proofFailed = false;
+if (opt['fail-after']) {
+  let refused = 0;
   try {
-    const ps = `Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq ${rootPid} -and $_.Name -eq 'node.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`;
-    execFileSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore' });
-  } catch {}
-  await sleep(2000);
-  // هب مزيّف على نفس المنفذ: بيرد صح على الفحص وبيرفض أي كتابة، عشان خطوة
-  // الرفع تفشل فعلًا والشريط يقولها (مش بنحقن فشل في الواجهة).
-  let stub = null;
-  try {
-    stub = spawn(process.execPath, ['-e', `
-      const http = require('http');
-      http.createServer((req, res) => {
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        if (req.method === 'POST' && req.url.startsWith('/api/sync')) {
-          res.statusCode = 403;
-          res.end(JSON.stringify({ success: false, error: 'TEST_REJECT', message: 'رفض تجريبي لخطوة الرفع' }));
-          return;
-        }
-        res.statusCode = 200;
-        res.end(JSON.stringify({ success: true, status: 'ok', storeRevision: 1, clients: 400, cases: 200 }));
-      }).listen(3000, '127.0.0.1');
-    `], { stdio: 'ignore' });
-    await sleep(1500);
-  } catch {}
-  let pressed = 'stub-hub';
-  // نضغط زرار المزامنة لو موجود، وإلا بنستنى الدورة الدورية بنفسها
-  for (const sel of ['[title*="مزامنة"]', 'button:has-text("مزامنة")', '[aria-label*="مزامنة"]']) {
-    try {
-      const el = page.locator(sel).first();
-      if (await el.count()) { await el.click({ timeout: 4000 }); pressed = `stub-hub+${sel}`; break; }
-    } catch {}
+    if (!page || recordsMs < 0) throw new Error('office records did not render');
+    const menu = page.getByTitle('حالة الأجهزة والمزامنة', { exact: true });
+    const sync = page.getByTitle('مزامنة الآن', { exact: true });
+    await page.getByText('إعدادات المستخدم والواجهة', { exact: true }).filter({ visible: true }).first().click({ timeout: 10000 });
+    await page.getByText('تقرير المزامنة', { exact: true }).click({ timeout: 10000 });
+    const report = page.locator('details').filter({ hasText: 'تقرير المزامنة' });
+    await report.getByText(/الحفظ على القرص: تم/).waitFor({ timeout: 10000 });
+    await page.screenshot({ path: `${shotBase}-sync-report.png` });
+    await page.route('**/api/sync', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      refused++;
+      await route.fulfill({ status: 403, json: { success: false, error: 'TEST_REFUSAL' } });
+    });
+    await menu.click({ timeout: 10000 });
+    await sync.click({ timeout: 10000 });
+    await menu.click({ timeout: 10000 });
+    await report.getByText(/HTTP 403/).waitFor({ timeout: 10000 });
+    const strip = page.locator('footer [title]').filter({ hasText: /المكتب الرئيسي.*خطوة فشلت/ });
+    await strip.waitFor({ timeout: 10000 });
+    const color = await strip.evaluate(el => getComputedStyle(el).backgroundColor);
+    if (!refused || color !== 'rgb(255, 244, 213)') throw new Error('write refusal or amber colour not observed');
+    log('FAIL_REFUSALS_OBSERVED', refused);
+    log('FAIL_STRIP_AMBER', 'yes');
+    await page.screenshot({ path: `${shotBase}-fail.png` });
+  } catch (error) {
+    proofFailed = true;
+    log('FAIL_STRIP_AMBER', 'not proven');
+    log('FAIL_PROOF_ERROR', String(error.message).slice(0, 500));
+    if (page) await page.screenshot({ path: `${shotBase}-fail.png` }).catch(() => {});
   }
-  log('FAIL_TRIGGER', pressed);
-  try { if (stub) stub.kill('SIGKILL'); } catch {}
-  let failText = '';
-  for (let i = 0; i < 120; i += 1) {
-    await sleep(250);
-    failText = await readText();
-    if (failText.includes('فشلت') || failText.includes('مش متاح')) break;
-  }
-  try { await page.screenshot({ path: `${shotBase}-fail.png` }); log('FAIL_SCREENSHOT', `${shotBase}-fail.png`); } catch {}
-  log('FAIL_STRIP_AMBER', failText.includes('خطوة فشلت') ? 'yes' : 'no');
-  log('FAIL_STRIP_TEXT', JSON.stringify((failText.match(/المكتب الرئيسي[^\n]{0,60}/) || [''])[0]));
 }
 
 log('FIRST_PAINT_MS', shellPaintMs >= 0 ? shellPaintMs : 'NOT_SEEN');
@@ -363,4 +353,4 @@ try { if (browser) await browser.close(); } catch {}
 killTree(rootPid);
 await sleep(1500);
 log('KILLED', 'yes');
-process.exit(0);
+process.exit(proofFailed ? 1 : 0);

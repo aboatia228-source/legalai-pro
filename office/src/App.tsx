@@ -1038,6 +1038,7 @@ export default function App() {
 
             {activeTab === 'settings' && canAccess('settings') && (
               <SettingsTab
+                officeSyncReport={isOfficeHostEdition() ? sync.officeSyncReport : undefined}
                 themeMode={settings.themeMode}
                 palette={settings.palette}
                 opacity={settings.opacity}
@@ -1199,7 +1200,8 @@ export default function App() {
               // وباللون الكهرماني، مش أحمر «فقد الاتصال».
               return (
                 <div
-                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 bg-amber-500/10 border-amber-500/30 text-amber-300"
+                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0"
+                  style={{ backgroundColor: '#fff4d5', color: '#713f12', borderColor: '#e4a93f' }}
                   title={sync.syncErrorDetail || 'خطوة في دورة المزامنة الداخلية فشلت. سجل المكتب على القرص سليم.'}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
