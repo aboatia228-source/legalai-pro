@@ -13,6 +13,7 @@ const rules = [
   ['الكتابة على المخزن ما بتطلعش ملف نصّه مكتوب', 'scripts/uitest/store-atomicity-test.mjs'],
   ['المستندات: ملف القضية والرول وورقة الموكل وقيد الاطلاع', 'scripts/uitest/document-prints-proof.mjs'],
   ['المكتب هو الأساس: تعديل جهاز متعارض بيترفض والمكتب بيفضل بنسخته', 'scripts/tests/office-master.test.ts'],
+  ['الصف المحذوف ما بيرجعش لو جهاز بعته تاني', 'scripts/tests/deleted-row-cannot-return.test.ts'],
 ];
 
 let failed = 0;
