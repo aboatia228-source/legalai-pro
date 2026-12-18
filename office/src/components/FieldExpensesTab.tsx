@@ -109,17 +109,9 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {viewOnly && (
-          <div className="lg:col-span-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[11px] font-bold text-amber-200 flex items-center gap-2">
-            <Info className="w-4 h-4 shrink-0" />
-            <span>
-              الشاشة دي للمتابعة والمراجعة بس. المصروفات الميدانية بتتسجل من تليفون المحامي،
-              وبتوصل هنا وتتخصم من الخزنة على طول. الإدخال من جهاز المكتب مرفوض.
-            </span>
-          </div>
-        )}
-        <form onSubmit={handleSubmit} className={`liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3 ${viewOnly ? 'opacity-60 pointer-events-none select-none' : ''}`}>
+      <div className={viewOnly ? 'space-y-4' : 'grid grid-cols-1 lg:grid-cols-3 gap-4'}>
+        {!viewOnly && (
+        <form onSubmit={handleSubmit} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
           <fieldset disabled={viewOnly} className="space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <Plus className="w-4 h-4 text-emerald-400" />
@@ -206,8 +198,9 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
           </button>
           </fieldset>
         </form>
+        )}
 
-        <div className="lg:col-span-2 liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+        <div className={`${viewOnly ? '' : 'lg:col-span-2'} liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
               <Receipt className="w-4 h-4 text-amber-400" />
