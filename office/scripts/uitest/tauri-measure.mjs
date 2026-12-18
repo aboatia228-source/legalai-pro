@@ -308,25 +308,35 @@ if (page && shellPaintMs >= 0 && opt['fail-after']) {
     execFileSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore' });
   } catch {}
   await sleep(2000);
-  // نضغط زرار المزامنة بتاع البرنامج نفسه (مش بنخترع مسار)، والهب واقف،
-  // عشان خطوة الرفع تفشل والشريط يقولها.
-  let pressed = 'none';
-  // محاولة حقيقية: نضيف موكل والهب واقف — خطوة الحفظ لازم تفشل والشريط يقولها.
+  // هب مزيّف على نفس المنفذ: بيرد صح على الفحص وبيرفض أي كتابة، عشان خطوة
+  // الرفع تفشل فعلًا والشريط يقولها (مش بنحقن فشل في الواجهة).
+  let stub = null;
   try {
-    const addBtn = page.getByText('إضافة موكل', { exact: false }).first();
-    if (await addBtn.count()) {
-      await addBtn.click({ timeout: 6000 });
-      pressed = 'add-client';
-      await sleep(1500);
-      const nameInput = page.locator('input[type="text"], input:not([type])').first();
-      if (await nameInput.count()) { await nameInput.fill('موكل اختبار الفشل'); }
-      for (const label of ['حفظ', 'إضافة', 'تأكيد', 'موافق']) {
-        const btn = page.getByRole('button', { name: label }).first();
-        if (await btn.count()) { await btn.click({ timeout: 4000 }).catch(() => {}); break; }
-      }
-    }
-  } catch (e) { pressed = 'add-client-failed'; }
+    stub = spawn(process.execPath, ['-e', `
+      const http = require('http');
+      http.createServer((req, res) => {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        if (req.method === 'POST' && req.url.startsWith('/api/sync')) {
+          res.statusCode = 403;
+          res.end(JSON.stringify({ success: false, error: 'TEST_REJECT', message: 'رفض تجريبي لخطوة الرفع' }));
+          return;
+        }
+        res.statusCode = 200;
+        res.end(JSON.stringify({ success: true, status: 'ok', storeRevision: 1, clients: 400, cases: 200 }));
+      }).listen(3000, '127.0.0.1');
+    `], { stdio: 'ignore' });
+    await sleep(1500);
+  } catch {}
+  let pressed = 'stub-hub';
+  // نضغط زرار المزامنة لو موجود، وإلا بنستنى الدورة الدورية بنفسها
+  for (const sel of ['[title*="مزامنة"]', 'button:has-text("مزامنة")', '[aria-label*="مزامنة"]']) {
+    try {
+      const el = page.locator(sel).first();
+      if (await el.count()) { await el.click({ timeout: 4000 }); pressed = `stub-hub+${sel}`; break; }
+    } catch {}
+  }
   log('FAIL_TRIGGER', pressed);
+  try { if (stub) stub.kill('SIGKILL'); } catch {}
   let failText = '';
   for (let i = 0; i < 120; i += 1) {
     await sleep(250);
