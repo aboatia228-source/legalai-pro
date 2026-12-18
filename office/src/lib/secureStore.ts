@@ -45,8 +45,25 @@ export function isSecureStoreAvailable(): boolean {
  * تحميل القيم مرة واحدة عند الإقلاع، مع ترحيل أي قيمة قديمة كانت في التخزين
  * العادي: بتتنقل للتخزين المشفّر وبتتشال من localStorage.
  */
+let initFailure = '';
+
+/** سبب فشل تحميل التخزين الآمن عند الإقلاع — فاضي يعني نجح. الشاشة بتقراه. */
+export function getSecureStoreInitError(): string {
+  return initFailure;
+}
+
 export async function initSecureStore(): Promise<void> {
   if (ready) return;
+  try {
+    initFailure = '';
+    await initSecureStoreUnsafe();
+  } catch (err) {
+    // قاعدة القراءة الفاشلة: الفشل بيتسجل ويظهر، وما بيمنعش فتح المكتب.
+    initFailure = String((err as Error)?.message || err) || 'unknown';
+  }
+}
+
+async function initSecureStoreUnsafe(): Promise<void> {
   pluginRef = nativePlugin();
   const storage = plainStorage();
   if (!pluginRef) {

@@ -108,6 +108,17 @@ export function clearHubIdentityToken(): void {
 }
 
 export function readHubIdentity(): HubIdentity | null {
+  // نفس القاعدة: فشل قراءة التوكن أو معرّف الجهاز ما يوقفش التطبيق —
+  // بنرجّع «مش عارفين» والسبب بيتعرض على الشاشة.
+  try {
+    return readHubIdentityUnsafe();
+  } catch (err) {
+    deviceIdReadFailure = String((err as Error)?.message || err) || 'unknown';
+    return null;
+  }
+}
+
+function readHubIdentityUnsafe(): HubIdentity | null {
   const deviceId = ensureDeviceId();
   if (isSecureStoreAvailable()) {
     const token = readSecure('token');

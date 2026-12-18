@@ -1,5 +1,6 @@
 import SHARED from '../shared/ui-strings.json';
 import { UI } from './lib/uiText';
+import { getSecureStoreInitError } from './lib/secureStore';
 import React, { useState, useEffect } from 'react';
 import { formatDate, formatSyncTime } from './lib/format';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
@@ -1029,6 +1030,17 @@ export default function App() {
             )}
 
             <RecoveredStoreBanner />
+
+            {getSecureStoreInitError() !== '' && (
+              <div
+                data-secure-store-failed="1"
+                role="alert"
+                className="mx-1 mb-2 rounded-xl border border-amber-400/60 bg-amber-400/10 px-3 py-2 text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
+              >
+                <b>مقدرناش نحمّل بيانات الربط المشفّرة عند فتح البرنامج.</b> المكتب شغال وبياناتك في مكانها،
+                لكن المزامنة مع المكتب ممكن تكون واقفة لحد ما تقفل البرنامج وتفتحه تاني. لو فضلت، قول للمكتب.
+              </div>
+            )}
 
             {getDeviceIdReadFailure() !== '' && (
               <div
