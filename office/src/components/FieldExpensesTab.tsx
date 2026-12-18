@@ -3,7 +3,7 @@ import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import React, { useMemo, useState } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
-import { Wallet, Plus, Trash2, Calendar, Briefcase, Receipt, Info } from 'lucide-react';
+import { Wallet, Plus, Trash2, Calendar, Briefcase, Receipt, Info, User } from 'lucide-react';
 import type { CaseItem, FinanceTransaction, TransactionCategory } from '../types';
 import type { RoleProfile } from '../auth/roles';
 
@@ -42,18 +42,13 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
   // جهاز المكتب بيتعرف بطريقتين: الغلاف (إلكترون/Tauri) أو هوية الهب (uid=office).
   const viewOnly = readOnly !== undefined ? readOnly : isOfficeHostEdition() || actor?.uid === 'office';
 
-  const mine = useMemo(
-    () =>
-      transactions
-        .filter(
-          (tx) =>
-            tx.scope === 'field' &&
-            tx.created_by_uid === actor.uid &&
-            !tx.isDeleted
-        )
-        .sort((a, b) => (b.date || '').localeCompare(a.date || '')),
-    [transactions, actor.uid]
-  );
+  // جهاز المكتب (عرض بس): بيشوف مصروفات كل المحامين وإجماليها، ومع كل صف
+  // اسم صاحبه. المحامي على تليفونه بيشوف مصروفاته هو بس.
+  const mine = useMemo(() => {
+    const rows = transactions.filter((tx) => tx.scope === 'field' && !tx.isDeleted);
+    const scoped = viewOnly ? rows : rows.filter((tx) => tx.created_by_uid === actor.uid);
+    return scoped.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [transactions, actor.uid, viewOnly]);
 
   const total = useMemo(() => computeFinanceTotals(mine).expense, [mine]);
 
@@ -216,7 +211,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
               <Receipt className="w-4 h-4 text-amber-400" />
-              <span>مصروفاتي ({mine.length})</span>
+              <span>{viewOnly ? `مصروفات المحامين (${mine.length})` : `مصروفاتي (${mine.length})`}</span>
             </div>
             <span className="text-xs font-black text-amber-300">{formatNumber(total)} ج.م</span>
           </div>
@@ -235,6 +230,11 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
                       {tx.description || tx.category}
                     </p>
                     <p className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                      {viewOnly && (tx.created_by || tx.created_by_uid) && (
+                        <>
+                          <User className="w-3 h-3" /> {tx.created_by || tx.created_by_uid}
+                        </>
+                      )}
                       <Calendar className="w-3 h-3" /> {tx.date}
                       {tx.caseNo && (
                         <>
