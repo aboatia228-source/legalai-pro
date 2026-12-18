@@ -109,11 +109,33 @@ await desktopEntry({ role: 'branch_manager', port: 4412, label: 'مدير الف
     const app = await openApp(office.lanBase + '/', {
       viewport: { width: 1024, height: 768 },
       identity: token ? { deviceId: 'phone_as1', token } : null,
+      officeHeader: false,
     });
     await app.page.waitForTimeout(6000);
     const text = await screenText(app.page);
     check('المحامي المساعد: المالية مقفولة (مش في القائمة)', !text.includes('المالية وحسابات الموكلين'), text.slice(0, 80));
     check('المحامي المساعد: المصروفات الميدانية مفتوحة', text.includes('المصروفات الميدانية'), '');
+
+    // ولو سجّل مصروف من الكمبيوتر، لازم يتنسب له هو مش لكيان المكتب
+    const nav = app.page.getByText('المصروفات الميدانية', { exact: false }).first();
+    if (await nav.count()) { await nav.click().catch(() => {}); }
+    await app.page.waitForTimeout(2500);
+    const amount = app.page.locator('input[type="number"]').first();
+    if (await amount.count()) {
+      await amount.fill('40');
+      const desc = app.page.locator('input[placeholder*="ركن عربية"]').first();
+      if (await desc.count()) { await desc.fill('أجرة مواصلات للمحكمة'); }
+      const save = app.page.getByText('تسجيل المصروف', { exact: false }).first();
+      if (await save.count()) { await save.click().catch(() => {}); }
+      await app.page.waitForTimeout(2500);
+      const rows = (store(office.dataDir).financeTransactions || []).filter((x) => x.scope === 'field');
+      check('المحامي المساعد: مصروفه من الكمبيوتر اتسجل', rows.length === 1, `عدد=${rows.length}`);
+      if (rows.length) {
+        check('المحامي المساعد: المصروف منسوب له هو (u_as1)', String(rows[0].created_by_uid) === 'u_as1', String(rows[0].created_by_uid));
+      }
+    } else {
+      check('المحامي المساعد: شاشة المصروفات فتحت للتسجيل', false, 'مفيش حقل مبلغ');
+    }
     await app.page.screenshot({ path: '/downloads/desktop-field-assistant-lock.png' });
     await app.browser.close();
   } catch (error) {

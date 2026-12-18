@@ -57,10 +57,12 @@ export async function startOffice({ role = 'general_manager', branchId = 'main',
   return { child, dataDir, log: () => log, base: `http://127.0.0.1:${port}`, lanBase: `http://${lanIp}:${port}`, officeUiSecret };
 }
 
-export async function openApp(base, { viewport = { width: 1440, height: 900 }, identity = null } = {}) {
+export async function openApp(base, { viewport = { width: 1440, height: 900 }, identity = null, officeHeader = true } = {}) {
   const browser = await chromium.launch();
-  // متصفح على جهاز المكتب: بياخد هوية المكتب بالسر المحلي (زي تطبيق المكتب)
-  const extraHTTPHeaders = process.env.__LEGALAI_UI_SECRET
+  // متصفح على جهاز المكتب: بياخد هوية المكتب بالسر المحلي (زي تطبيق المكتب).
+  // officeHeader=false معناه جهاز تاني (تليفون مربوط): هويته من التوكن بس،
+  // وإلا السر المحلي بيخلي الهب يعامله كجهاز المكتب مهما كان التوكن.
+  const extraHTTPHeaders = officeHeader && process.env.__LEGALAI_UI_SECRET
     ? { 'x-legalai-office-ui': process.env.__LEGALAI_UI_SECRET }
     : {};
   const page = await browser.newPage({ viewport, extraHTTPHeaders });
