@@ -326,6 +326,87 @@ jobs:
             Remove-Item -Recurse -Force $new -ErrorAction SilentlyContinue
           }
 
+      - name: إثبات إن قفل التطبيق وفتحه تاني مش بيمسح البيانات (على المثبّت)
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
+          $dataDir = Join-Path $env:APPDATA 'Legal AI Pro'
+          $store = Join-Path $dataDir '.office_sync_db.json'
+          if (-not (Test-Path $store)) { Write-Error "ملف المخزن مش موجود: $store"; exit 1 }
+          function Snap($tag) {
+            if (Test-Path $store) {
+              $h = (Get-FileHash $store -Algorithm MD5).Hash.ToLower()
+              $s = (Get-Item $store).Length
+              Write-Host ("STORE[$tag]: size={0} md5={1}" -f $s, $h)
+              return "$s|$h"
+            }
+            Write-Host "STORE[$tag]: MISSING"
+            return 'missing'
+          }
+          function HubBase {
+            foreach ($port in 3000,3001,3002,3003) {
+              for ($i = 0; $i -lt 40; $i++) {
+                try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { return "http://127.0.0.1:$port" } } catch {}
+                Start-Sleep -Seconds 2
+              }
+            }
+            return $null
+          }
+          $secretFile = Join-Path $dataDir '.office_ui_secret'
+          if (-not (Test-Path $secretFile)) { Write-Error 'ملف السر المحلي مش موجود — التطبيق ما ولّدوش'; exit 1 }
+          $secret = (Get-Content $secretFile -Raw).Trim()
+          Write-Host "SECRET_LEN=$($secret.Length)"
+          $headers = @{ 'x-legalai-office-ui' = $secret }
+
+          Snap 'before-launch'
+          Start-Process -FilePath $exe
+          $base = HubBase
+          if (-not $base) { Write-Error 'المكتب ما فتحش'; exit 1 }
+          Write-Host "HUB_UP: $base"
+          $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+          $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+          $body = @{
+            deviceId = 'office'
+            data = @{
+              clients = @(@{ id='c_close_test'; name='عميل قفل وفتح 88888'; phone='01000000888'; status='active'; branchId='main'; created_at=$stamp; updatedAt=$now; updated_at=$stamp })
+              cases   = @(@{ id='k_close_test'; no='قضية قفل وفتح 99999'; client='عميل قفل وفتح 88888'; status='متداولة'; court='أسيوط'; branchId='main'; created_at=$stamp; updatedAt=$now; updated_at=$stamp })
+            }
+          } | ConvertTo-Json -Depth 6
+          $w = Invoke-RestMethod -Uri "$base/api/sync" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
+          Write-Host ("WRITE applied={0} persisted={1}" -f $w.applied, $w.persisted)
+          Start-Sleep -Seconds 3
+          $afterWrite = Snap 'after-write'
+
+          Write-Host '== قفل النافذة بـX (التطبيق يفضل في الـTray) =='
+          $proc = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if ($proc) { $proc.CloseMainWindow() | Out-Null }
+          Start-Sleep -Seconds 8
+          Snap 'after-window-close'
+          Write-Host '== خروج نهائي (زي «خروج نهائي» من التري) =='
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 5
+          $afterQuit = Snap 'after-quit'
+
+          Write-Host '== فتح تاني =='
+          Start-Process -FilePath $exe
+          $base2 = HubBase
+          if (-not $base2) { Write-Error 'المكتب ما فتحش بعد إعادة الفتح'; exit 1 }
+          $all = Invoke-RestMethod -Uri "$base2/api/sync" -Headers $headers -TimeoutSec 30
+          $clientNames = @($all.clients | ForEach-Object { $_.name })
+          $caseNos = @($all.cases | ForEach-Object { $_.no })
+          Write-Host ("AFTER_REOPEN: clients={0} cases={1}" -f $clientNames.Count, $caseNos.Count)
+          if (-not ($clientNames -contains 'عميل قفل وفتح 88888')) { Write-Error 'العميل ضاع بعد قفل وفتح التطبيق'; exit 1 }
+          if (-not ($caseNos -contains 'قضية قفل وفتح 99999')) { Write-Error 'القضية ضاعت بعد قفل وفتح التطبيق'; exit 1 }
+          $afterReopen = Snap 'after-reopen'
+          if ($afterReopen -ne $afterQuit) { Write-Host "ملاحظة: ملف المخزن اتغير بعد إعادة الفتح ($afterQuit → $afterReopen) — بنتحقق من المحتوى فوق" }
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'CLOSE_REOPEN_KEEPS_DATA_OK'
+
       - name: إثبات تنبيه ويندوز والبرنامج مقفول (Tray + تشغيل تلقائي)
         working-directory: office
         shell: pwsh
