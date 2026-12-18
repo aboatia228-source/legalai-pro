@@ -71,6 +71,22 @@ function resolveEditionPorts() {
 const EDITION_PORTS = resolveEditionPorts();
 const HUB_PORT = EDITION_PORTS.hub;
 const UI_PORT = EDITION_PORTS.ui;
+// المنفذ اللي التطبيق بيشتغل عليه بيتكتب في الإعداد مرة واحدة، وكل حاجة بعد كده
+// (الشاشة، التليفون، اختبار الاتصال، اللوج) بتقرا من نفس الملف — مفيش رقم تاني مخترع.
+try {
+  const portsPath = path.join(app.getPath('userData'), 'ports.json');
+  let existing = {};
+  try {
+    if (fs.existsSync(portsPath)) existing = JSON.parse(fs.readFileSync(portsPath, 'utf-8')) || {};
+  } catch {
+    existing = {};
+  }
+  if (Number(existing.hub) !== HUB_PORT || Number(existing.ui) !== UI_PORT) {
+    fs.writeFileSync(portsPath, JSON.stringify({ ...existing, hub: HUB_PORT, ui: UI_PORT }, null, 2));
+  }
+} catch (error) {
+  console.warn('[ports] could not persist ports.json:', error?.message || error);
+}
 
 // لو المنفذ المفضّل مشغول: النسخة بتاخد منفذ فاضي وتعلن الرقم الحقيقي،
 // ومبتفشلش ومبتسكتش. الرقم الحقيقي هو اللي بيتحفظ في بيانات الربط.

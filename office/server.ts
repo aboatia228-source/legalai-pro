@@ -204,6 +204,26 @@ function detectServerNetworkInterfaces() {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  // مصدر واحد للمنفذ: ملف الإعداد ports.json في مجلد البيانات. لو مش موجود
+  // (زي جهاز المستخدم النهاردة) بنكتبه بالقيمة الفعلية اللي الهب اشتغل عليها،
+  // عشان شاشة الإعدادات تعرض رقم حقيقي مش رقم مخترع في مكان تاني.
+  try {
+    const portsFile = path.join(DATA_DIR, 'ports.json');
+    let cfg: any = {};
+    try {
+      if (fs.existsSync(portsFile)) cfg = JSON.parse(fs.readFileSync(portsFile, 'utf-8')) || {};
+    } catch {
+      cfg = {};
+    }
+    if (Number(cfg.hub) !== PORT) {
+      cfg.hub = PORT;
+      if (!Number(cfg.ui)) cfg.ui = PORT + 1;
+      fs.writeFileSync(portsFile, JSON.stringify(cfg, null, 2));
+      console.log('[hub] ports.json written', JSON.stringify({ hub: cfg.hub, ui: cfg.ui }));
+    }
+  } catch (err) {
+    console.warn('[hub] could not persist ports.json:', String(err));
+  }
 
   // ---------- CORS: التطبيق على الهاتف يعمل من أصل مختلف عن المكتب ----------
   // الواجهة داخل الـ WebView تُحمَّل من http://localhost، والمكتب على
