@@ -1999,16 +1999,23 @@ export function useOfficeSyncEngine({
     const tick = async () => {
       if (stopped) return;
       try {
-        const res = await fetch('/api/sync', { headers: { Accept: 'application/json' } });
-        if (res.ok) {
-          const body = await res.json().catch(() => null);
-          const stamp = String(body?.updated_at || body?.updatedAt || '');
-          if (body && stamp && lastStamp && stamp !== lastStamp) {
-            bootLog(`office-store-changed ${stamp}`);
-            ingestIncomingOfficeData(body, { notifyOnNew: true });
+        // عدّاد الإصدار من /api/health: رخيص جدًا، وبيزيد مع كل حفظ في المكتب.
+        const health = await fetch('/api/health', { headers: { Accept: 'application/json' } });
+        if (!health.ok) return;
+        const hb = await health.json().catch(() => null);
+        const stamp = String(hb?.storeRevision ?? '');
+        if (!stamp) return;
+        if (lastStamp && stamp !== lastStamp) {
+          const res = await fetch('/api/sync', { headers: { Accept: 'application/json' } });
+          if (res.ok) {
+            const body = await res.json().catch(() => null);
+            if (body) {
+              bootLog(`office-store-changed rev=${stamp}`);
+              ingestIncomingOfficeData(body, { notifyOnNew: true });
+            }
           }
-          if (stamp) lastStamp = stamp;
         }
+        lastStamp = stamp;
       } catch {
         /* الهب مش متاح: بنحاول تاني في الدورة الجاية */
       }

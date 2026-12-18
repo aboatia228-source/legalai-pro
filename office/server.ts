@@ -755,6 +755,9 @@ async function startServer() {
   if (legacyDataFound.length) {
     console.warn('[hub] بيانات نسخة قديمة موجودة ومش بتتقرا:', legacyDataFound.join(' | '));
   }
+  // عدّاد تغيّر المخزن: شاشة المكتب بتسأل عنه كل ثواني وتعرض الجديد.
+  // أوضح وأرخص من مقارنة وقت التعديل، وبيزيد مع كل حفظ ناجح.
+  let STORE_REVISION = 1;
   const HUB_VERSION_INFO = {
     version: APP_VERSION,
     apiVersion: HUB_API_VERSION,
@@ -779,6 +782,7 @@ async function startServer() {
         qrCarries: 'hubUrl',
       },
       // حالة الحفظ على القرص: لو فشل، الواجهة بتقولها للمستخدم بالمسار والسبب.
+      storeRevision: STORE_REVISION,
       store: {
         path: DB_STORAGE_PATH,
         okAt: lastPersistOkAt,
@@ -5593,6 +5597,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   function persistOfficeDbStoreSync(): boolean {
     try {
       persistOfficeDbStoreSyncInner();
+      STORE_REVISION += 1;
       lastPersistOkAt = new Date().toISOString();
       lastPersistError = '';
       return true;
