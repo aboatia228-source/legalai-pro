@@ -1993,6 +1993,7 @@ export function useOfficeSyncEngine({
   // فلما التليفون يرفع جلسة أو حذف، المخزن بيتغيّر والشاشة بتفضل قديمة — «التعديل
   // ما وصلش». هنا بنسأل الهب كل ٥ ثواني: المخزن اتغيّر؟ لو أيوه، بنقراه ونعيد عرضه.
   useEffect(() => {
+    bootLog(`office-watch-start host=${isOfficeHostEdition() ? 'yes' : 'no'}`);
     if (!isOfficeHostEdition()) return;
     let lastStamp = '';
     let stopped = false;
@@ -2004,6 +2005,7 @@ export function useOfficeSyncEngine({
         if (!health.ok) return;
         const hb = await health.json().catch(() => null);
         const stamp = String(hb?.storeRevision ?? '');
+        bootLog(`office-watch-poll rev=${stamp || 'none'} last=${lastStamp || 'none'}`);
         if (!stamp) return;
         if (lastStamp && stamp !== lastStamp) {
           const res = await fetch('/api/sync', { headers: { Accept: 'application/json' } });
