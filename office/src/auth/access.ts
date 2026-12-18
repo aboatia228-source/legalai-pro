@@ -232,7 +232,11 @@ export function filterPayloadForProfile<T extends OfficePayload>(
     }
     const list = (payload as any)[key];
     if (Array.isArray(list)) {
-      scoped[key] = list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));
+      // مدير الفرع: الموكلين والقضايا كلها بتوصله، مش فرعه بس.
+      const wholeOffice = profile.role === 'branch_manager' && (key === 'clients' || key === 'cases');
+      scoped[key] = wholeOffice
+        ? list
+        : list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));
     }
   });
 
