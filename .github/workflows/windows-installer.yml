@@ -335,7 +335,8 @@ jobs:
           $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
           $exe = Join-Path $installDir 'Legal AI Pro.exe'
           if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
-          $dataDir = Join-Path $env:APPDATA 'Legal AI Pro'
+          # مسار البيانات مثبّت في main.cjs: %APPDATA%\LegalAIPro-Main
+          $dataDir = Join-Path $env:APPDATA 'LegalAIPro-Main'
           $store = Join-Path $dataDir '.office_sync_db.json'
           if (-not (Test-Path $store)) { Write-Error "ملف المخزن مش موجود: $store"; exit 1 }
           function Snap($tag) {

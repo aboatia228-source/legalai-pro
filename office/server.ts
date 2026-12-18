@@ -2929,6 +2929,18 @@ async function startServer() {
   // API Route: Get / Pull Synced Office Data (for Mobile & Desktop)
   app.get('/api/sync', async (req, res) => {
     const callerAuth = checkSyncCallerAuth(req);
+    // مفيش توكن خالص: لازم تكون واجهة المكتب نفسها (سر محلي/كوكي)، وإلا رفض مسمّى.
+    // قبل كده أي طالب من غير هوية كان بيقرا كل سجلات المكتب.
+    if (!callerAuth) {
+      const actor = (req as any).legalaiActor;
+      if (!actor || actor.source !== 'office') {
+        return res.status(401).json({
+          success: false,
+          error: 'SYNC_AUTH_REQUIRED',
+          message: 'المزامنة محتاجة توكن جهاز مربوط أو واجهة المكتب. مفيش قراءة من غير هوية.',
+        });
+      }
+    }
     if (callerAuth && !callerAuth.valid) {
       return res.status(callerAuth.statusCode || 401).json({
         success: false,
@@ -3596,6 +3608,24 @@ async function startServer() {
   // إنها قناة الجهاز نفسه.
   app.post(['/api/sync', '/api/sync/channel/:channel'], (req, res) => {
     // مسار واحد للكتابة على المكتب. مفيش مسار تاني ومفيش نواة تانية.
+    // الكتابة كمان محتاجة هوية: توكن جهاز مربوط أو واجهة المكتب.
+    const callerAuth = checkSyncCallerAuth(req);
+    if (!callerAuth) {
+      const actor = (req as any).legalaiActor;
+      if (!actor || actor.source !== 'office') {
+        return res.status(401).json({
+          success: false,
+          error: 'SYNC_AUTH_REQUIRED',
+          message: 'الكتابة على المكتب محتاجة توكن جهاز مربوط أو واجهة المكتب. مفيش كتابة من غير هوية.',
+        });
+      }
+    } else if (!callerAuth.valid) {
+      return res.status(callerAuth.statusCode || 401).json({
+        success: false,
+        error: callerAuth.error,
+        message: callerAuth.message,
+      });
+    }
     return handleSyncViaAuthorityCore(req, res);
   });
 
