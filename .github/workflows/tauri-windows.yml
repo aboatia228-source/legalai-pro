@@ -1,0 +1,77 @@
+name: Tauri Windows (1.0.0T)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'نسخة T — فاضية يعني من tauri.conf.json'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  tauri-windows:
+    name: بناء 1.0.0T لويندوز
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: tauri-migration
+
+      - name: تجهيز Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: بناء الواجهة والهب
+        working-directory: office
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci --no-audit --no-fund
+          npm run build
+          if (-not (Test-Path 'dist/server.cjs')) { Write-Error 'الهب ما اتبناش'; exit 1 }
+          Write-Host "HUB_BUILT: $((Get-Item dist/server.cjs).Length) بايت"
+
+      - name: تجهيز sidecar node وموارد الهب
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nodeZip = Join-Path $env:RUNNER_TEMP 'node.zip'
+          Invoke-WebRequest -Uri 'https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip' -OutFile $nodeZip
+          Expand-Archive -Path $nodeZip -DestinationPath (Join-Path $env:RUNNER_TEMP 'node') -Force
+          $exe = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'node') -Recurse -Filter node.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error 'node.exe مش موجود في الأرشيف'; exit 1 }
+          $bin = 'tauri/src-tauri/binaries'
+          New-Item -ItemType Directory -Force -Path $bin | Out-Null
+          Copy-Item $exe.FullName (Join-Path $bin 'node-x86_64-pc-windows-msvc.exe')
+          Write-Host ("NODE_SIDECAR: {0} بايت" -f (Get-Item (Join-Path $bin 'node-x86_64-pc-windows-msvc.exe')).Length)
+          $res = 'tauri/src-tauri/resources/dist'
+          New-Item -ItemType Directory -Force -Path $res | Out-Null
+          Copy-Item 'office/dist/*' $res -Recurse -Force
+          New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
+          if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
+          Write-Host 'RESOURCES_READY'
+
+      - name: بناء Tauri
+        working-directory: tauri/src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --release 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/cargo.log"
+          if ($LASTEXITCODE -ne 0) { Write-Error 'بناء Tauri فشل'; exit 1 }
+          Write-Host "TAURI_BIN: $((Get-Item 'target/release/legalai-tauri.exe').Length) بايت"
+
+      - name: رفع الملف التنفيذي
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegalAI-Pro-T-windows
+          path: tauri/src-tauri/target/release/legalai-tauri.exe
+          if-no-files-found: error
+          retention-days: 14
