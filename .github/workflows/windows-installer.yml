@@ -467,9 +467,8 @@ jobs:
 
           $launchAt = Get-Date
           Start-Process -FilePath $exe
-          # لقطة مبكرة: شاشة التحضير بتظهر لثواني، فلازم تصوير قبل ما المكتب يفتح.
-          Start-Sleep -Milliseconds 1200
-          # لقطة شاشة التحضير وهي شغالة
+          # شاشة التحضير بتعيش نص ثانية تقريبًا، فلازم: (١) نستنى النافذة تظهر،
+          # (٢) نجييبها للمقدمة، (٣) نصوّر كذا لقطة ورا بعض.
           Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
           function Shot($path) {
@@ -481,9 +480,19 @@ jobs:
             $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
             $bmp.Dispose()
           }
+          $win = $null
+          for ($i = 0; $i -lt 60 -and -not $win; $i++) {
+            $win = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+            if (-not $win) { Start-Sleep -Milliseconds 50 }
+          }
+          if ($win) { try { (New-Object -ComObject WScript.Shell).AppActivate($win.Id) | Out-Null } catch {} }
           $prepShot = Join-Path $env:RUNNER_TEMP 'startup-prep.png'
-          Shot $prepShot
-          Write-Host "SCREENSHOT_PREP: $prepShot"
+          for ($i = 1; $i -le 4; $i++) {
+            Shot (Join-Path $env:RUNNER_TEMP "startup-prep-$i.png")
+            Start-Sleep -Milliseconds 120
+          }
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'startup-prep-1.png') $prepShot -Force
+          Write-Host ("SCREENSHOT_PREP: {0} (بعد {1}ms من بدء التشغيل)" -f $prepShot, [int]((Get-Date) - $launchAt).TotalMilliseconds)
 
           # استنى لحد ما المكتب يفتح بالسجلات
           $base = $null
@@ -628,6 +637,10 @@ jobs:
             office/release/main/*.exe
             ${{ runner.temp }}/after-reopen-window.png
             ${{ runner.temp }}/startup-prep.png
+            ${{ runner.temp }}/startup-prep-1.png
+            ${{ runner.temp }}/startup-prep-2.png
+            ${{ runner.temp }}/startup-prep-3.png
+            ${{ runner.temp }}/startup-prep-4.png
             ${{ runner.temp }}/startup-open.png
           if-no-files-found: error
           retention-days: 30
