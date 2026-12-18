@@ -1405,10 +1405,21 @@ export function useOfficeSyncEngine({
           const droppedByScope = Number(ack?.droppedByScope || 0);
           if (rejectedCount > 0 || droppedByScope > 0) {
             const reasons = Array.isArray(ack?.rejectedReasons) ? ack.rejectedReasons : [];
+            // أكواد الرفض بتتقال للمستخدم بالعربي، مش بالكود الإنجليزي.
+            const refusalText = (code: string): string => {
+              const map: Record<string, string> = {
+                CLIENT_MANAGER_ONLY: 'بيانات الموكلين للمدير العام بس',
+                CASE_CORE_OFFICE_ONLY: 'بيانات القضية الأساسية بتتعدل من المكتب',
+                SESSION_OWNER_ONLY: 'تقدر تعدّل اللي أنت كتبته بس',
+                DELETE_REQUIRES_MANAGER: 'الحذف للمدير العام بس',
+              };
+              return map[code] || code;
+            };
             const named = reasons
               .slice(0, 3)
               .map((r: any) => String(r?.reason || r?.error || r?.id || '').trim())
               .filter(Boolean)
+              .map(refusalText)
               .join(' — ');
             const refused = (ack?.refused || {}) as { finance?: number; branch?: number; module?: number; managerOnly?: number };
             const parts: string[] = [];
