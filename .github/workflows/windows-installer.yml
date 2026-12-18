@@ -604,7 +604,10 @@ jobs:
           OK=0
           for attempt in 1 2 3 4 5 6; do
             if gh release view "v$VERSION" >/dev/null 2>&1; then
-              gh release upload "v$VERSION" "$ASSET" --clobber && { OK=1; break; }
+              # التاج موجود: ممنوع نكتب فوقه. الرفع بالـ--clobber بدّل ملف 1.2.40
+              # تحت إيد المستخدم مرة. لو التاج موجود، البناء يفشل ويقول السبب.
+              echo "التاج v$VERSION موجود بالفعل — مش هنكتب فوقه. زوّد رقم النسخة."
+              exit 1
             else
               gh release create "v$VERSION" "$ASSET" \
                 --title "Legal AI Pro — Windows $VERSION" \
