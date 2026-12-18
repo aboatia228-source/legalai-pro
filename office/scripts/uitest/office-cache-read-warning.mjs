@@ -21,6 +21,12 @@ let secret = ''; for (let i = 0; i < 40; i++) { const f = path.join(dir, '.offic
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
 await ctx.addInitScript(() => {
+  const setItem = Storage.prototype.setItem;
+  window.__proWrites = [];
+  Storage.prototype.setItem = function (key, value) {
+    if (typeof key === 'string' && key.indexOf('pro_') === 0) window.__proWrites.push(key);
+    return setItem.call(this, key, value);
+  };
   const g = Storage.prototype.getItem;
   Storage.prototype.getItem = function (key) {
     if (key === 'pro_clients') throw new Error('simulated office cache read failure');
@@ -43,7 +49,9 @@ if (visible) {
   if (box) await page.screenshot({ path: '/downloads/office-cache-read-warning.png', clip: { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: Math.min(1200, box.width + 16), height: box.height + 16 } });
   console.log('BANNER_TEXT=' + (await banner.innerText()).replace(/\s+/g, ' ').slice(0, 200));
 }
-const ok = visible === 1 && textLen > 200 && errors.length === 0;
+const proWrites = await page.evaluate(() => window.__proWrites || []);
+console.log('PRO_WRITES_AFTER_FAILED_READ=' + JSON.stringify(proWrites));
+const ok = visible === 1 && textLen > 200 && errors.length === 0 && proWrites.length === 0;
 console.log(ok ? 'OFFICE_CACHE_READ_WARNING_OK' : 'OFFICE_CACHE_READ_WARNING_FAILED');
 await browser.close(); child.kill('SIGKILL');
 process.exit(ok ? 0 : 1);

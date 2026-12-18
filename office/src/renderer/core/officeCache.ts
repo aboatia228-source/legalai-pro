@@ -29,7 +29,29 @@ export function readOfficeCache(key: string): string | null {
   }
 }
 
+let officeCacheWriteRefusals = 0;
+
+/** عدد محاولات الحفظ اللي اترفضت بعد قراءة فاشلة. */
+export function getOfficeCacheWriteRefusalCount(): number {
+  return officeCacheWriteRefusals;
+}
+
+/**
+ * الكتابة على مكتب مش مقروء هي الطريقة اللي بيتدمّر بيها مكتب حقيقي:
+ * القيم اللي في الذاكرة افتراضية، ولو كتبناها فوق اللي على القرص ضاع الأصل.
+ * فلو القراءة فشلت، الحفظ بيترفض باسم واضح (`OFFICE_CACHE_UNREADABLE`) ومفيش
+ * حاجة بتتكتب — نفس منطق رفض السيرفر بـSTORE_NOT_LOADED.
+ */
 export function writeOfficeCache(key: string, value: unknown): void {
+  if (officeCacheReadFailure) {
+    officeCacheWriteRefusals += 1;
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('legalai:office-cache-write-refused', { detail: { key, reason: 'OFFICE_CACHE_UNREADABLE' } }));
+      }
+    } catch { /* الحدث للعرض بس */ }
+    return;
+  }
   try {
     if (isOfficeHostEdition()) return;
     localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
@@ -39,6 +61,10 @@ export function writeOfficeCache(key: string, value: unknown): void {
 }
 
 export function removeOfficeCache(key: string): void {
+  if (officeCacheReadFailure) {
+    officeCacheWriteRefusals += 1;
+    return;
+  }
   try {
     if (isOfficeHostEdition()) return;
     localStorage.removeItem(key);
