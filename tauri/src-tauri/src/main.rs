@@ -238,13 +238,34 @@ fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
     cmd.spawn().ok()
 }
 
+/// نفس مقاس نافذة إلكترون (1360x860)، ومقصوص على مساحة الشاشة الفعلية:
+/// نافذة أكبر من الشاشة بتخفي الشريط السفلي (العدادات وسطر المكتب الرئيسي)
+/// واللي بيشوفها المستخدم كأنها «مش موجودة».
+fn window_size(app: &tauri::AppHandle) -> (f64, f64) {
+    let mut width: f64 = 1360.0;
+    let mut height: f64 = 860.0;
+    if let Ok(Some(monitor)) = app.primary_monitor() {
+        let scale = monitor.scale_factor();
+        let size = monitor.size().to_logical::<f64>(scale);
+        if size.width < width {
+            width = size.width;
+        }
+        let usable = size.height - 48.0;
+        if usable < height {
+            height = usable.max(600.0);
+        }
+    }
+    (width, height)
+}
+
 fn open_office(app: &tauri::AppHandle, secret: &str) {
     let url = format!("http://localhost:{}", HUB_PORT);
     let script = bridge_script(secret, env!("CARGO_PKG_VERSION"));
     let mut builder =
         WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
             .title("إدارة مكاتب المحاماة الرقمية")
-            .inner_size(1440.0, 900.0)
+            .inner_size(window_size(app).0, window_size(app).1)
+            .min_inner_size(1024.0, 700.0)
             .initialization_script(&script);
     // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص)،
     // عشان النسخة اللي بتتسلم مايكونش فيها قناة تحكم مفتوحة على الجهاز.
