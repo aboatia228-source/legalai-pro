@@ -1,0 +1,20 @@
+{
+  "note": "Instrument rows in engine.sqlite whose title or branch is wrong. Keyed by instrument key. Only instruments whose official title and branch can be stated from the instrument itself are listed.",
+  "instruments": {
+    "13/1968": {
+      "title": "قانون المرافعات المدنية والتجارية رقم 13 لسنة 1968",
+      "branch": "civil",
+      "why": "the engine row is titled «اختصاص قاضى التنفيذ» and marked labour, but its 519 articles are the Civil Procedure Code (م 227 استئناف, م 242 التماس, م 252 نقض)"
+    },
+    "91/1959": {
+      "branch": "labour",
+      "why": "قانون العمل 91/1959, not an administrative instrument"
+    },
+    "174/2025": {
+      "inForce": false,
+      "commencement": "2027-10-01",
+      "commencementSource": "قانون 160 لسنة 2026 (الجريدة الرسمية العدد 39 مكرر ب، 30 سبتمبر 2026): المادة الأولى تستبدل بعبارة «الأول من أكتوبر لعام 2027» عبارة «الأول من أكتوبر التالي لتاريخ نشره» في المادة السادسة من القانون 174 لسنة 2025؛ والمادة الثانية تعمل به من اليوم التالي للنشر (1 أكتوبر 2026)",
+      "why": "the new Criminal Procedure Code is enacted but not in force: until 1 October 2027 the applicable code is 150/1950"
+    }
+  }
+}

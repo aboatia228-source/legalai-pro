@@ -1,0 +1,52 @@
+# تبعيات وحزم البناء
+node_modules/
+dist/
+dist-electron/
+release/
+
+# أسرار وبيانات محلية
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+
+# بيانات مكتب/عملاء محلية (مش جزء من السورس)
+workspace_storage/
+.office_sync_backups/
+.office_sync_db.json
+.local_offices_store.json
+*.sqlite
+*.db
+
+# مشروع الأندرويد (بيتبني من مصدر تاني)
+
+# ملفات مؤقتة ونظام
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.apk
+*.aab
+*.exe
+*.msi
+
+# محرك الذكاء المدمج: بينزل في الـCI وقت البناء، مش في السورس
+build/ai-runtime/
+
+# مشروع أندرويد محفوظ في الريبو (الأيقونات والصلاحيات والتوقيع) — نستثني مخرجات البناء فقط
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+
+# سجلات تشغيل محلية
+.legalai/
+node_modules

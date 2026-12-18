@@ -1,0 +1,100 @@
+/**
+ * هارنس واجهة: بيفتح البرنامج المبني في متصفح حقيقي وبيتعامل معاه زي المستخدم.
+ * كل تأكيد على اللي الشاشة بتقوله، مش على رد الـAPI.
+ */
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const officeRoot = path.resolve(here, '../..');
+const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address || '127.0.0.1';
+
+export function makeSeed({ role = 'general_manager', branchId = 'main', extraUsers = [], devices = [], clients = [], cases = [], sessions = [], branches = null } = {}) {
+  const now = Date.now();
+  return {
+    users: [{ uid: 'u_ui', email: 'ui@office.example', displayName: 'مستخدم الاختبار', role, branchId, disabled: false, deviceIds: ['pc_local'] }, ...extraUsers],
+    lawyerDevices: [{ deviceId: 'pc_local', uid: 'u_ui', role, branchId, lawyerId: 'u_ui', lawyerName: 'مستخدم الاختبار', deviceName: 'كمبيوتر المكتب', authToken: 'PCTOKEN', isActive: true, status: 'active', pairedAt: new Date(now - 86400000).toISOString() },
+      // أجهزة التليفون: بلا حساب مرتبط، الدور نفسه هو اللي بيحدد الهوية (زي جهاز مربوط بدوره).
+      ...devices.map((d) => ({ branchId, lawyerName: 'مستخدم الاختبار', isActive: true, status: 'active', pairedAt: new Date(now - 3600000).toISOString(), ...d }))],
+    clients: clients, cases: cases, sessions: sessions, documents: [], notes: [], hearings: [], executions: [], archive: [], borrowings: [], audio_notes: [], reviewCases: [], financeTransactions: [],
+    ...(branches ? { branches } : {}),
+    pendingApprovals: [], pendingConflicts: [], auditLog: [], meshConfig: { officeId: 'legalai_master_office', officeName: 'المكتب القانوني الرئيسي' }, officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: new Date(now).toISOString(),
+  };
+}
+
+export async function startOffice({ role = 'general_manager', branchId = 'main', port, extraUsers = [], devices = [], clients = [], cases = [], sessions = [], branches = null }) {
+  const dataDir = `/tmp/uiOffice-${role}-${Date.now()}`;
+  fs.rmSync(dataDir, { recursive: true, force: true });
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(path.join(dataDir, '.office_sync_db.json'), JSON.stringify(makeSeed({ role, branchId, extraUsers, devices, clients, cases, sessions, branches }), null, 2));
+  const child = spawn('node', ['dist/server.cjs'], {
+    cwd: officeRoot,
+    env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dataDir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  child.stdout.on('data', (d) => (log += d));
+  child.stderr.on('data', (d) => (log += d));
+  for (let i = 0; i < 120; i++) {
+    try { const r = await fetch(`http://127.0.0.1:${port}/api/health`); if (r.ok) break; } catch {}
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  // سر واجهة المكتب المحلي: الواجهة اللي بتتفتح في متصفح على جهاز المكتب بتحتاجه
+  // (تطبيق المكتب بيحقنه لوحده). السكربتات بتقراه من مجلد البيانات زي ما التطبيق بيعمل.
+  let officeUiSecret = '';
+  try {
+    const secretFile = path.join(dataDir, '.office_ui_secret');
+    for (let i = 0; i < 40; i++) {
+      if (fs.existsSync(secretFile)) { officeUiSecret = fs.readFileSync(secretFile, 'utf8').trim(); break; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  } catch { /* مفيش سر */ }
+  if (officeUiSecret) process.env.__LEGALAI_UI_SECRET = officeUiSecret;
+  return { child, dataDir, log: () => log, base: `http://127.0.0.1:${port}`, lanBase: `http://${lanIp}:${port}`, officeUiSecret };
+}
+
+export async function openApp(base, { viewport = { width: 1440, height: 900 }, identity = null } = {}) {
+  const browser = await chromium.launch();
+  // متصفح على جهاز المكتب: بياخد هوية المكتب بالسر المحلي (زي تطبيق المكتب)
+  const extraHTTPHeaders = process.env.__LEGALAI_UI_SECRET
+    ? { 'x-legalai-office-ui': process.env.__LEGALAI_UI_SECRET }
+    : {};
+  const page = await browser.newPage({ viewport, extraHTTPHeaders });
+  if (identity) {
+    // جهاز حقيقي: بنكتب هوية الجهاز بعد ما الصفحة تفتح (الأصل موجود)، وبعدين نعيد التحميل.
+    await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+    await page.evaluate((id) => {
+      window.localStorage.setItem('legalai_device_id', id.deviceId);
+      window.localStorage.setItem('legalai_device_token', id.token);
+      window.localStorage.setItem('legalai_auth_token', id.token);
+    }, identity);
+  }
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e.message || e)));
+  page.on('requestfailed', (req) => errors.push(`REQFAIL ${req.url().slice(0, 120)} — ${req.failure()?.errorText || ''}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
+  await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(3500);
+  return { browser, page, errors };
+}
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** فتح شاشة من القائمة الجانبية بالنص. */
+export async function openScreen(page, label) {
+  const target = page.getByText(label, { exact: false }).first();
+  await target.click({ timeout: 15000 });
+  await page.waitForTimeout(1200);
+}
+
+export async function screenText(page) {
+  return (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+}
+
+/** هيدر السر المحلي: أي برنامج على جهاز المكتب لازم يقدمه عشان ياخد هوية المكتب. */
+export const officeSecretHeader = (office) => ({ 'x-legalai-office-ui': (office && office.officeUiSecret) || '' });

@@ -1,0 +1,1481 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.theme-dark, .theme-dark *));
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  * {
+    font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  }
+}
+
+/* خلفية الصفحة نفسها (body) لازم تكون معتمة بلون الثيم: كانت شبه شفافة
+   (rgba(15,23,42,0.34)) فمنطقة البادينج أسفل المحتوى فوق شريط التنقل كانت
+   تبان رمادية/بيضا على كل شاشات التليفون. */
+html.theme-dark body {
+  background-color: #030712 !important;
+}
+html.theme-light body {
+  background-color: #f6f7f9 !important;
+}
+
+/* ============================================================================
+   حارس التباين: أي سطح فاتح (قائمة/بطاقة/زر/شيب أبيض) ما ينفعش ياخد نص فاتح،
+   وأي سطح غامق ما ينفعش ياخد نص غامق. القاعدة بتشتغل على مستوى الثيم كله،
+   فبتغطي القوائم والجداول والأزرار والحوارات وقائمة الجانب مرة واحدة.
+   ============================================================================ */
+.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-white,
+.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-slate-50,
+.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-slate-100,
+.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-slate-200,
+.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-slate-300 {
+  color: #0f172a !important;
+}
+
+.theme-dark :is(.bg-slate-900, .bg-slate-950, .bg-black).text-slate-700,
+.theme-dark :is(.bg-slate-900, .bg-slate-950, .bg-black).text-slate-800,
+.theme-dark :is(.bg-slate-900, .bg-slate-950, .bg-black).text-slate-900,
+.theme-dark :is(.bg-slate-900, .bg-slate-950, .bg-black).text-black {
+  color: #f8fafc !important;
+}
+
+.app-zoom-root {
+  zoom: var(--ui-zoom, 1);
+  height: calc(100% / var(--ui-zoom, 1));
+  width: 100%;
+}
+
+@media print {
+  .app-zoom-root {
+    zoom: 1 !important;
+    height: auto !important;
+  }
+}
+
+/* Liquid Glass Ambient Background Animations */
+@keyframes liquid-float-1 {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(30px, -50px) scale(1.08);
+  }
+  66% {
+    transform: translate(-20px, 20px) scale(0.95);
+  }
+}
+
+@keyframes liquid-float-2 {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(-40px, 40px) scale(1.12);
+  }
+  66% {
+    transform: translate(25px, -30px) scale(0.92);
+  }
+}
+
+@keyframes liquid-float-3 {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(40px, 30px) scale(1.05);
+  }
+  66% {
+    transform: translate(-30px, -20px) scale(0.98);
+  }
+}
+
+.liquid-orb-1 {
+  animation: liquid-float-1 18s ease-in-out infinite;
+}
+
+.liquid-orb-2 {
+  animation: liquid-float-2 22s ease-in-out infinite;
+}
+
+.liquid-orb-3 {
+  animation: liquid-float-3 26s ease-in-out infinite;
+}
+
+:root {
+  --glass-level: 0.5;
+  --glass-opacity: 0.29;
+  --glass-alpha: 0.29;
+  --glass-alpha-secondary: 0.21;
+  --glass-alpha-strip: 0.27;
+  --glass-alpha-input: 0.34;
+  --glass-blur: 16px;
+  --accent-primary: #D4A017;
+  --accent-primary-hover: #B8860B;
+  --accent-glow: rgba(212, 160, 23, 0.30);
+  --accent-border: rgba(212, 160, 23, 0.48);
+  --accent-bg-subtle: rgba(212, 160, 23, 0.14);
+  --accent-text: #E7BE49;
+  --accent-rgb: 212, 160, 23;
+}
+
+/* Palette Specific Overrides */
+.palette-gold {
+  --accent-primary: #D4A017;
+  --accent-primary-hover: #B8860B;
+  --accent-glow: rgba(212, 160, 23, 0.30);
+  --accent-border: rgba(212, 160, 23, 0.48);
+  --accent-bg-subtle: rgba(212, 160, 23, 0.14);
+  --accent-text: #E7BE49;
+}
+
+.palette-blue {
+  --accent-primary: #0ea5e9;
+  --accent-primary-hover: #0284c7;
+  --accent-glow: rgba(14, 165, 233, 0.28);
+  --accent-border: rgba(14, 165, 233, 0.45);
+  --accent-bg-subtle: rgba(14, 165, 233, 0.12);
+  --accent-text: #0284c7;
+}
+.palette-blue .text-amber-400,
+.palette-blue .text-amber-500,
+.palette-blue .text-amber-300 {
+  color: #38bdf8 !important;
+}
+.theme-light.palette-blue .text-amber-200,
+.theme-light.palette-blue .text-amber-300,
+.theme-light.palette-blue .text-amber-400,
+.theme-light.palette-blue .text-amber-500,
+.theme-light.palette-blue [class*="text-amber-300/"]:not(.print-paper-sheet *),
+.theme-light.palette-blue [class*="text-amber-400/"]:not(.print-paper-sheet *) {
+  color: #0369a1 !important;
+}
+.palette-blue .bg-amber-400,
+.palette-blue .bg-amber-500 {
+  background-color: #0ea5e9 !important;
+}
+.palette-blue .border-amber-400,
+.palette-blue .border-amber-500,
+.palette-blue .border-amber-400\/40,
+.palette-blue .border-amber-400\/30,
+.palette-blue .border-amber-400\/25,
+.palette-blue .border-amber-400\/20 {
+  border-color: rgba(14, 165, 233, 0.45) !important;
+}
+.palette-blue .from-amber-500 {
+  --tw-gradient-from: #0ea5e9 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(14 165 233 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.palette-blue .to-amber-500,
+.palette-blue .to-amber-600 {
+  --tw-gradient-to: #0284c7 var(--tw-gradient-to-position) !important;
+}
+.palette-blue .shadow-amber-500\/20,
+.palette-blue .shadow-amber-500\/30 {
+  box-shadow: 0 10px 25px -5px rgba(14, 165, 233, 0.3) !important;
+}
+
+.palette-emerald {
+  --accent-primary: #10b981;
+  --accent-primary-hover: #059669;
+  --accent-glow: rgba(16, 185, 129, 0.28);
+  --accent-border: rgba(16, 185, 129, 0.45);
+  --accent-bg-subtle: rgba(16, 185, 129, 0.12);
+  --accent-text: #059669;
+}
+.palette-emerald .text-amber-400,
+.palette-emerald .text-amber-500,
+.palette-emerald .text-amber-300 {
+  color: #34d399 !important;
+}
+.theme-light.palette-emerald .text-amber-200,
+.theme-light.palette-emerald .text-amber-300,
+.theme-light.palette-emerald .text-amber-400,
+.theme-light.palette-emerald .text-amber-500,
+.theme-light.palette-emerald [class*="text-amber-300/"]:not(.print-paper-sheet *),
+.theme-light.palette-emerald [class*="text-amber-400/"]:not(.print-paper-sheet *) {
+  color: #047857 !important;
+}
+.palette-emerald .bg-amber-400,
+.palette-emerald .bg-amber-500 {
+  background-color: #10b981 !important;
+}
+.palette-emerald .border-amber-400,
+.palette-emerald .border-amber-500,
+.palette-emerald .border-amber-400\/40,
+.palette-emerald .border-amber-400\/30,
+.palette-emerald .border-amber-400\/25,
+.palette-emerald .border-amber-400\/20 {
+  border-color: rgba(16, 185, 129, 0.45) !important;
+}
+.palette-emerald .from-amber-500 {
+  --tw-gradient-from: #10b981 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(16 185 129 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.palette-emerald .to-amber-500,
+.palette-emerald .to-amber-600 {
+  --tw-gradient-to: #059669 var(--tw-gradient-to-position) !important;
+}
+.palette-emerald .shadow-amber-500\/20,
+.palette-emerald .shadow-amber-500\/30 {
+  box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.3) !important;
+}
+
+.palette-crimson {
+  --accent-primary: #f43f5e;
+  --accent-primary-hover: #e11d48;
+  --accent-glow: rgba(244, 63, 94, 0.28);
+  --accent-border: rgba(244, 63, 94, 0.45);
+  --accent-bg-subtle: rgba(244, 63, 94, 0.12);
+  --accent-text: #e11d48;
+}
+.palette-crimson .text-amber-400,
+.palette-crimson .text-amber-500,
+.palette-crimson .text-amber-300 {
+  color: #fb7185 !important;
+}
+.theme-light.palette-crimson .text-amber-200,
+.theme-light.palette-crimson .text-amber-300,
+.theme-light.palette-crimson .text-amber-400,
+.theme-light.palette-crimson .text-amber-500,
+.theme-light.palette-crimson [class*="text-amber-300/"]:not(.print-paper-sheet *),
+.theme-light.palette-crimson [class*="text-amber-400/"]:not(.print-paper-sheet *) {
+  color: #be123c !important;
+}
+.palette-crimson .bg-amber-400,
+.palette-crimson .bg-amber-500 {
+  background-color: #f43f5e !important;
+}
+.palette-crimson .border-amber-400,
+.palette-crimson .border-amber-500,
+.palette-crimson .border-amber-400\/40,
+.palette-crimson .border-amber-400\/30,
+.palette-crimson .border-amber-400\/25,
+.palette-crimson .border-amber-400\/20 {
+  border-color: rgba(244, 63, 94, 0.45) !important;
+}
+.palette-crimson .from-amber-500 {
+  --tw-gradient-from: #f43f5e var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(244 63 94 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.palette-crimson .to-amber-500,
+.palette-crimson .to-amber-600 {
+  --tw-gradient-to: #e11d48 var(--tw-gradient-to-position) !important;
+}
+.palette-crimson .shadow-amber-500\/20,
+.palette-crimson .shadow-amber-500\/30 {
+  box-shadow: 0 10px 25px -5px rgba(244, 63, 94, 0.3) !important;
+}
+
+/* ==========================================================================
+   ULTRA-POLISHED TRANSPARENT LIGHT CRYSTAL GLASS (Default Base Theme)
+   ========================================================================== */
+
+/* Mobile drawer: an opaque surface so the menu text stays readable over the page
+   behind it. Scoped to phone widths; the desktop sidebar keeps its glass look. */
+@media (max-width: 767px) {
+  .mobile-drawer-solid {
+    background-color: #030712 !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .mobile-drawer-solid-light {
+    background-color: #f8fafc !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+.liquid-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, var(--glass-alpha, 0.29)) 0%, rgba(226, 232, 240, var(--glass-alpha-secondary, 0.21)) 100%);
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(185%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(185%);
+  border: 1px solid rgba(241, 252, 252, 0.72);
+  box-shadow: 
+    0 12px 36px -4px rgba(15, 23, 42, 0.06),
+    0 4px 12px -2px rgba(15, 23, 42, 0.03),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1px 2px 0 rgba(148, 163, 184, 0.08);
+  color: #0f172a;
+}
+
+.liquid-glass-strip {
+  background: linear-gradient(90deg, rgba(255, 255, 255, var(--glass-alpha-strip, 0.27)) 0%, rgba(226, 232, 240, var(--glass-alpha-secondary, 0.21)) 100%);
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(175%);
+  border-color: rgba(241, 252, 252, 0.68);
+  box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.liquid-glass-card {
+  position: relative;
+  background: linear-gradient(135deg, rgba(255, 255, 255, var(--glass-alpha, 0.29)) 0%, rgba(241, 245, 249, var(--glass-alpha-secondary, 0.21)) 100%);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease;
+}
+
+.liquid-glass-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.liquid-glass-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border, rgba(217, 119, 6, 0.45));
+  box-shadow: 
+    0 18px 45px -8px rgba(15, 23, 42, 0.1),
+    0 0 25px 2px var(--accent-glow, rgba(245, 158, 11, 0.15)),
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.95);
+}
+
+.liquid-glass-input {
+  background: rgba(255, 255, 255, var(--glass-alpha-input, 0.34));
+  backdrop-filter: blur(calc(var(--glass-blur, 16px) * 0.65));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur, 16px) * 0.65));
+  border: 1px solid rgba(203, 213, 225, 0.78);
+  color: #0f172a;
+  box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.03), inset 0 1px 0 0 rgba(255, 255, 255, 0.8);
+  transition: all 0.15s ease;
+}
+
+.liquid-glass-input:focus {
+  background: rgba(255, 255, 255, calc(var(--glass-alpha-input, 0.34) + 0.18));
+  border-color: var(--accent-border, rgba(217, 119, 6, 0.85));
+  color: #0f172a;
+  box-shadow: 
+    0 0 18px -2px var(--accent-glow, rgba(245, 158, 11, 0.25)),
+    inset 0 1px 2px 0 rgba(0, 0, 0, 0.03),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+  outline: none;
+}
+
+.liquid-glass-btn {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 
+    0 4px 14px 0 rgba(0, 0, 0, 0.04),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.9);
+  transition: all 0.15s ease;
+}
+
+.liquid-glass-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 
+    0 6px 20px 0 rgba(0, 0, 0, 0.08),
+    inset 0 1px 2px 0 rgba(255, 255, 255, 1);
+}
+
+.liquid-glass-btn:active {
+  transform: translateY(0px);
+}
+
+/* ==========================================================================
+   DARK MODE OVERRIDES (When user explicitly toggles to Dark)
+   ========================================================================== */
+
+.theme-dark .liquid-glass {
+  background: linear-gradient(135deg, rgba(15, 23, 42, var(--glass-alpha, 0.29)) 0%, rgba(30, 41, 59, var(--glass-alpha-secondary, 0.21)) 100%);
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 
+    0 8px 32px 0 rgba(0, 0, 0, 0.28),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 1px 0 rgba(0, 0, 0, 0.16);
+  color: #f8fafc;
+}
+
+.theme-dark .liquid-glass-strip {
+  background: linear-gradient(90deg, rgba(15, 23, 42, var(--glass-alpha-strip, 0.27)) 0%, rgba(30, 41, 59, var(--glass-alpha-secondary, 0.21)) 100%);
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(175%);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.theme-dark .liquid-glass-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, var(--glass-alpha, 0.29)) 0%, rgba(30, 41, 59, var(--glass-alpha-secondary, 0.21)) 100%);
+}
+
+.theme-dark .liquid-glass-card::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+}
+
+.theme-dark .liquid-glass-card:hover {
+  border-color: var(--accent-border, rgba(245, 158, 11, 0.35));
+  box-shadow: 
+    0 14px 36px 0 rgba(0, 0, 0, 0.45),
+    0 0 20px 2px var(--accent-glow, rgba(245, 158, 11, 0.1)),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.theme-dark .liquid-glass-input {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.25), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+.theme-dark .liquid-glass-input:focus {
+  background: rgba(15, 23, 42, 0.75);
+  border-color: var(--accent-border, rgba(245, 158, 11, 0.6));
+  color: #f8fafc;
+  box-shadow: 
+    0 0 15px -2px var(--accent-glow, rgba(245, 158, 11, 0.25)),
+    inset 0 1px 2px 0 rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+.theme-dark .liquid-glass-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow: 
+    0 4px 14px 0 rgba(0, 0, 0, 0.25),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* ==========================================================================
+   DARK MODE HIGH-CONTRAST WHITE TYPOGRAPHY & FROSTED SURFACES
+   (Fixes dark/invisible fonts & dark: variant mismatch on .theme-dark)
+   ========================================================================== */
+
+.theme-dark {
+  color: #ffffff;
+}
+
+.theme-dark h1:not(.print-paper-sheet *):not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
+.theme-dark h2:not(.print-paper-sheet *):not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
+.theme-dark h3:not(.print-paper-sheet *):not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]),
+.theme-dark h4:not(.print-paper-sheet *):not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *):not([class*="text-amber"]):not([class*="text-sky"]):not([class*="text-emerald"]):not([class*="text-rose"]) {
+  color: #ffffff !important;
+}
+
+.theme-dark .text-black:not(.print-paper-sheet *),
+.theme-dark .text-slate-950:not(.print-paper-sheet *),
+.theme-dark .text-slate-900:not(.print-paper-sheet *),
+.theme-dark .text-gray-950:not(.print-paper-sheet *),
+.theme-dark .text-gray-900:not(.print-paper-sheet *) {
+  color: #ffffff !important;
+}
+
+.theme-dark .text-slate-800:not(.print-paper-sheet *),
+.theme-dark .text-gray-800:not(.print-paper-sheet *) {
+  color: #f8fafc !important;
+}
+
+.theme-dark .text-slate-700:not(.print-paper-sheet *),
+.theme-dark .text-gray-700:not(.print-paper-sheet *) {
+  color: #f1f5f9 !important;
+}
+
+.theme-dark .text-slate-600:not(.print-paper-sheet *),
+.theme-dark .text-gray-600:not(.print-paper-sheet *) {
+  color: #e2e8f0 !important;
+}
+
+.theme-dark .text-slate-500:not(.print-paper-sheet *),
+.theme-dark .text-gray-500:not(.print-paper-sheet *) {
+  color: #cbd5e1 !important;
+}
+
+.theme-dark .text-slate-400:not(.print-paper-sheet *) {
+  color: #e2e8f0 !important;
+}
+
+.theme-dark .text-slate-300:not(.print-paper-sheet *) {
+  color: #f1f5f9 !important;
+}
+
+.theme-dark .text-slate-200:not(.print-paper-sheet *) {
+  color: #f8fafc !important;
+}
+
+.theme-dark .text-slate-100:not(.print-paper-sheet *) {
+  color: #ffffff !important;
+}
+
+.theme-dark .fill-slate-950:not(.print-paper-sheet *),
+.theme-dark .fill-slate-900:not(.print-paper-sheet *) {
+  fill: #ffffff !important;
+}
+
+.theme-dark .placeholder\:text-slate-400::placeholder,
+.theme-dark .placeholder\:text-slate-500::placeholder {
+  color: rgba(226, 232, 240, 0.72) !important;
+}
+
+/* Convert snow-white component controls/cards inside Dark Mode to frosted dark glass */
+.theme-dark .bg-white:not(.print-paper-sheet):not(.print-paper-sheet *):not(iframe):not(webview),
+.theme-dark .bg-white\/95:not(.print-paper-sheet):not(.print-paper-sheet *):not(iframe):not(webview),
+.theme-dark .bg-white\/90:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-white\/85:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-white\/80:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-white\/75:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-white\/70:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-slate-50:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-slate-100:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-slate-100\/90:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-slate-100\/80:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-slate-100\/70:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-gradient-to-b.from-white:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-gradient-to-br.from-white:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .bg-gradient-to-r.from-slate-200\/90:not(.print-paper-sheet):not(.print-paper-sheet *) {
+  background: rgba(15, 23, 42, var(--glass-alpha-input, 0.45)) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+.theme-dark .hover\:bg-white:hover:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .hover\:bg-slate-100:hover:not(.print-paper-sheet):not(.print-paper-sheet *) {
+  background: rgba(30, 41, 59, 0.72) !important;
+  color: #ffffff !important;
+}
+
+.theme-dark .border-slate-200:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .border-slate-200\/90:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .border-slate-200\/80:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .border-slate-200\/60:not(.print-paper-sheet):not(.print-paper-sheet *),
+.theme-dark .border-slate-300:not(.print-paper-sheet):not(.print-paper-sheet *) {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.theme-dark .print-paper-sheet {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+.theme-dark .print-paper-sheet h1,
+.theme-dark .print-paper-sheet h2,
+.theme-dark .print-paper-sheet h3,
+.theme-dark .print-paper-sheet h4 {
+  color: #0f172a !important;
+}
+
+/* ==========================================================================
+   LIGHT MODE CONTRAST & TYPOGRAPHY REFINEMENTS
+   ========================================================================== */
+
+.theme-light h1:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
+.theme-light h2:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
+.theme-light h3:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
+.theme-light h4:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *) {
+  color: #0f172a !important;
+}
+
+.theme-light .text-slate-100,
+.theme-light [class*="text-slate-100/"]:not(.print-paper-sheet *) {
+  color: #0f172a !important;
+}
+
+.theme-light .text-slate-200,
+.theme-light [class*="text-slate-200/"]:not(.print-paper-sheet *) {
+  color: #0f172a !important;
+}
+
+.theme-light .text-slate-300,
+.theme-light [class*="text-slate-300/"]:not(.print-paper-sheet *),
+.theme-light .text-gray-300 {
+  color: #1e293b !important;
+}
+
+.theme-light .text-slate-400,
+.theme-light [class*="text-slate-400/"]:not(.print-paper-sheet *),
+.theme-light .text-gray-400 {
+  color: #1e293b !important;
+}
+
+.theme-light .text-slate-500,
+.theme-light .text-gray-500 {
+  color: #334155 !important;
+}
+
+.theme-light .text-white\/20 {
+  color: rgba(15, 23, 42, 0.35) !important;
+}
+
+.theme-light .placeholder\:text-slate-400::placeholder,
+.theme-light .placeholder\:text-slate-500::placeholder {
+  color: #475569 !important;
+}
+
+/* Light Mode Accent Color High-Contrast Overrides (Fixes light/low-contrast colors on light glass) */
+.theme-light .text-amber-200,
+.theme-light [class*="text-amber-200/"]:not(.print-paper-sheet *) {
+  color: var(--accent-text) !important;
+}
+
+.theme-light .text-amber-300,
+.theme-light [class*="text-amber-300/"]:not(.print-paper-sheet *) {
+  color: var(--accent-text) !important;
+}
+
+.theme-light .text-amber-400,
+.theme-light [class*="text-amber-400/"]:not(.print-paper-sheet *),
+.theme-light .text-amber-500,
+.theme-light [class*="text-amber-500/"]:not(.print-paper-sheet *) {
+  color: var(--accent-text) !important;
+}
+
+.theme-light .text-sky-200,
+.theme-light .text-sky-300,
+.theme-light [class*="text-sky-300/"]:not(.print-paper-sheet *) {
+  color: #075985 !important;
+}
+
+.theme-light .text-sky-400,
+.theme-light .text-sky-500 {
+  color: #0369a1 !important;
+}
+
+.theme-light .text-blue-300,
+.theme-light .text-blue-400 {
+  color: #1d4ed8 !important;
+}
+
+.theme-light .text-emerald-200,
+.theme-light .text-emerald-300,
+.theme-light [class*="text-emerald-300/"]:not(.print-paper-sheet *) {
+  color: #065f46 !important;
+}
+
+.theme-light .text-emerald-400,
+.theme-light .text-emerald-500 {
+  color: #047857 !important;
+}
+
+.theme-light .text-teal-300,
+.theme-light .text-teal-400 {
+  color: #0f766e !important;
+}
+
+.theme-light .text-rose-200,
+.theme-light .text-rose-300,
+.theme-light [class*="text-rose-300/"]:not(.print-paper-sheet *) {
+  color: #9f1239 !important;
+}
+
+.theme-light .text-rose-400,
+.theme-light .text-rose-500,
+.theme-light [class*="text-rose-500/"]:not(.print-paper-sheet *),
+.theme-light .text-red-300,
+.theme-light .text-red-400 {
+  color: #be123c !important;
+}
+
+.theme-light .text-purple-300,
+.theme-light .text-purple-400,
+.theme-light .text-violet-300,
+.theme-light .text-indigo-300,
+.theme-light .text-indigo-400 {
+  color: #6d28d9 !important;
+}
+
+/* Light Mode Table Headers - Eliminates Pitch-Black Bars */
+.theme-light thead,
+.theme-light thead.bg-slate-900\/90,
+.theme-light thead.bg-slate-900,
+.theme-light thead.bg-slate-950,
+.theme-light thead.bg-white\/\[0\.05\],
+.theme-light thead.bg-white\/\[0\.06\] {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-bottom: 2px solid #cbd5e1 !important;
+}
+
+.theme-light thead th {
+  color: #0f172a !important;
+  font-weight: 700 !important;
+}
+
+/* Light Mode Hardcoded Dark Background Bars Overrides */
+.theme-light .bg-slate-950,
+.theme-light .bg-slate-950\/98,
+.theme-light .bg-slate-950\/95,
+.theme-light .bg-slate-950\/90,
+.theme-light .bg-slate-950\/85,
+.theme-light .bg-slate-950\/80,
+.theme-light .bg-slate-950\/75,
+.theme-light .bg-slate-950\/70,
+.theme-light .bg-slate-950\/60,
+.theme-light .bg-slate-950\/50,
+.theme-light .bg-slate-950\/40,
+.theme-light .bg-slate-900,
+.theme-light .bg-slate-900\/95,
+.theme-light .bg-slate-900\/90,
+.theme-light .bg-slate-900\/85,
+.theme-light .bg-slate-900\/80,
+.theme-light .bg-slate-900\/75,
+.theme-light .bg-slate-900\/70,
+.theme-light .bg-slate-900\/60,
+.theme-light .bg-slate-900\/50,
+.theme-light .bg-slate-800,
+.theme-light .bg-slate-800\/90,
+.theme-light .bg-slate-800\/80 {
+  background: linear-gradient(135deg, rgba(255, 255, 255, var(--glass-alpha, 0.29)) 0%, rgba(241, 245, 249, var(--glass-alpha-secondary, 0.21)) 55%, rgba(226, 232, 240, var(--glass-alpha-secondary, 0.21)) 100%) !important;
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(165%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(165%);
+  color: #0f172a !important;
+  border-color: rgba(241, 252, 252, 0.72) !important;
+}
+
+/* Light Mode Buttons - Crisp, Clear, Visible Borders and Icons */
+.theme-light .liquid-glass-btn {
+  background-color: rgba(255, 255, 255, calc(var(--glass-alpha, 0.29) + 0.14)) !important;
+  backdrop-filter: blur(calc(var(--glass-blur, 16px) * 0.7));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur, 16px) * 0.7));
+  border: 1px solid rgba(203, 213, 225, 0.72) !important;
+  color: #1e293b !important;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), inset 0 1px 0 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+.theme-light .liquid-glass-btn:hover {
+  background-color: rgba(248, 250, 252, calc(var(--glass-alpha, 0.29) + 0.28)) !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.08) !important;
+}
+
+.theme-light .liquid-glass-btn svg {
+  color: inherit;
+}
+
+/* Specific button opacity classes on light mode */
+.theme-light button.bg-white\/\[0\.03\],
+.theme-light button.bg-white\/\[0\.04\],
+.theme-light button.bg-white\/\[0\.05\],
+.theme-light button.bg-white\/\[0\.06\],
+.theme-light button.bg-white\/\[0\.08\],
+.theme-light button.bg-white\/5,
+.theme-light button.bg-white\/10 {
+  background-color: rgba(255, 255, 255, calc(var(--glass-alpha, 0.29) + 0.12)) !important;
+  border: 1px solid rgba(203, 213, 225, 0.7) !important;
+  color: #1e293b !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.theme-light button.bg-white\/\[0\.03\]:hover,
+.theme-light button.bg-white\/\[0\.04\]:hover,
+.theme-light button.bg-white\/\[0\.05\]:hover,
+.theme-light button.bg-white\/\[0\.06\]:hover,
+.theme-light button.bg-white\/\[0\.08\]:hover,
+.theme-light button.bg-white\/5:hover,
+.theme-light button.bg-white\/10:hover {
+  background-color: rgba(241, 245, 249, calc(var(--glass-alpha, 0.29) + 0.25)) !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+/* Light Mode Borders */
+.theme-light .border-white\/10,
+.theme-light .border-white\/15,
+.theme-light .border-white\/20,
+.theme-light .border-white\/5 {
+  border-color: rgba(226, 232, 240, 0.75) !important;
+}
+
+/* Light Mode Input Elements */
+.theme-light .liquid-glass-input {
+  background: rgba(255, 255, 255, var(--glass-alpha-input, 0.34)) !important;
+  border: 1px solid rgba(203, 213, 225, 0.78) !important;
+  color: #0f172a !important;
+}
+
+.theme-light .liquid-glass-input:focus {
+  background: rgba(255, 255, 255, calc(var(--glass-alpha-input, 0.34) + 0.22)) !important;
+  border-color: var(--accent-primary-hover) !important;
+  color: #0f172a !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2) !important;
+}
+
+.theme-light select,
+.theme-light option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* Fast GPU acceleration */
+.fast-gpu {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* ==========================================================================
+   CLEAN, ZERO-LAG MODALS & POPUPS (Eliminates murky dimming and GPU blur lag)
+   ========================================================================== */
+
+.modal-backdrop-clean {
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  will-change: opacity;
+}
+
+.modal-surface-clean {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  transform: translateZ(0);
+  will-change: transform, opacity;
+}
+
+.theme-dark .modal-surface-clean {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.7), 0 0 30px rgba(245, 158, 11, 0.1);
+}
+
+.dropdown-surface-clean {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 20px 35px -5px rgba(15, 23, 42, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  transform: translateZ(0);
+}
+
+.theme-dark .dropdown-surface-clean {
+  background: #111827;
+  color: #f8fafc;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.8), 0 0 20px rgba(245, 158, 11, 0.12);
+}
+
+/* Custom smooth glass scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--accent-primary);
+  opacity: 0.6;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary-hover);
+}
+
+.theme-dark ::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.4);
+}
+
+
+/* ==================================================================
+   Five liquid-glass themes: page plate, sidebar, glass surfaces,
+   type, borders and the primary accent, all driven by the CSS
+   variables the theme hook writes on :root.
+   ================================================================== */
+:root {
+  --glass-radius: 20px;
+  --glass-blur: 24px;
+}
+
+/* page plate + sidebar plate */
+/* خلفية الجذر تتبع الثيم. بدون ذلك كانت منطقة البادينج السفلية فوق شريط التنقل
+   تظهر بلون فاتح (#f6f7f9) في الوضع الداكن على كل شاشات التليفون. */
+.theme-dark {
+  --app-bg: #030712;
+  --app-text: #e2e8f0;
+}
+.theme-light {
+  --app-bg: #f6f7f9;
+  --app-text: #1d2430;
+}
+.app-zoom-root {
+  background-color: var(--app-bg, #f6f7f9);
+  background-image: none;
+  color: var(--app-text, #1d2430);
+}
+
+.app-zoom-root aside,
+.app-zoom-root aside.liquid-glass,
+.app-zoom-root aside.liquid-glass-strip,
+.app-zoom-root aside[class] {
+  background: var(--app-sidebar, #1b2330) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--sidebar-text, #e8edf5);
+}
+
+.app-zoom-root aside .text-slate-100,
+.app-zoom-root aside .text-slate-200,
+.app-zoom-root aside .text-slate-300,
+.app-zoom-root aside .text-slate-600,
+.app-zoom-root aside .text-slate-700,
+.app-zoom-root aside .text-slate-800,
+.app-zoom-root aside .text-slate-900,
+.app-zoom-root aside .text-white {
+  color: var(--sidebar-text, #e8edf5) !important;
+}
+
+.app-zoom-root aside .text-slate-400,
+.app-zoom-root aside .text-slate-500 {
+  color: var(--sidebar-muted, #9aa7bc) !important;
+}
+
+/* glass surfaces */
+.app-zoom-root .liquid-glass,
+.app-zoom-root .liquid-glass-card,
+.app-zoom-root .liquid-glass-strip {
+  background: var(--glass-fill, rgba(255, 255, 255, 0.66)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(140%);
+  backdrop-filter: blur(var(--glass-blur, 24px)) saturate(140%);
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.6)) !important;
+  box-shadow: var(--glass-shadow, 0 18px 44px -22px rgba(16, 24, 40, 0.2)), var(--glass-inset, inset 0 1px 0 rgba(255, 255, 255, 0.8));
+  color: var(--app-text);
+}
+
+.app-zoom-root .liquid-glass-card {
+  border-radius: var(--glass-radius, 20px);
+}
+
+/* fallback: no backdrop-filter, or the user asked for solid surfaces */
+@supports not ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+  .app-zoom-root .liquid-glass,
+  .app-zoom-root .liquid-glass-card,
+  .app-zoom-root .liquid-glass-strip {
+    background: var(--app-surface, #ffffff) !important;
+  }
+}
+
+html[data-glass="solid"] .app-zoom-root .liquid-glass,
+html[data-glass="solid"] .app-zoom-root .liquid-glass-card,
+html[data-glass="solid"] .app-zoom-root .liquid-glass-strip {
+  background: var(--app-surface, #ffffff) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* type */
+.app-zoom-root .text-slate-100,
+.app-zoom-root .text-slate-200,
+.app-zoom-root .text-slate-900 {
+  color: var(--app-text) !important;
+}
+
+.app-zoom-root .text-slate-300,
+.app-zoom-root .text-slate-400,
+.app-zoom-root .text-slate-500 {
+  color: var(--app-muted) !important;
+}
+
+/* borders and soft chips */
+.app-zoom-root .border-white\/10,
+.app-zoom-root .border-white\/15,
+.app-zoom-root .border-white\/20 {
+  border-color: var(--app-border) !important;
+}
+
+.app-zoom-root .bg-white\/5,
+.app-zoom-root .bg-white\/10,
+.app-zoom-root .bg-white\/\[0\.02\],
+.app-zoom-root .bg-white\/\[0\.03\],
+.app-zoom-root .bg-white\/\[0\.04\],
+.app-zoom-root .bg-white\/\[0\.05\] {
+  background-color: var(--glass-fill-soft) !important;
+}
+
+/* accent tints (active nav item, chips, highlight boxes) */
+.app-zoom-root [class*="bg-amber-500/"],
+.app-zoom-root [class*="bg-amber-400/"] {
+  background-color: var(--accent-bg-subtle) !important;
+}
+
+/* primary accent */
+.app-zoom-root .bg-amber-400,
+.app-zoom-root .bg-amber-500 {
+  background-color: var(--accent-button, var(--accent-primary)) !important;
+  color: var(--app-on-primary) !important;
+}
+
+.app-zoom-root .text-amber-300,
+.app-zoom-root .text-amber-400,
+.app-zoom-root .text-amber-500 {
+  color: var(--accent-text) !important;
+}
+
+.app-zoom-root .border-amber-400,
+.app-zoom-root .border-amber-500,
+.app-zoom-root .border-amber-400\/40,
+.app-zoom-root .border-amber-400\/30,
+.app-zoom-root .border-amber-400\/25,
+.app-zoom-root .border-amber-400\/20 {
+  border-color: var(--accent-border) !important;
+}
+
+.app-zoom-root .from-amber-500 {
+  background-image: linear-gradient(90deg, var(--accent-button, var(--accent-primary)), var(--accent-primary-hover)) !important;
+  color: var(--app-on-primary) !important;
+}
+
+.app-zoom-root .from-amber-400 {
+  background-image: linear-gradient(90deg, var(--accent-button, var(--accent-primary)), var(--accent-primary-hover)) !important;
+  color: var(--app-on-primary) !important;
+}
+
+.app-zoom-root :is(.bg-amber-400, .bg-amber-500, [class*="from-amber-"]) .text-slate-950,
+.app-zoom-root :is(.bg-amber-400, .bg-amber-500, [class*="from-amber-"]).text-slate-950 {
+  color: var(--app-on-primary) !important;
+}
+
+/* sidebar active item: the same accent wash in every theme */
+.app-zoom-root aside [class*="from-amber-"] {
+  background-image: linear-gradient(90deg, var(--accent-bg-subtle), transparent) !important;
+}
+.app-zoom-root aside [class*="text-amber-"] {
+  color: var(--accent-text) !important;
+}
+.app-zoom-root [class*="border-amber-400/"],
+.app-zoom-root [class*="border-amber-500/"] {
+  border-color: var(--accent-border) !important;
+}
+
+/* Sticky chrome: the header never scrolls with the content, and it keeps clear
+   of the notch on phones. Only <main> scrolls. */
+.app-zoom-root {
+  height: 100%;
+  height: 100dvh;
+}
+
+.app-zoom-root > header,
+.app-zoom-root header.app-topbar {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: env(safe-area-inset-top, 0px);
+  height: auto;
+  min-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+}
+
+.app-zoom-root > main,
+.app-zoom-root main {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Long tables scroll inside the content, never with the chrome. */
+.app-zoom-root main .overflow-y-auto {
+  overscroll-behavior-y: contain;
+}
+
+/* الجداول العريضة بتتحرك أفقيًا بس. قبل كده كانت overscroll-behavior: contain
+   على الحاوية الأفقية بتمنع سلسلة السحب الرأسي، فالسحب بالإصبع فوق الجدول على
+   التليفون ما كانش بيحرّك الصفحة خالص — والتمرير كان بيشتغل بس في العرض الكامل
+   اللي فيه حاوية رأسية خاصة بيه. */
+.app-zoom-root main .overflow-x-auto {
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: pan-x pan-y;
+}
+
+.app-zoom-root aside {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Sidebar: never paint a light plate inside the dark rail. Every translucent
+   overlay inside the aside is white-on-dark, and accent text there is light. */
+.app-zoom-root aside .bg-white\/5,
+.app-zoom-root aside .bg-white\/10,
+.app-zoom-root aside .bg-white\/\[0\.02\],
+.app-zoom-root aside .bg-white\/\[0\.03\],
+.app-zoom-root aside .bg-white\/\[0\.04\],
+.app-zoom-root aside .bg-white\/\[0\.05\],
+.app-zoom-root aside .bg-white\/\[0\.06\],
+.app-zoom-root aside .bg-white\/\[0\.12\] {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+.app-zoom-root aside [class*="bg-white/"] {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+/* the identity block keeps the rail colour, with a hint of depth */
+.app-zoom-root aside > div:first-child,
+.app-zoom-root aside .sidebar-brand {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent) !important;
+  color: var(--sidebar-text, #e8edf5) !important;
+}
+
+/* accent text inside the rail is light: the active item sits on an accent wash
+   over a dark plate, so dark accent text would disappear. */
+.app-zoom-root aside [class*="text-amber-"] {
+  color: var(--sidebar-text, #e8edf5) !important;
+}
+
+.app-zoom-root aside .bg-amber-500,
+.app-zoom-root aside .bg-amber-400 {
+  color: var(--app-on-primary) !important;
+}
+
+/* badges and dots keep the accent itself */
+.app-zoom-root aside .bg-amber-500.rounded-full,
+.app-zoom-root aside [class*="bg-amber-500"].rounded-full {
+  background-color: var(--accent-primary) !important;
+  color: var(--app-on-primary) !important;
+}
+
+
+/* ===== شريط علوي وسفلي بلون التطبيق على التليفون (native shell) ===== */
+:root {
+  --appbar-bg: var(--accent-primary);
+  --appbar-fg: #0f172a;
+  --appbar-fg-dim: rgba(15, 23, 42, 0.62);
+  --appbar-line: rgba(15, 23, 42, 0.18);
+}
+.theme-dark {
+  --appbar-bg: color-mix(in srgb, var(--accent-primary) 62%, #0b1220);
+  --appbar-fg: #f8fafc;
+  --appbar-fg-dim: rgba(248, 250, 252, 0.68);
+  --appbar-line: rgba(248, 250, 252, 0.16);
+}
+
+html.native-shell .app-topbar {
+  background: var(--appbar-bg) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: var(--appbar-line) !important;
+}
+html.native-shell .app-topbar,
+html.native-shell .app-topbar * {
+  color: var(--appbar-fg) !important;
+}
+html.native-shell .app-topbar svg {
+  stroke: var(--appbar-fg) !important;
+}
+html.native-shell .mobile-bottomnav {
+  background: var(--appbar-bg) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-top-color: var(--appbar-line) !important;
+}
+html.native-shell .mobile-bottomnav .nav-item {
+  color: var(--appbar-fg-dim) !important;
+}
+html.native-shell .mobile-bottomnav .nav-item.is-active {
+  color: var(--appbar-fg) !important;
+  font-weight: 700;
+}
+html.native-shell .mobile-bottomnav .nav-item svg {
+  stroke: currentColor !important;
+}
+
+/* ============================================================================
+   إزالة البرتقالي من المنتج: كل أدوات amber/orange بقت تاخد لون اللوحة المختارة.
+   بدل ما نلف على 1500 استخدام في 50 ملف، بنعيد تعريف متغيرات الألوان نفسها،
+   فالنصوص والحدود والخلفيات والتدرجات كلها تتبع الأكسنت وتتغير مع اللوحة فورًا.
+   ============================================================================ */
+:root {
+  --color-amber-50: color-mix(in srgb, var(--accent-primary) 10%, #ffffff);
+  --color-amber-100: color-mix(in srgb, var(--accent-primary) 20%, #ffffff);
+  --color-amber-200: color-mix(in srgb, var(--accent-primary) 38%, #ffffff);
+  --color-amber-300: color-mix(in srgb, var(--accent-primary) 62%, #ffffff);
+  --color-amber-400: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  --color-amber-500: var(--accent-primary);
+  --color-amber-600: var(--accent-primary-hover);
+  --color-amber-700: color-mix(in srgb, var(--accent-primary) 82%, #000000);
+  --color-amber-800: color-mix(in srgb, var(--accent-primary) 66%, #000000);
+  --color-amber-900: color-mix(in srgb, var(--accent-primary) 50%, #000000);
+  --color-amber-950: color-mix(in srgb, var(--accent-primary) 36%, #000000);
+
+  --color-orange-50: var(--color-amber-50);
+  --color-orange-100: var(--color-amber-100);
+  --color-orange-200: var(--color-amber-200);
+  --color-orange-300: var(--color-amber-300);
+  --color-orange-400: var(--color-amber-400);
+  --color-orange-500: var(--accent-primary);
+  --color-orange-600: var(--accent-primary-hover);
+  --color-orange-700: var(--color-amber-700);
+  --color-orange-800: var(--color-amber-800);
+  --color-orange-900: var(--color-amber-900);
+  --color-orange-950: var(--color-amber-950);
+}
+
+/* على الأسطح الفاتحة، الأكسنت نفسه بيبقى فاتح جدًا للنص — نستخدم نسخته المقروءة */
+.theme-light {
+  --color-amber-200: var(--accent-text);
+  --color-amber-300: var(--accent-text);
+  --color-amber-400: var(--accent-text);
+  --color-amber-500: var(--accent-primary-hover);
+  --color-orange-200: var(--accent-text);
+  --color-orange-300: var(--accent-text);
+  --color-orange-400: var(--accent-text);
+  --color-orange-500: var(--accent-primary-hover);
+}
+
+/* أي سطح معمول بلون الأكسنت: النص عليه من لون اللوحة المخصص للنص على الأكسنت.
+   بنطابق اسم الكلاس بالظبط (class~=) عشان الشرائح الشفافة زي bg-amber-500/15 ما تتأثرش. */
+[class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"],
+[class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"],
+[class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"],
+[class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"],
+[class~="via-amber-500"], [class~="via-amber-600"], [class~="via-orange-500"] {
+  color: var(--app-on-primary, #ffffff);
+}
+
+
+/* لمسة معدنية: الأسطح الملوّنة بلون الأكسنت بتاخد تدرّج اللوحة (لو اللوحة عرّفته)
+   بدل التعبئة المسطحة — الذهبي يبان ذهب حقيقي مش لون مصمت. */
+:root {
+  --accent-gradient: none;
+}
+[class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"],
+[class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"] {
+  background-image: var(--accent-gradient);
+}
+
+/* النصوص جوّه الأسطح الملوّنة بتاخد لون النص المخصص للوحة (شوف قاعدة العناوين فوق). */
+
+/* ===== ألوان اللوحات كـCSS خام =====
+   الهدف: أول ما الصفحة ترسم (قبل ما جافاسكريبت يشتغل) تكون اللوحة والثيم
+   مطبّقين بالفعل، فما يحصلش «فلاش» بلوحة تانية ثانية واحدة. */
+.palette-rgold {
+  --accent-primary: #E6B325;
+  --accent-primary-hover: #F5CF58;
+  --accent-glow: rgba(230, 179, 37, 0.38);
+  --accent-border: rgba(230, 179, 37, 0.55);
+  --accent-bg-subtle: rgba(230, 179, 37, 0.16);
+  --accent-text: #8A6408;
+  --accent-rgb: 230, 179, 37;
+  --app-on-primary: #2A1D00;
+  --accent-gradient: linear-gradient(135deg, #F8DC7A 0%, #E6B325 42%, #C08A00 100%);
+}
+.palette-elight {
+  --accent-primary: #B8860B;
+  --accent-primary-hover: #96690A;
+  --accent-glow: rgba(184, 134, 11, 0.22);
+  --accent-border: rgba(184, 134, 11, 0.40);
+  --accent-bg-subtle: rgba(184, 134, 11, 0.10);
+  --accent-text: #8A6408;
+  --accent-rgb: 184, 134, 11;
+  --app-on-primary: #FFFFFF;
+  --accent-gradient: none;
+}
+.palette-lgreen {
+  --accent-primary: #1F5136;
+  --accent-primary-hover: #17402A;
+  --accent-glow: rgba(31, 81, 54, 0.20);
+  --accent-border: rgba(31, 81, 54, 0.38);
+  --accent-bg-subtle: rgba(31, 81, 54, 0.09);
+  --accent-text: #1F5136;
+  --accent-rgb: 31, 81, 54;
+  --app-on-primary: #FFFFFF;
+  --accent-gradient: none;
+}
+.palette-cblue {
+  --accent-primary: #1E3A5F;
+  --accent-primary-hover: #162C49;
+  --accent-glow: rgba(30, 58, 95, 0.20);
+  --accent-border: rgba(30, 58, 95, 0.38);
+  --accent-bg-subtle: rgba(30, 58, 95, 0.09);
+  --accent-text: #1E3A5F;
+  --accent-rgb: 30, 58, 95;
+  --app-on-primary: #FFFFFF;
+  --accent-gradient: none;
+}
+.palette-rburgundy {
+  --accent-primary: #7E1F2E;
+  --accent-primary-hover: #631824;
+  --accent-glow: rgba(126, 31, 46, 0.22);
+  --accent-border: rgba(126, 31, 46, 0.40);
+  --accent-bg-subtle: rgba(126, 31, 46, 0.10);
+  --accent-text: #7E1F2E;
+  --accent-rgb: 126, 31, 46;
+  --app-on-primary: #FFFFFF;
+  --accent-gradient: none;
+}
+
+/* أسطح عامة حسب الوضع: فاتح = فاتح، غامق = غامق (نفس قاعدة useThemeAndSettings) */
+.theme-light {
+  --app-bg: #F7F7F4;
+  --app-surface: #FFFFFF;
+  --app-text: #101828;
+  --app-muted: #5C6472;
+  --app-border: #E6E6E0;
+}
+.theme-dark {
+  --app-bg: #080D16;
+  --app-surface: #111A27;
+  --app-text: #F5F7FA;
+  --app-muted: #94A3B8;
+  --app-border: #22303F;
+}
+
+
+/* شريط التمرير ما يبانش كأنه شريط تقدّم: رفيع وشفاف */
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+*::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+
+/* خلايا الجداول: الكلام الطويل يلتف بدل ما يتقص من نص الكلمة */
+table td, table th { overflow-wrap: anywhere; word-break: break-word; }
+
+/* شيت الإشعارات: خلفية صلبة في الوضعين، مش زجاج ولا شفافية.
+   قاعدة .bg-white في الوضع الليلي بتحوّله زجاج شفاف، وده كان بيخلي الصفحة تبان من ورا الشيت. */
+.notice-sheet,
+.notice-sheet :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]):not([class*="text-slate-500"]) {
+  color: #0f172a !important;
+}
+.theme-dark .notice-sheet,
+.theme-dark .notice-sheet :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]) {
+  color: #f1f5f9 !important;
+}
+.notification-panel.notice-sheet {
+  background-color: #ffffff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  opacity: 1 !important;
+}
+.theme-dark .notification-panel.notice-sheet {
+  background-color: #0f172a !important;
+}
+
+/* كل الشيتات والمودالات: طبقة خلفية صلبة تحت تدرّج الزجاج، فالنص دايمًا على سطح مقروء
+   حتى لو «درجة شفافية الزجاج السائل» على أقصى شفافية. */
+.sheet-surface {
+  background-color: #ffffff !important;
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, var(--glass-alpha, 0.29)) 0%, rgba(241, 245, 249, var(--glass-alpha-secondary, 0.21)) 100%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.theme-dark .sheet-surface {
+  background-color: #0f172a !important;
+  background-image: linear-gradient(135deg, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.75) 100%) !important;
+}
+
+/* لوحة «المزيد»: سطح صلب في الوضعين، مش زجاج شفاف. */
+.more-sheet {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.theme-dark .more-sheet {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+}
+
+/* قوائم منسدلة على سطح صلب: لون الخط من نفس الثيم، مهما كانت كلاسات الأبناء. */
+.dropdown-surface-clean :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]):not([class*="text-slate-500"]) {
+  color: #0f172a !important;
+}
+.theme-dark .dropdown-surface-clean :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]) {
+  color: #f1f5f9 !important;
+}
+/* خط Cairo بيستبدل الأرقام اللاتينية بأرقام عربية-هندية لما لغة الصفحة عربي
+   (ميزة locl). القاعدة: الأرقام غربية زي ما اتكتبت، فبنقفل الميزة دي. */
+html,
+body {
+  font-feature-settings: 'locl' 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* شريط الإشعارات: سطر واحد رفيع تحت الهيدر، نص بيمشي من الشمال لليمين. */
+.notification-ticker {
+  height: 26px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.10), rgba(56, 189, 248, 0.08));
+}
+.notification-ticker__track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding-inline: 18px;
+  cursor: pointer;
+  text-align: start;
+  overflow: hidden;
+}
+.notification-ticker__dot {
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #f59e0b;
+}
+.notification-ticker__text {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 18px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: #92400e;
+  animation: notification-ticker-ltr 18s linear infinite;
+}
+.notification-ticker__count {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+/* من الشمال لليمين: النص بيبدأ برّه الشمال وبيخرج من اليمين. */
+@keyframes notification-ticker-ltr {
+  from { transform: translate(calc(-100% - 100vw), -50%); }
+  to { transform: translate(100vw, -50%); }
+}
+.dark .notification-ticker__text { color: #fcd34d; }
+.dark .notification-ticker { border-bottom-color: rgba(255, 255, 255, 0.10); }
+@media (prefers-reduced-motion: reduce) {
+  .notification-ticker__text {
+    animation: none;
+    transform: translateY(-50%);
+    max-width: calc(100% - 60px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ── التليفون: نفس الشكل في الطول والعرض ───────────────────────────────────
+   على التليفون المربوط الشريط الجانبي مش موجود أصلاً، وشريط التنقل السفلي
+   بيظهر في الاتجاهين. من غير كده الشاشات كانت بتظهر لما التليفون يتلفّ. */
+html.native-shell .app-sidebar { display: none !important; }
+html.native-shell .mobile-bottomnav { display: flex !important; }
+html.native-shell .app-topbar .topbar-search { display: block !important; }
+html.native-shell .app-topbar .topbar-ai { display: flex !important; }
+html.native-shell .app-topbar .topbar-label { display: inline !important; }

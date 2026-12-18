@@ -1,0 +1,17 @@
+// مين يشوف مالية المكتب في السحب: القاعدة واحدة، والمدير العام ما بيتقيّدش.
+import { canReadOfficeFinance } from '../../src/lib/financeVisibility';
+let failures = 0;
+const check = (n: string, ok: boolean, d?: unknown) => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${ok || d === undefined ? '' : '  -> ' + JSON.stringify(d)}`); };
+
+const gm = { uid: 'u1', email: '', role: 'general_manager' as const, branchId: 'main' };
+check('the general manager sees the office finance', canReadOfficeFinance(gm));
+check('even when an override tries to close it', canReadOfficeFinance({ ...gm, modules: ['clients'] as any }));
+const assistant = { uid: 'u2', email: '', role: 'assistant_lawyer' as const, branchId: 'main' };
+check('an assistant does not see it by default', !canReadOfficeFinance(assistant));
+check('but an explicit grant on the account does', canReadOfficeFinance({ ...assistant, modules: ['clients', 'finance'] as any }));
+check('a branch manager does not see it', !canReadOfficeFinance({ uid: 'u3', email: '', role: 'branch_manager' as const, branchId: 'main' }));
+check('an unknown device sees nothing', !canReadOfficeFinance(null));
+check('a disabled account sees nothing', !canReadOfficeFinance({ ...gm, disabled: true }));
+
+console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`);
+process.exitCode = failures === 0 ? 0 : 1;
