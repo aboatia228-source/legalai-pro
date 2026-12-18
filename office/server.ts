@@ -193,7 +193,7 @@ function detectServerNetworkInterfaces() {
   return {
     localIp,
     defaultRouteIp,
-    meshIp: dedicatedMeshIp || (isUsableHubIPv4(localIp) ? localIp : '100.64.0.1'),
+    meshIp: dedicatedMeshIp || (isUsableHubIPv4(localIp) ? localIp : ''),
     dedicatedMeshIp,
     hasDedicatedMesh: Boolean(dedicatedMeshIp),
     allMeshInterfaces,
@@ -204,6 +204,22 @@ function detectServerNetworkInterfaces() {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  // مجلد البيانات أول حاجة: مسار المنافذ والمخزن والنسخ كلهم بيتبنوا عليه.
+  // (كان معرّف تحت أول استخدام بيه، فكان بيرمي ReferenceError في أول تشغيل
+  // على جهاز جديد وملف المنافذ ما بيتكتبش.)
+  const DATA_DIR = (() => {
+    const fromEnv = String(process.env.LEGALAI_DATA_DIR || '').trim();
+    const target = fromEnv || process.cwd();
+    try {
+      fs.mkdirSync(target, { recursive: true });
+      return target;
+    } catch (err) {
+      console.warn('[store] data dir not writable, falling back to cwd:', String(err));
+      return process.cwd();
+    }
+  })();
+  // اسم المكتب من إعداد صاحبه على الجهاز. البناء نفسه ما بيحملش اسم مكتب.
+  const OFFICE_NAME_FROM_SETUP = String(process.env.LEGALAI_OFFICE_NAME || '').trim();
   // مصدر واحد للمنفذ: ملف الإعداد ports.json في مجلد البيانات. لو مش موجود
   // (زي جهاز المستخدم النهاردة) بنكتبه بالقيمة الفعلية اللي الهب اشتغل عليها،
   // عشان شاشة الإعدادات تعرض رقم حقيقي مش رقم مخترع في مكان تاني.
@@ -2156,8 +2172,8 @@ async function startServer() {
           message: auth.message,
           blocked_until: auth.blockedUntil || null,
           block_reason: auth.blockReason || null,
-          office_id: 'legalai_master_office',
-          office_name: cfg.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro',
+          office_id: officeIdentityId(),
+          office_name: cfg.officeName || OFFICE_NAME_FROM_SETUP,
           timestamp: new Date().toISOString(),
         });
       }
@@ -2168,9 +2184,9 @@ async function startServer() {
       authorized: true,
       access_status: 'active',
       proto: 'legalai-mesh-v1',
-      office_id: 'legalai_master_office',
-      office_name: cfg.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro',
-      mesh_ip: cfg.meshIp || netInfo.dedicatedMeshIp || netInfo.meshIp || '100.64.0.1',
+      office_id: officeIdentityId(),
+      office_name: cfg.officeName || OFFICE_NAME_FROM_SETUP,
+      mesh_ip: cfg.meshIp || netInfo.dedicatedMeshIp || netInfo.meshIp || '',
       port: cfg.port || 5050,
       proxy_port: PORT,
       require_approval: cfg.requireApproval !== false,
@@ -2179,17 +2195,6 @@ async function startServer() {
   });
 
   // Local/Office synchronization store with persistent disk backup
-  const DATA_DIR = (() => {
-    const fromEnv = String(process.env.LEGALAI_DATA_DIR || '').trim();
-    const target = fromEnv || process.cwd();
-    try {
-      fs.mkdirSync(target, { recursive: true });
-      return target;
-    } catch (err) {
-      console.warn('[store] data dir not writable, falling back to cwd:', String(err));
-      return process.cwd();
-    }
-  })();
   const DB_STORAGE_PATH = path.join(DATA_DIR, '.office_sync_db.json');
   let officeDbStore: any = null;
 
@@ -2997,6 +3002,17 @@ async function startServer() {
         block_reason: callerAuth.blockReason || undefined,
       });
     }
+    // المخزن اللي على القرص ما اتحمّلش: مفيش خدمة «مكتب فاضي» كأنه الحقيقة.
+    // قبل كده كنا بنبني مخزن فاضي في الذاكرة ونخدمه للأجهزة، فأي جهاز يسحب في
+    // الحالة دي يشوف مكتب فاضي — وده أخطر من إن السحب يفشل.
+    if (storeLoadSource === 'failed') {
+      return res.status(503).json({
+        success: false,
+        error: 'STORE_NOT_LOADED',
+        message: 'مخزن المكتب على القرص ما اتحمّلش، فمفيش قراءة ولا كتابة. المسار: ' + DB_STORAGE_PATH,
+        storePath: DB_STORAGE_PATH,
+      });
+    }
     const store = ensureStoreInitialized();
     // سطر لكل قراءة: مين طلب، وبإيه، ورجع له كام صف. ده اللي بيبان في hub.log
     // عشان «الشاشة فاضية والمخزن فيه ١٤١ صف» تبقى حالة معروفة مش تخمين.
@@ -3506,7 +3522,6 @@ async function startServer() {
       if (rejectedRecords.length) {
         console.warn('[sync] role rule', JSON.stringify({ deviceId, role: deviceRole, rejected: rejectedRecords.slice(0, 10) }));
       }
-
 
       // قناة الفرز: لو الجهاز بعت على قناة مش قناته، المكتب بيرفض الطلب هنا
       // قبل أي كتابة. القناة من سجل الجهاز، والدور اللي في الجسم مش بيفرق.
@@ -5562,14 +5577,14 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const netInfo = detectServerNetworkInterfaces();
     if (!officeDbStore.meshConfig) {
       officeDbStore.meshConfig = {
-        meshIp: netInfo.dedicatedMeshIp || '100.64.0.1',
+        meshIp: netInfo.dedicatedMeshIp || '',
         port: 5050,
         bindMode: 'all',
         requireApproval: true,
         allowNewPairing: true,
         autoBackupHours: 6,
         lastAutoBackupAt: null,
-        officeName: 'المكتب القانوني الرئيسي - LegalAI Pro',
+        officeName: OFFICE_NAME_FROM_SETUP,
       };
     } else if (typeof officeDbStore.meshConfig.allowNewPairing !== 'boolean') {
       officeDbStore.meshConfig.allowNewPairing = true;
@@ -6673,7 +6688,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const payload = {
         proto: 'legalai-mesh-v1',
         office_name: store.meshConfig.officeName,
-        office_id: 'legalai_master_office',
+        office_id: officeIdentityId(),
         mesh_ip: body.serverMeshIp || store.meshConfig.meshIp,
         port: store.meshConfig.port || 5050,
         lawyer_id: device.lawyerId,
@@ -6712,7 +6727,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const payload = {
         proto: 'legalai-mesh-v1',
         office_name: store.meshConfig.officeName,
-        office_id: 'legalai_master_office',
+        office_id: officeIdentityId(),
         mesh_ip: body.meshIp || body.serverMeshIp || store.meshConfig.meshIp,
         port: Number(body.port) || store.meshConfig.port || 5050,
         lawyer_id: device.lawyerId,
@@ -7773,7 +7788,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         lawyer_id: lawyerId,
         auth_token: authToken,
         session_token: authToken,
-        office_id: 'legalai_master_office',
+        office_id: officeIdentityId(),
         office_name: store.meshConfig.officeName,
         paired_device: pairedRecord,
       });
