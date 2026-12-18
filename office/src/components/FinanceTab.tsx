@@ -357,8 +357,8 @@ export const FinanceTab: React.FC<Props> = ({
             <ArrowDownLeft className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
             <span className="font-bold">إجمالي المقبوضات (الدخل)</span>
           </div>
-          <span className="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400 block font-mono">
-            {formatNumber(totalIncome)} <span className="text-xs font-semibold">ج.م</span>
+          <span className="text-xl md:text-2xl font-black text-emerald-700 dark:text-emerald-300 block font-mono">
+            {formatNumber(totalIncome)} <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">ج.م</span>
           </span>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
             {activeTransactions.filter((t) => t.type === 'income').length} عملية قبض
@@ -372,7 +372,7 @@ export const FinanceTab: React.FC<Props> = ({
             <span className="font-bold">المصروفات والرسوم</span>
           </div>
           <span className="text-xl md:text-2xl font-black text-rose-600 dark:text-rose-400 block font-mono">
-            {formatNumber(totalExpense)} <span className="text-xs font-semibold">ج.م</span>
+            {formatNumber(totalExpense)} <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">ج.م</span>
           </span>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
             {activeTransactions.filter((t) => t.type === 'expense').length} عملية صرف
@@ -386,7 +386,7 @@ export const FinanceTab: React.FC<Props> = ({
             <span className="font-bold">صافي رصيد الخزينة</span>
           </div>
           <span className={`text-xl md:text-2xl font-black block font-mono ${netBalance >= 0 ? 'text-amber-500 dark:text-amber-400' : 'text-rose-500'}`}>
-            {formatNumber(netBalance)} <span className="text-xs font-semibold">ج.م</span>
+            {formatNumber(netBalance)} <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">ج.م</span>
           </span>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
             {netBalance >= 0 ? 'فائض نقدي متاح' : 'عجز بالخزينة'}
@@ -397,14 +397,14 @@ export const FinanceTab: React.FC<Props> = ({
         <div className="p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg md:col-span-2">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-bold text-slate-800 dark:text-slate-100">مطابقة الحساب</span>
-            <span className={`px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold border ${reconciliationGap === 0 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'}`}>
+            <span className={`px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold border ${reconciliationGap === 0 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'}`}>
               {reconciliationGap === 0 ? 'مطابق' : `فرق: ${formatNumber(reconciliationGap)} ج.م`}
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
             <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">المقبوضات</p>
-              <p className="font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{formatNumber(totalIncome)}</p>
+              <p className="font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">{formatNumber(totalIncome)}</p>
             </div>
             <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">المصروفات</p>
@@ -417,7 +417,7 @@ export const FinanceTab: React.FC<Props> = ({
             </div>
             <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">الفرق</p>
-              <p className={`font-mono font-bold tabular-nums ${reconciliationGap === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>{formatNumber(reconciliationGap)}</p>
+              <p className={`font-mono font-bold tabular-nums ${reconciliationGap === 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>{formatNumber(reconciliationGap)}</p>
             </div>
           </div>
         </div>
@@ -429,7 +429,7 @@ export const FinanceTab: React.FC<Props> = ({
             <span className="font-bold">متبقي بذمة الموكلين</span>
           </div>
           <span className="text-xl md:text-2xl font-black text-sky-600 dark:text-sky-400 block font-mono">
-            {formatNumber(totalOutstanding)} <span className="text-xs font-semibold">ج.م</span>
+            {formatNumber(totalOutstanding)} <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">ج.م</span>
           </span>
           <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">
             مستحقات معلقة قيد السداد
@@ -553,7 +553,7 @@ export const FinanceTab: React.FC<Props> = ({
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold text-[13px] text-slate-900 dark:text-slate-100 truncate">{ca.client.name}</span>
                     <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                      ca.isSettled ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30'
+                      ca.isSettled ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                       : ca.agreed <= 0 ? 'bg-slate-500/15 text-slate-500 dark:text-slate-300 border-slate-500/30'
                       : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30'
                     }`}>{ca.isSettled ? 'مُسدد' : ca.agreed <= 0 ? 'غير محدد' : 'متبقي'}</span>
@@ -561,7 +561,7 @@ export const FinanceTab: React.FC<Props> = ({
                   {ca.client.phone && <div className="text-[10.5px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">{ca.client.phone}</div>}
                   <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
                     <div className="flex justify-between gap-1"><span className="text-slate-500 dark:text-slate-400">الأتعاب</span><b className="tabular-nums">{ca.agreed > 0 ? `${formatNumber(ca.agreed)}` : '—'}</b></div>
-                    <div className="flex justify-between gap-1"><span className="text-slate-500 dark:text-slate-400">المسدد</span><b className="tabular-nums text-emerald-600 dark:text-emerald-300">{formatNumber(ca.paid)}</b></div>
+                    <div className="flex justify-between gap-1"><span className="text-slate-500 dark:text-slate-400">المسدد</span><b className="tabular-nums text-emerald-700 dark:text-emerald-300">{formatNumber(ca.paid)}</b></div>
                     <div className="flex justify-between gap-1"><span className="text-slate-500 dark:text-slate-400">المصروفات</span><b className="tabular-nums text-rose-600 dark:text-rose-300">{formatNumber(ca.expenses)}</b></div>
                     <div className="flex justify-between gap-1"><span className="text-slate-500 dark:text-slate-400">المتبقي</span>
                       <b className="tabular-nums">{ca.agreed <= 0 ? '—' : ca.credit > 0 ? <span className="text-sky-600 dark:text-sky-300">+{formatNumber(ca.credit)}</span> : formatNumber(ca.remaining)}</b>
@@ -628,7 +628,7 @@ export const FinanceTab: React.FC<Props> = ({
                         </td>
 
                         {/* Paid Amount */}
-                        <td className="px-2 py-1.5 font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                        <td className="px-2 py-1.5 font-bold font-mono text-emerald-700 dark:text-emerald-300 tabular-nums whitespace-nowrap">
                           {formatNumber(ca.paid)} ج.م
                           <span className="text-[10px] block font-sans text-slate-500 dark:text-slate-400 font-normal">
                             {ca.transactionsCount} سند قبض
@@ -651,7 +651,7 @@ export const FinanceTab: React.FC<Props> = ({
                               {formatNumber(ca.remaining)} ج.م
                             </span>
                           ) : (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                            <span className="text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1">
                               <Check className="w-3.5 h-3.5" />
                               <span>خالص</span>
                             </span>
@@ -684,7 +684,7 @@ export const FinanceTab: React.FC<Props> = ({
                             {/* Add Payment Button */}
                             <button
                               onClick={() => handleOpenTransaction('income', ca.client.id)}
-                              className="p-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 transition-all cursor-pointer"
+                              className="p-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 transition-all cursor-pointer"
                               title="إضافة دفعة أتعاب (سند قبض)"
                             >
                               <Plus className="w-3.5 h-3.5" />
@@ -793,7 +793,7 @@ export const FinanceTab: React.FC<Props> = ({
                   <div key={`tx-${tx.id}`} className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-[10.5px] font-mono text-slate-500 dark:text-slate-400">{tx.receiptNo || 'مكتبي'} · {tx.date}</span>
-                      <span className={`shrink-0 font-extrabold tabular-nums text-[13px] ${isIncome ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
+                      <span className={`shrink-0 font-extrabold tabular-nums text-[13px] ${isIncome ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
                         {isIncome ? '+' : '-'}{formatNumber(toAmount(tx.amount))} ج.م
                       </span>
                     </div>
@@ -867,7 +867,7 @@ export const FinanceTab: React.FC<Props> = ({
                             }`}>
                               {isIncome ? <ArrowDownLeft className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
                             </div>
-                            <span className={`font-bold ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                            <span className={`font-bold ${isIncome ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>
                               {tx.category}
                             </span>
                           </div>
@@ -891,7 +891,7 @@ export const FinanceTab: React.FC<Props> = ({
                             </div>
                           )}
                         </td>
-                        <td className={`px-2 py-1.5 font-black font-mono text-xs tabular-nums whitespace-nowrap ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        <td className={`px-2 py-1.5 font-black font-mono text-xs tabular-nums whitespace-nowrap ${isIncome ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>
                           {isIncome ? '+' : '-'}{formatNumber(toAmount(tx.amount))} ج.م
                         </td>
                         <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -1008,7 +1008,7 @@ export const FinanceTab: React.FC<Props> = ({
                   <div key={cat} className="space-y-1">
                     <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
                       <span className="font-bold">{cat}</span>
-                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
                         {formatNumber(catTotal)} ج.م ({pct}%)
                       </span>
                     </div>
@@ -1048,7 +1048,7 @@ export const FinanceTab: React.FC<Props> = ({
                       </div>
                     </div>
                     <div className="text-left font-mono">
-                      <span className="font-black text-emerald-600 dark:text-emerald-400 block text-sm">
+                      <span className="font-black text-emerald-700 dark:text-emerald-300 block text-sm">
                         {formatNumber(ca.paid)} ج.م
                       </span>
                       <span className="text-[10px] text-slate-500 dark:text-slate-400">

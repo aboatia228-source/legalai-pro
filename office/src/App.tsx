@@ -1316,7 +1316,7 @@ export default function App() {
                 alt="شعار المصمم محمد عطية المحامي"
                 className="h-5 w-5 rounded object-cover object-center hidden sm:block"
               />
-              <strong className="text-amber-600 dark:text-amber-400 font-bold tracking-wide dir-ltr text-left whitespace-nowrap text-[10px] sm:text-[11px]">
+              <strong className="text-[color:var(--accent-text)] font-bold tracking-wide dir-ltr text-left whitespace-nowrap text-[10px] sm:text-[11px]">
                 <span className="hidden sm:inline">Designed by </span>
                 <span>Counselor Mohamed Attia</span>
               </strong>
