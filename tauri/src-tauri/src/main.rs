@@ -1,0 +1,203 @@
+//! Legal AI Pro T — غلاف Tauri 2 حول نفس هب Node ونفس المخزن.
+//! القاعدة: الواجهة زي ما هي، والهب زي ما هو، واللي بيتغير الغلاف بس.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+
+const HUB_PORT: u16 = 3000;
+
+struct HubProcess(Mutex<Option<Child>>);
+
+/// مجلد بيانات المكتب: نفس مسار إلكترون بالحرف، عشان المخزن ما يتنقلش.
+fn data_dir() -> PathBuf {
+    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
+    let dir = PathBuf::from(base).join("LegalAIPro-Main");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+/// ملفات الهب: في التطوير من الشجرة، وفي المثبت من مجلد الموارد.
+fn resolve_server(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(dir) = app.path().resource_dir() {
+        candidates.push(dir.join("dist").join("server.cjs"));
+        candidates.push(dir.join("resources").join("dist").join("server.cjs"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("dist").join("server.cjs"));
+        }
+    }
+    candidates.push(PathBuf::from("../office/dist/server.cjs"));
+    candidates.into_iter().find(|p| p.exists())
+}
+
+fn resolve_node(app: &tauri::AppHandle) -> PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            let sidecar = parent.join(if cfg!(windows) { "node.exe" } else { "node" });
+            if sidecar.exists() {
+                return sidecar;
+            }
+        }
+    }
+    if let Ok(dir) = app.path().resource_dir() {
+        let sidecar = dir.join(if cfg!(windows) { "node.exe" } else { "node" });
+        if sidecar.exists() {
+            return sidecar;
+        }
+    }
+    PathBuf::from("node")
+}
+
+fn port_open(port: u16) -> bool {
+    let addr = format!("127.0.0.1:{}", port);
+    match addr.parse() {
+        Ok(sock) => TcpStream::connect_timeout(&sock, Duration::from_millis(300)).is_ok(),
+        Err(_) => false,
+    }
+}
+
+fn wait_for_hub(port: u16, timeout: Duration) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < timeout {
+        if port_open(port) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    false
+}
+
+fn office_secret(dir: &Path) -> String {
+    // الهب بيكتب السر بعد قيامه. بنستنى بدل ما نرجّع فاضي — الجلسة من غير سر = شاشة فاضية.
+    let file = dir.join(".office_ui_secret");
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(10) {
+        if let Ok(value) = std::fs::read_to_string(&file) {
+            let trimmed = value.trim().to_string();
+            if trimmed.len() == 48 && trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
+                return trimmed;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    String::new()
+}
+
+/// الجسر: نفس الشكل اللي الواجهة بتستدعيه، فالواجهة ما تتغيرش.
+fn bridge_script(secret: &str, version: &str) -> String {
+    format!(
+        r#"(function () {{
+  if (window.electronAPI) return;
+  const secret = {secret:?};
+  window.electronAPI = {{
+    isElectron: true,
+    platform: 'win32',
+    edition: 'main',
+    getOfficeUiSecret: () => Promise.resolve(secret),
+    getAppVersion: () => Promise.resolve({version:?}),
+    getPorts: () => Promise.resolve({{ hub: {port}, ui: {port} }}),
+  }};
+}})();"#,
+        secret = secret,
+        version = version,
+        port = HUB_PORT
+    )
+}
+
+fn start_hub(app: &tauri::AppHandle) -> Option<Child> {
+    let server = resolve_server(app)?;
+    let node = resolve_node(app);
+    let dir = data_dir();
+    let mut cmd = Command::new(node);
+    cmd.arg(server)
+        .current_dir(&dir)
+        .env("PORT", HUB_PORT.to_string())
+        .env("NODE_ENV", "production")
+        .env("LEGALAI_DATA_DIR", &dir)
+        .env("LEGALAI_APP_VERSION", env!("CARGO_PKG_VERSION"))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    cmd.spawn().ok()
+}
+
+fn open_office(app: &tauri::AppHandle, secret: &str) {
+    let url = format!("http://localhost:{}", HUB_PORT);
+    let script = bridge_script(secret, env!("CARGO_PKG_VERSION"));
+    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
+        .title("إدارة مكاتب المحاماة الرقمية")
+        .inner_size(1440.0, 900.0)
+        .initialization_script(&script)
+        .build();
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .manage(HubProcess(Mutex::new(None)))
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let child = start_hub(&handle);
+            let ready = wait_for_hub(HUB_PORT, Duration::from_secs(30));
+            let dir = data_dir();
+            let secret = if ready { office_secret(&dir) } else { String::new() };
+            if let Some(state) = app.try_state::<HubProcess>() {
+                if let Ok(mut slot) = state.0.lock() {
+                    *slot = child;
+                }
+            }
+            open_office(&handle, &secret);
+
+            let open_item = MenuItem::with_id(app, "open", "افتح المكتب", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "خروج نهائي", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+            TrayIconBuilder::new()
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // زي إلكترون: القفل بيخفي في التري، والخروج النهائي من القائمة.
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("failed to build the Tauri app")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app.try_state::<HubProcess>() {
+                    if let Ok(mut slot) = state.0.lock() {
+                        if let Some(mut child) = slot.take() {
+                            let _ = child.kill();
+                        }
+                    }
+                }
+            }
+        });
+}
