@@ -39,7 +39,7 @@ import { ClientDossierModal } from './components/Modals/ClientDossierModal';
 import { readLiveProfile } from './auth/session';
 import { clearLocalAgenda, syncSessionReminders } from './lib/sessionReminders';
 import { useOfficeNotices, clearNativeNoticeIdentity } from './lib/officeNotices';
-import { validateStoredHubAddress } from './lib/hubEndpoint';
+import { getHubBaseUrlResult, validateStoredHubAddress } from './lib/hubEndpoint';
 import { CaseDetailsModal } from './components/Modals/CaseDetailsModal';
 import { TransactionModal } from './components/Modals/TransactionModal';
 import { ClientStatementModal } from './components/Modals/ClientStatementModal';
@@ -1030,6 +1030,17 @@ export default function App() {
             )}
 
             <RecoveredStoreBanner />
+
+            {getHubBaseUrlResult().ok === false && (
+              <div
+                data-hub-url-read-failed="1"
+                role="alert"
+                className="mx-1 mb-2 rounded-xl border border-amber-400/60 bg-amber-400/10 px-3 py-2 text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
+              >
+                <b>مقدرناش نقرأ عنوان المكتب من التخزين.</b> البرنامج مش عارف يروح للمكتب، فممكن تلاقيه
+                بيقول «مش مربوط» وهو مربوط. جرّب تقفله وتفتحه تاني، ولو المشكلة فضلت اكتب العنوان من شاشة الربط.
+              </div>
+            )}
 
             {getSecureStoreInitError() !== '' && (
               <div

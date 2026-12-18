@@ -47,13 +47,21 @@ export function setOfficeHostEditionForTests(value: boolean | null): void {
 }
 
 export function getHubBaseUrl(): string {
+  return getHubBaseUrlResult().base;
+}
+
+/**
+ * نفس العنوان، بس مع نتيجة صريحة: لو قراءة التخزين فشلت بنقول `ok:false`
+ * والسبب، بدل ما نسيب الشاشة تفترض «مفيش عنوان مكتب» وتوديه لشاشة الربط.
+ */
+export function getHubBaseUrlResult(): { ok: boolean; base: string; error?: string } {
   try {
     if (isOfficeHostEdition() && typeof window !== 'undefined' && /^https?:$/.test(window.location.protocol)) {
-      return '';
+      return { ok: true, base: '' };
     }
-    return normalizeHubUrl(localStorage.getItem(HUB_URL_KEY) || '');
-  } catch {
-    return '';
+    return { ok: true, base: normalizeHubUrl(localStorage.getItem(HUB_URL_KEY) || '') };
+  } catch (err) {
+    return { ok: false, base: '', error: String((err as Error)?.message || err) || 'unknown' };
   }
 }
 

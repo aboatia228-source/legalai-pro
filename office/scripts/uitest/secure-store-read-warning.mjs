@@ -44,6 +44,6 @@ if (visible) {
   console.log('BANNER_TEXT=' + (await banner.innerText()).replace(/\s+/g, ' ').slice(0, 200));
 }
 const ok = visible === 1 && textLen > 200 && errors.length === 0;
-console.log(ok ? 'secure_store_read_warning_OK' : 'SECURE_STORE_READ_WARNING_FAILED');
+console.log(ok ? 'SECURE_STORE_READ_WARNING_OK' : 'SECURE_STORE_READ_WARNING_FAILED');
 await browser.close(); child.kill('SIGKILL');
 process.exit(ok ? 0 : 1);
