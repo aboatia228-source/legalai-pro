@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { readOfficeCache, readPreference, writePreference, removePreference, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { readOfficeCache, readPreference, readPreferenceResult, writePreference, removePreference, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import {
   LawyerProfile,
   Palette,
@@ -83,12 +83,20 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     return saved || DEFAULT_CLIENTS_BASE_PATH;
   });
 
+  // لو قراءة التفضيلات فشلت، بنسجّلها: الشاشة لازم تعرف، وممنوع نكتب الافتراضي
+  // فوق قيمة قد تكون موجودة (قاعدة «مفيش بديل ساكت»).
+  const initialPreferenceReads = useRef<{ ok: boolean; error?: string }>({ ok: true });
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
-    return (readPreference('app_active_theme') as ThemeMode) || 'light';
+    const read = readPreferenceResult('app_active_theme');
+    if (!read.ok) initialPreferenceReads.current = { ok: false, error: read.error };
+    return (read.value as ThemeMode) || 'light';
   });
+  const [preferencesReadable] = useState<boolean>(() => initialPreferenceReads.current.ok);
 
   const [palette, setPalette] = useState<Palette>(() => {
-    const saved = readPreference('app_system_palette') || '';
+    const read = readPreferenceResult('app_system_palette');
+    if (!read.ok) initialPreferenceReads.current = { ok: false, error: read.error };
+    const saved = read.value || '';
     if (THEME_ORDER.includes(saved as Palette)) return saved as Palette;
     // الافتراضي بقى الأزرق المؤسسي بدل الذهبي (المستخدم ما بيطيقش الكهرماني).
     return LEGACY_PALETTE_MAP[saved] || 'cblue';
@@ -161,6 +169,8 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     clientsBasePath,
     themeMode,
     palette,
+    preferencesReadable,
+    preferencesReadError: initialPreferenceReads.current.error || '',
     opacity,
     uiZoom,
     isSidebarCollapsed,
@@ -357,8 +367,9 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   useEffect(() => { writePreference('app_lawyer_profile', profile); }, [profile]);
   useEffect(() => { localStorage.setItem('app_clients_base_path', clientsBasePath); }, [clientsBasePath]);
   useEffect(() => { localStorage.setItem('app_base_encyclopedia_path', basePath); }, [basePath]);
-  useEffect(() => { localStorage.setItem('app_active_theme', themeMode); }, [themeMode]);
-  useEffect(() => { localStorage.setItem('app_system_palette', palette); }, [palette]);
+  useEffect(() => { if (!preferencesReadable) return; localStorage.setItem('app_active_theme', themeMode); }, [themeMode, preferencesReadable]);
+  // ممنوع نكتب الافتراضي لو القراءة فشلت: الكتابة دي هي اللي كانت هتطمس قيمة موجودة.
+  useEffect(() => { if (!preferencesReadable) return; localStorage.setItem('app_system_palette', palette); }, [palette, preferencesReadable]);
   useEffect(() => { localStorage.setItem('app_glass_opacity', String(opacity)); }, [opacity]);
   useEffect(() => { localStorage.setItem('app_ui_zoom', String(uiZoom)); }, [uiZoom]);
   useEffect(() => { writeOfficeCache('pro_client_agreed_fees', clientAgreedFees); }, [clientAgreedFees]);

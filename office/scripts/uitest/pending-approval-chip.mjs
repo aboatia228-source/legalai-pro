@@ -25,7 +25,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
 const page = await ctx.newPage();
 // نفس بادئة النسخة اللي التطبيق بيقرا بيها.
-await page.addInitScript(() => { localStorage.setItem('legalai-main::legalai_pending_rows', JSON.stringify(['rv_pending'])); });
+await page.addInitScript(() => { localStorage.setItem('legalai_pending_rows', JSON.stringify(['rv_pending'])); });
 await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(5000);
 const nav = page.getByRole('button', { name: 'قضايا قيد الاطلاع', exact: false }).first();
@@ -34,7 +34,7 @@ const body = await page.evaluate(() => (document.body.innerText || '').replace(/
 console.log('BODY=' + body);
 const rows = await page.evaluate(() => document.querySelectorAll('tr').length);
 console.log('TABLE_ROWS=' + rows);
-const ls = await page.evaluate(() => localStorage.getItem('legalai-main::legalai_pending_rows'));
+const ls = await page.evaluate(() => localStorage.getItem('legalai_pending_rows'));
 console.log('LS=' + ls);
 const chips = await page.locator('[data-pending-approval]').count();
 const ids = await page.locator('[data-pending-approval]').evaluateAll((els) => els.map((e) => e.getAttribute('data-pending-approval')));

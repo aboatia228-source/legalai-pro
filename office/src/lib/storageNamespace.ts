@@ -27,41 +27,50 @@ function editionPrefix(): string {
   return PREFIXES[edition] || PREFIXES.main;
 }
 
-function namespacedStorage(raw: Storage, prefix: string): Storage {
-  const realKey = (key: string) => `${prefix}${key}`;
+/**
+ * مساحة مفاتيح واحدة (قرار المستخدم ١:٠١): نسخة المكتب ونسخة المساعد مش
+ * بيشتغلوا على نفس الجهاز، فالفصل بالبادئة مالوش لازمة. الفرق بين النسختين
+ * بقى في هوية النسخة ودور الهب وسلطة المزامنة، مش في مكان تخزين الإعدادات.
+ *
+ * الهجرة مرة واحدة: لو المفتاح المجرّد مش موجود والنسخة اللي بتشتغل عندها
+ * مفتاح قديم بالبادئة، بناخد قيمته ونكتبها بالمفتاح المجرّد، وبنسيب القديم
+ * زي ما هو (ما بنمسحش حاجة ممكن تكون لسه مستخدمة في نسخة تانية).
+ */
+const LEGACY_PREFIXES = ['legalai-main::', 'legalai-assistant::'];
+
+function plainStorage(raw: Storage): Storage {
+  const migrate = (key: string): string | null => {
+    for (const prefix of LEGACY_PREFIXES) {
+      try {
+        const legacy = raw.getItem(prefix + key);
+        if (legacy !== null) {
+          try { raw.setItem(key, legacy); } catch { /* القراءة أهم من الهجرة */ }
+          return legacy;
+        }
+      } catch { /* جرب البادئة التانية */ }
+    }
+    return null;
+  };
   const shim = {
     get length() {
-      let count = 0;
-      for (let i = 0; i < raw.length; i++) {
-        const k = raw.key(i);
-        if (k && k.startsWith(prefix)) count++;
-      }
-      return count;
+      return raw.length;
     },
     key(index: number) {
-      const keys: string[] = [];
-      for (let i = 0; i < raw.length; i++) {
-        const k = raw.key(i);
-        if (k && k.startsWith(prefix)) keys.push(k.slice(prefix.length));
-      }
-      return keys[index] ?? null;
+      return raw.key(index);
     },
     getItem(key: string) {
-      return raw.getItem(realKey(key));
+      const direct = raw.getItem(key);
+      if (direct !== null) return direct;
+      return migrate(key);
     },
     setItem(key: string, value: string) {
-      raw.setItem(realKey(key), value);
+      raw.setItem(key, value);
     },
     removeItem(key: string) {
-      raw.removeItem(realKey(key));
+      raw.removeItem(key);
     },
     clear() {
-      const doomed: string[] = [];
-      for (let i = 0; i < raw.length; i++) {
-        const k = raw.key(i);
-        if (k && k.startsWith(prefix)) doomed.push(k);
-      }
-      doomed.forEach((k) => raw.removeItem(k));
+      raw.clear();
     },
   };
   return shim as unknown as Storage;
@@ -73,10 +82,9 @@ let installed = false;
 export function installStorageNamespace(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
-  const prefix = editionPrefix();
   try {
-    const local = namespacedStorage(window.localStorage, prefix);
-    const session = namespacedStorage(window.sessionStorage, prefix);
+    const local = plainStorage(window.localStorage);
+    const session = plainStorage(window.sessionStorage);
     Object.defineProperty(window, 'localStorage', { value: local, configurable: true });
     Object.defineProperty(window, 'sessionStorage', { value: session, configurable: true });
   } catch {

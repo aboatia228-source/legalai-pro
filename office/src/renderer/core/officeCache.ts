@@ -67,3 +67,19 @@ export function removePreference(key: string): void {
     /* ignore */
   }
 }
+
+/**
+ * قراءة تفضيل بنتيجة صريحة. القاعدة اللي المستخدم طلبها: «مفيش بديل ساكت» —
+ * لو القراءة فشلت، لازم يبان إنها فشلت، وممنوع نكتب القيمة الافتراضية فوق
+ * قيمة قد تكون موجودة. اللي بيقرأ بالدالة دي بيعرف الفرق بين «مفيش قيمة»
+ * و«مش قادر أقرأ».
+ */
+export type PreferenceRead = { value: string | null; ok: boolean; error?: string };
+
+export function readPreferenceResult(key: string): PreferenceRead {
+  try {
+    return { value: localStorage.getItem(key), ok: true };
+  } catch (err) {
+    return { value: null, ok: false, error: String((err as Error)?.message || err) };
+  }
+}

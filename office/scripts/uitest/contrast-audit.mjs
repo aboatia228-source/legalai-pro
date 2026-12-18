@@ -134,14 +134,14 @@ for (const palette of PALETTES) {
     await page.addInitScript(({ palette, mode }) => {
       // البرنامج بيعزل مفاتيحه ببادئة النسخة (legalai-main::) — الكتابة على
       // المفتاح المجرّد مش بتوصل، وكانت بتخلي كل القياسات على اللوحة الافتراضية.
-      localStorage.setItem('legalai-main::app_system_palette', palette);
-      localStorage.setItem('legalai-main::app_active_theme', mode);
+      localStorage.setItem('app_system_palette', palette);
+      localStorage.setItem('app_active_theme', mode);
     }, { palette, mode });
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2500);
     await page.evaluate(({ palette, mode }) => {
-      localStorage.setItem('legalai-main::app_system_palette', palette);
-      localStorage.setItem('legalai-main::app_active_theme', mode);
+      localStorage.setItem('app_system_palette', palette);
+      localStorage.setItem('app_active_theme', mode);
     }, { palette, mode });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(4500);
