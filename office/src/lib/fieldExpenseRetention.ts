@@ -47,6 +47,9 @@ export function isFieldExpense(row: any): boolean {
  */
 export function isConfirmedByOffice(row: any): boolean {
   if (!row) return false;
+  // المكتب خد الصف في دفعة ناجحة (ختم محلي وقت الرفع). المحامي بيبعت
+  // ومابيستقبلش، فمفيش رد بيرجعله يقول «اتأكد» — والختم ده هو الدليل.
+  if (row?.office_received_at || row?.officeReceivedAt) return true;
   const status = String(row?.approval_status || row?.approvalStatus || '').toLowerCase();
   if (status === 'approved') return true;
   const version = Number(row?.version || 0);
@@ -72,6 +75,11 @@ export function runFieldExpenseSweep(rows: FinanceTransaction[], now = Date.now(
   if (!s) return { rows: list, purged: [], ran: false, nextDueAt: null };
   let last = 0;
   try { last = Number(s.getItem(LAST_KEY) || 0) || 0; } catch { last = 0; }
+  // مفيش صفوف ميدانية على الجهاز؟ ما بنسجّلش «مسحة حصلت» — وإلا أول فتح
+  // والقائمة لسه بتتحمّل بيحرق المسحة، والصفوف اللي توصل بعدها تفضل للأبد.
+  if (!list.some((row) => isFieldExpense(row))) {
+    return { rows: list, purged: [], ran: false, nextDueAt: last ? last + FIELD_PURGE_INTERVAL_MS : now + FIELD_PURGE_INTERVAL_MS };
+  }
   if (!last) {
     try { s.setItem(LAST_KEY, String(now)); } catch { /* ignore */ }
     return { rows: list, purged: [], ran: false, nextDueAt: now + FIELD_PURGE_INTERVAL_MS };

@@ -1399,6 +1399,25 @@ export function useOfficeSyncEngine({
           }
           writePendingRows(pushedIds);
         }
+        // المصروفات الميدانية اللي المكتب خدها في الدفعة دي: بنختم عليها محليًا
+        // إنها وصلت. المحامي مابيستقبلش رد تأكيد (بيبعت بس)، ومسحة الأسبوع
+        // محتاجة تعرف إن المكتب خد الصف عشان تفضّي القائمة والمحاسبة تفضل.
+        {
+          const fieldIds = new Set(
+            (financeForPush || [])
+              .filter((row: any) => String(row?.scope || '').toLowerCase().includes('field'))
+              .map((row: any) => String(row?.id || ''))
+              .filter(Boolean)
+          );
+          if (fieldIds.size > 0) {
+            const marked = (financeRef.current || []).map((row: any) =>
+              fieldIds.has(String(row?.id || '')) ? { ...row, office_received_at: nowIso } : row
+            );
+            financeRef.current = marked;
+            setFinanceTransactions(marked);
+            writeOfficeCache('pro_finance_transactions', marked);
+          }
+        }
         setPendingSyncCount(0);
       } catch (error) {
         console.warn('Local sync push failed:', error);
