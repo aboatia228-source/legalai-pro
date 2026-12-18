@@ -298,6 +298,8 @@ export function useOfficeSyncEngine({
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline' | 'error'>('idle');
   // حالة الرفع منفصلة عن حالة السحب: بيانات نزلت صح مايصحّش تتعرض كفشل مزامنة.
   const [pushPending, setPushPending] = useState(false);
+  // صفوف رفضها المكتب: بترجع لقيمة المكتب أول سحب بعد الرفض، مش تفضل بقيمة مرفوضة.
+  const forcedOfficeIdsRef = useRef<Set<string>>(new Set());
   const [pushPendingMessage, setPushPendingMessage] = useState('');
   // عدد السجلات اللي مستنية تطلع للمكتب — بيظهر للجهاز بدل حالة مبهمة.
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
@@ -1049,6 +1051,39 @@ export function useOfficeSyncEngine({
         }
       }
 
+      // الصفوف اللي المكتب رفضها: قيمة المكتب هي الصح، بنستبدلها في أول سحب.
+      if (forcedOfficeIdsRef.current.size > 0) {
+        const incomingById = new Map<string, any>();
+        for (const list of [d.cases, d.clients, d.sessions, d.hearings, d.reviewCases]) {
+          if (!Array.isArray(list)) continue;
+          for (const row of list) if (row && row.id) incomingById.set(String(row.id), row);
+        }
+        const applyForced = (ref: any, setter: any, cacheKey: string) => {
+          const current = (ref?.current as any[]) || [];
+          if (!current.length) return;
+          let touched = false;
+          const next = current.map((row) => {
+            const rowId = String(row?.id || '');
+            if (!forcedOfficeIdsRef.current.has(rowId)) return row;
+            const officeRow = incomingById.get(rowId);
+            if (!officeRow) return row;
+            forcedOfficeIdsRef.current.delete(rowId);
+            touched = true;
+            return { ...officeRow };
+          });
+          if (touched) {
+            ref.current = next;
+            setter(next);
+            writeOfficeCache(cacheKey, next);
+            changedCount += 1;
+          }
+        };
+        applyForced(reviewCasesRef, setReviewCases, 'pro_review_cases');
+        applyForced(sessionsRef, setSessions, 'pro_sessions');
+        applyForced(clientsRef, setClients, 'pro_clients');
+        applyForced(casesRef, setCases, 'pro_cases');
+      }
+
       if (changedCount > 0) {
         const nowStr = formatTime(Date.now());
         setLastSyncTime(nowStr);
@@ -1435,9 +1470,16 @@ export function useOfficeSyncEngine({
             if (Number(refused.managerOnly || 0) > 0) parts.push(`${refused.managerOnly} سجل للمدير فقط`);
             if (droppedByScope > 0 && parts.length === 0) parts.push(`${droppedByScope} سجل اتجاهل عند المكتب`);
             const notice = parts.join('، ');
+            for (const r of reasons) {
+              const refusedId = String(r?.id || '');
+              if (refusedId) forcedOfficeIdsRef.current.add(refusedId);
+            }
+            const noticeWithRestore = reasons.length
+              ? `${notice} — الصف هيرجع لقيمة المكتب في المزامنة الجاية`
+              : notice;
             setPushPending(true);
-            setPushPendingMessage(notice);
-            showToast(`⚠️ ${notice}`);
+            setPushPendingMessage(noticeWithRestore);
+            showToast(`⚠️ ${noticeWithRestore}`);
             console.warn('[sync] office did not take records:', notice, ack?.rejectedReasons || []);
           }
         }

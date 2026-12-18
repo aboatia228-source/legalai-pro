@@ -260,6 +260,9 @@ export const CalendarSessionsTab: React.FC<Props> = ({
 
       // 4. Date Filter (تاريخ الجلسة)
       const sDate = s.date;
+      // الجلسة اللي يومها عدّى ما بتترسمش في سجل الجلسات — تفضل مسجلة في الأجندة
+      // زي ما هي، لكن السجل بيعرض القادم بس، والأقرب الأول.
+      if (datePreset !== 'past' && sDate && sDate < todayStr) return false;
       if (datePreset === 'today') {
         if (sDate !== todayStr) return false;
       } else if (datePreset === 'tomorrow') {

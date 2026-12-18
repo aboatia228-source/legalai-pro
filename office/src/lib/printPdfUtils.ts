@@ -309,6 +309,11 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
       padding-bottom: 2mm;
       margin-bottom: 3mm;
     }
+    .roll-day td {
+      background: #e2e8f0;
+      font-size: 11px;
+      color: #0f172a;
+    }
     .sign-block {
       display: flex;
       gap: 18mm;
@@ -1065,36 +1070,48 @@ export async function printSessionsRollPdf({
   );
 
   const rollToday = getTodayDateStr();
-  // النطاق بيتحسب من تواريخ الجلسات نفسها — مفيش كلمة زي «الشهر» واقفة مكان تاريخ.
-  const rollDates = [...sessions.map((s) => String(s.date || '')).filter(Boolean)].sort();
+  // الرول أسبوع كامل: من السبت للجمعة، مرتب من أول الأسبوع لآخره، وكل يوم
+  // بعنوانه، والجلسات جوه اليوم بترتيبها.
+  const rollOrdered = [...sessions].sort((a, b) => {
+    const byDate = String(a.date || '').localeCompare(String(b.date || ''));
+    if (byDate !== 0) return byDate;
+    return String(a.court || '').localeCompare(String(b.court || ''));
+  });
+  const rollDates = rollOrdered.map((row) => String(row.date || '')).filter(Boolean);
   const rollRangeText = rollDates.length === 0
     ? 'لا توجد جلسات في النطاق'
     : rollDates[0] === rollDates[rollDates.length - 1]
       ? rollDates[0]
       : `من ${rollDates[0]} إلى ${rollDates[rollDates.length - 1]}`;
-  // نفس قاعدة الترتيب: أقرب جلسة قادمة الأول، واللي عدّت في قسم تحت.
-  const rollUpcoming = orderedSessions.filter((s) => String(s.date || '') >= rollToday);
-  const rollPast = orderedSessions.filter((s) => String(s.date || '') < rollToday);
-  const renderRollRows = (list: Session[]) => list
-    .map((s, idx) => {
-      const matched = findCaseForSession(s, cases);
-      const degree = getSessionLitigationDegree(s, matched);
-      const resolvedCaseType = s.caseType || matched?.sub || '-';
-      return `<tr>
-        <td>${idx + 1}</td>
-        <td><strong>${escapeHtml(s.date)}</strong><br/><small>${escapeHtml(getArabicDayName(s.date))}</small></td>
-        <td>
-          <strong>${escapeHtml(s.no)}</strong>
-          <br/><small style="color:${degree === 'appeal' ? '#6d28d9' : '#475569'};font-weight:bold;">${degree === 'appeal' ? 'استئناف (ثاني درجة)' : 'أول درجة'}</small>
-        </td>
-        <td>${escapeHtml(s.client || '-')}</td>
+  const renderRollTable = () => {
+    let lastDate = '';
+    let index = 0;
+    const body = rollOrdered
+      .map((row) => {
+        const dateKey = String(row.date || '');
+        const matched = findCaseForSession(row, cases);
+        const degree = getSessionLitigationDegree(row, matched);
+        const resolvedCaseType = row.caseType || matched?.sub || '-';
+        let dayHeader = '';
+        if (dateKey !== lastDate) {
+          lastDate = dateKey;
+          dayHeader = `<tr class="roll-day"><td colspan="8"><strong>${escapeHtml(dateKey)} — ${escapeHtml(getArabicDayName(dateKey))}</strong></td></tr>`;
+        }
+        index += 1;
+        return `${dayHeader}<tr>
+        <td>${index}</td>
+        <td>${escapeHtml(dateKey)}</td>
+        <td><strong>${escapeHtml(row.no)}</strong><br/><small>${degree === 'appeal' ? 'استئناف (ثاني درجة)' : 'أول درجة'}</small></td>
+        <td>${escapeHtml(row.client || '-')}</td>
         <td>${escapeHtml(resolvedCaseType)}</td>
-        <td>${escapeHtml(s.court || '-')}${s.chamber ? `<br/><small>${escapeHtml(s.chamber)}</small>` : ''}</td>
-        <td><span class="badge badge-amber">${escapeHtml(s.status || matched?.status || 'متداولة')}</span></td>
-        <td>${escapeHtml(s.action || '-')}</td>
+        <td>${escapeHtml(row.court || '-')}${row.chamber ? `<br/><small>${escapeHtml(row.chamber)}</small>` : ''}</td>
+        <td><span class="badge badge-amber">${escapeHtml(row.status || matched?.status || 'متداولة')}</span></td>
+        <td>${escapeHtml(row.action || '-')}${row.decision ? `<br/><small>القرار: ${escapeHtml(row.decision)}</small>` : ''}</td>
       </tr>`;
-    })
-    .join('');
+      })
+      .join('');
+    return `<table><thead><tr><th>م</th><th>التاريخ</th><th>رقم الدعوى</th><th>اسم الموكل</th><th>نوع القضية</th><th>المحكمة والدائرة</th><th>الحالة</th><th>القرار / المطلوب</th></tr></thead><tbody>${body}</tbody></table>`;
+  };
 
   const execRows = executions
     .map(
@@ -1121,13 +1138,8 @@ export async function printSessionsRollPdf({
       <div class="kpi-box"><span class="kpi-label">نطاق الرول</span><span class="kpi-num" style="font-size:12px;">${escapeHtml(rollRangeText)}</span></div>
     </div>
 
-    ${(() => {
-      const head = `<table><thead><tr><th>م</th><th>التاريخ</th><th>رقم الدعوى</th><th>اسم الموكل</th><th>نوع القضية</th><th>المحكمة والدائرة</th><th>الحالة</th><th>القرار / المطلوب</th></tr></thead><tbody>`;
-      return `
-      <div class="section-title">رول الجلسات — الأقرب أولاً (${rollUpcoming.length})</div>
-      ${rollUpcoming.length > 0 ? `${head}${renderRollRows(rollUpcoming)}</tbody></table>` : '<div class="empty-msg">لا توجد جلسات قادمة في هذا الرول.</div>'}
-      ${rollPast.length > 0 ? `<div class="section-title">جلسات سابقة في نفس النطاق (${rollPast.length})</div>${head}${renderRollRows(rollPast)}</tbody></table>` : ''}`;
-    })()}
+    <div class="section-title">رول الأسبوع — من السبت للجمعة (${sessions.length})</div>
+    ${sessions.length > 0 ? renderRollTable() : '<div class="empty-msg">لا توجد جلسات في هذا الأسبوع.</div>'}
 
     ${
       executions.length > 0
