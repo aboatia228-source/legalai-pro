@@ -37,6 +37,7 @@ import { CaseItem, Session, Client, NoteItem, AudioNoteItem, ExecutionItem, Lawy
 import { getCaseClientsList, getCaseOpponentsList, normalizePartyName } from '../../lib/folderUtils';
 import { 
   getCaseSessionsTimeline, 
+  orderSessionsNearestFirst,
   getSessionLitigationDegree,
   isSessionEndedOrArchived, 
   getArabicDayName, 
@@ -160,7 +161,9 @@ export const CaseDetailsModal: React.FC<Props> = ({
   // All sessions belonging to this case (hooks ALWAYS before any early return)
   const allCaseSessions = useMemo(() => {
     if (!caseItem) return [];
-    return getCaseSessionsTimeline(caseItem, sessions, sortAscending);
+    const timeline = getCaseSessionsTimeline(caseItem, sessions, true);
+    // الافتراضي: الأقرب قادم أولاً ثم اللي عدّى — والتبديل بيرجّع الترتيب الوقائعي.
+    return sortAscending ? orderSessionsNearestFirst(timeline, getTodayDateStr()) : [...timeline].reverse();
   }, [caseItem, sessions, sortAscending]);
 
   const firstInstanceSessions = useMemo(() => {
@@ -1031,10 +1034,10 @@ export const CaseDetailsModal: React.FC<Props> = ({
                     type="button"
                     onClick={() => setSortAscending((prev) => !prev)}
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-white/[0.04] hover:bg-slate-200 dark:hover:bg-white/[0.08] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 transition cursor-pointer"
-                    title={sortAscending ? 'الترتيب الحالي: من الأقدم للأحدث (وقائعي)' : 'الترتيب الحالي: من الأحدث للأقدم'}
+                    title={sortAscending ? 'الترتيب الحالي: الأقرب قادمة أولاً ثم الجلسات السابقة' : 'الترتيب الحالي: من الأحدث للأقدم'}
                   >
                     <ArrowUpDown className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{sortAscending ? 'من الأقدم للأحدث' : 'من الأحدث للأقدم'}</span>
+                    <span>{sortAscending ? 'الأقرب أولاً ثم السابق' : 'من الأحدث للأقدم'}</span>
                   </button>
                 </div>
               </div>

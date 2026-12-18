@@ -175,6 +175,18 @@ export function isSessionEndedOrArchived(session: Session, referenceDate?: strin
 /**
  * Retrieves all sessions belonging to a specific case, sorted chronologically
  */
+/**
+ * ترتيب العرض اللي طلبه صاحب المكتب: أقرب جلسة قادمة الأول، وبعدها اللي بعدها
+ * بترتيب زمني، والجلسات اللي عدّت بتيجي بعدهم بترتيبها الزمني — مش مدسوسة في
+ * النص. نفس القاعدة مستخدمة في المستندات المطبوعة.
+ */
+export function orderSessionsNearestFirst<T extends { date?: string }>(list: T[], todayStr: string): T[] {
+  const byDate = (a: T, b: T) => String(a?.date || '').localeCompare(String(b?.date || ''));
+  const upcoming = list.filter((s) => String(s?.date || '') >= todayStr).sort(byDate);
+  const past = list.filter((s) => String(s?.date || '') < todayStr).sort(byDate);
+  return [...upcoming, ...past];
+}
+
 export function getCaseSessionsTimeline(
   caseItem: CaseItem,
   allSessions: Session[],
