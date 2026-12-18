@@ -189,10 +189,10 @@ adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -20
 
 # ٧) حذف الحساب من المكتب: التليفون لازم يمسح كل حاجة ويرجع لشاشة الربط
 echo '--- حذف الحساب من المكتب ---'
-UID=$(curl -s http://127.0.0.1:3311/api/access/users -H "x-legalai-office-ui: $OFFICE_SECRET" 2>/dev/null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{const j=JSON.parse(d);const u=(j.users||[]).find(x=>x.username==='emu1');console.log(u?u.uid:'')}catch(e){console.log('')}})")
-echo "DELETE_UID=$UID"
-if [ -n "$UID" ]; then
-  curl -s -X DELETE "http://127.0.0.1:3311/api/access/users/$UID" -H "x-legalai-office-ui: $OFFICE_SECRET" | head -c 200; echo
+OFFICE_USER_UID=$(curl -s http://127.0.0.1:3311/api/access/users -H "x-legalai-office-ui: $OFFICE_SECRET" 2>/dev/null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{const j=JSON.parse(d);const u=(j.users||[]).find(x=>x.username==='emu1');console.log(u?u.uid:'')}catch(e){console.log('')}})")
+echo "DELETE_UID=$OFFICE_USER_UID"
+if [ -n "$OFFICE_USER_UID" ]; then
+  curl -s -X DELETE "http://127.0.0.1:3311/api/access/users/$OFFICE_USER_UID" -H "x-legalai-office-ui: $OFFICE_SECRET" | head -c 200; echo
   adb shell am force-stop "$PKG"; sleep 2
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   sleep 30
