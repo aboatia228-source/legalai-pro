@@ -2164,11 +2164,6 @@ async function startServer() {
     next();
   });
 
-  // API Route: Health check & Mesh VPN Discovery Ping
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', time: new Date().toISOString() });
-  });
-
   app.get(['/api/p2p/ping', '/api/mesh/ping', '/api/sync/ping'], (req, res) => {
     const netInfo = detectServerNetworkInterfaces();
     const cfg = officeDbStore?.meshConfig || {};
