@@ -189,6 +189,12 @@ adb logcat -d 2>/dev/null | grep -F "LegalAIReminders" | tail -20
 
 # ٧) حذف الحساب من المكتب: التليفون لازم يمسح كل حاجة ويرجع لشاشة الربط
 echo '--- حذف الحساب من المكتب ---'
+# المكتب كان اتقفل في خطوة «التنبيه والمكتب مقفول» — بنرجّعه عشان الحذف يتم
+if ! curl -sf http://127.0.0.1:3311/api/health >/dev/null 2>&1; then
+  ( cd /home/runner/work/legalai-pro/legalai-pro/office 2>/dev/null || cd "$(dirname "$0")/../../.."; LEGALAI_DATA_DIR=/tmp/office-proof PORT=3311 nohup node dist/server.cjs > /tmp/hub2.log 2>&1 & )
+  for i in $(seq 1 60); do curl -sf http://127.0.0.1:3311/api/health >/dev/null 2>&1 && break; sleep 1; done
+  echo "HUB_RESTARTED=$(curl -sf http://127.0.0.1:3311/api/health >/dev/null 2>&1 && echo yes || echo no)"
+fi
 OFFICE_USER_UID=$(curl -s http://127.0.0.1:3311/api/access/users -H "x-legalai-office-ui: $OFFICE_SECRET" 2>/dev/null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{const j=JSON.parse(d);const u=(j.users||[]).find(x=>x.username==='emu1');console.log(u?u.uid:'')}catch(e){console.log('')}})")
 echo "DELETE_UID=$OFFICE_USER_UID"
 if [ -n "$OFFICE_USER_UID" ]; then
