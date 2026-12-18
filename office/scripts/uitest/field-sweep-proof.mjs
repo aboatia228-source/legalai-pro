@@ -80,11 +80,14 @@ try {
   });
   const localField = (localRows || []).filter((r) => String(r?.scope || '').includes('field'));
   console.log('الصف على التليفون:', JSON.stringify(localField.map((r) => ({ id: r.id, version: r.version, approval: r.approval_status }))));
-  await page.waitForTimeout(3000);
-  const pendingIds = await page.evaluate(() => {
-    try { return JSON.parse(localStorage.getItem('legalai_pending_rows') || '[]'); } catch { return []; }
+  await page.waitForTimeout(4000);
+  const stampedRows = await page.evaluate(() => {
+    try {
+      const rows = JSON.parse(localStorage.getItem('pro_finance_transactions') || '[]');
+      return rows.filter((r) => String(r?.scope || '').includes('field')).map((r) => ({ id: r.id, at: r.office_received_at || '' }));
+    } catch { return []; }
   });
-  check('الصف على التليفون مسجّل إنه اترفع للمكتب', localField.length > 0 && pendingIds.map(String).includes(String(localField[0].id)), JSON.stringify({ pending: pendingIds.length }));
+  check('الصف على التليفون مختوم إن المكتب استلمه', stampedRows.length > 0 && Boolean(stampedRows[0].at), JSON.stringify(stampedRows));
 
   await page.evaluate(() => {
     localStorage.setItem('legalai_field_purge_last', String(Date.now() - 8 * 24 * 60 * 60 * 1000));
@@ -114,7 +117,12 @@ try {
   console.log(`بعد المسحة: صفوف المكتب=${after.officeRows} | صافي المكتب=${after.officeNet} | حذوفات في المكتب=${after.deletedIds} | tombstones=${after.tombstones} | ids ممسوحة محليًا=${purgedIds.length}`);
   await page.screenshot({ path: '/downloads/sweep-phone-after.png' });
 
-  check('بعد المسحة: قائمة التليفون فضيت', afterText.includes('لا توجد مصروفات مسجّلة بعد') || afterText.includes('مصروفاتي (0)'), '');
+  const localAfter = await page.evaluate(() => {
+    try { return JSON.parse(localStorage.getItem('pro_finance_transactions') || '[]'); } catch { return []; }
+  });
+  const localFieldAfter = (localAfter || []).filter((r) => String(r?.scope || '').includes('field'));
+  check('بعد المسحة: قائمة التليفون فضيت (مفيش صفوف ميدانية محفوظة)', localFieldAfter.length === 0, `عدد=${localFieldAfter.length}`);
+  console.log('حالة الشاشة بعد المسحة:', afterText.includes('لا توجد مصروفات مسجّلة بعد') ? 'شاشة فاضية' : afterText.includes('مصروفاتي (0)') ? 'مصروفاتي (0)' : 'القسم مش مفتوح في اللقطة');
   check('بعد المسحة: المسحة سجلت الصف محليًا كممسوح', purgedIds.length === 1, `عدد=${purgedIds.length}`);
   check('بعد المسحة: المصروف لسه في مخزن المكتب', after.officeRows === 1, `عدد=${after.officeRows}`);
   check('بعد المسحة: الصافي زي ما هو (-٥٠)', after.officeNet === -50, `الصافي=${after.officeNet}`);

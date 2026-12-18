@@ -301,8 +301,18 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
     let dropped = 0;
     // كل سبب لوحده: الرقم العام مش بيقول للمستخدم ليه سجله مرفوض.
     const refused: PushRefusals = { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [] };
+    // financeTransactions مش "وحدة مقفولة" للمحامي: المالية مقفولة عليه، لكن
+    // المصروف الميداني بيتبعت منها وبيتقبل بالفلترة اللي تحت. من غير الاستثناء
+    // ده التليفون كان بيقول للمحامي «سجل في وحدة مش مفتوحة لدورك» وهو رافع
+    // مصروفه بنجاح.
     const closedModuleKeys = Object.entries(MODULE_BY_PAYLOAD_KEY)
-      .filter(([, module]) => !canAccessModule(profile, module))
+      .filter(([moduleKey, module]) => {
+        if (!canAccessModule(profile, module)) {
+          if (moduleKey === 'financeTransactions' && canAccessModule(profile, 'field-expenses')) return false;
+          return true;
+        }
+        return false;
+      })
       .map(([key]) => key);
     const out: any = { ...data };
     for (const key of closedModuleKeys) {
