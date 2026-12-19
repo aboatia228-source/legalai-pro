@@ -285,6 +285,22 @@ fn open_external(url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// اختيار مجلد النسخة الاحتياطية: مربّع ويندوز نفسه، مش مسار بيتكتب بالإيد.
+/// الصلاحية المفتوحة للمربع ده بس (dialog:allow-open) — مفيش أي وصول عام للملفات.
+#[tauri::command]
+fn pick_backup_folder(app: tauri::AppHandle, suggested: Option<String>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut dialog = app.dialog().file();
+    dialog = dialog.set_title("اختار مجلد النسخ الاحتياطية");
+    if let Some(dir) = suggested.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+        dialog = dialog.set_directory(dir);
+    }
+    match dialog.blocking_pick_folder() {
+        Some(path) => Ok(path.into_path().ok().map(|p| p.display().to_string())),
+        None => Ok(None),
+    }
+}
+
 #[tauri::command]
 fn ui_ready(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -627,6 +643,10 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     }},
     // النسخة الاحتياطية: العبارة بتتكتب في الشاشة وبتتبعت للطلب بس.
     backup: {{
+      chooseFolder: async (suggested) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        return invoke('pick_backup_folder', {{ suggested: String(suggested || '') }});
+      }},
       state: async (folder) => {{
         if (!invoke) throw new Error('الغلاف مش جاهز');
         return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'state', folder: folder || '' }}) }}));
@@ -1006,7 +1026,8 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external, backup_job])
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external, backup_job])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
