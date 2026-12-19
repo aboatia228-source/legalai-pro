@@ -223,11 +223,15 @@ async function runPhone(role, port) {
     });
     await step(`${tag} إضافة موكل من فورم التليفون (للمدير العام بس)`, async () => {
       const name = `موكل تليفون ${Date.now() % 100000}`;
+      // القاعدة بتتكلم عن زرار «بيترسم» على الشاشة. ماركب المودال المخفي مش زرار
+      // ظاهر، فبنعدّ اللي ليه أبعاد على الشاشة بس — نفس مقياس مسح التليفون.
+      const visibleAdd = () => page.evaluate(() => Array.from(document.querySelectorAll('button, a, span, div'))
+        .filter((n) => n.children.length === 0 && (n.textContent || '').includes('إضافة موكل') && n.getClientRects().length > 0).length);
       const addBtn = page.getByText('إضافة موكل', { exact: false }).first();
       if (role !== 'general_manager') {
         // القاعدة: بيانات الموكلين للمدير العام بس. الزرار ما يظهرش لدور تاني —
         // الزرار اللي بيظهر وبعدين يترفض عيب زي الصلاحية الناقصة.
-        assert(await addBtn.count() === 0, 'زر إضافة موكل ظاهر لدور مش من حقه');
+        assert(await visibleAdd() === 0, 'زر إضافة موكل ظاهر لدور مش من حقه');
         return `مخفي لـ${role} (بيانات الموكلين للمدير العام)`;
       }
       assert(await addBtn.count() > 0, 'زر إضافة موكل مش موجود');
