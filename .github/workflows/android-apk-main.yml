@@ -101,6 +101,9 @@ jobs:
 
       - name: بوابة القواعد — أنواع صارمة وكود ميت ومصفوفة القواعد
         working-directory: office
+        # المصفوفة بقت 19 قاعدة وبتعدّي 160 ثانية؛ المهلة دي بتضمن إن كل القواعد
+        # تجري كاملة، وإن أي قطع يفشّل الخطوة بدل ما يبان أخضر وهو ناقص.
+        timeout-minutes: 20
         run: |
           npx tsc --noEmit
           node scripts/verify-rules.mjs

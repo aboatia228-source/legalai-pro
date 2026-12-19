@@ -26,8 +26,12 @@ const rules = [
   ['الإسناد قرار إداري: المحامي ما يغيّرش إسناد قضية، والمدير بيمرّ', 'scripts/uitest/assignment-role-guard.mjs'],
 ];
 
+// --from N: ابدأ من القاعدة رقم N (للتحقق من قواعد معيّنة بدون إعادة تشغيل الكل).
+const fromArg = process.argv.indexOf('--from');
+const fromIndex = fromArg >= 0 ? Math.max(0, Number(process.argv[fromArg + 1] || 1) - 1) : 0;
+const selected = rules.slice(fromIndex);
 let failed = 0;
-for (const [name, script] of rules) {
+for (const [name, script] of selected) {
   const started = Date.now();
   const runner = script.endsWith('.ts') ? 'npx' : process.execPath;
   const args = script.endsWith('.ts') ? ['tsx', script] : [script];
@@ -38,5 +42,5 @@ for (const [name, script] of rules) {
   const tail = out.trim().split('\n').filter(Boolean).slice(-2).join(' | ');
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${Date.now() - started}ms)${ok ? '' : '  → ' + tail.slice(0, 300)}`);
 }
-console.log(failed === 0 ? `RULES_MATRIX_OK ${rules.length}/${rules.length}` : `RULES_MATRIX_FAILED ${failed}/${rules.length}`);
+console.log(failed === 0 ? `RULES_MATRIX_OK ${selected.length}/${rules.length}` : `RULES_MATRIX_FAILED ${failed}/${selected.length} (from ${fromIndex + 1})`);
 process.exit(failed === 0 ? 0 : 1);
