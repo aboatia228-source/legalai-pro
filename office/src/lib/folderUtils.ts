@@ -158,10 +158,14 @@ export function extractRegisteredOpponents(cases: CaseItem[]): RegisteredOpponen
  */
 export function buildClientFolderPath(
   basePath: string = DEFAULT_CLIENTS_BASE_PATH,
-  clientName: string
+  clientName: string,
+  fileNo?: number
 ): string {
   const safeClient = sanitizeFolderName(clientName) || 'موكل_بدون_اسم';
-  return `${basePath}\\${safeClient}`;
+  // الرقم أول الاسم: «موكل ١٠١ — أحمد عبد الله محمود». الرقم هو الهوية على
+  // القرص، فلو الاسم اتغيّر المجلد بيتغيّر معاه والرقم بيفضل.
+  const numbered = Number(fileNo) > 0 ? `موكل ${Number(fileNo)} — ${safeClient}` : safeClient;
+  return `${basePath}\\${numbered}`;
 }
 
 /**

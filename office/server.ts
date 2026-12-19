@@ -3934,6 +3934,7 @@ async function startServer() {
       nextStore.hearings = Array.isArray(nextStore.sessions)
         ? nextStore.sessions.map((row: any) => normalizeSessionRecord(row, nextStore.cases || [], 'desktop'))
         : [];
+      ensureClientFileNumbers(nextStore);
       officeDbStore = nextStore;
       // دفعة اترفضت بالكامل بقاعدة دور: مفيش أي سجل دخل، فمفيش كتابة على المخزن.
       const nothingApplied = report.applied.length === 0 && rejectedRecords.length > 0;
@@ -6045,6 +6046,42 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // ما الحفظ يفشل في صمت والبيانات تختفي بعد إعادة التشغيل.
   let lastPersistOkAt = '';
   let lastPersistError = '';
+
+  /**
+   * أرقام ملفات الموكلين: رقم لكل موكل، بيتاخد مرة واحدة، ما بيتغيّرش، وما
+   * بيتعاد استخدامه — حتى لو الموكل اتحذف. الرقم هو هوية المجلد على القرص،
+   * فالاسم يقدر يتغيّر والرقم يفضل. الترقيم بيتم على المكتب مرة واحدة لكل
+   * موكل مالوش رقم، وبيتخزن في المخزن نفسه.
+   */
+  function ensureClientFileNumbers(target: any): boolean {
+    if (!target || typeof target !== 'object') return false;
+    const clients = Array.isArray(target.clients) ? target.clients : [];
+    if (clients.length === 0) return false;
+    const counters = target.counters && typeof target.counters === 'object' ? { ...target.counters } : {};
+    let next = Number(counters.clientFileNo) > 0 ? Number(counters.clientFileNo) : 100;
+    const used = new Set<number>();
+    for (const client of clients) {
+      const value = Number(client?.fileNo);
+      if (Number.isFinite(value) && value > 0) used.add(value);
+    }
+    let changed = false;
+    // الأقدم الأول: الرقم بيمشي مع ترتيب الإنشاء، فالسجل القديم ما بياخدش رقم متأخر.
+    const pending = clients
+      .filter((client: any) => client && !(Number(client.fileNo) > 0))
+      .sort((a: any, b: any) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    for (const client of pending) {
+      next += 1;
+      while (used.has(next)) next += 1;
+      client.fileNo = next;
+      used.add(next);
+      changed = true;
+    }
+    if (changed || Number(counters.clientFileNo) !== next) {
+      target.counters = { ...counters, clientFileNo: next };
+      return true;
+    }
+    return false;
+  }
 
   function persistOfficeDbStoreSync(): boolean {
     try {
