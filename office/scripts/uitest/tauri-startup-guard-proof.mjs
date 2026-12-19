@@ -51,13 +51,18 @@ async function stop(app, browser) {
     await page.locator('#office-name').waitFor({ timeout: 20000 });
     await page.locator('#office-name').fill('مكتب بعد نسخة قديمة');
     await page.getByRole('button', { name: 'حفظ وفتح المكتب' }).click();
-    await page.waitForTimeout(4000);
     // مجلد البيانات القديمة زي ما هو بالحرف.
     assert.equal(fs.readFileSync(target, 'utf8'), before, 'مجلد البيانات القديمة اتغيّر');
-    // إشعار واحد مكتوب في السجل، ومكتب جديد اتعمل.
+    // إشعار واحد: بنستنى السطر يظهر في سجل المكتب (الإعداد بيفتح نافذة ويقوم
+    // الهب، فالثانية أو التانية اللي بعد الضغط مش كفاية).
     const logPath = path.join(appData, 'LegalAIPro-Offices', 'hub.log');
-    const log = fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '';
-    assert.ok(log.includes('legacy store present: notice shown'), 'مفيش إشعار بالبيانات القديمة');
+    let log = '';
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      log = fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '';
+      if (log.includes('legacy store present: notice shown')) break;
+      await page.waitForTimeout(500);
+    }
+    assert.ok(log.includes('legacy store present: notice shown'), `مفيش إشعار بالبيانات القديمة — سجل: ${log.slice(-200)}`);
     const offices = fs.readdirSync(path.join(appData, 'LegalAIPro-Offices')).filter((n) => n.startsWith('office-'));
     assert.equal(offices.length, 1, 'المكتب الجديد ما اتعملش');
     console.log('TAURI_LEGACY_NOTICE_OK old_store_untouched=yes new_office_created=yes app_started=yes');
