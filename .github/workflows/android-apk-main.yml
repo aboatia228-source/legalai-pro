@@ -72,8 +72,9 @@ jobs:
         env:
           APP_BUILD_NUMBER: ${{ steps.ver.outputs.version_code }}
         run: |
-          node scripts/build-normalizer.cjs
-          npx vite build
+          # npm run build مش vite بس: القواعد بتشغّل dist/server.cjs، ولو الملف
+          # ده مش موجود كل قاعدة بتستنى سيرفر ما بيقومش وتفشل بعد ٤٠ ثانية.
+          npm run build
 
       - name: فحص الأرقام على الشاشات المرسومة
         working-directory: office

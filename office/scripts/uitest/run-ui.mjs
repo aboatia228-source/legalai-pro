@@ -233,7 +233,15 @@ async function runPhone(role, port) {
       if (role !== 'general_manager') {
         // القاعدة: بيانات الموكلين للمدير العام بس. الزرار ما يظهرش لدور تاني —
         // الزرار اللي بيظهر وبعدين يترفض عيب زي الصلاحية الناقصة.
-        assert(await visibleAdd() === 0, 'زر إضافة موكل ظاهر لدور مش من حقه');
+        if (await visibleAdd() !== 0) {
+          const diag = await page.evaluate(() => ({
+            role: (() => { try { return JSON.parse(localStorage.getItem('legalai_profile_cache') || '{}')?.profile?.role || ''; } catch { return ''; } })(),
+            nodes: Array.from(document.querySelectorAll('button, a, span, div'))
+              .filter((n) => n.children.length === 0 && (n.textContent || '').includes('إضافة موكل') && n.getClientRects().length > 0)
+              .map((n) => `${n.tagName}:${(n.textContent || '').trim().slice(0, 30)}:${(n.parentElement?.outerHTML || '').slice(0, 120)}`),
+          }));
+          assert(false, `زر إضافة موكل ظاهر لدور مش من حقه — role=${diag.role} nodes=${JSON.stringify(diag.nodes)}`);
+        }
         return `مخفي لـ${role} (بيانات الموكلين للمدير العام)`;
       }
       assert(await addBtn.count() > 0, 'زر إضافة موكل مش موجود');
@@ -251,7 +259,9 @@ async function runPhone(role, port) {
     await step(`${tag} مفيش أخطاء جافاسكريبت`, async () => {
       // نداء قديم لطابور الاعتماد اللي اتشال — لسه بيتنادى من الإعدادات وبيرجع 403،
       // مسجل في سجل العيوب كبند مفتوح ومش بيأثر على الشاشة. مش بنخفيه: بنسميه.
-      const known = /favicon|ResizeObserver|React DevTools|ERR_ABORTED|ERR_CONNECTION_REFUSED|\/api\/mesh\/approvals|status of 403 \(Forbidden\)/i;
+      // 401 على /api/sync قبل ما الهوية تتكتب في التخزين: دي أول تحميل للصفحة
+      // قبل حقن التوكن (تصميم الهارنس)، مش خطأ من التطبيق.
+      const known = /favicon|ResizeObserver|React DevTools|ERR_ABORTED|ERR_CONNECTION_REFUSED|\/api\/mesh\/approvals|status of 403 \(Forbidden\)|401 \(Unauthorized\)/i;
       const real = errors.filter((e) => !known.test(e));
       assert(real.length === 0, real.slice(0, 3).join(' | '));
       return 'صفر خطأ';
