@@ -123,6 +123,14 @@ const MEASURE = () => {
   return out;
 };
 
+const clickText = (page, text) => page.evaluate((label) => {
+  const nodes = Array.from(document.querySelectorAll('button, a, div, span'));
+  const hit = nodes.find((n) => (n.textContent || '').trim() === label && n.getBoundingClientRect().width > 0);
+  if (!hit) return false;
+  hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  return true;
+}, text);
+
 const browser = await chromium.launch();
 const summary = [];
 for (const palette of PALETTES) {
@@ -157,6 +165,24 @@ for (const palette of PALETTES) {
       const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
       console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}" parent="${worst.parentCls}"` : ''));
     }
+    // لوحة حالة الأجهزة والمزامنة: شاشة جوه شاشة (المستخدمون والمزامنة ← الربط والمزامنة).
+    const openedUsersSync = await clickText(page, 'المستخدمون والمزامنة');
+    await page.waitForTimeout(1200);
+    const openedSyncTab = await clickText(page, 'الربط والمزامنة');
+    await page.waitForTimeout(1500);
+    const panelPresent = await page.locator('[data-sync-health-panel="1"]').count();
+    if (openedUsersSync && openedSyncTab && panelPresent > 0) {
+      const pairs = await page.evaluate(MEASURE);
+      const bad = pairs.filter((p) => !p.ok).sort((a, b) => a.ratio - b.ratio);
+      const worst = bad[0];
+      const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
+      summary.push({ palette, mode, screen: 'حالة الأجهزة والمزامنة', checked: pairs.length, failing: bad.length, worst });
+      console.log(`PAIR ${palette}/${mode} | حالة الأجهزة والمزامنة | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}"` : ''));
+    } else {
+      summary.push({ palette, mode, screen: 'حالة الأجهزة والمزامنة', checked: 0, failing: 1, worst: { ratio: 0, kind: 'panel-not-found', text: 'لوحة حالة الأجهزة ما اتفتحتش', fg: '', bg: '', size: 0, cls: '', parentCls: '' } });
+      console.log(`PAIR ${palette}/${mode} | حالة الأجهزة والمزامنة | PANEL_NOT_OPENED users-sync=${openedUsersSync} sync-tab=${openedSyncTab} panel=${panelPresent}`);
+    }
+
     await page.screenshot({ path: `/downloads/contrast-${palette}-${mode}.png` });
     await ctx.close();
   }
