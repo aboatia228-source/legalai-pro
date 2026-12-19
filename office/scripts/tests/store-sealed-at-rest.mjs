@@ -79,5 +79,23 @@ const saidIt = /مفتاحه مش موجود|مش مقفول|مفتاح قفل �
 check('٦ مخزن مقفول من غير مفتاح: البرنامج بيرفض يخدم بدل ما يقرا مكشوف', !served && (saidIt || third.child.exitCode !== null), `served=${served} exit=${third.child.exitCode}`);
 third.child.kill('SIGKILL');
 
+
+// النص التاني من القاعدة: مخزن مكشوف موجود بالفعل (زي جهاز اشتغل على نسخة
+// قديمة) بيتقفل في مكانه، وبعد ما القفل يتأكد الملف المكشوف بيتمسح.
+const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plain-store-'));
+const legacyFile = path.join(legacyDir, '.office_sync_db.json');
+fs.writeFileSync(legacyFile, JSON.stringify({ clients: [{ name: SECRET_NAME }], updated_at: 'legacy' }));
+const sealing = await boot(legacyDir, 4786, { LEGALAI_STORE_KEY: KEY, LEGALAI_REQUIRE_SEALED_STORE: '1' });
+const sealedNow = fs.existsSync(legacyFile) ? fs.readFileSync(legacyFile, 'utf8') : '';
+check('٧ المخزن المكشوف بيتقفل في مكانه', sealedNow.trimStart().startsWith('{"sealed"'), sealedNow.slice(0, 40));
+check('٨ الاسم اللي كان في الملف المكشوف مش مقروء بعد القفل', !sealedNow.includes(SECRET_NAME), 'اسم مقروء');
+check('٩ مفيش نسخة مكشوفة سايبة جنبه', !fs.existsSync(path.join(legacyDir, '.office_sync_db.json.plain')), 'نسخة مكشوفة');
+sealing.child.kill('SIGKILL');
+await new Promise((r) => setTimeout(r, 700));
+const reopened = await boot(legacyDir, 4785, { LEGALAI_STORE_KEY: KEY, LEGALAI_REQUIRE_SEALED_STORE: '1' });
+const reopenedLine = reopened.log().split('\n').find((l) => l.includes('[store] boot')) || '';
+check('١٠ السجلات رجعت بعد القفل', /"source":"loaded"/.test(reopenedLine) && /"clients":1/.test(reopenedLine), reopenedLine.slice(0, 120));
+reopened.child.kill('SIGKILL');
+
 console.log(failures === 0 ? 'STORE_SEALED_OK' : `STORE_SEALED_FAILED ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

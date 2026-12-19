@@ -2155,6 +2155,32 @@ async function startServer() {
     ]).toString('utf8');
   }
 
+  // قفل المخزن اللي كان مكشوف: لو الملف موجود مش مقفول والمفتاح إلزامي،
+  // بنقفله في مكانه بالترتيب ده بالظبط — قفل، قراءة تانية من نفس القارئ،
+  // وبعد ما التأكد ينجح بنشيل الملف المكشوف. لو أي خطوة فشلت، الملف الأصلي
+  // بيفضل زي ما هو والبرنامج بيرفض يقوم — مش بنسيب مخزن نصه مقفول.
+  if (STORE_SEAL_KEY && STORE_SEAL_REQUIRED && fs.existsSync(DB_STORAGE_PATH)) {
+    try {
+      const raw = fs.readFileSync(DB_STORAGE_PATH, 'utf-8');
+      if (!isSealedStoreText(raw)) {
+        const plain = raw;
+        JSON.parse(plain);
+        const tmp = `${DB_STORAGE_PATH}.seal-${process.pid}`;
+        fs.writeFileSync(tmp, sealStorePayload(plain), { mode: 0o600 });
+        const back = openStoreText(fs.readFileSync(tmp, 'utf-8'));
+        if (back !== plain) {
+          fs.rmSync(tmp, { force: true });
+          throw new Error('المخزن المقفول ما رجعش زي الأصل — الملف المكشوف زي ما هو.');
+        }
+        // التأكد نجح: الاستبدال الذرّي بيشيل الملف المكشوف في نفس اللحظة.
+        fs.renameSync(tmp, DB_STORAGE_PATH);
+        console.log('[store] sealed the plain store in place (verified before replacing)');
+      }
+    } catch (err) {
+      throw new Error(`قفل المخزن فشل: ${String((err as Error)?.message || err)} — البرنامج مش هيفتح على مخزن نصه مقفول.`);
+    }
+  }
+
   // التحميل: الملف الأساسي، وبعده النسخة الاحتياطية .bak. الملف التالف بيتحفظ
   // باسمه جانبًا بدل ما يتمسح — عطل واحد في الملف مش معناه ضياع المكتب.
   // مصدر المخزن اللي في الذاكرة: ملف سليم، نسخة احتياطية، جديد، أو فشل تحميل.
