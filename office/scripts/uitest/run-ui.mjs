@@ -176,7 +176,9 @@ async function runPhone(role, port) {
   })();
   const realToken = paired.token || token;
   // بنكلم المكتب على عنوان الشبكة، زي التليفون الحقيقي بالظبط — مش على 127.0.0.1.
-  const { browser, page, errors } = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId, token: realToken } });
+  // التليفون جهاز تاني: هويته من التوكن بس. لو أخد سر المكتب المحلي، الهب
+  // بيعامله كجهاز المكتب نفسه (يعني مدير عام) والاختبار بيقيس الحاجة الغلط.
+  const { browser, page, errors } = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId, token: realToken }, officeHeader: false });
   const tag = `[تليفون ${role}]`;
   try {
     await step(`${tag} ربط الجهاز برمز من المكتب`, async () => {
