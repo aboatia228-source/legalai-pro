@@ -1,0 +1,452 @@
+[
+ {
+  "role": "office",
+  "screen": "الرئيسية",
+  "proves": "شاشة المكتب الأولى بعد الفتح: المخزن مقروء، وضوء الحالة في الشريط السفلي.",
+  "img": "office-00.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "الرئيسية وبطاقة المحامي",
+  "proves": "شاشة «الرئيسية وبطاقة المحامي» على المكتب.",
+  "img": "office-01.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "الموكلون والملفات الشاملة",
+  "proves": "شاشة «الموكلون والملفات الشاملة» على المكتب.",
+  "img": "office-02.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "التقويم الرقمي ورول الجلسات1",
+  "proves": "شاشة «التقويم الرقمي ورول الجلسات1» على المكتب.",
+  "img": "office-03.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "ملفات القضايا والدعاوى",
+  "proves": "شاشة «ملفات القضايا والدعاوى» على المكتب.",
+  "img": "office-04.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "مسح مستندات القضايا",
+  "proves": "شاشة «مسح مستندات القضايا» على المكتب.",
+  "img": "office-05.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "قضايا قيد الاطلاع",
+  "proves": "شاشة «قضايا قيد الاطلاع» على المكتب.",
+  "img": "office-06.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "قائمة الاعتماد",
+  "proves": "شاشة «قائمة الاعتماد» على المكتب.",
+  "img": "office-07.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "المالية وحسابات الموكلين",
+  "proves": "شاشة «المالية وحسابات الموكلين» على المكتب.",
+  "img": "office-08.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "المصروفات الميدانية",
+  "proves": "شاشة «المصروفات الميدانية» على المكتب.",
+  "img": "office-09.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "المفكرة وملاحظات القضايا",
+  "proves": "شاشة «المفكرة وملاحظات القضايا» على المكتب.",
+  "img": "office-10.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "الإعلانات والتنفيذ والخبراء",
+  "proves": "شاشة «الإعلانات والتنفيذ والخبراء» على المكتب.",
+  "img": "office-11.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "المتصفح الحكومي والنيابة",
+  "proves": "شاشة «المتصفح الحكومي والنيابة» على المكتب.",
+  "img": "office-12.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "مفاتيح الإجراءات والموسوعة",
+  "proves": "شاشة «مفاتيح الإجراءات والموسوعة» على المكتب.",
+  "img": "office-13.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "إعدادات المستخدم والواجهة",
+  "proves": "شاشة «إعدادات المستخدم والواجهة» على المكتب.",
+  "img": "office-14.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "المستخدمون والمزامنة",
+  "proves": "شاشة «المستخدمون والمزامنة» على المكتب.",
+  "img": "office-15.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "النسخ الاحتياطي",
+  "proves": "شاشة «النسخ الاحتياطي» على المكتب.",
+  "img": "office-16.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "الموكلون",
+  "proves": "شاشة «الموكلون» على المكتب.",
+  "img": "office-17.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "الرول1",
+  "proves": "شاشة «الرول1» على المكتب.",
+  "img": "office-18.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "القضايا",
+  "proves": "شاشة «القضايا» على المكتب.",
+  "img": "office-19.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "المالية",
+  "proves": "شاشة «المالية» على المكتب.",
+  "img": "office-20.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "المزيد",
+  "proves": "شاشة «المزيد» على المكتب.",
+  "img": "office-21.jpg"
+ },
+ {
+  "role": "office",
+  "screen": "حالة غير متصل",
+  "proves": "ضوء الحالة «غير متصل» لما شبكة المكتب واقفة — والبرنامج شغال عادي.",
+  "img": "office-22.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "الشاشة الأولى",
+  "proves": "أول شاشة على تليفون المدير العام بعد الربط.",
+  "img": "gm-23.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "مسح مستندات القضايا",
+  "proves": "شاشة «مسح مستندات القضايا» على تليفون المدير العام.",
+  "img": "gm-24.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "قضايا قيد الاطلاع",
+  "proves": "شاشة «قضايا قيد الاطلاع» على تليفون المدير العام.",
+  "img": "gm-25.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "قائمة الاعتماد",
+  "proves": "شاشة «قائمة الاعتماد» على تليفون المدير العام.",
+  "img": "gm-26.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "المصروفات الميدانية",
+  "proves": "شاشة «المصروفات الميدانية» على تليفون المدير العام.",
+  "img": "gm-27.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "النسخ الاحتياطي",
+  "proves": "شاشة «النسخ الاحتياطي» على تليفون المدير العام.",
+  "img": "gm-28.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "مزامنة المكتب",
+  "proves": "شاشة «مزامنة المكتب» على تليفون المدير العام.",
+  "img": "gm-29.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "الذكاء القضائي",
+  "proves": "شاشة «الذكاء القضائي» على تليفون المدير العام.",
+  "img": "gm-30.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "الأجهزة",
+  "proves": "شاشة «الأجهزة» على تليفون المدير العام.",
+  "img": "gm-31.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "واتساب جدول الغد",
+  "proves": "شاشة «واتساب جدول الغد» على تليفون المدير العام.",
+  "img": "gm-32.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "الرئيسية",
+  "proves": "شاشة «الرئيسية» على تليفون المدير العام.",
+  "img": "gm-33.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "الموكلون",
+  "proves": "شاشة «الموكلون» على تليفون المدير العام.",
+  "img": "gm-34.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "الرول1",
+  "proves": "شاشة «الرول1» على تليفون المدير العام.",
+  "img": "gm-35.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "القضايا",
+  "proves": "شاشة «القضايا» على تليفون المدير العام.",
+  "img": "gm-36.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "المالية",
+  "proves": "شاشة «المالية» على تليفون المدير العام.",
+  "img": "gm-37.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "المزيد",
+  "proves": "شاشة «المزيد» على تليفون المدير العام.",
+  "img": "gm-38.jpg"
+ },
+ {
+  "role": "phone-general_manager",
+  "screen": "تأجيل 15د",
+  "proves": "شاشة «تأجيل 15د» على تليفون المدير العام.",
+  "img": "gm-39.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "الشاشة الأولى",
+  "proves": "أول شاشة على تليفون مدير الفرع بعد الربط.",
+  "img": "bm-40.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "مسح مستندات القضايا",
+  "proves": "شاشة «مسح مستندات القضايا» على تليفون مدير الفرع.",
+  "img": "bm-41.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "قضايا قيد الاطلاع",
+  "proves": "شاشة «قضايا قيد الاطلاع» على تليفون مدير الفرع.",
+  "img": "bm-42.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "قائمة الاعتماد",
+  "proves": "شاشة «قائمة الاعتماد» على تليفون مدير الفرع.",
+  "img": "bm-43.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "المصروفات الميدانية",
+  "proves": "شاشة «المصروفات الميدانية» على تليفون مدير الفرع.",
+  "img": "bm-44.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "النسخ الاحتياطي",
+  "proves": "شاشة «النسخ الاحتياطي» على تليفون مدير الفرع.",
+  "img": "bm-45.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "مزامنة المكتب",
+  "proves": "شاشة «مزامنة المكتب» على تليفون مدير الفرع.",
+  "img": "bm-46.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "الذكاء القضائي",
+  "proves": "شاشة «الذكاء القضائي» على تليفون مدير الفرع.",
+  "img": "bm-47.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "الأجهزة",
+  "proves": "شاشة «الأجهزة» على تليفون مدير الفرع.",
+  "img": "bm-48.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "واتساب جدول الغد",
+  "proves": "شاشة «واتساب جدول الغد» على تليفون مدير الفرع.",
+  "img": "bm-49.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "الرئيسية",
+  "proves": "شاشة «الرئيسية» على تليفون مدير الفرع.",
+  "img": "bm-50.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "الموكلون",
+  "proves": "شاشة «الموكلون» على تليفون مدير الفرع.",
+  "img": "bm-51.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "الرول1",
+  "proves": "شاشة «الرول1» على تليفون مدير الفرع.",
+  "img": "bm-52.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "القضايا",
+  "proves": "شاشة «القضايا» على تليفون مدير الفرع.",
+  "img": "bm-53.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "المالية",
+  "proves": "شاشة «المالية» على تليفون مدير الفرع.",
+  "img": "bm-54.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "المزيد",
+  "proves": "شاشة «المزيد» على تليفون مدير الفرع.",
+  "img": "bm-55.jpg"
+ },
+ {
+  "role": "phone-branch_manager",
+  "screen": "تأجيل 15د",
+  "proves": "شاشة «تأجيل 15د» على تليفون مدير الفرع.",
+  "img": "bm-56.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "الشاشة الأولى",
+  "proves": "أول شاشة على تليفون المحامي المساعد بعد الربط.",
+  "img": "law-57.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "مسح مستندات القضايا",
+  "proves": "شاشة «مسح مستندات القضايا» على تليفون المحامي المساعد.",
+  "img": "law-58.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "قضايا قيد الاطلاع",
+  "proves": "شاشة «قضايا قيد الاطلاع» على تليفون المحامي المساعد.",
+  "img": "law-59.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "المصروفات الميدانية",
+  "proves": "شاشة «المصروفات الميدانية» على تليفون المحامي المساعد.",
+  "img": "law-60.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "مزامنة المكتب",
+  "proves": "شاشة «مزامنة المكتب» على تليفون المحامي المساعد.",
+  "img": "law-61.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "الذكاء القضائي",
+  "proves": "شاشة «الذكاء القضائي» على تليفون المحامي المساعد.",
+  "img": "law-62.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "الأجهزة",
+  "proves": "شاشة «الأجهزة» على تليفون المحامي المساعد.",
+  "img": "law-63.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "واتساب جدول الغد",
+  "proves": "شاشة «واتساب جدول الغد» على تليفون المحامي المساعد.",
+  "img": "law-64.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "الرئيسية",
+  "proves": "شاشة «الرئيسية» على تليفون المحامي المساعد.",
+  "img": "law-65.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "الموكلون",
+  "proves": "شاشة «الموكلون» على تليفون المحامي المساعد.",
+  "img": "law-66.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "الرول1",
+  "proves": "شاشة «الرول1» على تليفون المحامي المساعد.",
+  "img": "law-67.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "القضايا",
+  "proves": "شاشة «القضايا» على تليفون المحامي المساعد.",
+  "img": "law-68.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "مصروفاتي",
+  "proves": "شاشة «مصروفاتي» على تليفون المحامي المساعد.",
+  "img": "law-69.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "المزيد",
+  "proves": "شاشة «المزيد» على تليفون المحامي المساعد.",
+  "img": "law-70.jpg"
+ },
+ {
+  "role": "phone-assistant_lawyer",
+  "screen": "تأجيل 15د",
+  "proves": "شاشة «تأجيل 15د» على تليفون المحامي المساعد.",
+  "img": "law-71.jpg"
+ },
+ {
+  "role": "pairing",
+  "screen": "شاشة الأجهزة في المكتب",
+  "proves": "المكتب بيعرض الأجهزة اللي اتقبلت ومين صاحب كل جهاز ودوره.",
+  "img": "pair-72.jpg"
+ },
+ {
+  "role": "pairing",
+  "screen": "رمز الربط QR",
+  "proves": "المكتب بيصدر رمز ربط لجهاز جديد؛ الرمز بيتقرأ من التليفون.",
+  "img": "pair-73.jpg"
+ },
+ {
+  "role": "pairing",
+  "screen": "رفض إضافة موكل من المحامي",
+  "proves": "جهاز المحامي المساعد بيحاول يضيف موكل: المكتب بيرفض بالاسم (CLIENT_MANAGER_ONLY) والسجل ما بيتضافش.",
+  "img": "pair-74.jpg"
+ }
+]

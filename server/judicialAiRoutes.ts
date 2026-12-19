@@ -5,6 +5,9 @@ import {
   evidenceLines,
   recordCitationUsage,
   searchLegalCorpus,
+  listLibraryDocuments,
+  getLibraryDocument,
+  libraryInventory,
   topCitedArticles,
 } from '../src/lib/judicial/assistantCorpus';
 import { deadlineTopic, formatDeadlineReply } from '../src/lib/judicial/deadlineReply';
@@ -653,6 +656,43 @@ export function registerJudicialAiRoutes(app: Express): void {
         snippet: hit.snippet,
       })),
     });
+  });
+
+  /** فهرس مكتبة: مستندات حقيقية من نفس الكوربس اللي المساعد بيقرأ منه. */
+  app.post('/api/assistant/library', (req: Request, res: Response) => {
+    const kinds = Array.isArray(req.body?.kinds) ? req.body.kinds.filter((k: unknown) => typeof k === 'string') : undefined;
+    const branches = Array.isArray(req.body?.branches) ? req.body.branches.filter((b: unknown) => typeof b === 'string') : undefined;
+    const offset = Math.max(0, Number(req.body?.offset) || 0);
+    const limit = Math.max(1, Math.min(100, Number(req.body?.limit) || 30));
+    const page = listLibraryDocuments({ kinds, branches, offset, limit });
+    return res.json({
+      success: true,
+      total: page.total,
+      offset: page.offset,
+      limit: page.limit,
+      documents: page.documents.map((doc) => ({
+        id: doc.id,
+        kind: doc.kind,
+        branch: doc.branch,
+        title: doc.title,
+        citation: doc.citation,
+        lawTitle: doc.lawTitle,
+        number: doc.number,
+        source: doc.source,
+        verified: doc.verified,
+        snippet: doc.text.slice(0, 220),
+      })),
+      inventory: offset === 0 ? libraryInventory() : undefined,
+    });
+  });
+
+  /** مستند كامل بالمعرّف، لفتحه في المكتبة. */
+  app.post('/api/assistant/document', (req: Request, res: Response) => {
+    const id = clampText(req.body?.id, 120);
+    if (!id) return res.status(400).json({ error: 'يرجى إرسال المعرّف في الحقل id.' });
+    const doc = getLibraryDocument(id);
+    if (!doc) return res.status(404).json({ error: 'المستند غير موجود في المكتبة.' });
+    return res.json({ success: true, document: doc });
   });
 
   app.post('/api/ai/assistant-chat', async (req: Request, res: Response) => {

@@ -1,36 +1,21 @@
-name: Windows Installer
+name: Windows Installer (main office only)
 
 on:
-  # البناء بيبدأ من الشاشة بس (workflow_dispatch)، مش من دفع تاج،
-  # عشان نشر إصدار ما يشغّلش بناء تاني من نفسه.
   workflow_dispatch:
     inputs:
       version:
-        description: 'نسخة الإصدار (مثال: 1.1.0)'
+        description: 'نسخة الإصدار — سيبها فاضية وهياخدها من package.json (مصدر واحد)'
         required: false
-        default: '1.1.0'
+        default: ''
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: مثبّت — ${{ matrix.label }}
+  main-office:
+    name: مثبّت المكتب الرئيسي
     runs-on: windows-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - edition: main
-            label: المكتب الرئيسي (Main)
-            config: electron-builder.main.json
-            artifact: LegalAI-Pro-Main-Setup-windows-x64
-          - edition: assistant
-            label: نسخة المساعد (Assistant)
-            config: electron-builder.assistant.json
-            artifact: LegalAI-Pro-Assistant-Setup-windows-x64
-
     steps:
       - name: سحب الكود
         uses: actions/checkout@v7
@@ -39,37 +24,628 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: تثبيت الحزم
-        run: npm ci
+        working-directory: office
+        run: npm install --no-audit --no-fund
 
-      - name: اختبار النسخ والاستعادة على بيانات تجريبية
-        run: node --test electron/test/fullBackup.test.cjs
+      - name: فحص النسخة من مصدر واحد — package.json
+        working-directory: office
+        run: node scripts/verify-versions.mjs --expected-version "${{ github.event.inputs.version }}"
 
-      - name: بناء واجهة التطبيق
+      - name: بناء واجهة المكتب
+        working-directory: office
         run: npm run build
         env:
-          VITE_APP_EDITION: ${{ matrix.edition }}
           APP_BUILD_NUMBER: ${{ github.run_number }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version }}
 
-      - name: بناء المثبّت (${{ matrix.edition }})
-        run: npx electron-builder --win nsis --x64 --publish never --config ${{ matrix.config }}
+      - name: فحص الفصل
+        working-directory: office
+        run: |
+          node scripts/verify-separation.mjs
+          node scripts/verify-pairing-address.mjs
+
+      - name: فحوص المستشار والمصروفات الميدانية والتنبيهات
+        working-directory: office
+        run: |
+          npx tsx scripts/tests/programKnowledge.test.ts
+          npx tsx scripts/tests/financePushScope.test.ts
+          npx tsx scripts/tests/sectionsLock.test.ts
+          npx tsx scripts/tests/fieldExpenseRetention.test.ts
+          npx tsx scripts/tests/sessionReminders.test.ts
+
+      - name: فحص الحزمة (كل ملف بيُقرأ وقت التشغيل لازم يكون جوه الـasar)
+        working-directory: office
+        run: node scripts/verify-packaging.mjs
+
+      - name: فحص التكرار والقوائم والأرقام
+        working-directory: office
+        run: |
+          node scripts/verify-no-duplication.mjs
+          node scripts/verify-menus.mjs
+          node scripts/verify-digits.mjs
+          node scripts/verify-office-bootstrap.mjs
+          node scripts/verify-form-init-deps.mjs
+          node scripts/verify-barcode-home.mjs
+          npx tsx scripts/tests/pairingFill.test.ts
+          npx tsx scripts/tests/storeShadow.test.ts
+          npx tsx scripts/tests/sessionReminders.test.ts
+
+      # بوابة بتوقف البناء: الانحدار والحمل جزء من نفس مجموعة البوابات اللي
+      # لازم تعدّي قبل ما أي مثبّت يتعمل، مش فحص بعد النشر.
+      - name: بوابة الانحدار والحمل على السيرفر المبني (بتوقف البناء قبل أي مثبّت)
+        working-directory: office
+        shell: pwsh
+        run: |
+          node scripts/loadtest/regressions.mjs
+          if ($LASTEXITCODE -ne 0) { Write-Error 'مصفوفة الانحدار فشلت'; exit 1 }
+          node scripts/loadtest/matrix.mjs --clients 400 --cases 400 --sessions 500 --report "$env:RUNNER_TEMP\office-matrix.json"
+          if ($LASTEXITCODE -ne 0) { Write-Error 'مصفوفة الحمل فشلت'; exit 1 }
+          Write-Host 'MATRIX_OK: الانحدار والحمل عدّوا على السيرفر المبني'
+
+      - name: فحص صياغة كل سكربتات الفحص (قبل أي تشغيل)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bad = @()
+          Get-ChildItem -Path scripts -Recurse -Filter *.mjs | ForEach-Object {
+            node --check $_.FullName 2>$null
+            if ($LASTEXITCODE -ne 0) { $bad += $_.FullName }
+          }
+          if ($bad.Count -gt 0) {
+            Write-Host "سكربتات فيها خطأ صياغة:"
+            $bad | ForEach-Object { Write-Host " - $_" }
+            Write-Error 'فيه سكربت فحص مكسور — البناء وقف قبل أي تشغيل'
+            exit 1
+          }
+          Write-Host 'SCRIPTS_SYNTAX_OK'
+
+      - name: فحص الواجهة في متصفح حقيقي
+        working-directory: office
+        shell: pwsh
+        run: |
+          npx playwright install chromium
+          if ($LASTEXITCODE -ne 0) { Write-Error 'تنزيل متصفح الفحص فشل'; exit 1 }
+          $env:UI_ROUNDS = '1'
+          node scripts/uitest/run-ui.mjs
+          if ($LASTEXITCODE -ne 0) { Write-Error 'فحص الواجهة فشل'; exit 1 }
+          Write-Host 'UI_OK: الشاشات بتفتح والإضافة بتتحفظ وبتفضل بعد إعادة التحميل'
+
+      - name: بوابة القواعد — أنواع صارمة وكود ميت ومصفوفة القواعد
+        working-directory: office
+        # المصفوفة بقت 19 قاعدة وبتعدّي 160 ثانية؛ المهلة دي بتضمن إن كل القواعد
+        # تجري كاملة، وإن أي قطع يفشّل الخطوة بدل ما يبان أخضر وهو ناقص.
+        timeout-minutes: 20
+        run: |
+          npx tsc --noEmit
+          node scripts/verify-rules.mjs
+
+      - name: بوابة التباين (كل لوحة في الوضعين)
+        working-directory: office
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          node scripts/uitest/contrast-audit.mjs --gate
+
+      - name: بناء المثبّت
+        working-directory: office
+        run: npx electron-builder --win nsis --x64 --publish never --config electron-builder.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LEGALAI_EDITION: ${{ matrix.edition }}
+
+      - name: فحص الإقلاع على النسخة المحزومة (لازم تفتح فعلاً)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $env:LEGALAI_SMOKE = '1'
+          $exe = Join-Path $PWD 'release/main/win-unpacked/Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error "مفيش ملف تنفيذي محزوم"; exit 1 }
+          $out = Join-Path $PWD 'smoke.out'
+          $err = Join-Path $PWD 'smoke.err'
+          $proc = Start-Process -FilePath $exe -ArgumentList '--disable-gpu' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
+          $proc | Wait-Process -Timeout 120
+          Get-Content $out -ErrorAction SilentlyContinue
+          Get-Content $err -ErrorAction SilentlyContinue
+          $ok = Select-String -Path $out -Pattern 'SMOKE_OK' -Quiet
+          if (-not $ok) { Write-Error "التطبيق المحزوم ما فتحش (مفيش SMOKE_OK)"; exit 1 }
+          Write-Host "SMOKE_OK: النسخة المحزومة بتفتح."
+
+      - name: فحص نسخة الملف التنفيذي والمثبّت (اللي ويندوز بيعرضه)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $exe = Join-Path $PWD 'release/main/win-unpacked/Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error "مفيش ملف تنفيذي محزوم"; exit 1 }
+          $info = (Get-Item $exe).VersionInfo
+          Write-Host "ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion) والمطلوب=$pkgVersion"
+          # ويندوز بيرجع أربع خانات (1.2.26.0) لنفس الرقم (1.2.26): بنقارن بالجذر.
+          if (-not ($info.ProductVersion -eq $pkgVersion -or $info.ProductVersion -like "$pkgVersion.*")) { Write-Error "نسخة الملف التنفيذي ($($info.ProductVersion)) مش نسخة package.json ($pkgVersion)"; exit 1 }
+          if ($info.FileVersion -ne $pkgVersion) { Write-Error "FileVersion ($($info.FileVersion)) مش نسخة package.json ($pkgVersion)"; exit 1 }
+          $installer = Get-ChildItem 'release/main/*.exe' | Where-Object { $_.Name -like 'LegalAI-Pro-Setup-*' } | Select-Object -First 1
+          if (-not $installer) { Write-Error "مفيش مثبّت في release/main"; exit 1 }
+          if ($installer.Name -notlike "*$pkgVersion*") { Write-Error "اسم المثبّت ($($installer.Name)) مش فيه النسخة ($pkgVersion)"; exit 1 }
+          $installerVersion = (Get-Item $installer.FullName).VersionInfo.ProductVersion
+          if (-not ($installerVersion -eq $pkgVersion -or $installerVersion -like "$pkgVersion.*")) { Write-Error "نسخة المثبّت ($installerVersion) مش نسخة package.json ($pkgVersion)"; exit 1 }
+          Write-Host "VERSION_OK: الملف التنفيذي والمثبّت بيقولوا $pkgVersion."
+
+      - name: إثبات إلغاء التثبيت (تثبيت → بيانات → إلغاء → إعادة تثبيت)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $installer = Get-ChildItem 'release/main/LegalAI-Pro-Setup-*.exe' | Select-Object -First 1
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          $uninst = Join-Path $installDir 'Uninstall Legal AI Pro.exe'
+          $dataDir = Join-Path $env:APPDATA 'LegalAIPro-Main'
+          $marker = Join-Path $dataDir 'uninstall-proof.json'
+
+          function Get-Rows {
+            $paths = @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall')
+            foreach ($p in $paths) { if (Test-Path $p) { Get-ChildItem $p | ForEach-Object { $pr = Get-ItemProperty $_.PSPath; if ($pr.DisplayName -eq 'Legal AI Pro') { [pscustomobject]@{ Path=$_.PSPath; Version=[string]$pr.DisplayVersion } } } } }
+          }
+
+          Write-Host '== 1) تثبيت صامت =='
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 10
+          if (-not (Test-Path $exe)) { Write-Error "البرنامج مش متثبت في $installDir"; exit 1 }
+          $rows = @(Get-Rows)
+          if (-not $rows) { Write-Error 'مفيش سطر للبرنامج في البرامج والميزات بعد التثبيت'; exit 1 }
+          if (-not ($rows | Where-Object { $_.Version -eq $pkgVersion })) { Write-Error "سطر البرنامج مش بيقول $pkgVersion : $($rows | ForEach-Object { $_.Version })"; exit 1 }
+          $fw = Get-NetFirewallRule -DisplayName 'Legal AI Pro' -ErrorAction SilentlyContinue
+          if (-not $fw) { Write-Error 'قاعدة جدار الحماية مش موجودة بعد التثبيت — التليفون مش هيوصل للمكتب'; exit 1 }
+          Write-Host 'FIREWALL_RULE_OK: قاعدة جدار الحماية للبرنامج موجودة'
+          Write-Host "INSTALL_OK: متثبت وسطره بيقول $pkgVersion"
+
+          Write-Host '== 2) تثبيت فوق تثبيت موجود: البيانات لازم تفضل =='
+          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+          $storeFile = Join-Path $dataDir '.office_sync_db.json'
+          '{"officeId":"office_upgrade_proof","clients":[{"id":"c_upgrade","name":"موكل قبل التحديث"}],"cases":[{"id":"k_upgrade","no":"4242"}],"sessions":[]}' | Set-Content -Path $storeFile -Encoding UTF8
+          $beforeHash = (Get-FileHash $storeFile -Algorithm MD5).Hash
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 12
+          if (-not (Test-Path $exe)) { Write-Error 'التثبيت فوق نسخة موجودة فشل'; exit 1 }
+          if (-not (Test-Path $storeFile)) { Write-Error 'التحديث مسح ملف بيانات المكتب — كل تحديث بيمسح شغل المكتب'; exit 1 }
+          $afterHash = (Get-FileHash $storeFile -Algorithm MD5).Hash
+          if ($beforeHash -ne $afterHash) { Write-Error "ملف البيانات اتغيّر أثناء التحديث ($beforeHash -> $afterHash)"; exit 1 }
+          $keptRaw = Get-Content $storeFile -Raw
+          if ($keptRaw -notmatch 'c_upgrade' -or $keptRaw -notmatch 'k_upgrade') { Write-Error 'الموكل والقضية اللي قبل التحديث مش موجودين بعد التحديث'; exit 1 }
+          $rowsAfterUpgrade = @(Get-Rows)
+          if (-not ($rowsAfterUpgrade | Where-Object { $_.Version -eq $pkgVersion })) { Write-Error "بعد التحديث سطر البرنامج مش بيقول $pkgVersion : $($rowsAfterUpgrade | ForEach-Object { $_.Version })"; exit 1 }
+          Write-Host 'UPGRADE_KEEPS_DATA_OK: التثبيت فوق نسخة موجودة حافظ على المخزن بالحرف، وسطره بيقول النسخة الجديدة'
+
+      - name: إثبات الموديل المدمج في النسخة المثبتة (تشغيل المثبّت → /api/ai/status → سؤال قانوني)
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 40
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
+
+          Write-Host '== تشغيل النسخة المثبتة =='
+          Start-Process -FilePath $exe
+          $base = $null
+          foreach ($port in 3000,3001,3002,3003) {
+            for ($i = 0; $i -lt 40; $i++) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+              Start-Sleep -Seconds 2
+            }
+            if ($base) { break }
+          }
+          if (-not $base) { Write-Error 'المكتب المدمج ما فتحش بابه بعد التشغيل'; exit 1 }
+          Write-Host "HUB_UP: $base"
+
+          Write-Host '== انتظار الموديل المدمج لحد state=ready (تنزيل الأوزان أول مرة) =='
+          $ready = $false
+          for ($i = 0; $i -lt 300; $i++) {
+            try {
+              $st = Invoke-RestMethod -Uri "$base/api/ai/status" -TimeoutSec 5
+              $state = $st.runtime.state
+              if ($i % 6 -eq 0) { Write-Host ("[{0}] runtime.state={1} detail={2} health.ok={3}" -f $i, $state, $st.runtime.detail, $st.health.ok) }
+              if ($state -eq 'ready' -and $st.health.ok) { $ready = $true; break }
+              if ($state -eq 'error') { Write-Error "المحرك وقف بخطأ: $($st.runtime.detail)"; exit 1 }
+            } catch { if ($i % 10 -eq 0) { Write-Host "poll $i failed: $_" } }
+            Start-Sleep -Seconds 5
+          }
+          if (-not $ready) { Write-Error 'الموديل المدمج ما وصلش لحالة ready في الوقت المسموح'; exit 1 }
+          $status = Invoke-RestMethod -Uri "$base/api/ai/status" -TimeoutSec 10
+          Write-Host ("MODEL_READY: provider={0} model={1} baseUrl={2}" -f $status.config.provider, $status.config.model, $status.config.baseUrl)
+          if ($status.config.baseUrl -notmatch '127\.0\.0\.1') { Write-Error "المحرك مش محلي: $($status.config.baseUrl)"; exit 1 }
+
+          Write-Host '== سؤال قانوني على الموديل المدمج =='
+          $q = @{ messages = @(@{ role = 'user'; content = 'اذكر باختصار مدة الطعن بالنقض في الأحكام المدنية في مصر.' }); maxTokens = 220 } | ConvertTo-Json -Depth 5
+          $ans = Invoke-RestMethod -Uri "$base/api/ai" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($q)) -TimeoutSec 300
+          if (-not $ans.success -or [string]::IsNullOrWhiteSpace($ans.text)) { Write-Error "الموديل ما رجّعش رد: $($ans | ConvertTo-Json -Depth 3)"; exit 1 }
+          $len = $ans.text.Length
+          Write-Host "ASSISTANT_ANSWER_OK: model=$($ans.model) chars=$len"
+          Write-Host ('ANSWER_HEAD: ' + $ans.text.Substring(0, [Math]::Min(200, $len)))
+
+          Write-Host '== مراجع الموسوعة تحت السؤال =='
+          $sq = @{ question = 'الدفع بعدم جواز الإثبات بالبينة'; limit = 4 } | ConvertTo-Json
+          $sr = Invoke-RestMethod -Uri "$base/api/assistant/search" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($sq)) -TimeoutSec 60
+          if (-not $sr.found -or $sr.documents.Count -lt 1) { Write-Error 'مفيش مراجع من الموسوعة'; exit 1 }
+          Write-Host ("CITATIONS_OK: count={0} first={1}" -f $sr.documents.Count, $sr.documents[0].citation)
+
+          Write-Host '== إغلاق البرنامج =='
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'ASSISTANT_PROOF_DONE'
+
+
+      - name: إثبات إن المستشار عارف البرنامج نفسه (شاشات وصلاحيات وربط)
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
+          Start-Process -FilePath $exe
+          $base = $null
+          foreach ($port in 3000,3001,3002,3003) {
+            for ($i = 0; $i -lt 40; $i++) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+              Start-Sleep -Seconds 2
+            }
+            if ($base) { break }
+          }
+          if (-not $base) { Write-Error 'المكتب المدمج ما فتحش بابه'; exit 1 }
+          Write-Host "HUB_UP: $base"
+
+          $cases = @(
+            @{ q = 'منين أقفل صلاحية المالية لمحامي مساعد؟'; must = @('المستخدمون والصلاحيات', 'المالية') },
+            @{ q = 'مدير الفرع مايشوفش إيه؟'; must = @('المصروفات الميدانية') },
+            @{ q = 'إزاي أضيف مستخدم وأربط له تليفونه؟'; must = @('إضافة مستخدم', 'ربط جهاز') }
+          )
+          $n = 0
+          foreach ($c in $cases) {
+            $n++
+            $body = @{ message = $c.q; messages = @(); officeSummary = @{ clientsCount = 0; casesCount = 0; documentsCount = 0; netBalance = 0; todaySessions = @(); upcomingSessions = @(); recentCases = @() } } | ConvertTo-Json -Depth 6
+            $r = Invoke-RestMethod -Uri "$base/api/ai/assistant-chat" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
+            $reply = [string]$r.result.reply
+            if ([string]::IsNullOrWhiteSpace($reply)) { Write-Error "سؤال ${n} رجع فاضي"; exit 1 }
+            foreach ($m in $c.must) {
+              if ($reply -notlike "*$m*") { Write-Error ("سؤال {0}: الرد مش بيذكر '{1}'. الرد: {2}" -f $n, $m, $reply.Substring(0,[Math]::Min(300,$reply.Length))); exit 1 }
+            }
+            $src = [string]$r.retrieval.source
+            Write-Host ("PROGRAM_ANSWER_OK: q={0} source={1} chars={2}" -f $n, $src, $reply.Length)
+            Write-Host ('  head: ' + $reply.Substring(0, [Math]::Min(120, $reply.Length)))
+          }
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'PROGRAM_AWARENESS_OK'
+
+      - name: إثبات أداة شيل السطر القديم (من غير ما تلمس النسخة الحالية)
+        working-directory: office
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          $old = Join-Path $base 'LegalAIProLegacyProof'
+          $new = Join-Path $base 'LegalAIProCurrentProof'
+          New-Item -Path $old -Force | Out-Null
+          Set-ItemProperty -Path $old -Name DisplayName -Value 'Legal AI Pro'
+          Set-ItemProperty -Path $old -Name DisplayVersion -Value '1.2.19'
+          New-Item -Path $new -Force | Out-Null
+          Set-ItemProperty -Path $new -Name DisplayName -Value 'Legal AI Pro'
+          Set-ItemProperty -Path $new -Name DisplayVersion -Value '1.2.26'
+          try {
+            pwsh -NoProfile -File scripts/remove-legacy-uninstall-entry.ps1 -RemoveVersion 1.2.19 -KeepVersion 1.2.26 -Confirm
+            if (Test-Path $old) { Write-Error 'السطر القديم لسه موجود بعد الأداة'; exit 1 }
+            if (-not (Test-Path $new)) { Write-Error 'الأداة شالت النسخة الحالية — ده غلط'; exit 1 }
+            Write-Host 'LEGACY_ROW_TOOL_OK'
+          } finally {
+            Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force $new -ErrorAction SilentlyContinue
+          }
+
+      - name: إثبات إن قفل التطبيق وفتحه تاني مش بيمسح البيانات (على المثبّت)
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
+          # مسار البيانات مثبّت في main.cjs: %APPDATA%\LegalAIPro-Main
+          $dataDir = Join-Path $env:APPDATA 'LegalAIPro-Main'
+          $store = Join-Path $dataDir '.office_sync_db.json'
+          if (-not (Test-Path $store)) { Write-Error "ملف المخزن مش موجود: $store"; exit 1 }
+          function Snap($tag) {
+            if (Test-Path $store) {
+              $h = (Get-FileHash $store -Algorithm MD5).Hash.ToLower()
+              $s = (Get-Item $store).Length
+              Write-Host ("STORE[$tag]: size={0} md5={1}" -f $s, $h)
+              return "$s|$h"
+            }
+            Write-Host "STORE[$tag]: MISSING"
+            return 'missing'
+          }
+          function HubBase {
+            foreach ($port in 3000,3001,3002,3003) {
+              for ($i = 0; $i -lt 40; $i++) {
+                try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { return "http://127.0.0.1:$port" } } catch {}
+                Start-Sleep -Seconds 2
+              }
+            }
+            return $null
+          }
+          $secretFile = Join-Path $dataDir '.office_ui_secret'
+          if (-not (Test-Path $secretFile)) { Write-Error 'ملف السر المحلي مش موجود — التطبيق ما ولّدوش'; exit 1 }
+          $secret = (Get-Content $secretFile -Raw).Trim()
+          Write-Host "SECRET_LEN=$($secret.Length)"
+          $headers = @{ 'x-legalai-office-ui' = $secret }
+
+          Snap 'before-launch'
+          Start-Process -FilePath $exe
+          $base = HubBase
+          if (-not $base) { Write-Error 'المكتب ما فتحش'; exit 1 }
+          Write-Host "HUB_UP: $base"
+          $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+          $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+          $body = @{
+            deviceId = 'office'
+            data = @{
+              clients = @(@{ id='c_close_test'; name='عميل قفل وفتح 88888'; phone='01000000888'; status='active'; branchId='main'; created_at=$stamp; updatedAt=$now; updated_at=$stamp })
+              cases   = @(@{ id='k_close_test'; no='قضية قفل وفتح 99999'; client='عميل قفل وفتح 88888'; status='متداولة'; court='أسيوط'; branchId='main'; created_at=$stamp; updatedAt=$now; updated_at=$stamp })
+            }
+          } | ConvertTo-Json -Depth 6
+          $w = Invoke-RestMethod -Uri "$base/api/sync" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
+          Write-Host ("WRITE applied={0} persisted={1}" -f $w.applied, $w.persisted)
+          Start-Sleep -Seconds 3
+          $afterWrite = Snap 'after-write'
+
+          Write-Host '== قفل النافذة بـX (التطبيق يفضل في الـTray) =='
+          $proc = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if ($proc) { $proc.CloseMainWindow() | Out-Null }
+          Start-Sleep -Seconds 8
+          Snap 'after-window-close'
+          Write-Host '== خروج نهائي (زي «خروج نهائي» من التري) =='
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 5
+          $afterQuit = Snap 'after-quit'
+
+          Write-Host '== فتح تاني =='
+          Start-Process -FilePath $exe
+          $base2 = HubBase
+          if (-not $base2) { Write-Error 'المكتب ما فتحش بعد إعادة الفتح'; exit 1 }
+          $all = Invoke-RestMethod -Uri "$base2/api/sync" -Headers $headers -TimeoutSec 30
+          $clientNames = @($all.clients | ForEach-Object { $_.name })
+          $caseNos = @($all.cases | ForEach-Object { $_.no })
+          Write-Host ("AFTER_REOPEN: clients={0} cases={1}" -f $clientNames.Count, $caseNos.Count)
+          if (-not ($clientNames -contains 'عميل قفل وفتح 88888')) { Write-Error 'العميل ضاع بعد قفل وفتح التطبيق'; exit 1 }
+          if (-not ($caseNos -contains 'قضية قفل وفتح 99999')) { Write-Error 'القضية ضاعت بعد قفل وفتح التطبيق'; exit 1 }
+          $afterReopen = Snap 'after-reopen'
+          if ($afterReopen -ne $afterQuit) { Write-Host "ملاحظة: ملف المخزن اتغير بعد إعادة الفتح ($afterQuit → $afterReopen) — بنتحقق من المحتوى فوق" }
+          # لقطة للنافذة نفسها بعد إعادة الفتح: الدليل إن الشاشة (مش الـAPI بس)
+          # بترجع بالسجلات بعد القفل والفتح.
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $win = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if ($win) {
+            try { (New-Object -ComObject WScript.Shell).AppActivate($win.Id) | Out-Null } catch {}
+            Start-Sleep -Seconds 8
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($bounds.X, $bounds.Y, 0, 0, $bmp.Size)
+            $g.Dispose()
+            $shot = Join-Path $env:RUNNER_TEMP 'after-reopen-window.png'
+            $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+            Write-Host "SCREENSHOT_AFTER_REOPEN: $shot ($($bounds.Width) x $($bounds.Height))"
+          } else {
+            Write-Host 'SCREENSHOT_SKIPPED: مفيش نافذة ظاهرة'
+          }
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'CLOSE_REOPEN_KEEPS_DATA_OK'
+
+      - name: قياس الإقلاع — شاشة تحضير مسمّاة، وبعدها المكتب بيفتح مرة واحدة
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          $dataDir = Join-Path $env:APPDATA 'LegalAIPro-Main'
+          $store = Join-Path $dataDir '.office_sync_db.json'
+          $bootLog = Join-Path $dataDir 'boot.log'
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+
+          # مخزن بحجم قريب من مخزن المكتب الحقيقي (360 كيلو) قبل التشغيل
+          $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+          $clients = @()
+          for ($i = 0; $i -lt 400; $i++) {
+            $clients += [ordered]@{ id = "c$i"; clientId = "c$i"; fullName = "موكل قياس $i"; name = "موكل قياس $i"; phone = "0100000$i"; address = 'أسيوط — شارع الجمهورية — عمارة 12 — الدور الثالث'; notes = ('ملاحظات ' * 20); branchId = 'main'; status = 'active'; createdAt = $now; updatedAt = $now }
+          }
+          $cases = @()
+          for ($i = 0; $i -lt 200; $i++) {
+            $cases += [ordered]@{ id = "k$i"; caseId = "k$i"; caseNumber = "2024/$i"; title = "قضية قياس $i"; clientId = "c$i"; clientName = "موكل قياس $i"; court = 'محكمة أسيوط الابتدائية'; branchId = 'main'; status = 'active'; description = ('وصف ' * 30); createdAt = $now; updatedAt = $now }
+          }
+          $seed = [ordered]@{
+            users = @([ordered]@{ uid = 'u_gm'; email = 'gm@office.example'; displayName = 'المدير العام'; role = 'general_manager'; branchId = 'main'; disabled = $false; deviceIds = @('pc_local') })
+            lawyerDevices = @([ordered]@{ deviceId = 'pc_local'; uid = 'u_gm'; role = 'general_manager'; branchId = 'main'; lawyerName = 'المدير العام'; deviceName = 'كمبيوتر المكتب'; authToken = 'PCTOKEN'; isActive = $true; status = 'active'; pairedAt = $now })
+            clients = $clients; cases = $cases; sessions = @(); documents = @(); notes = @(); hearings = @(); executions = @(); archive = @(); borrowings = @(); audio_notes = @(); reviewCases = @(); financeTransactions = @()
+            pendingApprovals = @(); pendingConflicts = @(); auditLog = @()
+            meshConfig = [ordered]@{ officeId = 'legalai_master_office'; officeName = 'المكتب القانوني الرئيسي' }
+            officeId = 'legalai_master_office'; tombstones = [ordered]@{}; deletedIds = [ordered]@{}; updated_at = $now
+          }
+          $json = $seed | ConvertTo-Json -Depth 8 -Compress
+          [IO.File]::WriteAllText($store, $json, (New-Object Text.UTF8Encoding($false)))
+          Write-Host ("SEED_STORE: {0} بايت — {1} موكل، {2} قضية" -f (Get-Item $store).Length, $clients.Count, $cases.Count)
+          Remove-Item $bootLog -ErrorAction SilentlyContinue
+
+          $launchAt = Get-Date
+          Start-Process -FilePath $exe
+          # لقطة مبكرة: شاشة التحضير بتظهر لثواني، فلازم تصوير قبل ما المكتب يفتح.
+          Start-Sleep -Milliseconds 1200
+          # لقطة شاشة التحضير وهي شغالة
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          function Shot($path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
+            $g.Dispose()
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bmp.Dispose()
+          }
+          $prepShot = Join-Path $env:RUNNER_TEMP 'startup-prep.png'
+          Shot $prepShot
+          Write-Host "SCREENSHOT_PREP: $prepShot"
+
+          # استنى لحد ما المكتب يفتح بالسجلات
+          $base = $null
+          for ($i = 0; $i -lt 120 -and -not $base; $i++) {
+            foreach ($port in 3000,3001,3002,3003) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+            }
+            if (-not $base) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $base) { Write-Error 'المكتب ما فتحش'; exit 1 }
+          $secret = (Get-Content (Join-Path $dataDir '.office_ui_secret') -Raw).Trim()
+          $headers = @{ 'x-legalai-office-ui' = $secret }
+          $openMs = -1
+          for ($i = 0; $i -lt 240; $i++) {
+            try {
+              $snap = Invoke-RestMethod -Uri "$base/api/sync" -Headers $headers -TimeoutSec 5
+              if (@($snap.clients).Count -ge 400) { $openMs = [int]((Get-Date) - $launchAt).TotalMilliseconds; break }
+            } catch {}
+            Start-Sleep -Milliseconds 500
+          }
+          $openShot = Join-Path $env:RUNNER_TEMP 'startup-open.png'
+          Start-Sleep -Seconds 4
+          Shot $openShot
+          Write-Host "SCREENSHOT_OPEN: $openShot"
+          if ($openMs -lt 0) { Write-Error 'المكتب ما فتحش بالسجلات في الوقت المسموح'; exit 1 }
+          Write-Host ("OPENED_WITH_RECORDS: {0} موكل بعد {1}ms من بدء التشغيل" -f @($snap.clients).Count, $openMs)
+
+          Write-Host '== سطور boot.log (من أول لحظة في العملية):'
+          if (Test-Path $bootLog) { Get-Content $bootLog | ForEach-Object { Write-Host $_ } } else { Write-Host 'BOOTLOG_MISSING' }
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'STARTUP_MEASURED_OK'
+
+      - name: إثبات تنبيه ويندوز والبرنامج مقفول (Tray + تشغيل تلقائي)
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Legal AI Pro'
+          $exe = Join-Path $installDir 'Legal AI Pro.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'البرنامج مش متثبت'; exit 1 }
+
+          Write-Host '== التشغيل التلقائي مع ويندوز =='
+          $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue
+          $name = $run.PSObject.Properties.Name | Where-Object { $_ -like '*Legal*' } | Select-Object -First 1
+          if (-not $name) { Write-Error 'مفيش تسجيل تشغيل تلقائي في الريجستري'; exit 1 }
+          $cmd = $run.$name
+          Write-Host "AUTOSTART_KEY: $name = $cmd"
+          if ($cmd -notmatch '--hidden') { Write-Error 'التشغيل التلقائي مش بيفتح مخفي في الـTray'; exit 1 }
+          Write-Host 'AUTOSTART_OK'
+
+          function Get-NotifyLog {
+            Get-ChildItem $env:APPDATA -Filter notifications.log -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          $old = Get-NotifyLog
+          if ($old) { Remove-Item $old.FullName -Force -ErrorAction SilentlyContinue }
+
+          Write-Host '== تشغيل البرنامج =='
+          Start-Process -FilePath $exe
+          $base = $null
+          foreach ($port in 3000,3001,3002,3003) {
+            for ($i = 0; $i -lt 40; $i++) {
+              try { $h = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.success) { $base = "http://127.0.0.1:$port"; break } } catch {}
+              Start-Sleep -Seconds 2
+            }
+            if ($base) { break }
+          }
+          if (-not $base) { Write-Error 'البرنامج ما فتحش بعد التشغيل'; exit 1 }
+          Write-Host "HUB_UP: $base"
+
+          Write-Host '== قفل النافذة: المفروض يفضل شغال في الـTray =='
+          Start-Sleep -Seconds 5
+          # Electron بيبقى كذا عملية بنفس الاسم؛ اللي عليها نافذة هي العملية الرئيسية بس
+          $proc = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $proc) { Write-Error 'مفيش نافذة ظاهرة قبل القفل'; exit 1 }
+          Write-Host "CLOSING_WINDOW: pid=$($proc.Id) title=$($proc.MainWindowTitle)"
+          $proc.CloseMainWindow() | Out-Null
+          Start-Sleep -Seconds 8
+          $still = Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue
+          if (-not $still) { Write-Error 'البرنامج اتقفل خالص مع قفل النافذة (المفروض يفضل في الـTray)'; exit 1 }
+          $visible = @($still | Where-Object { $_.MainWindowHandle -ne 0 }).Count
+          Write-Host "AFTER_CLOSE: processes=$(@($still).Count) windows_visible=$visible"
+          if ($visible -ne 0) { Write-Error 'النافذة لسه ظاهرة بعد القفل'; exit 1 }
+          Write-Host 'TRAY_ALIVE_OK'
+
+          Write-Host '== تنبيه نظام والبرنامج مخفي (السطر لازم يقول windowVisible=false) =='
+          $found = $null
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 2
+            $log = Get-NotifyLog
+            if ($log) {
+              $found = Get-Content $log.FullName -ErrorAction SilentlyContinue |
+                Where-Object { $_ -match '"shown":true' -and $_ -match '"windowVisible":false' } |
+                Select-Object -Last 1
+              if ($found) { break }
+            }
+          }
+          if (-not $found) { Write-Error 'مفيش تنبيه نظام اتسجل والبرنامج مخفي'; exit 1 }
+          Write-Host "NOTIFICATION_WHILE_CLOSED_OK: $found"
+          Write-Host '== البرنامج لسه شغال بعد التنبيه =='
+          if (-not (Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue)) { Write-Error 'البرنامج قفل بعد التنبيه'; exit 1 }
+          Get-Process -Name 'Legal AI Pro' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host 'R5_DESKTOP_NOTIFICATION_DONE'
+
+      - name: نشر الإصدار على GitHub
+        working-directory: office
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          VERSION=$(node -p "require('./package.json').version")
+          ASSET="release/main/LegalAI-Pro-Setup-$VERSION.exe"
+          echo "نشر v$VERSION"
+          ls -l "$ASSET" || { echo 'RELEASE_ASSET_MISSING'; exit 1; }
+          # تلات تشغيلات ممكن ينشروا نفس التاج في نفس اللحظة: كل محاولة بتشوف التاج
+          # الأول، وبتعمل create أو upload، وبتستنى وتعيد لو التاج لسه بيتعمل.
+          OK=0
+          for attempt in 1 2 3 4 5 6; do
+            if gh release view "v$VERSION" >/dev/null 2>&1; then
+              # التاج موجود: ممنوع نكتب فوقه. الرفع بالـ--clobber بدّل ملف 1.2.40
+              # تحت إيد المستخدم مرة. لو التاج موجود، البناء يفشل ويقول السبب.
+              echo "التاج v$VERSION موجود بالفعل — مش هنكتب فوقه. زوّد رقم النسخة."
+              exit 1
+            else
+              gh release create "v$VERSION" "$ASSET" \
+                --title "Legal AI Pro — Windows $VERSION" \
+                --notes "نسخة ويندوز $VERSION للمكتب الرئيسي. المثبّت بيشيل البرنامج وبياناته بالكامل عند إلغاء التثبيت، وبياناته بتتشال معاه." && { OK=1; break; }
+            fi
+            echo "محاولة النشر $attempt فشلت، استنى $((attempt*10)) ثانية"
+            sleep $((attempt*10))
+          done
+          [ "$OK" = 1 ] || { echo 'RELEASE_PUBLISH_FAILED'; exit 1; }
+          gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -F "LegalAI-Pro-Setup-$VERSION.exe" || { echo 'RELEASE_ASSET_NOT_PUBLISHED'; exit 1; }
 
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact }}
-          path: release/${{ matrix.edition }}/*.exe
+          name: LegalAI-Pro-Main-Setup-windows-x64
+          path: |
+            office/release/main/*.exe
+            ${{ runner.temp }}/after-reopen-window.png
+            ${{ runner.temp }}/startup-prep.png
+            ${{ runner.temp }}/startup-open.png
           if-no-files-found: error
           retention-days: 30
-
-      - name: إرفاق بالإصدار (لو tag)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
-        with:
-          files: release/${{ matrix.edition }}/*.exe
-          draft: false

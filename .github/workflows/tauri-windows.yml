@@ -1,0 +1,109 @@
+name: Tauri Windows (1.0.0T)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'نسخة T — فاضية يعني من tauri.conf.json'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  tauri-windows:
+    name: بناء 1.0.0T لويندوز
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: تجهيز Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: بناء الواجهة والهب
+        working-directory: office
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci --no-audit --no-fund
+          $config = Get-Content '../tauri/src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
+          $env:APP_VERSION_NAME = "$($config.version)T"
+          npm run build
+          if (-not (Test-Path 'dist/server.cjs')) { Write-Error 'الهب ما اتبناش'; exit 1 }
+          Write-Host "HUB_BUILT: $((Get-Item dist/server.cjs).Length) بايت"
+
+      - name: تجهيز sidecar node وموارد الهب
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nodeZip = Join-Path $env:RUNNER_TEMP 'node.zip'
+          Invoke-WebRequest -Uri 'https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip' -OutFile $nodeZip
+          Expand-Archive -Path $nodeZip -DestinationPath (Join-Path $env:RUNNER_TEMP 'node') -Force
+          $exe = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'node') -Recurse -Filter node.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error 'node.exe مش موجود في الأرشيف'; exit 1 }
+          $bin = 'tauri/src-tauri/binaries'
+          New-Item -ItemType Directory -Force -Path $bin | Out-Null
+          Copy-Item $exe.FullName (Join-Path $bin 'node-x86_64-pc-windows-msvc.exe')
+          Write-Host ("NODE_SIDECAR: {0} بايت" -f (Get-Item (Join-Path $bin 'node-x86_64-pc-windows-msvc.exe')).Length)
+          $res = 'tauri/src-tauri/resources/dist'
+          New-Item -ItemType Directory -Force -Path $res | Out-Null
+          Copy-Item 'office/dist/*' $res -Recurse -Force
+          # سكربتات النسخة الاحتياطية والاستعادة (نفس ملفات إلكترون) — الغلاف
+          # بيشغّلها بـnode الـsidecar، فلازم تكون جوه الحزمة.
+          $resElectron = 'tauri/src-tauri/resources/electron'
+          New-Item -ItemType Directory -Force -Path $resElectron | Out-Null
+          Copy-Item 'office/electron/*.cjs' $resElectron -Force
+          Write-Host ("ELECTRON_SCRIPTS: {0} ملف" -f (Get-ChildItem $resElectron -Filter *.cjs).Count)
+          New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
+          if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
+          Write-Host 'RESOURCES_READY'
+
+      - name: بناء Tauri بالحزمة
+        working-directory: tauri/src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npx --yes '@tauri-apps/cli@^2' build --verbose 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/tauri.log"
+          if ($LASTEXITCODE -ne 0) { Write-Error 'بناء Tauri فشل'; exit 1 }
+          Get-ChildItem 'target/release/bundle/nsis' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("BUNDLE: {0} {1} بايت" -f $_.Name, $_.Length) }
+
+      - name: تسمية المثبّت بالاسم اللي بيشوفه صاحب المكتب
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # الاسم المعروض من office/package.json (displayVersion) — مكان واحد،
+          # والملف اللي بينزل عند صاحب المكتب بيقول نفس اللي شايفه في البرنامج.
+          $pkg = Get-Content 'office/package.json' -Raw | ConvertFrom-Json
+          $display = [string]$pkg.displayVersion
+          $numeric = [string]$pkg.version
+          if (-not $display) { $display = "M-$numeric" }
+          $dir = 'tauri/src-tauri/target/release/bundle/nsis'
+          $built = Get-ChildItem $dir -Filter '*.exe' | Where-Object { $_.Name -like '*setup*' } | Select-Object -First 1
+          if (-not $built) { Write-Error "مفيش مثبّت في $dir"; exit 1 }
+          Write-Host ("INSTALLER_BUILT: {0}" -f $built.Name)
+          $final = Join-Path $dir ("Legal AI Pro {0} x64-setup.exe" -f $display)
+          Move-Item $built.FullName $final -Force
+          $size = (Get-Item $final).Length
+          Write-Host ("INSTALLER_FINAL: {0} ({1} بايت)" -f (Split-Path $final -Leaf), $size)
+          # الرقم الرقمي جوه بيانات الحزمة زي ما ويندوز بيطلب.
+          $exe = Get-Item $final
+          Write-Host ("INSTALLER_META: {0} | رقم رقمي {1}" -f $exe.VersionInfo.ProductVersion, $numeric)
+
+      - name: رفع الملفات
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegalAI-Pro-T-windows
+          path: |
+            tauri/src-tauri/target/release/legalai-tauri.exe
+            tauri/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

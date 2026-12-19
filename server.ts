@@ -1,3 +1,15 @@
+/* ============================================================================
+ * ⚠️ ده مش السيرفر اللي بيتشحن. ده ملف قديم (نسخة من 16 ديسمبر) موجود هنا لأن
+ * إثباتات `tools/equivalence` لسه بتشغّله بـ`tsx server.ts` من جذر المستودع.
+ *
+ * السيرفر الحقيقي: `office/server.ts` — هو اللي بيتبني في `office/dist/server.cjs`
+ * وهو اللي بيدخل المثبّت والـAPK. أي تعديل في السلوك لازم يتعمل هناك.
+ *
+ * محاولة تحويل الملف ده لمدخل رقيق لـ`office/server.ts` اتعملت في 17 ديسمبر
+ * وفشلت 11 فحص في pairing-recovery-proof: الإثباتات مكتوبة على سلوك طبقة
+ * الصلاحيات القديمة (من غير isOfficeRequest)، فلازم تتحدّث الأول (تبعت توكن
+ * جهاز في نداءات whoami) وبعدها يتحول الملف. مسجل في docs/DEFECT-REGISTER.md (C4).
+ * ========================================================================== */
 import express from 'express';
 import http from 'http';
 import https from 'https';
@@ -56,7 +68,10 @@ import {
   type AiConfig,
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
+import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
+import { partitionRecords } from './src/core/authority/validate';
 import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
+import { canReadOfficeFinance } from './src/lib/financeVisibility';
 import { makeNoticeFeed } from './src/server/noticeFeed';
 
 dotenv.config();
@@ -257,6 +272,9 @@ async function startServer() {
   const accessControl = createAccessController({
     directory: createStoreRoleDirectory(() => officeDbStore),
     mode: accessMode,
+    // جهاز المكتب بيتكلم باسم نفسه: loopback أو عنوانه الذاتي، ومن غير توكن جهاز.
+    // أي طلب معاه توكن جهاز بيبقى جهاز حتى لو جاي من نفس الجهاز (اختبار/ربط محلي).
+    isOfficeRequest: (req) => !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req)),
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
     logger: (message, detail) => console.warn(message, detail || ''),
   });
@@ -309,12 +327,18 @@ async function startServer() {
     const key = `${String(req.method || '').toUpperCase()} ${String(req.path || '')}`;
     if (MESH_CONNECT_ROUTES.has(key)) return next();
     if (isDeviceOwnedMeshRoute(req)) return next();
+    // قائمة الأجهزة: الجهاز المربوط بيشوف صفّه هو بس (عشان الشاشة على التليفون
+    // تعرف إنها مربوطة)، والمدير العام بيشوف المكتب كله. القراءة بس؛ أي تعديل
+    // عليها لسه للمدير العام.
+    if (key === 'GET /devices') return next();
     return requireMeshAdmin(req, res, next);
   });
 
   // إمكانات هذا البناء: الواجهة تتحقق منها قبل أن تعرض أزرار الدخول، فلا يظهر
   // زر لمسار غير موجود في نسخة المكتب القديمة.
   const HUB_API_VERSION = 2;
+  // هوية الحساب اسم مستخدم، مش بريد: lawyer1
+  const USERNAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
   const HUB_CAPABILITIES = [
     'whoami',
     'claim-owner',
@@ -445,6 +469,7 @@ async function startServer() {
     if (!row) return null;
     return {
       uid: String(row.uid || ''),
+      username: String(row.username || ''),
       email: String(row.email || ''),
       displayName: row.displayName || '',
       role: row.role,
@@ -506,12 +531,63 @@ async function startServer() {
   });
 
   // فحص سريع: هل جهاز المكتب يعمل، وأي إمكانات يدعمها؟ الواجهة تستخدمه قبل أي زر.
+  // نسخة المكتب وساعة تشغيله: التليفون بيعرضهم عشان يبان لو النسخة القديمة
+  // لسه شغالة (سيرفر قديم على نفس المنفذ) بدل ما نحزر.
+  const HUB_STARTED_AT = new Date().toISOString();
+  // نسخة المكتب: الإلكترون بيعرفها من النسخة المثبتة وبيبعتها في البيئة،
+  // والوضع المطوّر بيقراها من package.json. 'unknown' معناها إن مفيش نسخة
+  // اتبعتت خالص — والتليفون مش ممكن يعرف هو بيكلم أنهي بناء.
+  const APP_VERSION = (() => {
+    const fromEnv = String(process.env.LEGALAI_APP_VERSION || '').trim();
+    if (fromEnv) return fromEnv;
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'));
+      const fromPkg = String(pkg && pkg.version ? pkg.version : '').trim();
+      if (fromPkg) return fromPkg;
+    } catch (err: any) {
+      if (String(err && err.code ? err.code : '') !== 'ENOENT') {
+        console.warn('[hub] could not read the version from package.json:', String(err && err.message ? err.message : err));
+      }
+    }
+    return 'unknown';
+  })();
+  // بيانات نسخة قديمة (قبل عزل المجلد في 2026-12-14): البرنامج مش بيقراها،
+  // وبيعلن وجودها بدل ما يبان كأن الريانستول رجّع بيانات قديمة.
+  const LEGACY_DATA_DIRS = (() => {
+    const appData = String(process.env.APPDATA || '').trim();
+    if (!appData) return [] as string[];
+    return [path.join(appData, 'legalai-pro'), path.join(appData, 'Legal AI Pro')];
+  })();
+  const legacyDataFound = LEGACY_DATA_DIRS.filter((dir) => {
+    try { return fs.existsSync(dir); } catch { return false; }
+  });
+  if (legacyDataFound.length) {
+    console.warn('[hub] بيانات نسخة قديمة موجودة ومش بتتقرا:', legacyDataFound.join(' | '));
+  }
+  const HUB_VERSION_INFO = {
+    version: APP_VERSION,
+    apiVersion: HUB_API_VERSION,
+    startedAt: HUB_STARTED_AT,
+    pid: process.pid,
+  };
+
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       success: true,
       app: 'legalai-hub',
       apiVersion: HUB_API_VERSION,
+      hub: HUB_VERSION_INFO,
+      // حقائق الاتصال اللي الربط بيستخدمها فعلًا — منفصلة عن منفذ خدمة Mesh.
+      connection: {
+        hubPort: PORT,
+        hubUrl: hubPublicUrl(),
+        meshPort: Number(ensureStoreInitialized().meshConfig?.port) || 5050,
+        meshIp: String(ensureStoreInitialized().meshConfig?.meshIp || ''),
+        bindMode: String(ensureStoreInitialized().meshConfig?.bindMode || 'all'),
+        qrCarries: 'hubUrl',
+      },
+      legacyData: legacyDataFound,
       mode: accessControl.mode,
       claimed: hubUsersStore().length > 0,
       capabilities: HUB_CAPABILITIES,
@@ -559,13 +635,46 @@ async function startServer() {
     const users = hubUsersStore();
     const uid = String(body.uid || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
+    const username = String(body.username || '').trim().toLowerCase();
+    if (username && !USERNAME_PATTERN.test(username)) {
+      return res.status(400).json({
+        success: false,
+        error: 'BAD_USERNAME',
+        message: 'اسم المستخدم لازم يكون من 3 إلى 32 حرفًا: حروف إنجليزية أو أرقام أو . _ - بدون مسافات.',
+      });
+    }
     const target = uid
       ? users.find((u: any) => u.uid === uid)
+      : username
+      ? users.find((u: any) => String(u.username || '').toLowerCase() === username)
       : email
       ? users.find((u: any) => String(u.email || '').toLowerCase() === email)
       : null;
+    // اسم المستخدم هو هوية الحساب: ما يتكررش على المكتب.
+    if (!target && username) {
+      const clash = users.find((u: any) => {
+        const existing = String(u.username || '').toLowerCase();
+        const legacy = String(u.email || '').toLowerCase();
+        return existing === username || (!existing && legacy === username);
+      });
+      if (clash) {
+        return res.status(409).json({
+          success: false,
+          error: 'USERNAME_TAKEN',
+          message: `اسم المستخدم «${username}» مستخدم بالفعل. اختر اسمًا تاني.`,
+        });
+      }
+    }
 
     if (target) {
+      // اسم مستخدم موجود: ده حساب تاني، مش تحديث. التحديث بييجي بالـuid.
+      if (!uid && username && String(target.username || '').toLowerCase() === username) {
+        return res.status(409).json({
+          success: false,
+          error: 'USERNAME_TAKEN',
+          message: `اسم المستخدم «${username}» مستخدم بالفعل. اختر اسمًا تاني.`,
+        });
+      }
       if (target.uid === profile.uid) {
         const roleChange = body.role && body.role !== target.role;
         const branchChange = body.branchId && body.branchId !== target.branchId;
@@ -581,6 +690,7 @@ async function startServer() {
       if (body.role && !HUB_ROLES.includes(String(body.role))) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
       if (typeof body.displayName === 'string') target.displayName = body.displayName.trim();
       if (typeof body.email === 'string') target.email = body.email.trim().toLowerCase();
+      if (username) target.username = username;
       if (body.role) target.role = body.role;
       if (body.branchId) target.branchId = String(body.branchId);
       if (typeof body.disabled === 'boolean') target.disabled = body.disabled;
@@ -597,8 +707,17 @@ async function startServer() {
 
     const role = String(body.role || 'assistant_lawyer');
     if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
+    // حساب جديد لازم يكون له هوية: اسم مستخدم (أو بريد لحساب قديم).
+    if (!username && !email) {
+      return res.status(400).json({
+        success: false,
+        error: 'USERNAME_REQUIRED',
+        message: 'اكتب اسم مستخدم للحساب (مثال: lawyer1).',
+      });
+    }
     const created = {
       uid: `user_${crypto.randomBytes(4).toString('hex')}`,
+      username,
       email,
       displayName: String(body.displayName || '').trim(),
       role,
@@ -708,14 +827,8 @@ async function startServer() {
     const users = hubUsersStore();
     const target = users.find((u: any) => u.uid === uid);
     if (!target) return res.status(404).json({ success: false, error: 'USER_NOT_FOUND', message: 'الحساب غير موجود.' });
-    const gmCount = users.filter((u: any) => u.role === 'general_manager' && !u.disabled).length;
-    if (target.role === 'general_manager' && gmCount <= 1) {
-      return res.status(409).json({
-        success: false,
-        error: 'LAST_GENERAL_MANAGER',
-        message: 'لا يمكن حذف آخر مدير عام في المكتب.',
-      });
-    }
+    // مفيش قاعدة «آخر مدير عام»: المكتب هو السلطة ومش محتاج حساب مدير عام عشان يشتغل.
+    // اللي بيتوقف على الحذف هو أجهزة صاحب الحساب، وده المقصود.
 
     // 1) إيقاف كل أجهزة المستخدم: الجهاز الموقوف لا يمرّر مزامنة ولا whoami.
     const store = ensureStoreInitialized();
@@ -807,7 +920,8 @@ async function startServer() {
   function hubUrlCandidates(): string[] {
     const store = ensureStoreInitialized();
     const netInfo = detectServerNetworkInterfaces();
-    const port = Number(store.meshConfig?.apiPort) || PORT;
+    // منفذ واحد للربط: المنفذ اللي المكتب بيسمع عليه فعلًا. مش إعداد تاني في المخزن.
+    const port = PORT;
     const ips: string[] = [];
     const push = (ip?: string | null) => {
       const value = String(ip || '').trim();
@@ -939,8 +1053,11 @@ async function startServer() {
       const users = hubUsersStore();
       const wantedUid = String(body.uid || '').trim();
       const wantedEmail = String(body.email || '').trim().toLowerCase();
+      const wantedUsername = String(body.username || '').trim().toLowerCase();
       const account = wantedUid
         ? users.find((u: any) => u.uid === wantedUid)
+        : wantedUsername
+        ? users.find((u: any) => String(u.username || '').toLowerCase() === wantedUsername)
         : wantedEmail
         ? users.find((u: any) => String(u.email || '').toLowerCase() === wantedEmail)
         : null;
@@ -979,6 +1096,7 @@ async function startServer() {
         role,
         branchId: String((account && account.branchId) || (isBranchScoped ? profile?.branchId : body.branchId) || 'main'),
         displayName: String((account && account.displayName) || body.displayName || '').trim(),
+        username: String((account && account.username) || wantedUsername || '').trim().toLowerCase(),
         email: String((account && account.email) || wantedEmail || '').trim().toLowerCase(),
         uid: (account && account.uid) || '',
         hubUrl,
@@ -1108,22 +1226,42 @@ async function startServer() {
       if (Date.parse(entry.expiresAt) < Date.now()) {
         return res.status(410).json({ success: false, error: 'PAIRING_EXPIRED', message: 'انتهت صلاحية رمز الربط. اطلب رمزاً جديداً من جهاز المكتب.' });
       }
-      if (hubDeviceRevoked(deviceId)) {
-        return res.status(403).json({ success: false, error: 'DEVICE_REVOKED', message: 'هذا الجهاز ملغى من المكتب. راجع المدير العام.' });
+      // جهاز ملغى (بعد «فصل الربط») يقدر يرجع بكود جديد من المكتب: الكود نفسه
+      // هو إذن المكتب، ومن غيره الجهاز ما يقدرش يعمل أي حاجة. الحظر المؤقت بس
+      // هو اللي بيفضل شغال لحد ما ينتهي.
+      const existingDeviceRow = hubDeviceRecord(deviceId);
+      if (
+        existingDeviceRow &&
+        existingDeviceRow.blockedUntil &&
+        Date.parse(existingDeviceRow.blockedUntil) > Date.now()
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: 'DEVICE_TEMPORARILY_BLOCKED',
+          message: `هذا الجهاز محظور مؤقتاً حتى ${new Date(existingDeviceRow.blockedUntil).toLocaleString('ar-EG')}.`,
+        });
       }
+      const wasRevoked = Boolean(
+        existingDeviceRow && (existingDeviceRow.status === 'revoked' || existingDeviceRow.isActive === false)
+      );
 
       const users = hubUsersStore();
       const email = String(entry.email || '').trim().toLowerCase();
       const entryUid = String(entry.uid || '').trim();
+      const entryUsername = String(entry.username || '').trim().toLowerCase();
       let user = entryUid
         ? users.find((u: any) => u.uid === entryUid)
+        : entryUsername
+        ? users.find((u: any) => String(u.username || '').toLowerCase() === entryUsername)
         : email
         ? users.find((u: any) => String(u.email || '').toLowerCase() === email)
         : users.find((u: any) => Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId));
       const nowIso = new Date().toISOString();
+      let reenabled = false;
       if (!user) {
         user = {
           uid: `user_${crypto.randomBytes(4).toString('hex')}`,
+          username: entryUsername,
           email,
           displayName: entry.displayName || 'مستخدم',
           role: entry.role,
@@ -1136,7 +1274,15 @@ async function startServer() {
         };
         users.push(user);
       } else {
-        // حساب موجود: الربط يضيف الجهاز فقط ولا يغيّر الدور أو الفرع أو حالة الحساب.
+        // حساب موجود: الربط يضيف الجهاز ولا يغيّر الدور أو الفرع.
+        // الحالة الوحيدة اللي بتتغير: حساب موقوف. رمز الربط الجديد إذن صريح من
+        // المكتب، فالربط بيفعّله تاني وبيقول إنه كان موقوف (وإلا الجهاز يفضل
+        // «موقوف» للأبد بعد ما المكتب يديه رمز جديد).
+        if (user.disabled) {
+          user.disabled = false;
+          user.updatedAt = nowIso;
+          reenabled = true;
+        }
         if (!user.displayName && entry.displayName) user.displayName = entry.displayName;
         if (!user.email && email) user.email = email;
         const ids = Array.isArray(user.deviceIds) ? user.deviceIds.filter((id: string) => id !== deviceId) : [];
@@ -1173,12 +1319,23 @@ async function startServer() {
         blockReason: null,
         pairedVia: 'qr',
       };
-      store.lawyerDevices = [device, ...(Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).filter((d: any) => d.deviceId !== deviceId)];
+      // ربط جديد لنفس الحساب: الصفوف القديمة اللي ما سجلتش ولا مزامنة ناجحة
+      // ولسه غير مفعّلة هي بقايا محاولات فاشلة، بتتشال عشان المكتب ما يتكومش
+      // بصفوف ميتة لنفس الهاتف. الصفوف الملغاة أو المحظورة بتفضل زي ما هي.
+      const previousRows = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).filter((d: any) => {
+        if (!d || d.deviceId === deviceId) return false;
+        const sameAccount = String(d.uid || d.lawyerId || '') === String(user.uid || '');
+        const neverSynced = !d.lastSyncAt;
+        const dead = d.isActive === false || d.status === 'inactive' || d.status === 'pending' || !d.status;
+        const revoked = d.revokedAt || d.status === 'revoked' || d.status === 'blocked';
+        return !(sameAccount && neverSynced && dead && !revoked);
+      });
+      store.lawyerDevices = [device, ...previousRows];
 
       entry.usedAt = nowIso;
       entry.deviceId = deviceId;
       persistOfficeDbStoreSync();
-      appendAuditEntry('device_pairing', 'pair', deviceId, 'qr');
+      appendAuditEntry('device_pairing', reenabled ? 'pair_and_reenable' : wasRevoked ? 'repair_after_revoke' : 'pair', deviceId, 'qr');
 
       return res.json({
         success: true,
@@ -1195,7 +1352,11 @@ async function startServer() {
   app.delete('/api/access/devices/:deviceId', (req, res) => {
     const { profile } = hubActorOf(req);
     const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
-    if (!canPair) {
+    // الجهاز نفسه يقدر يفصل ربطه (المستخدم بيضغط «فصل الربط» على التليفون)،
+    // مش بس المدير العام ومدير الفرع.
+    const isSelfUnpair =
+      Boolean(profile) && reqDeviceId(req) === String(req.params.deviceId || '').trim();
+    if (!canPair && !isSelfUnpair) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إلغاء ربط الأجهزة للمدير العام أو مدير الفرع.' });
     }
     const store = ensureStoreInitialized();
@@ -2234,7 +2395,7 @@ async function startServer() {
   }
 
   // API Route: Get / Pull Synced Office Data (for Mobile & Desktop)
-  app.get(['/api/sync', '/api/p2p/sync', '/sync', '/api/p2p/sync/pull', '/sync/pull'], async (req, res) => {
+  app.get('/api/sync', async (req, res) => {
     const callerAuth = checkSyncCallerAuth(req);
     if (callerAuth && !callerAuth.valid) {
       return res.status(callerAuth.statusCode || 401).json({
@@ -2247,6 +2408,8 @@ async function startServer() {
       });
     }
     const store = ensureStoreInitialized();
+    // جهاز مربوط = عنده توكن. مفيش خطاف بيخلّي طلب محلي يبان كجهاز: ده كان
+    // باب اختبار سايب على المسار الحقيقي.
     const isMobileCaller = Boolean(callerAuth);
     const sinceRaw = req.query?.since || req.query?.sinceTimestamp || req.query?.last_sync_at;
     const sinceTimestamp = toEpochMs(sinceRaw, 0);
@@ -2342,10 +2505,31 @@ async function startServer() {
       sortByUpdatedDesc((Array.isArray(store.reviewCases) ? store.reviewCases : []).filter((r: any) => isAllowed(r, 'review_case')).map((r: any) => normalizeReviewCaseRecord(r)).filter(Boolean) as any[])
     );
 
-    const wire = (entity: string, list: any[]) =>
-      list.map((r) =>
-        toAndroidWire(entity, ['archive', 'document', 'audio_note'].includes(entity) ? withInlineWebFilePayload(r) : r)
-      );
+    // بايتات المستندات مش بتروح مع كل مزامنة: ملف واحد ممسوح بيخلي الرد
+    // مئات الميجابايت والتليفون بيفصل. المزامنة بتبقى ميتاداتا (كيلوبايتات)،
+    // والجهاز بيطلب الملفات اللي ناقصاه في طلب منفصل (?docs=1) بعدها.
+    const wantsDocBytes = String(req.query?.docs || '') === '1';
+    const requestedDocIds = String(req.query?.doc_ids || '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const docIdSet = requestedDocIds.length ? new Set(requestedDocIds) : null;
+    const stripFileBytes = (record: any) => {
+      if (!record || typeof record !== 'object') return record;
+      const hasPayload = Boolean(record.compressed_base64 || record.compressedBase64 || record.file_url);
+      if (!hasPayload) return record;
+      const { compressed_base64, compressedBase64, file_url, ...rest } = record;
+      return { ...rest, has_file: true };
+    };
+    const wire = (entity: string, list: any[]) => {
+      const withBytes = ['archive', 'document', 'audio_note'].includes(entity);
+      return list.map((r) => {
+        if (withBytes && (!wantsDocBytes || (docIdSet && !docIdSet.has(String(r?.id || r?.uuid || ''))))) {
+          return toAndroidWire(entity, stripFileBytes(r));
+        }
+        return toAndroidWire(entity, withBytes ? withInlineWebFilePayload(r) : r);
+      });
+    };
 
     const outCases = isMobileCaller ? wire('case', casesList) : casesList;
     const outClients = isMobileCaller ? wire('client', clientsList) : clientsList;
@@ -2361,8 +2545,8 @@ async function startServer() {
     const readerProfile = hubActorOf(req).profile;
     // المالية (المقبوض/الدخل/حسابات الموكلين) تتبع صلاحية شاشة «المالية» للحساب،
     // مش اسم الدور حرفياً: أي حساب عنده الشاشة بياخد بياناته، والجهاز المجهول لأ.
-    const readerIsGeneralManager = !callerAuth || canAccessModule(readerProfile, 'finance');
-    const officeFinanceForReader = readerIsGeneralManager
+    const readerSeesFinance = !callerAuth || canReadOfficeFinance(readerProfile);
+    const officeFinanceForReader = readerSeesFinance
       ? sortByUpdatedDesc(
           (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
             .filter((r: any) => isAllowed(r, 'expense'))
@@ -2392,10 +2576,11 @@ async function startServer() {
           }
         : {}),
       reviewCases: reviewCasesList,
-      ...(readerIsGeneralManager ? { financeTransactions: officeFinanceForReader } : {}),
+      ...(readerSeesFinance ? { financeTransactions: officeFinanceForReader } : {}),
       ...deletedBuckets,
       deletedIds: deletedBuckets.deletedIds,
       tombstones: deletedBuckets.tombstones,
+      reviews: (store.reviews || []).filter((r: any) => r.status === 'open'),
       updated_at: store.updated_at || new Date().toISOString(),
     };
 
@@ -2403,36 +2588,69 @@ async function startServer() {
       await attachOutboundWebFileTransfers(deltaPayload, callerAuth.device.deviceId);
     }
 
+    // إجمالي اللي على المكتب من كل نوع (مش الدلتا): الجهاز بيقارنه باللي معاه
+    // ولو ناقصه حاجة بيسحب سحبة كاملة في نفس الدورة بدل ما يستنى reconnect.
+    const countActive = (rows: any, type: string) =>
+      Array.isArray(rows) ? rows.filter((r: any) => isAllowed(r, type)).length : 0;
+    const payloadCounts = {
+      clients: countActive(store.clients, 'client'),
+      cases: countActive(store.cases, 'case'),
+      sessions: countActive(store.sessions || store.hearings, 'session'),
+      documents: countActive(
+        (Array.isArray(store.documents) ? store.documents : []).filter((d: any) => d && d.syncWithMobile !== false),
+        'document'
+      ),
+      notes: countActive(store.notes, 'note'),
+      financeTransactions: readerSeesFinance ? countActive(store.financeTransactions, 'expense') : 0,
+    };
+
     // المكتب هو السلطة: لا يخرج من الخادم إلا ما يخص فرع الطالب ودوره.
     const visiblePayload = accessControl.filterSnapshot(req, deltaPayload) as Record<string, any>;
 
+    // حالة المالية في الرد النهائي: الحجب الصامت ممنوع. لو المفتاح مش في الرد،
+    // الرد بيقول كده وليه، والتليفون بيسجّلها في تقرير المزامنة — عشان «صفر
+    // صفوف» ما تتقراش غلط على إن المكتب معندوش صفوف.
+    const financeIncluded = Object.prototype.hasOwnProperty.call(visiblePayload, 'financeTransactions');
+    visiblePayload.financeStatus = {
+      included: financeIncluded,
+      reason: financeIncluded
+        ? ''
+        : readerSeesFinance
+        ? 'FILTERED_BY_PROFILE'
+        : readerProfile
+        ? 'NO_FINANCE_MODULE'
+        : 'ACCOUNT_UNKNOWN',
+      role: String(readerProfile?.role || (callerAuth ? '' : 'office')),
+    };
+
+    // الحجم كان بيتضاعف أربع مرات: نفس المجموعات كانت بتتبعت مرة في الجذر
+    // وثلاث مرات كمان تحت payload/serverData/data، فمكتب فيه مستندات ممسوحة
+    // كان بيرجّع مئات الميجابايت والتليفون بيفصل قبل ما يوصل له أي حاجة.
+    // الرد بقى نسخة واحدة، ومعاه counts عشان الجهاز يعرف إذا كان ناقصه حاجة.
     return res.json({
       success: true,
+      hub: HUB_VERSION_INFO,
       ...visiblePayload,
-      payload: visiblePayload,
-      serverData: visiblePayload,
-      data: visiblePayload,
+      counts: payloadCounts,
       server_time: visiblePayload.updated_at,
       last_sync_at: visiblePayload.updated_at,
       serverTimestamp: Date.now(),
     });
   });
 
-  // API Route: Save / Push Office Data to Server (normalizes & merges Android + Desktop payloads cleanly)
-  app.post(['/api/sync', '/api/p2p/sync', '/sync', '/api/p2p/sync/push', '/sync/push'], (req, res) => {
+  // ===== النواة الواحدة =====
+  // LEGALAI_CORE=new: كل كتابة على المكتب بتمر من mergeStore في src/core/authority/merge.ts
+  // — مكان واحد يقرر مين بيكسب، وإيه اتجاه السجل، وإيه معنى الحذف، وإيه معنى التكرار.
+  // القديم بيفضل متاح لحد ما الاختبار المزدوج (القديم مقابل الجديد على نفس المدخلات) يخلص.
+  const handleSyncViaAuthorityCore = (req: express.Request, res: express.Response) => {
     try {
       let rawBody = req.body;
       if (typeof rawBody === 'string') {
-        try {
-          rawBody = JSON.parse(rawBody);
-        } catch {
-          // ignore
-        }
+        try { rawBody = JSON.parse(rawBody); } catch { /* ignore */ }
       }
       if (!rawBody || typeof rawBody !== 'object') {
         return res.status(400).json({ error: 'بيانات غير صالحة' });
       }
-
       const callerAuth = checkSyncCallerAuth(req, rawBody);
       if (callerAuth && !callerAuth.valid) {
         return res.status(callerAuth.statusCode || 401).json({
@@ -2440,409 +2658,205 @@ async function startServer() {
           error: callerAuth.error,
           message: callerAuth.message,
           access_status: callerAuth.accessStatus || undefined,
-          blocked_until: callerAuth.blockedUntil || undefined,
-          block_reason: callerAuth.blockReason || undefined,
         });
       }
-
+      const isOffice = isLoopbackRequest(req);
+      const deviceId = reqDeviceId(req)
+        || String(callerAuth?.device?.deviceId || '')
+        || String((rawBody as any).deviceId || (rawBody as any).device_id || '')
+        || String(req.headers['x-legalai-device-id'] || req.headers['x-device-id'] || '');
       let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
-
-      // سلطة جهاز المكتب: لا يُخزَّن أي سجل لا يملكه صاحبه (الفرع/الدور).
       const pushed = accessControl.sanitizePush(req, data);
-      if (pushed.dropped > 0) {
-        console.warn('[access] dropped', pushed.dropped, 'records from an unauthorized push');
-      }
-      data = pushed.data;
-      data = stampBranchOnPush(req, data);
+      if (pushed.dropped > 0) console.warn('[core] dropped', pushed.dropped, 'records from an unauthorized push');
+      data = stampBranchOnPush(req, pushed.data);
 
-      // دمج النسخ: النسخة الأحدث تفوز، والتعارض ينتظر قرار المدير العام.
-      const versioned = applyVersionGuard(
-        officeDbStore && typeof officeDbStore === 'object' ? officeDbStore : {},
-        data,
-        reqDeviceId(req),
-        hubActorOf(req).profile?.uid || ''
-      );
-      data = versioned.data;
+      // سجل بلا معرّف بيترفض هنا باسمه، وبيرجع في الرد — مش بيتخزن ويختفي.
+      const rejectedRecords: any[] = [];
+      for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases', 'audio_notes']) {
+        if (!Array.isArray((data as any)?.[key])) continue;
+        const { accepted, rejected } = partitionRecords(key, (data as any)[key]);
+        (data as any)[key] = accepted;
+        rejectedRecords.push(...rejected);
+      }
       const store = ensureStoreInitialized();
-      if (callerAuth?.device?.deviceId) {
-        data = resolveIncomingWebFileTransfers(data, callerAuth.device.deviceId);
-      }
-
-      const mergedDeletedIds: Record<string, string> = extractDeletedIdsMap(store, 0);
-      const mergedTombstones: Record<string, any> = { ...(store.tombstones || {}) };
-      const deleteTypeAliases: Record<string, string[]> = {
-        session: ['session', 'hearing'], execution: ['execution', 'legal_action'],
-        borrow: ['borrow', 'document_loan'], note: ['note', 'notebook_note'],
-        expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        finance: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        field_expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        review_case: ['review_case', 'record'],
-      };
-      const tombstoneAffectsEntity = (id: string, entityType: string) => {
-        const tombType = String(mergedTombstones[id]?.type || '').toLowerCase();
-        return !tombType || tombType === 'record' || (deleteTypeAliases[entityType] || [entityType]).includes(tombType);
-      };
-      const extractedDeletes = extractTypedDeletionsFromPayload(data);
-      for (const [delId, val] of extractedDeletes) {
-        if (!delId) continue;
-        let deleteType = String(val?.type || 'record').toLowerCase();
-        if (!deleteType || deleteType === 'record') {
-          const collectionTypes: Record<string, string> = {
-            cases: 'case', clients: 'client', sessions: 'session', hearings: 'session',
-            archive: 'archive', documents: 'document', executions: 'execution',
-            borrowings: 'borrow', notes: 'note', audio_notes: 'audio_note',
-            financeTransactions: 'expense', reviewCases: 'review_case',
-          };
-          const matches = new Set(
-            STORE_COLLECTION_KEYS.filter((key) =>
-              Array.isArray(store[key]) && store[key].some((item: any) => item && String(item.id) === delId)
-            ).map((key) => collectionTypes[key]).filter(Boolean)
-          );
-          if (matches.size !== 1) continue;
-          deleteType = Array.from(matches)[0];
-        }
-        const isFinancialDelete = ['expense', 'finance', 'field_expense', 'field_expenses'].includes(deleteType);
-        if (isFinancialDelete && !(callerAuth?.valid && callerAuth.device?.deviceId)) continue;
-        const delMs = toEpochMs(val?.updatedAt ?? val?.deletedAt, Date.now());
-        const prevMs = tombstoneAffectsEntity(delId, deleteType) && mergedDeletedIds[delId] ? toEpochMs(mergedDeletedIds[delId], 0) : 0;
-        if (delMs >= prevMs) {
-          const iso = toIsoTimestamp(delMs);
-          mergedDeletedIds[delId] = iso;
-          mergedTombstones[delId] = { id: delId, type: val?.type || mergedTombstones[delId]?.type || 'record', deletedAt: iso, updatedAt: delMs };
+      // الحذف بيوصل في نفس الطلب؛ بيتحول لخريطة id → وقت.
+      const deleteMap: Record<string, string> = {};
+      for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases']) {
+        const list = (data as any)?.[key];
+        if (!Array.isArray(list)) continue;
+        for (const row of list) {
+          if (row && row.id && (row.isDeleted === true || row.is_deleted === true)) {
+            deleteMap[String(row.id)] = String(row.deletedAt || row.deleted_at || row.updated_at || row.updatedAt || new Date().toISOString());
+          }
         }
       }
+      const incomingDeletedIds = { ...((data as any)?.deletedIds || (data as any)?.tombstones || {}), ...deleteMap };
 
+      // applyVersionGuard بيتنادى للشكل بس (ترقيم، وحقول created_by/updated_by/history):
+      // conflict resolution بتاعه مبيشتغلش هنا (officeLocal دايمًا) لأن قرار
+      // التعارض بقى في النواة — المراجعة عند المدير العام، مش حسم بالنسخة.
+      const shapedGuard = applyVersionGuard(
+        store && typeof store === 'object' ? store : {},
+        data,
+        deviceId,
+        hubActorOf(req).profile?.uid || '',
+        { officeLocal: true },
+      );
+      data = shapedGuard.data;
+      // نفس المُطبِّنات اللي المسار القديم بيستخدمها، عشان السجل يطلع بنفس الشكل
+      // بالحرف من المسارين — الفرق المسموح بينهم هو القرار بس، مش اسم حقل.
       const sourceHint: 'mobile' | 'desktop' | undefined =
-        callerAuth || req.headers['x-device-id'] || data.office_id || rawBody.office_id ? 'mobile' : undefined;
-      const lawyerName = callerAuth?.device?.lawyerName || callerAuth?.device?.deviceName || (sourceHint === 'mobile' ? 'تطبيق الأندرويد' : 'كمبيوتر المكتب الرئيسي');
-      const lawyerId = callerAuth?.lawyerId || callerAuth?.device?.lawyerId || '';
-      const deviceId = callerAuth?.device?.deviceId || '';
-
-      const firstList = (...lists: any[]) => lists.find((l) => Array.isArray(l) && l.length > 0) || [];
-
-      const existingClients = Array.isArray(store.clients) ? store.clients : [];
-      const existingCases = Array.isArray(store.cases) ? store.cases : [];
-      const existingSessions = Array.isArray(store.sessions || store.hearings)
-        ? store.sessions || store.hearings
-        : [];
-      const existingArchive = Array.isArray(store.archive) ? store.archive : [];
-      const existingDocuments = Array.isArray(store.documents) ? store.documents : [];
-      const existingAudioNotes = Array.isArray(store.audio_notes) ? store.audio_notes : [];
-
-      const incomingClients = firstList(data.clients, data.client_list);
-      const incomingCases = firstList(data.cases, data.case_list, data.casesList);
-      const incomingSessions = firstList(data.sessions, data.hearings, data.session_list, data.hearing_list);
-      const incomingArchive = firstList(data.archive, data.archive_list);
-      const incomingDocuments = firstList(data.documents, data.document_list);
-      const incomingExecutions = firstList(data.legal_actions, data.legalActions, data.executions);
-      const incomingBorrowings = firstList(data.document_loans, data.documentLoans, data.borrowings);
-      const incomingNotesRaw = firstList(data.notebook_notes, data.notebookNotes, data.notes);
-      const incomingNotes = incomingNotesRaw.filter(
-        (n: any) => !(n && (n.attach_to_desktop_notebook === false || n.attachToDesktopNotebook === false))
-      );
-      const incomingAudioNotes = firstList(data.audio_notes, data.audioNotes);
-      // الأتعاب والدخل (مالية المكتب) للمدير العام فقط: تُقبل من جهاز مدير عام
-      // موثّق، أو من جهاز المكتب المحلي (بدون توكن). أي دور آخر لا يرفعها ولا يستلمها.
-      const callerProfileForFinance = hubActorOf(req).profile;
-      const financeCallerIsGeneralManager =
-        !callerAuth || canAccessModule(callerProfileForFinance, 'finance');
-      // Only a paired/authenticated Android device may submit field expenses.
-      const incomingFieldExpenses = callerAuth?.valid && callerAuth.device?.deviceId
-        ? firstList(data.field_expenses, data.fieldExpenses).map((e: any) =>
-            normalizeFieldExpenseRecord(
-              {
-                ...e,
-                device_name: e?.device_name || lawyerName,
-                created_by: e?.created_by || lawyerName,
-                lawyer_id: e?.lawyer_id || lawyerId,
-                device_id: e?.device_id || deviceId,
-              },
-              'mobile'
-            )
-          ).filter(Boolean)
-        : [];
-      const incomingOfficeFinance = financeCallerIsGeneralManager
-        ? firstList(data.financeTransactions, data.finance_transactions, data.office_finance).filter(
-            (row: any) => row && typeof row === 'object' && row.id
-          )
-        : [];
-      const incomingFinance = [...incomingFieldExpenses, ...incomingOfficeFinance];
-      const incomingReviewCases = Array.isArray(data.reviewCases) ? data.reviewCases : [];
-
-      const batchTypePairs: Array<[any[], string]> = [
-        [incomingClients, 'client'],
-        [incomingCases, 'case'],
-        [incomingSessions, 'session'],
-        [incomingArchive, 'archive'],
-        [incomingDocuments, 'document'],
-        [incomingExecutions, 'execution'],
-        [incomingBorrowings, 'borrow'],
-        [incomingNotes, 'note'],
-        [incomingAudioNotes, 'audio_note'],
-        [incomingFinance, 'expense'],
-        [incomingReviewCases, 'record'],
-      ];
-      for (const [batch, entityType] of batchTypePairs) {
-        for (const item of batch) {
-          if (item && item.id && (item.isDeleted === true || item.is_deleted === true)) {
-            const delId = String(item.id);
-            const delMs = toEpochMs(item.deletedAt ?? item.deleted_at ?? item.updatedAt ?? item.updated_at, Date.now());
-            const prevMs = tombstoneAffectsEntity(delId, entityType) && mergedDeletedIds[delId] ? toEpochMs(mergedDeletedIds[delId], 0) : 0;
-            if (delMs >= prevMs) {
-              const iso = toIsoTimestamp(delMs);
-              mergedDeletedIds[delId] = iso;
-              mergedTombstones[delId] = { id: delId, type: entityType, deletedAt: iso, updatedAt: delMs };
-            }
-          }
-        }
-      }
-
-      const activeOnly = (arr: any[]) => arr.filter((x) => x && x.id && x.isDeleted !== true && x.is_deleted !== true);
-
-      const clientsMerge = mergeSortedLists(
-        activeOnly(existingClients).map((c: any) => normalizeClientRecord(c)),
-        activeOnly(incomingClients),
-        (raw) => normalizeClientRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const casesMerge = mergeSortedLists(
-        activeOnly(existingCases).map((c: any) => normalizeCaseRecord(c)),
-        activeOnly(incomingCases),
-        (raw) => normalizeCaseRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const sessionsMerge = mergeSortedLists(
-        activeOnly(existingSessions).map((s: any) => normalizeSessionRecord(s, casesMerge.merged)),
-        activeOnly(incomingSessions),
-        (raw) => normalizeSessionRecord(raw, casesMerge.merged, sourceHint),
-        sortSessionsByDateDesc
-      );
-
-      const archiveMerge = mergeSortedLists(
-        activeOnly(existingArchive).map((a: any) => normalizeArchiveRecord(a)).filter(Boolean) as any[],
-        activeOnly(incomingArchive),
-        (raw) => normalizeArchiveRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const documentsMerge = mergeSortedLists(
-        activeOnly(existingDocuments).map((d: any) => normalizeDocumentRecord(d)).filter(Boolean) as any[],
-        activeOnly(incomingDocuments).filter((d: any) => d && d.syncWithMobile !== false),
-        (raw) => normalizeDocumentRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const executionsMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.executions) ? store.executions : []).map((x: any) => normalizeExecutionRecord(x)).filter(Boolean) as any[],
-        activeOnly(incomingExecutions),
-        (raw) => normalizeExecutionRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-      const borrowingsMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.borrowings) ? store.borrowings : []).map((x: any) => normalizeBorrowRecord(x)).filter(Boolean) as any[],
-        activeOnly(incomingBorrowings),
-        (raw) => normalizeBorrowRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-      const notesMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.notes) ? store.notes : []).map((x: any) => normalizeNoteRecord(x)).filter(Boolean) as any[],
-        activeOnly(incomingNotes),
-        (raw) => normalizeNoteRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-      const audioNotesMerge = mergeSortedLists(
-        activeOnly(existingAudioNotes).map((x: any) => normalizeAudioNoteRecord(x)).filter(Boolean) as any[],
-        activeOnly(incomingAudioNotes),
-        (raw) => normalizeAudioNoteRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-      const financeMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.financeTransactions) ? store.financeTransactions : []),
-        activeOnly(incomingFinance),
-        (raw) => {
-          if (!raw || !raw.id) return null;
-          if (sourceHint === 'mobile' || raw.type === 'expense') {
-            return normalizeFieldExpenseRecord(raw, sourceHint);
-          }
-          const updMs = toEpochMs(raw.updatedAt ?? raw.updated_at, Date.now());
-          return {
-            ...raw,
-            id: String(raw.id),
-            device_type: raw.device_type || 'desktop',
-            isDeleted: Boolean(raw.isDeleted ?? raw.is_deleted ?? false),
-            updatedAt: updMs,
-            updated_at: toIsoTimestamp(updMs),
-          };
-        },
-        sortByUpdatedDesc
-      );
-      const reviewCasesMerge = mergeSortedLists(
-        activeOnly(Array.isArray(store.reviewCases) ? store.reviewCases : []).map((r: any) => normalizeReviewCaseRecord(r)).filter(Boolean) as any[],
-        activeOnly(incomingReviewCases),
-        (raw) => normalizeReviewCaseRecord(raw, sourceHint),
-        sortByUpdatedDesc
-      );
-
-      const reconcileSoftDeletedCollection = <T extends { id: string; updated_at?: string; updatedAt?: number | string; isDeleted?: boolean }>(
-        mergedActive: T[],
-        previousRaw: any[],
-        incomingRaw: any[],
-        entityType: string
-      ): T[] => {
-        const resultMap = new Map<string, any>();
-        for (const item of mergedActive) {
-          if (!item || !item.id) continue;
-          const delTime = tombstoneAffectsEntity(item.id, entityType) && mergedDeletedIds[item.id] ? toEpochMs(mergedDeletedIds[item.id], 0) : 0;
-          const itemTime = toEpochMs(item.updatedAt ?? item.updated_at, 0);
-          if (delTime > 0 && itemTime <= delTime) {
-            const delIso = toIsoTimestamp(delTime);
-            resultMap.set(item.id, {
-              ...item,
-              isDeleted: true,
-              is_deleted: true,
-              deletedAt: delIso,
-              updatedAt: delTime,
-              updated_at: delIso,
-            });
-          } else {
-            if (delTime > 0 && itemTime > delTime) {
-              if (tombstoneAffectsEntity(item.id, entityType)) {
-                delete mergedDeletedIds[item.id];
-                delete mergedTombstones[item.id];
-              }
-            }
-            resultMap.set(item.id, { ...item, isDeleted: false, is_deleted: false });
-          }
-        }
-
-        for (const source of [...previousRaw, ...incomingRaw]) {
-          if (!source || !source.id) continue;
-          const sid = String(source.id);
-          if (resultMap.has(sid)) continue;
-          const delTime = tombstoneAffectsEntity(sid, entityType) && mergedDeletedIds[sid] ? toEpochMs(mergedDeletedIds[sid], 0) : 0;
-          if (delTime > 0 || source.isDeleted === true || source.is_deleted === true) {
-            const srcTime = toEpochMs(source.updatedAt ?? source.updated_at, 0);
-            const finalMs = Math.max(delTime, srcTime, Date.now());
-            const finalIso = toIsoTimestamp(finalMs);
-            if (!mergedDeletedIds[sid] || finalMs > toEpochMs(mergedDeletedIds[sid], 0)) {
-              mergedDeletedIds[sid] = finalIso;
-              mergedTombstones[sid] = { id: sid, type: entityType, deletedAt: finalIso, updatedAt: finalMs };
-            }
-            resultMap.set(sid, {
-              ...source,
-              id: sid,
-              isDeleted: true,
-              is_deleted: true,
-              deletedAt: finalIso,
-              updatedAt: finalMs,
-              updated_at: finalIso,
-            });
-          }
-        }
-
-        return Array.from(resultMap.values());
+        String(req.headers['x-client-type'] || '').toLowerCase().includes('mobile') ? 'mobile' : isOffice ? 'desktop' : 'mobile';
+      // is_deleted علم مخزَّن على كل صف في المسار القديم؛ بيثبت هنا بنفس الشكل
+      // عشان الصفوف تطلع متطابقة من المسارين (الحذف نفسه قرار النواة).
+      const shapedList = (list: any, fn: (row: any) => any) =>
+        Array.isArray(list)
+          ? list.map(fn).filter(Boolean).map((row: any) => ({ ...row, is_deleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false) }))
+          : list;
+      data = {
+        ...data,
+        clients: shapedList((data as any).clients, (r) => normalizeClientRecord(r, sourceHint)),
+        cases: shapedList((data as any).cases, (r) => normalizeCaseRecord(r, sourceHint)),
+        sessions: shapedList((data as any).sessions, (r) => normalizeSessionRecord(r, (data as any).cases || [], sourceHint)),
+        hearings: shapedList((data as any).hearings, (r) => normalizeSessionRecord(r, (data as any).cases || [], sourceHint)),
+        archive: shapedList((data as any).archive, (r) => normalizeArchiveRecord(r, sourceHint)),
+        documents: shapedList((data as any).documents, (r) => normalizeDocumentRecord(r, sourceHint)),
+        executions: shapedList((data as any).executions, (r) => normalizeExecutionRecord(r, sourceHint)),
+        borrowings: shapedList((data as any).borrowings, (r) => normalizeBorrowRecord(r, sourceHint)),
+        notes: shapedList((data as any).notes, (r) => normalizeNoteRecord(r, sourceHint)),
+        audio_notes: shapedList((data as any).audio_notes, (r) => normalizeAudioNoteRecord(r, sourceHint)),
+        reviewCases: shapedList((data as any).reviewCases, (r) => normalizeReviewCaseRecord(r, sourceHint)),
       };
-
-      const storedClients = reconcileSoftDeletedCollection(clientsMerge.merged, existingClients, incomingClients, 'client');
-      const storedCases = reconcileSoftDeletedCollection(casesMerge.merged, existingCases, incomingCases, 'case');
-      const storedSessions = reconcileSoftDeletedCollection(sessionsMerge.merged, existingSessions, incomingSessions, 'session');
-      const storedArchive = reconcileSoftDeletedCollection(archiveMerge.merged, existingArchive, incomingArchive, 'archive');
-      const storedDocuments = reconcileSoftDeletedCollection(documentsMerge.merged, existingDocuments, incomingDocuments, 'document');
-      const storedAudioNotes = reconcileSoftDeletedCollection(audioNotesMerge.merged, existingAudioNotes, incomingAudioNotes, 'audio_note');
-
-      officeDbStore = {
+      // والسجلات اللي في المخزن نفسها بتتطبع بنفس الشكل قبل الدمج، وإلا الصف
+      // القديم يفضل بشكله القديم والجديد بشكله الجديد في نفس الجدول.
+      // جهاز مش المكتب: طلب الاعتماد بيتعمل بالكود اللي بيعمله من 1.2.14 (نفس
+      // الشكل اللي شاشة الاعتماد بتقراه)، وبعد ما يتحط في الطابور بنمر عليه
+      // بقاعدة النواة: طلبين من جهازين على نفس السجل = مراجعة واحدة عند المدير.
+      if (!isOffice) {
+        const originalJson = res.json.bind(res);
+        (res as any).json = (body: any) => {
+          try {
+            const store = ensureStoreInitialized();
+            const opened = promoteCompetingProposalsToReview(store);
+            if (opened > 0) persistOfficeDbStoreSync();
+          } catch (err) {
+            console.warn('[core] review promotion failed:', String(err));
+          }
+          return originalJson(body);
+        };
+        return handleDeviceProposalPush(req, res);
+      }
+      const shapedCases = shapedList(store.cases, (r) => normalizeCaseRecord(r, 'desktop'));
+      const shapedStore = {
         ...store,
-        cases: storedCases,
-        sessions: storedSessions,
-        hearings: storedSessions,
-        clients: storedClients,
-        archive: storedArchive,
-        documents: storedDocuments,
-        audio_notes: storedAudioNotes,
-        executions: reconcileSoftDeletedCollection(executionsMerge.merged, store.executions || [], incomingExecutions, 'execution'),
-        borrowings: reconcileSoftDeletedCollection(borrowingsMerge.merged, store.borrowings || [], incomingBorrowings, 'borrow'),
-        notes: reconcileSoftDeletedCollection(notesMerge.merged, store.notes || [], incomingNotes, 'note'),
-        financeTransactions: reconcileSoftDeletedCollection(financeMerge.merged, store.financeTransactions || [], incomingFinance, 'expense'),
-        reviewCases: reconcileSoftDeletedCollection(reviewCasesMerge.merged, store.reviewCases || [], incomingReviewCases, 'review_case'),
-        deletedIds: mergedDeletedIds,
-        tombstones: mergedTombstones,
-        auditLog: appendAuditLog((store as any).auditLog, versioned.superseded),
-        pendingConflicts: appendConflicts((store as any).pendingConflicts, versioned.conflicts),
-        updated_at: new Date().toISOString(),
+        clients: shapedList(store.clients, (r) => normalizeClientRecord(r, 'desktop')),
+        cases: shapedCases,
+        sessions: shapedList(store.sessions, (r) => normalizeSessionRecord(r, shapedCases || [], 'desktop')),
+        archive: shapedList(store.archive, (r) => normalizeArchiveRecord(r, 'desktop')),
+        documents: shapedList(store.documents, (r) => normalizeDocumentRecord(r, 'desktop')),
+        executions: shapedList(store.executions, (r) => normalizeExecutionRecord(r, 'desktop')),
+        borrowings: shapedList(store.borrowings, (r) => normalizeBorrowRecord(r, 'desktop')),
+        notes: shapedList(store.notes, (r) => normalizeNoteRecord(r, 'desktop')),
+        audio_notes: shapedList(store.audio_notes, (r) => normalizeAudioNoteRecord(r, 'desktop')),
+        reviewCases: shapedList(store.reviewCases, (r) => normalizeReviewCaseRecord(r, 'desktop')),
+        financeTransactions: Array.isArray(store.financeTransactions)
+          ? store.financeTransactions.map((row: any) => ({
+              ...row,
+              isDeleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false),
+              is_deleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false),
+            }))
+          : store.financeTransactions,
       };
-
-      try {
-        fs.writeFileSync(DB_STORAGE_PATH, JSON.stringify(officeDbStore, null, 2), 'utf-8');
-      } catch (err) {
-        console.error('Failed to write office sync DB to disk:', err);
-      }
-
-      const recordsReceived =
-        clientsMerge.addedCount +
-        clientsMerge.updatedCount +
-        casesMerge.addedCount +
-        casesMerge.updatedCount +
-        sessionsMerge.addedCount +
-        sessionsMerge.updatedCount +
-        archiveMerge.addedCount +
-        archiveMerge.updatedCount +
-        documentsMerge.addedCount +
-        documentsMerge.updatedCount +
-        executionsMerge.addedCount +
-        executionsMerge.updatedCount +
-        borrowingsMerge.addedCount +
-        borrowingsMerge.updatedCount +
-        notesMerge.addedCount +
-        notesMerge.updatedCount +
-        audioNotesMerge.addedCount +
-        audioNotesMerge.updatedCount +
-        financeMerge.addedCount +
-        financeMerge.updatedCount;
-
-      const acceptedIds = Array.from(
-        new Set([
-          ...incomingClients.map((x: any) => x?.id).filter(Boolean),
-          ...incomingCases.map((x: any) => x?.id).filter(Boolean),
-          ...incomingSessions.map((x: any) => x?.id).filter(Boolean),
-          ...incomingArchive.map((x: any) => x?.id).filter(Boolean),
-          ...incomingDocuments.map((x: any) => x?.id).filter(Boolean),
-          ...incomingExecutions.map((x: any) => x?.id).filter(Boolean),
-          ...incomingBorrowings.map((x: any) => x?.id).filter(Boolean),
-          ...incomingNotesRaw.map((x: any) => x?.id).filter(Boolean),
-          ...incomingAudioNotes.map((x: any) => x?.id).filter(Boolean),
-          ...incomingFinance.map((x: any) => x?.id).filter(Boolean),
-          ...Object.keys(mergedDeletedIds),
-        ])
+      // المالية بتتطبع بنفس حقول المسار القديم (is_deleted/device_type)، عشان
+      // الشاشة تقرا نفس الشكل من المسارين.
+      data = {
+        ...data,
+        financeTransactions: Array.isArray((data as any).financeTransactions)
+          ? (data as any).financeTransactions.map((row: any) => ({
+              ...row,
+              isDeleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false),
+              is_deleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false),
+              device_type: row?.device_type ?? (row?.scope === 'field' ? 'mobile' : sourceHint || 'desktop'),
+            }))
+          : (data as any).financeTransactions,
+      };
+      const { store: nextStore, report } = authorityMergeStore(
+        shapedStore,
+        { ...data, deletedIds: incomingDeletedIds },
+        { deviceId, isOffice, at: new Date().toISOString() },
       );
-
-      const onlyNonDeleted = (arr: any[]) => arr.filter((x) => !x.isDeleted && !x.is_deleted);
-
+      // الجهاز مابيغيّرش حسابات المكتب ولا أجهزته؛ ده قرار المكتب لوحده.
+      if (!isOffice) {
+        nextStore.users = store.users;
+        nextStore.lawyerDevices = store.lawyerDevices;
+        nextStore.meshConfig = store.meshConfig;
+      }
+      // hearings مرآة للجلسات في المسار القديم والواجهة لسه بتقراها؛ بتتطبع هنا
+      // لحد ما العميل يتنضّف منها في نواة جديدة.
+      // الجلسات بتتطبع تاني بعد الدمج، لأن رقم القضية بيتحسب من القضايا المدمجة
+      // (والقضية الجديدة بتبقى موجودة في الدمج مش في الطلب).
+      nextStore.sessions = Array.isArray(nextStore.sessions)
+        ? nextStore.sessions.map((row: any) => normalizeSessionRecord(row, nextStore.cases || [], 'desktop'))
+        : nextStore.sessions;
+      nextStore.hearings = Array.isArray(nextStore.sessions)
+        ? nextStore.sessions.map((row: any) => normalizeSessionRecord(row, nextStore.cases || [], 'desktop'))
+        : [];
+      officeDbStore = nextStore;
+      persistOfficeDbStoreSync();
       return res.json({
         success: true,
-        message: 'تم استقبال ودمج وفرز البيانات بنجاح',
-        recordsReceived,
-        acceptedIds,
-        casesMerged: casesMerge.addedCount + casesMerge.updatedCount,
-        clientsMerged: clientsMerge.addedCount + clientsMerge.updatedCount,
-        sessionsMerged: sessionsMerge.addedCount + sessionsMerge.updatedCount,
-        documentsMerged: documentsMerge.addedCount + documentsMerge.updatedCount,
-        audioNotesMerged: audioNotesMerge.addedCount + audioNotesMerge.updatedCount,
-        cases: onlyNonDeleted(storedCases),
-        sessions: onlyNonDeleted(storedSessions),
-        hearings: onlyNonDeleted(storedSessions),
-        clients: onlyNonDeleted(storedClients),
-        archive: onlyNonDeleted(storedArchive),
-        documents: onlyNonDeleted(storedDocuments),
-        audio_notes: onlyNonDeleted(storedAudioNotes),
-        deletedIds: mergedDeletedIds,
-        updated_at: officeDbStore.updated_at,
-        serverTimestamp: Date.now(),
+        core: 'authority',
+        rejected: rejectedRecords.length,
+        rejectedReasons: rejectedRecords.slice(0, 10),
+        applied: report.applied.length,
+        unchanged: report.unchanged,
+        conflicts: report.conflicts.length,
+        underReview: report.underReview,
+        reviews: (nextStore.reviews || []).filter((r: any) => r.status === 'open'),
+        server_time: officeDbStore.updated_at || new Date().toISOString(),
+        message: report.underReview.length > 0 ? 'في تعديلات مستنية قرار المدير العام' : 'تم استقبال البيانات',
       });
-    } catch (e: any) {
-      return res.status(e?.status || 500).json({ success: false, error: e?.error || e?.message || 'SERVER_SYNC_ERROR', message: e?.message });
+    } catch (err) {
+      console.warn('[core] sync failed:', String(err));
+      return res.status(500).json({ success: false, error: 'تعذر حفظ البيانات' });
     }
+  };
+
+  // قرار المدير العام على تعديلين متعارضين: يعتمد واحد، أو يرفض الاتنين.
+  app.get('/api/sync/reviews', (req, res) => {
+    try {
+      const store = ensureStoreInitialized();
+      const open = (store.reviews || []).filter((r: any) => r.status === 'open');
+      return res.json({ success: true, reviews: open });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: String(err) });
+    }
+  });
+
+  app.post('/api/sync/reviews/decide', (req, res) => {
+    try {
+      const body = req.body || {};
+      const collection = String(body.collection || '');
+      const id = String(body.id || '');
+      if (!collection || !id) return res.status(400).json({ success: false, error: 'ناقص' });
+      const store = ensureStoreInitialized();
+      const decision = body.rejectBoth === true || body.reject === true
+        ? { rejectBoth: true as const }
+        : { approveDeviceId: String(body.approveDeviceId || body.approve || '') };
+      const { store: nextStore, item } = authorityDecideReview(store, collection as any, id, decision);
+      if (!item) return res.status(404).json({ success: false, error: 'مفيش مراجعة مفتوحة للسجل ده' });
+      officeDbStore = nextStore;
+      persistOfficeDbStoreSync();
+      return res.json({ success: true, review: item, status: item.status, decidedDeviceId: item.decidedDeviceId || null });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: String(err) });
+    }
+  });
+
+  // API Route: Save / Push Office Data to Server (normalizes & merges Android + Desktop payloads cleanly)
+  app.post('/api/sync', (req, res) => {
+    // مسار واحد للكتابة على المكتب. مفيش مسار تاني ومفيش نواة تانية.
+    return handleSyncViaAuthorityCore(req, res);
   });
 
   // API Route: Network Info (for direct Wi-Fi linking between Android & PC)
@@ -4374,12 +4388,197 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
+  // ---------- تفريغ المكتب: مسح حقيقي للسجل، بنسخة محفوظة قبل المسح ----------
+  // الزر القديم كان بيفرّغ الشاشة والنسخ المحلية بس، والمخزن على القرص كان
+  // بيفضل زي ما هو، فأول سحب من المكتب كان بيرجّع كل حاجة ويقول «تمت المزامنة».
+  const OFFICE_RESET_SNAPSHOT_DIR = path.join(path.dirname(DATA_DIR), 'LegalAIPro-reset-snapshots');
+  app.post('/api/office/reset-all', (req, res) => {
+    const { profile } = hubActorOf(req);
+    if (profile?.role !== 'general_manager') {
+      return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    }
+    const body = (req.body || {}) as any;
+    if (String(body.confirm || '') !== 'RESET_ALL_OFFICE_DATA') {
+      return res.status(400).json({ success: false, error: 'CONFIRM_REQUIRED' });
+    }
+    const store = ensureStoreInitialized();
+    const failed: string[] = [];
+
+    // 1) نسخة كاملة قبل أي مسح — مفيش مسح من غير نسخة.
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const snapshotPath = path.join(OFFICE_RESET_SNAPSHOT_DIR, `office-store-before-reset-${stamp}.json`);
+    let snapshotBytes = 0;
+    try {
+      fs.mkdirSync(OFFICE_RESET_SNAPSHOT_DIR, { recursive: true });
+      fs.writeFileSync(snapshotPath, JSON.stringify(store, null, 2), 'utf-8');
+      snapshotBytes = fs.statSync(snapshotPath).size;
+      if (snapshotBytes < 10) failed.push('snapshot');
+    } catch (err) {
+      return res.status(500).json({ success: false, error: 'SNAPSHOT_FAILED', detail: String(err) });
+    }
+    if (failed.includes('snapshot')) {
+      return res.status(500).json({ success: false, error: 'SNAPSHOT_EMPTY', snapshotPath });
+    }
+
+    // 2) مسح كل مجموعة، مع عدّ اللي اتشال فعلاً.
+    const cleared: Record<string, number> = {};
+    for (const key of STORE_COLLECTION_KEYS) {
+      const list = Array.isArray((store as any)[key]) ? (store as any)[key] : [];
+      cleared[key] = list.length;
+      (store as any)[key] = [];
+      if (!Array.isArray((store as any)[key]) || (store as any)[key].length !== 0) failed.push(key);
+    }
+    for (const key of ['clientAgreedFees', 'clientSettlements']) {
+      const map = (store as any)[key];
+      cleared[key] = map && typeof map === 'object' ? Object.keys(map).length : 0;
+      (store as any)[key] = {};
+      const after = (store as any)[key];
+      if (!after || typeof after !== 'object' || Object.keys(after).length !== 0) failed.push(key);
+    }
+
+    // 3) دفتر المزامنة: التعارضات وآثار الحذف وأرقام النسخ المتوقعة.
+    // من غير المسح ده، أي سجل قديم كان بيتقارن بكتاب قديم ويرجع للمكتب.
+    const conflictsBefore = Array.isArray((store as any).pendingConflicts) ? (store as any).pendingConflicts.length : 0;
+    (store as any).pendingConflicts = [];
+    const tombstonesBefore = (store as any).tombstones && typeof (store as any).tombstones === 'object'
+      ? Object.keys((store as any).tombstones).length
+      : 0;
+    (store as any).tombstones = {};
+    const deletedIdsBefore = Array.isArray((store as any).deletedIds) ? (store as any).deletedIds.length : 0;
+    (store as any).deletedIds = [];
+    cleared.pendingConflicts = conflictsBefore;
+    cleared.tombstones = tombstonesBefore;
+    cleared.deletedIds = deletedIdsBefore;
+    (store as any).auditLog = [];
+    (store as any).resetAt = new Date().toISOString();
+
+    // 4) الحفظ، والتأكد إن الملف على القرص فعلاً فاضي.
+    persistOfficeDbStoreSync();
+    let persistedEmpty = false;
+    try {
+      const onDisk = JSON.parse(fs.readFileSync(DB_STORAGE_PATH, 'utf-8'));
+      persistedEmpty = STORE_COLLECTION_KEYS.every(
+        (k) => !Array.isArray(onDisk[k]) || onDisk[k].length === 0
+      );
+      if (!persistedEmpty) failed.push('store-file');
+    } catch {
+      failed.push('store-file');
+    }
+
+    const kept = {
+      devices: Array.isArray((store as any).lawyerDevices) ? (store as any).lawyerDevices.length : 0,
+      users: Array.isArray((store as any).users) ? (store as any).users.length : 0,
+    };
+    const total = Object.values(cleared).reduce((sum, n) => sum + Number(n || 0), 0);
+    console.log('[reset] office store cleared', JSON.stringify(cleared), 'snapshot', snapshotPath, 'failed', failed);
+    return res.json({
+      success: failed.length === 0,
+      cleared,
+      total,
+      snapshotPath,
+      snapshotBytes,
+      persistedEmpty,
+      kept,
+      failed,
+    });
+  });
+
   // ============================================================================
   // MESH VPN HUB-AND-SPOKE ROUTES (Config, Probe, Lawyer Tokens, Approvals, Backups)
   // ============================================================================
-  const BACKUPS_DIR = path.join(process.cwd(), '.office_sync_backups');
+  // مجلد النسخ جوه مجلد بيانات المكتب، مش في مجلد التشغيل: النسخ ما تضيعش
+  // لو البرنامج اتشغّل من مكان تاني.
+  const BACKUPS_DIR = path.join(DATA_DIR, '.office_sync_backups');
   if (!fs.existsSync(BACKUPS_DIR)) {
     try { fs.mkdirSync(BACKUPS_DIR, { recursive: true }); } catch {}
+  }
+
+  /**
+   * تنظيف لمرة واحدة لتعارضات «المكتب مع نفسه».
+   *
+   * النسخة القديمة كانت بترفع تعارض لكل سجل مكتبي من غير رقم إصدار أول ما
+   * الشاشة تحمّل من قاعدة بيانات المكتب وتبعت السجل للـhub — من غير أي جهاز
+   * مربوط. دي مش تعارضات حقيقية، فالنسختين متطابقتين في المحتوى.
+   *
+   * بنسقط بس اللي محتواه متطابق فعلاً. أي تعارض فيه اختلاف حقيقي في المحتوى
+   * بيفضل مكانه للمراجعة — مش بنختار طرف في صمت.
+   */
+  function dropOfficeSelfConflicts(store: any) {
+    const list = Array.isArray(store?.pendingConflicts) ? store.pendingConflicts : [];
+    const VOLATILE = new Set([
+      'updatedAt',
+      'updated_at',
+      'updatedBy',
+      'updated_by',
+      'updated_by_uid',
+      'updated_by_device',
+      'created_at',
+      'created_by_uid',
+      'created_by_device',
+      'version',
+      'syncVersion',
+      'lastSyncedAt',
+      'history',
+    ]);
+    const sameBody = (a: any, b: any) => {
+      if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+      const keys = new Set(
+        [...Object.keys(a), ...Object.keys(b)].filter((k) => !VOLATILE.has(k))
+      );
+      for (const key of keys) {
+        if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) return false;
+      }
+      return true;
+    };
+    // النسخة اللي في المخزن بتكون متطبَّعة (بيتضاف لها حقول افتراضية)، والنسخة
+    // اللي جاية من قاعدة المكتب خام. فبنطبّع الاتنين قبل المقارنة، وإلا كل
+    // تعارض «مكتب مع نفسه» كان هيبان مختلف ويفضل في القائمة.
+    const normalizerFor = (collection: string) => {
+      switch (collection) {
+        case 'clients':
+          return (raw: any) => normalizeClientRecord(raw);
+        case 'cases':
+          return (raw: any) => normalizeCaseRecord(raw);
+        case 'sessions':
+        case 'hearings':
+          return (raw: any) => normalizeSessionRecord(raw, []);
+        case 'documents':
+          return (raw: any) => normalizeDocumentRecord(raw);
+        default:
+          return null;
+      }
+    };
+    const kept: any[] = [];
+    let dropped = 0;
+    let keptReal = 0;
+    for (const conflict of list) {
+      if (!conflict || !conflict.existing || !conflict.incoming) {
+        kept.push(conflict);
+        keptReal += 1;
+        continue;
+      }
+      if (sameBody(conflict.existing, conflict.incoming)) {
+        dropped += 1;
+        continue;
+      }
+      const normalize = normalizerFor(String(conflict.collection || ''));
+      if (normalize) {
+        try {
+          const a = normalize(conflict.existing);
+          const b = normalize(conflict.incoming);
+          if (a && b && sameBody(a, b)) {
+            dropped += 1;
+            continue;
+          }
+        } catch {
+          /* لو التطبيع فشل، بنحتفظ بالتعارض */
+        }
+      }
+      kept.push(conflict);
+      keptReal += 1;
+    }
+    store.pendingConflicts = kept;
+    return { at: new Date().toISOString(), dropped, kept: keptReal };
   }
 
   function ensureStoreInitialized() {
@@ -4403,6 +4602,39 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
     if (!Array.isArray(officeDbStore.lawyerDevices)) {
       officeDbStore.lawyerDevices = [];
+    }
+    // صف جهاز مربوط من غير حساب: الربط القديم كان بيكتب صف الجهاز بلا uid،
+    // فيفضل التوكن صالح والجهاز «مربوط» في نظر الهاتف، لكن /whoami بيرجع
+    // غير مربوط والمزامنة تمر كأن الجهاز مجهول. بنربط الصفوف دي بحساب
+    // المدير العام مرة واحدة (من غير ما نرجّع جهازاً ملغى أو محظوراً).
+    try {
+      if (Array.isArray(officeDbStore.users) && officeDbStore.users.length > 0) {
+        const owner =
+          officeDbStore.users.find((u: any) => u && u.role === 'general_manager' && !u.disabled) ||
+          officeDbStore.users.find((u: any) => u && !u.disabled);
+        if (owner) {
+          officeDbStore.lawyerDevices = officeDbStore.lawyerDevices.map((d: any) => {
+            if (!d || typeof d !== 'object') return d;
+            if (d.revokedAt || d.status === 'revoked' || d.status === 'blocked') return d;
+            const linked = officeDbStore.users.some(
+              (u: any) => u && (u.uid === d.uid || (Array.isArray(u.deviceIds) && u.deviceIds.includes(d.deviceId)))
+            );
+            if (linked) return d;
+            return {
+              ...d,
+              uid: owner.uid,
+              lawyerId: owner.uid,
+              role: d.role || owner.role,
+              branchId: d.branchId || owner.branchId || 'main',
+              isActive: true,
+              status: 'active',
+              linkedAt: d.linkedAt || new Date().toISOString(),
+            };
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('[store] device account link migration skipped:', String(err));
     }
     if (!Array.isArray(officeDbStore.pendingApprovals)) {
       officeDbStore.pendingApprovals = [];
@@ -4441,7 +4673,62 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         console.warn('[cleanup] purge failed:', String(err));
       }
     }
+    try {
+      const stamped = stampMissingVersions(officeDbStore);
+      if (stamped > 0) {
+        persistOfficeDbStoreSync();
+        console.log('[versions] stamped', stamped, 'office records with a version number');
+      }
+    } catch (err) {
+      console.warn('[versions] stamping failed:', String(err));
+    }
+    if (!(officeDbStore as any).officeSelfConflictCleanupV1) {
+      try {
+        const report = dropOfficeSelfConflicts(officeDbStore);
+        (officeDbStore as any).officeSelfConflictCleanupV1 = report.at;
+        (officeDbStore as any).officeSelfConflictCleanupReport = report;
+        persistOfficeDbStoreSync();
+        console.log('[conflicts] office-vs-itself cleanup:', JSON.stringify(report));
+      } catch (err) {
+        console.warn('[conflicts] cleanup failed:', String(err));
+      }
+    }
     return officeDbStore;
+  }
+
+  /**
+   * كل سجل مكتبي لازم يكون له رقم نسخة. من غيره المقارنة بتقع على وقت
+   * التحديث، وأي نسخة أحدث من جهاز بتغلب المكتب في صمت — وده اللي حصل.
+   * التختيم مرة واحدة عند التحميل، والأجهزة اللي بتبعت نسخة من غير رقم
+   * بتتحفظ للمراجعة بدل ما تتطبق.
+   */
+  const VERSIONED_COLLECTIONS = [
+    'clients',
+    'cases',
+    'sessions',
+    'hearings',
+    'documents',
+    'notes',
+    'executions',
+    'borrowings',
+    'archive',
+    'financeTransactions',
+    'reviewCases',
+  ];
+  function stampMissingVersions(target: any): number {
+    if (!target || typeof target !== 'object') return 0;
+    let stamped = 0;
+    for (const key of VERSIONED_COLLECTIONS) {
+      const list = target[key];
+      if (!Array.isArray(list)) continue;
+      target[key] = list.map((row: any) => {
+        if (!row || typeof row !== 'object') return row;
+        if (Number(row.version) > 0) return row;
+        stamped += 1;
+        return { ...row, version: 1 };
+      });
+    }
+    return stamped;
   }
 
   function appendAuditEntry(entityType: string, action: string, recordId: string, source = 'web') {
@@ -4468,7 +4755,11 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   function persistOfficeDbStoreSyncInner() {
     if (!officeDbStore) return;
     officeDbStore.updated_at = new Date().toISOString();
-    fs.writeFileSync(DB_STORAGE_PATH, JSON.stringify(officeDbStore, null, 2), 'utf-8');
+    // كتابة على ملف مؤقت وبعدين استبدال: لو العملية اتقطعت في النص، المخزن
+    // القديم بيفضل سليم بدل ما يبقى نص ملف — مفيش حالة نصف مكتوبة.
+    const tmpPath = `${DB_STORAGE_PATH}.tmp-${process.pid}`;
+    fs.writeFileSync(tmpPath, JSON.stringify(officeDbStore, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, DB_STORAGE_PATH);
   }
 
   function extractBearerTokenFromReq(req: express.Request): string {
@@ -4651,6 +4942,32 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
     }
 
+    // التوكن صالح لكن الجهاز مش مربوط بحساب مستخدم: لا مزامنة باسم مجهول.
+    const linkedAccount = (() => {
+      try {
+        const users = hubUsersStore();
+        return users.some(
+          (u: any) =>
+            u &&
+            !u.disabled &&
+            (u.uid === match.uid || (Array.isArray(u.deviceIds) && u.deviceIds.includes(match.deviceId)))
+        );
+      } catch {
+        return false;
+      }
+    })();
+    if (!linkedAccount) {
+      return {
+        valid: false,
+        statusCode: 403,
+        error: 'DEVICE_NOT_LINKED',
+        accessStatus: 'unlinked',
+        device: match,
+        message:
+          'الجهاز مربوط بالمكتب لكنه مش مربوط بحساب مستخدم. اربطه من جديد من شاشة «المستخدمون والصلاحيات» على جهاز المكتب، وبعدها المزامنة هتشتغل.',
+      };
+    }
+
     if (match.status === 'blocked' && match.blockedUntil) {
       return {
         valid: false,
@@ -4690,11 +5007,19 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   }
 
   function checkSyncCallerAuth(req: express.Request, parsedBody?: any) {
-    // جهاز المكتب نفسه (loopback أو عنوانه الذاتي) هو السلطة المحلية: يزامن
-    // بدون توكن جهاز، مثل ما كان قبل enforce. أي جهاز آخر لازم توكن صالح.
-    if (isLoopbackRequest(req) || isOwnMachineAddress(req)) return null;
     const body = parsedBody || req.body || {};
     const token = extractBearerTokenFromReq(req);
+    // جهاز المكتب نفسه (loopback أو عنوانه الذاتي) هو السلطة المحلية: يزامن
+    // بدون توكن جهاز، مثل ما كان قبل enforce. لكن لو الطلب معاه توكن جهاز
+    // معروف، فهو جهاز بيعلن نفسه — وبيتحاسب كجهاز حتى لو جاي من نفس الجهاز.
+    if (isLoopbackRequest(req) || isOwnMachineAddress(req)) {
+      const known = token
+        ? listNormalizedWebDevices().find(
+            (d: any) => d && (d.authToken === token || d.sessionToken === token || d.revokedToken === token)
+          )
+        : null;
+      if (!known) return null;
+    }
     const deviceId = String(
       req.headers['x-legalai-device-id'] ||
         req.headers['x-device-id'] ||
@@ -4728,13 +5053,20 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   }
 
   function pruneWebBackups(maxKeep = 2, protectFileNames: string[] = []) {
-    if (!fs.existsSync(BACKUPS_DIR)) return 0;
+    // التقليم بيشتغل على كل مجلد نسخ على حدة: مجلد المستخدم أولًا، ومجلد
+    // البرنامج كمان، عشان ما يتكومش في أي مكان.
+    let removed = 0;
+    for (const dir of webBackupDirs()) removed += pruneWebBackupsIn(dir, maxKeep, protectFileNames);
+    return removed;
+  }
+  function pruneWebBackupsIn(dir: string, maxKeep: number, protectFileNames: string[] = []) {
+    if (!fs.existsSync(dir)) return 0;
     const protectedSet = new Set(protectFileNames.map((n) => path.basename(String(n))));
-    const files = fs.readdirSync(BACKUPS_DIR).filter((f) => f.endsWith('.json'));
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
     const parsedEntries = files
       .map((fileName) => {
         try {
-          const fullPath = path.join(BACKUPS_DIR, fileName);
+          const fullPath = path.join(dir, fileName);
           const stat = fs.statSync(fullPath);
           if (!stat.isFile()) return null;
           const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
@@ -4770,13 +5102,24 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   function createWebLocalBackup(label = 'manual', options?: { skipPrune?: boolean }) {
     const store = ensureStoreInitialized();
-    if (!fs.existsSync(BACKUPS_DIR)) {
-      fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+    // مفيش مسار افتراضي: النسخة السريعة بتتكتب في المجلد اللي المستخدم اختاره
+    // بس، لأنه ملف نصي فيه أسماء موكلين. لو مفيش مجلد، أو المجلد اختفى، ده
+    // فشل باسمه — إلا نسخة ما قبل الاستعادة، دي شبكة أمان لحظية.
+    const configuredDir = String(store?.meshConfig?.backupDirectory || store?.settings?.mesh_config?.backupDirectory || '').trim();
+    const usableDir = Boolean(configuredDir) && fs.existsSync(configuredDir);
+    if (!usableDir && label !== 'pre_restore') {
+      throw new Error(configuredDir
+        ? 'BACKUP_DESTINATION_UNAVAILABLE: مجلد النسخة السريعة مش متاح (اتحذف أو القرص مش موصول). اختار مجلد تاني.'
+        : 'BACKUP_DESTINATION_REQUIRED: مفيش مجلد للنسخة السريعة. اختار المجلد الأول، ومفيش نسخة بتتعمل لحد ما تختار.');
+    }
+    const targetDir = usableDir ? configuredDir : BACKUPS_DIR;
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
     }
     const safeLabel = String(label || 'manual').replace(/[^a-zA-Z0-9_-]/g, '_');
     const now = new Date();
     const fileName = `backup_${now.toISOString().replace(/[:.]/g, '-')}_${safeLabel}.json`;
-    const filePath = path.join(BACKUPS_DIR, fileName);
+    const filePath = path.join(targetDir, fileName);
     const snapshot = {
       version: 'legalai-mesh-backup-v1',
       backupType: 'full',
@@ -4876,6 +5219,30 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
+  // منفذ المكتب (اللي الربط والمزامنة بيمشوا عليه). بيتحفظ في ports.json اللي
+  // البرنامج بيقراه وقت التشغيل، فالتغيير بيبان بعد إعادة التشغيل — والشاشة بتقول كده.
+  app.post('/api/mesh/hub-port', (req, res) => {
+    try {
+      const { profile } = hubActorOf(req);
+      if (profile?.role !== 'general_manager') {
+        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'منفذ المكتب للمدير العام فقط.' });
+      }
+      const requested = Number((req.body || {}).port);
+      if (!Number.isInteger(requested) || requested < 1024 || requested > 65535) {
+        return res.status(400).json({ success: false, error: 'BAD_PORT', message: 'المنفذ لازم يكون رقم بين 1024 و65535.' });
+      }
+      const file = path.join(DATA_DIR, 'ports.json');
+      let current: any = {};
+      try { current = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { current = {}; }
+      const next = { ...current, hub: requested };
+      fs.writeFileSync(file, JSON.stringify(next, null, 2));
+      appendAuditEntry('mesh_config', 'hub_port', String(requested), 'web');
+      return res.json({ success: true, port: requested, restartRequired: requested !== PORT, currentPort: PORT });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'HUB_PORT_FAILED', message: String(err && err.message ? err.message : err) });
+    }
+  });
+
   app.post('/api/mesh/pairing-policy', (req, res) => {
     try {
       const store = ensureStoreInitialized();
@@ -4960,12 +5327,24 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       meshIp: typeof body.meshIp === 'string' && body.meshIp.trim() ? body.meshIp.trim() : prev.meshIp,
       port: safePort,
       bindMode: body.bindMode === 'mesh_only' ? 'mesh_only' : 'all',
-      requireApproval: typeof body.requireApproval === 'boolean' ? body.requireApproval : prev.requireApproval,
+      // الإعداد ده بقى بلا أثر: كل دفع من جهاز بيتحوّل لطلب اعتماد دايمًا.
+      // بنحفظه زي ما هو عشان النسخ القديمة ما تتكسرش، ومش بيتقرا في أي قرار.
+      requireApproval: prev.requireApproval,
       allowNewPairing: typeof body.allowNewPairing === 'boolean' ? body.allowNewPairing : prev.allowNewPairing !== false,
       autoBackupHours: body.autoBackupHours !== undefined && Number.isFinite(Number(body.autoBackupHours))
         ? Math.max(0, Number(body.autoBackupHours))
         : prev.autoBackupHours,
       officeName: typeof body.officeName === 'string' && body.officeName.trim() ? body.officeName.trim() : prev.officeName,
+      // مجلد النسخ: لازم يكون مسار مطلق وموجود، ومش جوّه مجلد بيانات البرنامج.
+      backupDirectory: (() => {
+        if (body.backupDirectory === undefined) return prev.backupDirectory || '';
+        const wanted = String(body.backupDirectory || '').trim();
+        if (!wanted) return '';
+        if (!path.isAbsolute(wanted) || !fs.existsSync(wanted)) return prev.backupDirectory || '';
+        const insideApp = path.relative(path.resolve(DATA_DIR), path.resolve(wanted));
+        if (!insideApp || (!insideApp.startsWith('..') && !path.isAbsolute(insideApp))) return prev.backupDirectory || '';
+        return path.resolve(wanted);
+      })(),
     };
     appendAuditEntry('mesh_config', 'update', `${store.meshConfig.meshIp}:${store.meshConfig.port}`, 'web');
     persistOfficeDbStoreSync();
@@ -5044,7 +5423,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  app.get('/api/mesh/devices', (_req, res) => {
+  app.get('/api/mesh/devices', (req, res) => {
     const devices = listNormalizedWebDevices();
     // سجل الأجهزة اللي بتبعت نبضة للمكتب (اسم الجهاز، النظام، آخر ظهور) كان
     // بيتكتب في المخزن المحلي وما كانش بيتقرأ هنا خالص، فالعداد كان بيفضل صفر
@@ -5073,7 +5452,17 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     } catch {
       /* لو قراءة سجل النبضات فشلت: نرجّع الأجهزة المربوطة زي ما هي */
     }
-    return res.json({ success: true, devices });
+    // المدير العام بيشوف المكتب كله. أي حساب تاني بيشوف صفّه هو، وبيتعرف
+    // عليه من التوكن أو من معرّف الجهاز اللي في الطلب.
+    const actorProfile = (req as any).legalaiActor?.profile || null;
+    const isOfficeManager = !actorProfile || actorProfile.role === 'general_manager';
+    if (isOfficeManager) return res.json({ success: true, devices, scope: 'office' });
+    const ownId = String((req as any).legalaiActor?.deviceId || reqDeviceId(req) || '').trim();
+    // التوكن ما بيرجعش في الرد: الجهاز عنده توكنه بالفعل، ومش محتاج حد يبعتهوله.
+    const mine = devices
+      .filter((device: any) => String(device?.deviceId || '') === ownId)
+      .map(({ authToken, sessionToken, revokedToken, ...rest }: any) => rest);
+    return res.json({ success: true, devices: mine, scope: 'own' });
   });
 
   app.post('/api/mesh/devices', async (req, res) => {
@@ -5668,6 +6057,29 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
 
     const item = store.pendingApprovals[idx];
+    {
+      // الاعتماد بيمر من نفس النواة: اتجاه السجل وحذفه وقراره بيتطبقوا وقت
+      // الاعتماد، مش بس وقت الاستلام.
+      const at = new Date().toISOString();
+      const collectionByType: Record<string, string> = {
+        client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes',
+        execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', finance: 'financeTransactions',
+        archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes',
+      };
+      const collection = collectionByType[String(item.entityType || '')] || '';
+      if (item.operation === 'delete') {
+        const { store: afterDelete } = authorityMergeStore(store, { deletedIds: { [item.recordId]: item.entityType } }, { deviceId: 'pc_local', isOffice: true, at });
+        officeDbStore = afterDelete;
+      } else if (collection && item.record) {
+        const { store: afterApprove } = authorityMergeStore(store, { [collection]: [item.record] }, { deviceId: 'pc_local', isOffice: true, at });
+        officeDbStore = afterApprove;
+      }
+      const targetIdx = officeDbStore.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
+      if (targetIdx >= 0) officeDbStore.pendingApprovals[targetIdx] = { ...officeDbStore.pendingApprovals[targetIdx], status: 'approved', reviewedAt: at };
+      appendAuditEntry(item.entityType, 'approve_upsert', item.recordId, 'web');
+      persistOfficeDbStoreSync();
+      return res.json({ success: true, item: officeDbStore.pendingApprovals[targetIdx] });
+    }
     const itemRecMs = toEpochMs(item.record?.updatedAt ?? item.record?.updated_at ?? item.record?.deletedAt, 0);
     const nowMs = Math.max(Date.now(), itemRecMs);
     const now = new Date(nowMs).toISOString();
@@ -5776,14 +6188,38 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return res.json({ success: true, item: store.pendingApprovals[idx] });
   });
 
+  // النسخة السريعة بقت في المجلد اللي المستخدم اختاره، فالبحث والاستعادة
+  // والحذف لازم يدوّروا فيه الأول، وبعدين في مجلد البرنامج (نسخ قديمة أو
+  // نسخة ما قبل الاستعادة).
+  function webBackupDirs(): string[] {
+    const store = ensureStoreInitialized();
+    const chosen = String(store?.meshConfig?.backupDirectory || '').trim();
+    return chosen && fs.existsSync(chosen) ? [chosen, BACKUPS_DIR] : [BACKUPS_DIR];
+  }
+  function findWebBackup(name: string): string | null {
+    for (const dir of webBackupDirs()) {
+      const candidate = path.join(dir, name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    return null;
+  }
+
   app.get('/api/mesh/backups', (_req, res) => {
     try {
-      if (!fs.existsSync(BACKUPS_DIR)) return res.json({ success: true, backups: [] });
-      const files = fs.readdirSync(BACKUPS_DIR).filter((f) => f.endsWith('.json'));
-      const backups = files
-        .map((fileName) => {
+      const seen = new Set<string>();
+      const entries: { dir: string; fileName: string }[] = [];
+      for (const dir of webBackupDirs()) {
+        if (!fs.existsSync(dir)) continue;
+        for (const fileName of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+          if (seen.has(fileName)) continue;
+          seen.add(fileName);
+          entries.push({ dir, fileName });
+        }
+      }
+      const backups = entries
+        .map(({ dir, fileName }) => {
           try {
-            const fullPath = path.join(BACKUPS_DIR, fileName);
+            const fullPath = path.join(dir, fileName);
             const stat = fs.statSync(fullPath);
             const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
             const d = parsed.data || {};
@@ -5830,8 +6266,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.post('/api/mesh/backups/:id/restore', (req, res) => {
     try {
       const cleanName = path.basename(String(req.params.id || ''));
-      const targetPath = path.join(BACKUPS_DIR, cleanName);
-      if (!fs.existsSync(targetPath)) return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
+      const targetPath = findWebBackup(cleanName);
+      if (!targetPath) return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
       const parsed = JSON.parse(fs.readFileSync(targetPath, 'utf-8'));
       if (!parsed || !parsed.data) return res.status(400).json({ success: false, error: 'INVALID_BACKUP_FORMAT' });
       createWebLocalBackup('pre_restore', { skipPrune: true });
@@ -5851,12 +6287,14 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       if (!cleanName || !cleanName.endsWith('.json')) {
         return res.status(400).json({ success: false, error: 'INVALID_BACKUP_NAME' });
       }
-      const resolvedDir = path.resolve(BACKUPS_DIR);
-      const targetPath = path.resolve(resolvedDir, cleanName);
-      if (!targetPath.startsWith(resolvedDir + path.sep)) {
-        return res.status(400).json({ success: false, error: 'INVALID_BACKUP_PATH' });
-      }
-      if (!fs.existsSync(targetPath)) {
+      // الحذف بيدوّر في مجلد المستخدم الأول وبعدين في مجلد البرنامج، وكل مسار
+      // بيتأكد إنه جوّه واحد من الاتنين قبل الحذف.
+      const allowedDirs = webBackupDirs().map((dir) => path.resolve(dir));
+      const targetPath = allowedDirs
+        .map((dir) => path.resolve(dir, cleanName))
+        .find((candidate) => candidate.startsWith(path.dirname(candidate) + path.sep) && fs.existsSync(candidate)
+          && allowedDirs.some((dir) => candidate.startsWith(dir + path.sep)));
+      if (!targetPath) {
         return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
       }
       fs.unlinkSync(targetPath);
@@ -5890,7 +6328,54 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  app.post('/api/mesh/sync/push', (req, res) => {
+  /**
+   * كل تعديل جاي من جهاز مربوط بيتحوّل طلب للمكتب، والمكتب هو اللي يعتمده.
+   * دي القاعدة الوحيدة: الجهاز نسخة، والمكتب هو الأصل.
+   */
+  /**
+   * جهازين قدّموا تعديل على نفس السجل: الطلبين مايتعرضوش كاعتمادين منفصلين،
+   * بيبقوا بند مراجعة واحد فيه النسختين، والمدير العام يعتمد واحدة أو يرفض
+   * الاتنين. بيتنادى بعد ما الطابور يتكتب، فشكل الطلب نفسه مايتغيّرش.
+   */
+  const promoteCompetingProposalsToReview = (store: any): number => {
+    if (!store || !Array.isArray(store.pendingApprovals)) return 0;
+    if (!Array.isArray(store.reviews)) store.reviews = [];
+    const byRecord = new Map<string, any[]>();
+    for (const item of store.pendingApprovals) {
+      if (!item || item.status !== 'pending_review' || (item.operation || 'upsert') !== 'upsert') continue;
+      const key = `${item.entityType}::${item.recordId}`;
+      if (!byRecord.has(key)) byRecord.set(key, []);
+      byRecord.get(key)!.push(item);
+    }
+    let opened = 0;
+    for (const [key, items] of byRecord) {
+      const devices = new Set(items.map((i) => String(i.deviceId || '')).filter(Boolean));
+      if (devices.size < 2) continue;
+      const [entityType, recordId] = key.split('::');
+      const collection = ({ client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes', execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes' } as Record<string, string>)[entityType] || '';
+      if (!collection) continue;
+      const existing = store.reviews.find((r: any) => r && r.status === 'open' && r.id === recordId && r.collection === collection);
+      const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
+      const candidates = items.slice(0, 2).map((i) => ({ deviceId: String(i.deviceId || ''), row: i.record }));
+      if (existing) {
+        for (const c of candidates) if (!existing.candidates.some((x: any) => x.deviceId === c.deviceId)) existing.candidates.push(c);
+      } else {
+        store.reviews.push({
+          collection, id: recordId,
+          baseVersion: Number(currentRow?.version) || 1,
+          baseRow: currentRow,
+          candidates,
+          status: 'open',
+          openedAt: new Date().toISOString(),
+        });
+        opened += 1;
+      }
+      for (const item of items) item.status = 'in_review';
+    }
+    return opened;
+  };
+
+  const handleDeviceProposalPush = (req: express.Request, res: express.Response) => {
     try {
       const auth = authenticateMeshReq(req);
       if (!auth.valid) {
@@ -5912,8 +6397,56 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const lawyerId = auth.lawyerId || auth.device.lawyerId;
       const tombstonesMap = extractDeletedIdsMap(store, 0);
 
-      // Direct immediate ingestion for audio_notes and field_expenses (deducted directly from Office Treasury)
-      const directIngest = ingestWebDirectAudioAndExpenses(store, data, lawyerName, lawyerId, auth.device.deviceId);
+      // المالية الجاية من جهاز — مصروفات ميدانية أو سندات — طلبات للمكتب، مش
+      // كتابة مباشرة في خزينته. المكتب هو اللي يعتمدها فتدخل المالية.
+      const rawDeviceFinance = [
+        ...(Array.isArray(data.field_expenses) ? data.field_expenses : []),
+        ...(Array.isArray(data.fieldExpenses) ? data.fieldExpenses : []),
+        ...(Array.isArray(data.financeTransactions) ? data.financeTransactions : []),
+        ...(Array.isArray(data.finance_transactions) ? data.finance_transactions : []),
+      ];
+      // المصروف الميداني (scope=field) فلوس خرجت من الخزنة فعلاً: بيدخل مالية
+      // المكتب فوراً كيخصم من الإجمالي، مش طلب مستني موافقة. أي مالية تانية من
+      // جهاز تفضل طلب اعتماد.
+      const isFieldScoped = (row: any) => String(row?.scope || '') === 'field';
+      const directFieldExpenses = rawDeviceFinance.filter(isFieldScoped);
+      const proposalFinance = rawDeviceFinance.filter((row) => !isFieldScoped(row));
+      if (!Array.isArray(store.financeTransactions)) store.financeTransactions = [];
+      for (const raw of directFieldExpenses) {
+        const norm = normalizeFieldExpenseRecord(
+          {
+            ...raw,
+            device_name: (raw as any)?.device_name || lawyerName,
+            created_by: (raw as any)?.created_by || lawyerName,
+            lawyer_id: (raw as any)?.lawyer_id || lawyerId,
+            device_id: (raw as any)?.device_id || auth.device.deviceId,
+            approval_status: 'approved',
+          },
+          'mobile'
+        );
+        if (!norm || !norm.id) continue;
+        if (norm.isDeleted) {
+          applyDeletedIdsToStore(store, {
+            [norm.id]: { id: norm.id, type: 'expense', deletedAt: norm.updated_at || now },
+          });
+          continue;
+        }
+        const existingField = store.financeTransactions.find((x: any) => x && x.id === norm.id);
+        if (existingField) {
+          const existingMs = toEpochMs(existingField.updatedAt ?? existingField.updated_at, 0);
+          const incomingMs = toEpochMs(norm.updatedAt ?? norm.updated_at, 0);
+          if (existingMs >= incomingMs) continue; // نفس المصروف اتبعت تاني — مايتكررش
+        }
+        store.financeTransactions = [norm, ...store.financeTransactions.filter((x: any) => x && x.id !== norm.id)];
+      }
+      // الملاحظات الصوتية بتدخل مباشرة (مش مالية)؛ المصروفات بتتشال من هنا.
+      const directIngest = ingestWebDirectAudioAndExpenses(
+        store,
+        { ...data, field_expenses: [], fieldExpenses: [], financeTransactions: [], finance_transactions: [] },
+        lawyerName,
+        lawyerId,
+        auth.device.deviceId
+      );
 
       // Strip audio_notes & field_expenses from approval workflow
       const cleanData: any = {
@@ -5925,10 +6458,11 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         fieldExpenses: undefined,
         deleted_field_expenses: undefined,
         deletedFieldExpenses: undefined,
+        financeTransactions: undefined,
+        finance_transactions: undefined,
       };
       const firstList = (...lists: any[]) => lists.find((l) => Array.isArray(l) && l.length > 0) || [];
 
-      if (store.meshConfig.requireApproval !== false) {
         const queuedItems: any[] = [];
         const acceptedIds: string[] = [...directIngest.acceptedIds];
         const deduplicatedIds: string[] = [];
@@ -5942,6 +6476,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           execution: 'executions',
           borrow: 'borrowings',
           note: 'notes',
+          expense: 'financeTransactions',
+          field_expense: 'financeTransactions',
         };
 
         const enqueue = (entityType: string, rec: any) => {
@@ -5995,7 +6531,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           }
 
           const existingPending = store.pendingApprovals.find(
-            (x: any) => x.status === 'pending_review' && x.entityType === entityType && x.recordId === recId && (x.operation || 'upsert') === 'upsert'
+            // نفس الجهاز بيعيد إرسال نفس السجل → نفس الطلب (idempotent).
+            // جهاز تاني عدّل نفس السجل → طلب مستقل، لأن المكتب هو اللي يختار
+            // ومش من حق جهاز يمسح طلب جهاز تاني بمجرد إنه بعت.
+            (x: any) =>
+              x.status === 'pending_review' &&
+              x.entityType === entityType &&
+              x.recordId === recId &&
+              (x.operation || 'upsert') === 'upsert' &&
+              String(x.deviceId || '') === String(auth.device.deviceId || '')
           );
 
           const entry = {
@@ -6024,11 +6568,35 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           store.pendingApprovals = [
             entry,
             ...store.pendingApprovals.filter(
-              (x: any) => !(x.status === 'pending_review' && x.entityType === entityType && x.recordId === recId && (x.operation || 'upsert') === 'upsert')
+              (x: any) =>
+                !(
+                  x.status === 'pending_review' &&
+                  x.entityType === entityType &&
+                  x.recordId === recId &&
+                  (x.operation || 'upsert') === 'upsert' &&
+                  String(x.deviceId || '') === String(auth.device.deviceId || '')
+                )
             ),
           ];
           queuedItems.push(entry);
         };
+
+        // كل سند مالي جاي من جهاز بيتحوّل طلب اعتماد، والاتجاه مقفول على مصروف
+        // للمصروفات الميدانية (normalizeFieldExpenseRecord بيفرضه).
+        for (const rawFinance of proposalFinance) {
+          const normFinance = normalizeFieldExpenseRecord(
+            {
+              ...rawFinance,
+              device_name: (rawFinance as any)?.device_name || lawyerName,
+              created_by: (rawFinance as any)?.created_by || lawyerName,
+              lawyer_id: (rawFinance as any)?.lawyer_id || lawyerId,
+              device_id: (rawFinance as any)?.device_id || auth.device.deviceId,
+              approval_status: 'pending_review',
+            },
+            'mobile'
+          );
+          if (normFinance && normFinance.id) enqueue('expense', normFinance);
+        }
 
         const softDelById = new Map<string, any>();
         const routePushList = (items: any[], handler: (r: any) => void) => {
@@ -6174,125 +6742,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           fieldExpensesMerged: directIngest.expenseRecords.length,
           timestamp: now,
         });
-      }
 
-      // Direct merge when requireApproval === false (soft delete in place, no physical purging)
-      const directSoftDeletes: Record<string, any> = {};
-      for (const [k, v] of extractTypedDeletionsFromPayload(cleanData)) {
-        if (k) directSoftDeletes[k] = v;
-      }
-      const splitIncoming = (list: any[]) => {
-        const active: any[] = [];
-        for (const item of list) {
-          if (!item || (!item.id && !item.uuid)) continue;
-          const sid = String(item.id || item.uuid);
-          if (item.isDeleted === true || item.is_deleted === true) {
-            directSoftDeletes[sid] = item.deletedAt || item.deleted_at || item.updatedAt || item.updated_at || now;
-          } else {
-            active.push(item);
-          }
-        }
-        return active;
-      };
-      const directClientsIn = splitIncoming(firstList(cleanData.clients, cleanData.client_list));
-      const directCasesIn = splitIncoming(firstList(cleanData.cases, cleanData.case_list, cleanData.casesList));
-      const directSessionsIn = splitIncoming(firstList(cleanData.sessions, cleanData.hearings, cleanData.session_list, cleanData.hearing_list));
-      const directArchiveIn = splitIncoming(firstList(cleanData.archive, cleanData.archive_list));
-      const directDocsIn = splitIncoming(firstList(cleanData.documents, cleanData.document_list));
-      const directExecutionsIn = splitIncoming(firstList(cleanData.legal_actions, cleanData.legalActions, cleanData.executions));
-      const directBorrowingsIn = splitIncoming(firstList(cleanData.document_loans, cleanData.documentLoans, cleanData.borrowings));
-      const directNotesRaw = firstList(cleanData.notebook_notes, cleanData.notebookNotes, cleanData.notes);
-      const directNotesIn = splitIncoming(
-        directNotesRaw.filter((n: any) => !(n && (n.attach_to_desktop_notebook === false || n.attachToDesktopNotebook === false)))
-      );
-
-      applyDeletedIdsToStore(store, directSoftDeletes);
-      const activeDeleted = extractDeletedIdsMap(store, 0);
-
-      const mergePreservingSoftDeleted = <T extends { id: string; updated_at?: string; updatedAt?: number | string; isDeleted?: boolean }>(
-        prevList: any[],
-        incomingActive: any[],
-        normalizer: (r: any) => T | null,
-        sorter: (l: T[]) => T[]
-      ) => {
-        const prevSoftDeleted = prevList.filter((x) => x && (x.isDeleted === true || x.is_deleted === true));
-        const prevActive = prevList.filter((x) => x && x.isDeleted !== true && x.is_deleted !== true);
-        const mergedActive = mergeSortedLists(prevActive, incomingActive, normalizer, sorter).merged;
-        const outMap = new Map<string, any>();
-        for (const item of mergedActive) {
-          const delTs = activeDeleted[item.id];
-          const delMs = delTs ? toEpochMs(delTs, 0) : 0;
-          const itemMs = toEpochMs(item.updatedAt ?? item.updated_at, 0);
-          if (delMs > 0 && itemMs <= delMs) {
-            const delIso = toIsoTimestamp(delMs);
-            outMap.set(item.id, { ...item, isDeleted: true, is_deleted: true, deletedAt: delIso, updatedAt: delMs, updated_at: delIso });
-          } else {
-            if (delMs > 0 && itemMs > delMs && store.deletedIds) {
-              delete store.deletedIds[item.id];
-            }
-            outMap.set(item.id, { ...item, isDeleted: false, is_deleted: false });
-          }
-        }
-        for (const sd of prevSoftDeleted) {
-          if (!sd || !sd.id || outMap.has(sd.id)) continue;
-          outMap.set(sd.id, sd);
-        }
-        return Array.from(outMap.values());
-      };
-
-      const mergedClients = mergePreservingSoftDeleted(store.clients || [], directClientsIn, (r) => normalizeClientRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedCases = mergePreservingSoftDeleted(store.cases || [], directCasesIn, (r) => normalizeCaseRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedSessions = mergePreservingSoftDeleted(store.sessions || [], directSessionsIn, (r) => normalizeSessionRecord({ ...r, device_name: r.device_name || lawyerName }, mergedCases, 'mobile'), sortSessionsByDateDesc);
-      const mergedArchive = mergePreservingSoftDeleted(store.archive || [], directArchiveIn, (r) => normalizeArchiveRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedDocs = mergePreservingSoftDeleted(store.documents || [], directDocsIn, (r) => normalizeDocumentRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedExecs = mergePreservingSoftDeleted(store.executions || [], directExecutionsIn, (r) => normalizeExecutionRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedLoans = mergePreservingSoftDeleted(store.borrowings || [], directBorrowingsIn, (r) => normalizeBorrowRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-      const mergedNotes = mergePreservingSoftDeleted(store.notes || [], directNotesIn, (r) => normalizeNoteRecord({ ...r, device_name: r.device_name || lawyerName }, 'mobile'), sortByUpdatedDesc);
-
-      store.clients = mergedClients;
-      store.cases = mergedCases;
-      store.sessions = mergedSessions;
-      store.hearings = mergedSessions;
-      store.archive = mergedArchive;
-      store.documents = mergedDocs;
-      store.executions = mergedExecs;
-      store.borrowings = mergedLoans;
-      store.notes = mergedNotes;
-      auth.device.lastSyncAt = now;
-      auth.device.isOnline = true;
-      persistOfficeDbStoreSync();
-      return res.json({
-        success: true,
-        approval_mode: 'direct_merged',
-        recordsReceived:
-          directClientsIn.length +
-          directCasesIn.length +
-          directSessionsIn.length +
-          directArchiveIn.length +
-          directDocsIn.length +
-          directExecutionsIn.length +
-          directBorrowingsIn.length +
-          directNotesIn.length +
-          directIngest.audioRecords.length +
-          directIngest.expenseRecords.length,
-        audioNotesMerged: directIngest.audioRecords.length,
-        fieldExpensesMerged: directIngest.expenseRecords.length,
-        acceptedIds: Array.from(
-          new Set([
-            ...directIngest.acceptedIds,
-            ...directClientsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directCasesIn.map((x: any) => x?.id).filter(Boolean),
-            ...directSessionsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directArchiveIn.map((x: any) => x?.id).filter(Boolean),
-            ...directDocsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directExecutionsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directBorrowingsIn.map((x: any) => x?.id).filter(Boolean),
-            ...directNotesRaw.map((x: any) => x?.id).filter(Boolean),
-            ...Object.keys(directSoftDeletes),
-          ])
-        ),
-        timestamp: now,
-      });
     } catch (err: any) {
       return res.status(err?.status || 500).json({
         success: false,
@@ -6300,7 +6750,11 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         message: err?.message || 'حدث خطأ أثناء استقبال بيانات المزامنة.',
       });
     }
-  });
+  };
+
+  // مسار واحد للدفع من جهاز: /api/sync. المسارات القديمة (p2p/sync, /sync, /sync/push,
+  // mesh/sync/push|propose) اتشالت — مفيش نسخة قديمة محتاجة تتوافق معاها.
+  app.post('/api/mesh/sync/push', handleDeviceProposalPush);
 
   app.get('/api/mesh/sync/pull', async (req, res) => {
     const auth = authenticateMeshReq(req);
