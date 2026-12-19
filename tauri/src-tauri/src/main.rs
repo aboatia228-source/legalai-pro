@@ -128,6 +128,37 @@ fn abandon_distribution_setup(app: tauri::AppHandle) {
 /// الواجهة بتنده الدالة دي أول ما الهوية تبقى جاهزة وأول شاشة ترسم.
 /// النافذة بتفضل مستخبية لحد ساعتها، عشان مايبانش وميض شاشة «دخول الأجهزة»
 /// في أول نص ثانية قبل ما السر يوصل.
+/// فتح البوابة الحكومية في نافذة مستقلة — نفس اللي بيعمله غلاف إلكترون.
+///
+/// النافذة بتتبني على الخيط الرئيسي: بناء نافذة من خيط أمر بيفشل على ويندوز.
+/// اسم النافذة ثابت، فلو هي مفتوحة بنجيبها للمقدمة بدل ما نفتح نسخة تانية.
+#[tauri::command]
+fn open_gov_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let parsed = url
+        .trim()
+        .parse::<tauri::Url>()
+        .map_err(|err| format!("عنوان غير صالح: {err}"))?;
+    if let Some(existing) = app.get_webview_window("gov") {
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let mut builder = WebviewWindowBuilder::new(&handle, "gov", WebviewUrl::External(parsed))
+            .title("البوابة الحكومية")
+            .inner_size(1200.0, 820.0);
+        if let Some(args) = proof_browser_args() {
+            builder = builder.additional_browser_args(&args);
+        }
+        if let Err(err) = builder.build() {
+            append_hub_log(&offices_root(), &format!("gov window failed: {err}"));
+        }
+    })
+    .map_err(|err| format!("النافذة ما اتفتحتش: {err}"))?;
+    Ok(())
+}
+
 #[tauri::command]
 fn ui_ready(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -472,6 +503,11 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     isElectron: true,
     platform: 'win32',
     edition: 'main',
+    // البوابة في نافذة مستقلة: أمر في الغلاف، ومفيش بديل في المتصفح.
+    openGovWindow: async (target) => {{
+      if (!invoke) throw new Error('الغلاف مش جاهز');
+      return invoke('open_gov_window', {{ url: String(target || '') }});
+    }},
     getOfficeUiSecret: () => readSecret(),
     getAppVersion: () => Promise.resolve({version:?}),
     getPorts: () => Promise.resolve({{ hub: {port}, ui: {port} }}),
@@ -686,7 +722,7 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup])
+        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
