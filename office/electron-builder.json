@@ -1,0 +1,83 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.legalai.lawyerpro.main",
+  "productName": "Legal AI Pro",
+  "copyright": "Copyright © 2026 Counselor Mohamed Attia",
+  "directories": {
+    "output": "release/main",
+    "app": "."
+  },
+  "buildDependenciesFromSource": false,
+  "nodeGypRebuild": false,
+  "npmRebuild": false,
+  "asar": true,
+  "files": [
+    "shared/**/*",
+    "electron/**/*",
+    "package.json",
+    "dist/**/*",
+    "!dist/data/**/*"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/installer-icon-main.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Legal AI Pro",
+    "uninstallDisplayName": "Legal AI Pro",
+    "runAfterFinish": true,
+    "installerIcon": "build/installer-icon-main.ico",
+    "uninstallerIcon": "build/installer-icon-main.ico",
+    "installerHeader": "build/installer-header-main.bmp",
+    "installerSidebar": "build/installer-sidebar-main.bmp",
+    "installerHeaderIcon": "build/installer-icon-main.ico",
+    "installerLanguages": [
+      "ar_SA"
+    ],
+    "language": "1025",
+    "artifactName": "LegalAI-Pro-Setup-${version}.exe",
+    "deleteAppDataOnUninstall": false,
+    "differentialPackage": false,
+    "include": "build/installer-main.nsh"
+  },
+  "portable": {
+    "artifactName": "LegalAI-Pro-Portable-${version}.exe"
+  },
+  "compression": "normal",
+  "extraMetadata": {
+    "edition": "main"
+  },
+  "extraResources": [
+    {
+      "from": "build/ai-runtime",
+      "to": "ai-runtime"
+    },
+    {
+      "from": "dist/data",
+      "to": "data"
+    },
+    {
+      "from": "build/edition-main.json",
+      "to": "edition.json"
+    }
+  ],
+  "extraFiles": [
+    {
+      "from": "build/edition-main.txt",
+      "to": "edition.txt"
+    }
+  ]
+}

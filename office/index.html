@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head><script>
+    // ثيم ولوحة قبل أول رسم: نفس القيم اللي useThemeAndSettings بيحطها بعد كده.
+    (function () {
+      try {
+        var PALETTES = __PALETTES_JSON__;
+        var theme = localStorage.getItem('app_active_theme') === 'dark' ? 'dark' : 'light';
+        var key = localStorage.getItem('app_system_palette') || 'cblue';
+        if (!PALETTES[key]) key = 'cblue';
+        var p = PALETTES[key];
+        var dark = theme === 'dark';
+        var root = document.documentElement;
+        root.classList.remove('theme-light', 'theme-dark');
+        root.classList.add('theme-' + theme);
+        for (var k in PALETTES) root.classList.remove('palette-' + k);
+        root.classList.add('palette-' + key);
+        var accent = dark && p.primaryDark ? p.primaryDark : p.primary;
+        var hover = dark && p.hoverDark ? p.hoverDark : p.hover;
+        var text = dark && p.textDark ? p.textDark : p.text;
+        var onPrimary = dark && p.onPrimaryDark ? p.onPrimaryDark : p.onPrimary;
+        var gradient = dark && p.gradientDark ? p.gradientDark : p.gradient;
+        root.style.setProperty('--accent-primary', accent);
+        root.style.setProperty('--accent-primary-hover', hover);
+        root.style.setProperty('--accent-text', text);
+        root.style.setProperty('--app-on-primary', onPrimary);
+        root.style.setProperty('--accent-gradient', gradient || 'none');
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        document.documentElement.style.backgroundColor = dark ? '#080D16' : '#F7F7F4';
+      } catch (e) {}
+    })();
+</script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>إدارة مكاتب المحاماة الرقمي</title>
+    <meta name="description" content="نظام رقمي متكامل فائق السرعة والأداء لإدارة مكاتب المحاماة، الموكلين، رول الجلسات، القضايا، والإعلانات والتنفيذ مع محرك مدمج لصياغة صحف الدعاوى والعرائض" />
+    <meta property="og:title" content="إدارة مكاتب المحاماة الرقمي" />
+    <meta property="og:description" content="نظام رقمي متكامل فائق السرعة والأداء لإدارة مكاتب المحاماة، الموكلين، رول الجلسات، القضايا، والإعلانات والتنفيذ مع محرك مدمج لصياغة صحف الدعاوى والعرائض" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- PWA & Mobile Web Tags for Android & iOS -->
+    <meta name="theme-color" content="#020617" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Legal AI Pro" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- الخطوط محزومة داخل التطبيق (public/fonts). لا يوجد أي طلب خارجي. -->
+    <link rel="stylesheet" href="./fonts/fonts.css">
+  </head>
+  <body class="bg-slate-50 dark:bg-[#030712] text-slate-900 dark:text-white antialiased font-sans selection:bg-amber-500/30 selection:text-amber-900">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
