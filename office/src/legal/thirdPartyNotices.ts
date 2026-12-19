@@ -16,6 +16,20 @@ export const THIRD_PARTY_NOTICES = [
     url: 'https://github.com/zxing/zxing',
     copyright: 'Copyright (C) 2007-2013 ZXing authors',
   },
+  {
+    // محرّك الموديل المحلي اللي بيشتغل جوه البرنامج (llama-server.exe)
+    name: 'llama.cpp (llama-server)',
+    license: 'MIT License',
+    url: 'https://github.com/ggml-org/llama.cpp',
+    copyright: 'Copyright (c) 2023-2026 The ggml authors',
+  },
+  {
+    // الموديل نفسه اللي بيتنزّل على جهاز المكتب ويشتغل محلياً
+    name: 'Qwen3-4B (Q4_K_M)',
+    license: 'Apache License 2.0',
+    url: 'https://huggingface.co/Qwen/Qwen3-4B',
+    copyright: 'Alibaba Cloud — Qwen team',
+  },
 ] as const;
 
 export const THIRD_PARTY_LICENSE_TEXTS: Record<string, string> = {
