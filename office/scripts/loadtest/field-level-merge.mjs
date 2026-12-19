@@ -28,7 +28,10 @@ const seed = {
 fs.writeFileSync(path.join(DATA_DIR, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4781;
 const BASE = `http://127.0.0.1:${PORT}`;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: DATA_DIR, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
+const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: DATA_DIR, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: ['ignore','pipe','pipe'] });
+let srvLog = '';
+child.stdout.on('data', (d) => (srvLog += d));
+child.stderr.on('data', (d) => (srvLog += d));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 120; i += 1) { try { const r = await fetch(`${BASE}/api/health`); if (r.ok) break; } catch {} await sleep(250); }
 const secret = (() => { try { return fs.readFileSync(path.join(DATA_DIR, '.office_ui_secret'), 'utf8').trim(); } catch { return ''; } })();
@@ -63,7 +66,8 @@ try {
     sessions: [{ ...baseSession, subject: 'موضوع عدّله أ', __base: baseSession }],
   });
   check('١) جهاز أ غيّر «الموضوع» → بيتطبق بلا تعارض', () => {
-      assert(pushA.status === 200, `status ${pushA.status}`);
+      console.log('SRVLOG', srvLog.split('\n').filter((l) => /sync|scope|refus|role/i.test(l)).slice(-8).join(' || ').slice(0, 800));
+    assert(pushA.status === 200, `status ${pushA.status}`);
     assert((pushA.body?.conflicts || 0) === 0, `فتح تعارض: ${JSON.stringify(pushA.body?.conflicts)}`);
     assert(String(sessionNow().subject) === 'موضوع عدّله أ', `المخزن: ${sessionNow().subject}`);
     return 'subject applied';
