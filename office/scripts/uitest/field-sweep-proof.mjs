@@ -4,7 +4,7 @@
  * ما بيتغيرش بالمسحة، ومفيش أي حذف بيتبعت للمكتب.
  */
 import fs from 'node:fs';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText } from './harness.mjs';
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
