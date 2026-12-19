@@ -37,8 +37,12 @@ function tauriOfficeDir() {
   } catch { /* لسه مفيش مكاتب */ }
   return '';
 }
+// في تدريب الاستعادة المجلد لازم يبقى مكتب حقيقي بالشكل اللي البرنامج بيفتحه:
+// LegalAIPro-Offices/office-* مع سجل إعداد ومؤشر المكتب النشط. غير كده البرنامج
+// بيفتح شاشة الإعداد ومش بيعرض السجلات المسترجعة أصلًا.
+const fixtureOfficeDir = path.join(fixtureAppData || '', 'LegalAIPro-Offices', 'office-fixture');
 const dataDir = verifiedRestore
-  ? path.join(fixtureAppData, 'LegalAIPro-Main')
+  ? fixtureOfficeDir
   : (opt['data-dir'] || tauriOfficeDir() || path.join(process.env.APPDATA || '', 'LegalAIPro-Main'));
 
 const CLIENTS = Number(opt.clients || 400);
@@ -193,6 +197,21 @@ async function runRestoreDrill() {
 }
 
 const storeFile = verifiedRestore ? await runRestoreDrill() : seedStore();
+if (verifiedRestore) {
+  const officesRoot = path.join(fixtureAppData, 'LegalAIPro-Offices');
+  fs.mkdirSync(officesRoot, { recursive: true });
+  fs.writeFileSync(path.join(dataDir, '.office_setup.json'), JSON.stringify({
+    officeKey: 'office-fixture',
+    officeName: 'مكتب الاستعادة',
+    branch: '',
+    phone: '',
+    address: '',
+    hubPort: Number(process.env.PORT || 3000),
+    createdAt: new Date().toISOString(),
+    formatVersion: 1,
+  }, null, 2), 'utf8');
+  fs.writeFileSync(path.join(officesRoot, 'active-office'), 'office-fixture', 'utf8');
+}
 cleanRunState();
 log('STORE_BYTES', fs.statSync(storeFile).size);
 log('SEEDED', `${CLIENTS} clients / ${CASES} cases`);
