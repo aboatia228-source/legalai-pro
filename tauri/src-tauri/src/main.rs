@@ -860,10 +860,25 @@ fn store_seal_key(_dir: &Path) -> Result<String, String> {
 }
 
 fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Receiver<()>)> {
-    let server = resolve_server(app)?;
+    // الفشل هنا كان بيطلع «خدمة المكتب ما بدأتش» من غير سطر يقول السبب:
+    // ملفات الهب بتتدوّر، ولو واحدة مش موجودة بنقول أي واحدة بالاسم.
+    let root_log = offices_root();
+    let server = match resolve_server(app) {
+        Some(path) => path,
+        None => {
+            append_hub_log(&root_log, "hub not started: server script (dist/server.cjs) not found in the package");
+            return None;
+        }
+    };
     let node = resolve_node(app);
     let dir = office.dir.clone();
-    let web_dir = resolve_web_dir(app)?;
+    let web_dir = match resolve_web_dir(app) {
+        Some(path) => path,
+        None => {
+            append_hub_log(&root_log, "hub not started: web dir (dist) not found in the package");
+            return None;
+        }
+    };
     append_hub_log(
         &dir,
         &format!(
