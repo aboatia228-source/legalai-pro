@@ -40,6 +40,11 @@ export interface PendingConflict {
   existing: VersionedRecord;
   /** What the device sent. */
   incoming: VersionedRecord;
+  /** حقل واحد متعارض: المراجعة بتعرض قيمتين على نفس الحقل، مش سجلين كاملين. */
+  field?: string;
+  baseValue?: unknown;
+  existingValue?: unknown;
+  incomingValue?: unknown;
 }
 
 export interface SupersededEntry {
@@ -279,6 +284,22 @@ export function applyVersionGuard(
         continue;
       }
 
+      // دمج على مستوى الحقل لما الجهاز يبعت أساس التعديل: سجل اتغيّر من جهتين
+      // في حقول مختلفة بيتطبق كله، والتعارض على الحقل اللي اتغيّر من الاتنين بس.
+      const baseSnapshot = (incoming as any).__base || (incoming as any)._base;
+      if (!officeLocal && previous && baseSnapshot && typeof baseSnapshot === 'object'
+        && !SENSITIVE_COLLECTIONS.includes(collection)) {
+        const fm = mergeByField(collection, incoming, previous, baseSnapshot, { uid: actorUid, deviceId, at });
+        if (fm.usedBase) {
+          conflicts.push(...fm.conflicts);
+          if (fm.record) {
+            kept.push(fm.record);
+            accepted++;
+          }
+          continue;
+        }
+      }
+
       const kind = classifyChange(collection, incoming, previous, officeLocal);
 
       if (kind === 'no-change') {
@@ -343,6 +364,110 @@ export function applyVersionGuard(
   }
 
   return { data: out, accepted, superseded, conflicts };
+}
+
+/**
+ * الدمج على مستوى الحقل، مش السجل.
+ *
+ * القاعدة اللي محمد قالها: اللي عدّل الجلسة مالوش علاقة باللي عدّل الموضوع،
+ * فده مش تعارض. التعارض بس لما نفس الحقل يتغيّر من الجهتين.
+ *
+ * الطريقة: الجهاز بيبعت مع السجل نسخة الأساس اللي عدّل منها (__base). المكتب
+ * بيحسب الحقول اللي الجهاز غيّرها فعلاً (base→incoming) والحقول اللي المكتب
+ * غيّرها (base→stored). اللي غيّره الجهاز بس بيتطبق، اللي غيّره المكتب بس
+ * بيفضل، واللي اتغيّر من الجهتين لقيمتين مختلفتين بيتعارض على الحقل ده وحده.
+ * من غير أساس مفيش دمج حقل بحقل — بنرجع لقاعدة السجل (تعارض كامل).
+ */
+const FIELD_VOLATILE = new Set([
+  'updatedAt', 'updated_at', 'updatedBy', 'updated_by', 'updated_by_uid', 'updated_by_device',
+  'created_at', 'created_by_uid', 'created_by_device', 'version', 'syncVersion', 'lastSyncedAt',
+  'history', 'fieldAudit', '__base', '_base',
+]);
+
+function changedFields(base: Record<string, any>, next: Record<string, any>): string[] {
+  const keys = new Set([...Object.keys(base || {}), ...Object.keys(next || {})]);
+  const out: string[] = [];
+  for (const key of keys) {
+    if (FIELD_VOLATILE.has(key)) continue;
+    if (JSON.stringify((base as any)?.[key]) !== JSON.stringify((next as any)?.[key])) out.push(key);
+  }
+  return out;
+}
+
+export interface FieldMergeResult {
+  record: VersionedRecord | null;
+  conflicts: PendingConflict[];
+  appliedFields: string[];
+  keptOfficeFields: string[];
+  audit: { field: string; from: unknown; to: unknown; at: string; deviceId: string; uid: string }[];
+  usedBase: boolean;
+}
+
+export function mergeByField(
+  collection: string,
+  incoming: VersionedRecord,
+  previous: VersionedRecord,
+  base: Record<string, any> | undefined,
+  author: RecordAuthor,
+): FieldMergeResult {
+  const at = new Date().toISOString();
+  const audit: FieldMergeResult['audit'] = [];
+  if (!base || typeof base !== 'object') {
+    // من غير أساس، بنسيب القرار لقاعدة السجل (بترجع تعارض أو تطبيق).
+    return { record: null, conflicts: [], appliedFields: [], keptOfficeFields: [], audit, usedBase: false };
+  }
+  const deviceChanged = changedFields(base, incoming);
+  const officeChanged = new Set(changedFields(base, previous));
+  const applied: string[] = [];
+  const kept: string[] = [];
+  const conflicts: PendingConflict[] = [];
+  const merged: VersionedRecord = { ...previous };
+
+  for (const field of deviceChanged) {
+    const deviceValue = (incoming as any)[field];
+    const officeValue = (previous as any)[field];
+    if (officeChanged.has(field) && JSON.stringify(officeValue) !== JSON.stringify(deviceValue)) {
+      // نفس الحقل اتغيّر من الجهتين لقيمتين مختلفتين: الحقل ده بس بيتحفظ للمراجعة.
+      conflicts.push({
+        id: `cf_${incoming.id}_${field}_${Date.now().toString(36)}_${conflicts.length}`,
+        collection,
+        recordId: incoming.id,
+        createdAt: at,
+        deviceId: author.deviceId,
+        reason: 'concurrent-edit',
+        existing: previous,
+        incoming,
+        field,
+        baseValue: (base as any)[field],
+        existingValue: officeValue,
+        incomingValue: deviceValue,
+      });
+      kept.push(field);
+      continue;
+    }
+    (merged as any)[field] = deviceValue;
+    applied.push(field);
+    audit.push({ field, from: (base as any)[field], to: deviceValue, at, deviceId: author.deviceId, uid: author.uid });
+  }
+  // الحقول اللي المكتب غيّرها والجهاز مالمسهاش بتفضل زي ما هي (merged مبني على previous).
+  if (applied.length === 0 && conflicts.length === 0) {
+    return { record: null, conflicts: [], appliedFields: [], keptOfficeFields: kept, audit, usedBase: true };
+  }
+  const withAudit = {
+    ...merged,
+    fieldAudit: [
+      ...(Array.isArray((previous as any).fieldAudit) ? (previous as any).fieldAudit : []),
+      ...audit,
+    ].slice(-200),
+  };
+  return {
+    record: withHistory(withAudit, author, 'updated', recordVersion(previous) + 1, previous),
+    conflicts,
+    appliedFields: applied,
+    keptOfficeFields: kept,
+    audit,
+    usedBase: true,
+  };
 }
 
 /** Applies a manager's decision on a pending conflict. */
