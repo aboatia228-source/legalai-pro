@@ -147,7 +147,7 @@ try {
     const p = await pair(r.deviceId, r.uid);
     const token = p.body?.deviceToken || '';
     const t = Date.now();
-    await devReq('POST', '/api/sync', r.deviceId, token, {
+    const push = await devReq('POST', '/api/sync', r.deviceId, token, {
       deviceId: r.deviceId,
       clients: [{ id: `${r.deviceId}_c1`, name: `موكل ${r.role}`, client_name: `موكل ${r.role}`, branchId: 'main', updatedAt: t, updated_at: iso(t), created_at: iso(t), version: 1 }],
       cases: [{ id: `${r.deviceId}_k1`, caseNo: '5151', case_number: '5151', no: '5151', clientId: `${r.deviceId}_c1`, branchId: 'main', updatedAt: t, updated_at: iso(t), created_at: iso(t), version: 1 }],
@@ -155,12 +155,23 @@ try {
     });
     const snap = await office('GET', '/api/sync');
     const has = (key, id) => (snap.body?.[key] || []).some((x) => x.id === id);
-    check(`3) دور ${r.role}: اللي اكتبه ظهر على المكتب على طول`, () => {
-      assert(has('clients', `${r.deviceId}_c1`), 'الموكل مش ظاهر');
-      assert(has('cases', `${r.deviceId}_k1`), 'القضية مش ظاهرة');
-      assert(has('sessions', `${r.deviceId}_s1`), 'الجلسة مش ظاهرة');
-      return 'ثلاثة أنواع ظهرت بدون اعتماد';
-    });
+    if (r.role === 'assistant_lawyer') {
+      // القاعدة المتفق عليها: بيانات الموكلين للمدير العام بس (CLIENT_MANAGER_ONLY).
+      // فدفعة المحامي بموكل جديد لازم تترفض بالاسم — مش تختفي بصمت.
+      check(`3) دور ${r.role}: موكل جديد مرفوض بالاسم (بيانات الموكلين للمدير)`, () => {
+        assert(!has('clients', `${r.deviceId}_c1`), 'الموكل ظهر رغم إن الموكلين للمدير');
+        const rejected = (push.body?.rejectedReasons || []).map((x) => `${x.collection}:${x.error}`);
+        assert(rejected.includes('clients:CLIENT_MANAGER_ONLY'), `مفيش رفض مسمّى: ${JSON.stringify(rejected)}`);
+        return 'مرفوض باسم CLIENT_MANAGER_ONLY ومش ظاهر على المكتب';
+      });
+    } else {
+      check(`3) دور ${r.role}: اللي اكتبه ظهر على المكتب على طول`, () => {
+        assert(has('clients', `${r.deviceId}_c1`), 'الموكل مش ظاهر');
+        assert(has('cases', `${r.deviceId}_k1`), 'القضية مش ظاهرة');
+        assert(has('sessions', `${r.deviceId}_s1`), 'الجلسة مش ظاهرة');
+        return 'ثلاثة أنواع ظهرت بدون اعتماد';
+      });
+    }
   }
   const approvals = await office('GET', '/api/mesh/approvals');
   const queueRows = (approvals.body?.items || []).length;
