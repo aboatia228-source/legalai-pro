@@ -407,10 +407,15 @@ if (opt['fail-after']) {
     await sync.click({ timeout: 10000 });
     await menu.click({ timeout: 10000 });
     await report.getByText(/HTTP 403/).waitFor({ timeout: 10000 });
-    const strip = page.locator('footer [title]').filter({ exact: false, hasText: /المكتب الرئيسي.*خطوة فشلت/ });
+    // الشريط الكهرماني نصه «حفظ على ملف البيانات — خطوة فشلت: …»، واسم المكتب
+    // في الفوتر نفسه مش جوه الشريط. الاختبار القديم كان بيدوّر على الاتنين في
+    // نفس العنصر، فما كانش بيلاقيه أبدًا ويقول «مش متحقق».
+    const strip = page.locator('footer [title]').filter({ exact: false, hasText: /خطوة فشلت/ });
     await strip.waitFor({ timeout: 10000 });
     const color = await strip.evaluate(el => getComputedStyle(el).backgroundColor);
-    if (!refused || color !== 'rgb(255, 244, 213)') throw new Error('write refusal or amber colour not observed');
+    const footerText = await page.locator('footer').innerText();
+    if (!/المكتب الرئيسي/.test(footerText)) throw new Error('office identity is not in the footer');
+    if (!refused || color !== 'rgb(255, 244, 213)') throw new Error(`write refusal or amber colour not observed (refused=${refused} color=${color})`);
     log('FAIL_REFUSALS_OBSERVED', refused);
     log('FAIL_STRIP_AMBER', 'yes');
     await page.screenshot({ path: `${shotBase}-fail.png` });
