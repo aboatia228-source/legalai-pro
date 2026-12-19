@@ -72,7 +72,9 @@ jobs:
           npx tsx scripts/tests/storeShadow.test.ts
           npx tsx scripts/tests/sessionReminders.test.ts
 
-      - name: مصفوفة الانحدار والحمل على السيرفر المبني
+      # بوابة بتوقف البناء: الانحدار والحمل جزء من نفس مجموعة البوابات اللي
+      # لازم تعدّي قبل ما أي مثبّت يتعمل، مش فحص بعد النشر.
+      - name: بوابة الانحدار والحمل على السيرفر المبني (بتوقف البناء قبل أي مثبّت)
         working-directory: office
         shell: pwsh
         run: |

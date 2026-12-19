@@ -177,15 +177,20 @@ try {
 
   // ── 3) سحب أولي لكل جهاز ──────────────────────────────────────────────
   await Promise.all(devices.map((d) => d.pull()));
-  check('السحب الأولي: كل جهاز شاف سجلات فرعه', () => {
+  // القاعدة المتفق عليها: مدير الفرع بيشوف كل قضايا وموكلين المكتب، والمحامي
+  // بيشوف فرعه بس. الفحص القديم كان بيتوقع إن مدير الفرع ما يشوفش غير فرعه.
+  check('السحب الأولي: المدير ومديرو الفروع شافوا كل القضايا، والمحامي فرعه بس', () => {
     const gm = devices[0];
     assert((gm.cache.cases?.size || 0) >= CASES, `المدير العام شاف ${gm.cache.cases?.size} قضية من ${CASES}`);
-    const branchDevices = devices.filter((d) => d.branchId !== 'main');
-    for (const d of branchDevices) {
+    for (const d of devices.filter((x) => x.role === 'branch_manager')) {
       const seen = d.cache.cases?.size || 0;
-      assert(seen === 0, `${d.deviceId} (${d.branchId}) شاف ${seen} قضية مش بتاعة فرعه`);
+      assert(seen >= CASES, `${d.deviceId} (مدير فرع ${d.branchId}) شاف ${seen} من ${CASES} — المفروض يشوف كل قضايا المكتب`);
     }
-    return `المدير العام ${gm.cache.cases.size} قضية، والفروع شافت 0 (صح)`;
+    for (const d of devices.filter((x) => x.role === 'assistant_lawyer')) {
+      const seen = d.cache.cases?.size || 0;
+      assert(seen === 0, `${d.deviceId} (محامي ${d.branchId}) شاف ${seen} قضية من غير فرعه`);
+    }
+    return `المدير ${gm.cache.cases.size}، مديرو الفروع شافوا الكل، والمحامون 0 (صح)`;
   });
 
   // ── 4) إنشاء وتعديل متزامن من كل الأجهزة ─────────────────────────────
@@ -209,12 +214,16 @@ try {
   }));
   const afterWork = await officeReq('GET', '/api/sync');
   const workMs = Date.now() - tWork;
-  check('إنشاء وتعديل من 10 أجهزة في نفس الوقت', () => {
+  check('إنشاء وتعديل من 10 أجهزة في نفس الوقت (الموكلين للمدير العام بس)', () => {
     const c = counts(afterWork.body);
-    assert(c.clients >= CLIENTS + DEVICES * 20, `موكلين ${c.clients}، المتوقع ${CLIENTS + DEVICES * 20}`);
+    // قاعدة CLIENT_MANAGER_ONLY: كل الأجهزة بتحاول تكتب موكلين، واللي بيوصل
+    // هو اللي جاي من المدير العام بس — والرفض بيحصل باسمه على السيرفر.
+    const gmDevices = devices.filter((d) => d.role === 'general_manager').length;
+    const expectedClients = CLIENTS + gmDevices * 20;
+    assert(c.clients >= expectedClients, `موكلين ${c.clients}، المتوقع ${expectedClients} (المدير العام بس)`);
     const edited = (afterWork.body.clients || []).filter((x) => String(x.name || '').includes('(معدّل)')).length;
-    assert(edited >= DEVICES * 10, `المعدّل ${edited} < ${DEVICES * 10}`);
-    return `${c.clients} موكل، ${edited} معدّل، ${workMs}ms`;
+    assert(edited >= gmDevices * 10, `المعدّل ${edited} < ${gmDevices * 10}`);
+    return `${c.clients} موكل (المدير ${gmDevices} جهاز)، ${edited} معدّل، ${workMs}ms`;
   });
 
   // ── 5) تعارض على نفس السجل ────────────────────────────────────────────
@@ -237,15 +246,16 @@ try {
   const offline = devices.slice(0, 3);
   offline.forEach((d) => { d.online = false; });
   for (const d of offline) {
+    // الجلسات هي اللي مديرو الفروع والمحامون بيكتبوها — الموكلين للمدير العام بس.
     for (let j = 0; j < 10; j += 1) {
-      d.upsert('clients', { id: `${d.deviceId}_off${j}`, name: `${d.deviceId} أوفلاين ${j}`, client_name: `${d.deviceId} أوفلاين ${j}`, branchId: d.branchId, updatedAt: Date.now(), updated_at: iso(Date.now()), version: 1 });
+      d.upsert('sessions', { id: `${d.deviceId}_off${j}`, caseId: 'k_0', case_id: 'k_0', date: '2027-05-05', session_date: '2027-05-05', branchId: d.branchId, updatedAt: Date.now(), updated_at: iso(Date.now()), version: 1 });
     }
     await d.push();
   }
   const duringOutage = await officeReq('GET', '/api/sync');
   const offlineIds = offline.flatMap((d) => Array.from({ length: 10 }, (_, j) => `${d.deviceId}_off${j}`));
   check('قطع الشبكة: اللي اتكتب وقت الانقطاع ما وصلش (والمفروض)', () => {
-    const present = (duringOutage.body.clients || []).filter((c) => offlineIds.includes(c.id)).length;
+    const present = (duringOutage.body.sessions || []).filter((c) => offlineIds.includes(c.id)).length;
     assert(present === 0, `${present} سجل وصل والمفروض ما يوصلش`);
     return `${offline.reduce((s, d) => s + d.stats.queued, 0)} دفعة في الطابور`;
   });
@@ -253,7 +263,7 @@ try {
   await Promise.all(offline.map((d) => d.flushQueue()));
   const afterOutage = await officeReq('GET', '/api/sync');
   check('رجوع الشبكة: كل اللي في الطابور وصل', () => {
-    const ids = new Set((afterOutage.body.clients || []).map((c) => c.id));
+    const ids = new Set((afterOutage.body.sessions || []).map((c) => c.id));
     const missing = offlineIds.filter((id) => !ids.has(id));
     assert(missing.length === 0, `${missing.length} سجل ما وصلش: ${missing.slice(0, 5).join(', ')}`);
     return `${offlineIds.length} سجل وصلوا`;
@@ -295,10 +305,11 @@ try {
     return `status ${gmDelete.status}`;
   });
   const branchCase = (await officeReq('GET', '/api/sync')).body.cases.find((c) => c.branchId === 'br2');
-  const br1Dev = devices.find((d) => d.branchId === 'br1');
+  // الفحص على جهاز محامي (بيشوف فرعه بس). مدير الفرع بيشوف كل المكتب بالقاعدة.
+  const br1Dev = devices.find((d) => d.role === 'assistant_lawyer' && d.branchId === 'br1') || devices.find((d) => d.branchId === 'br1');
   if (branchCase) {
     await br1Dev.pull();
-    check('الأدوار: جهاز فرع مايشوفش سجلات فرع تاني', () => {
+    check('الأدوار: جهاز محامي مايشوفش سجلات فرع تاني', () => {
       assert(!br1Dev.cache.cases?.has(branchCase.id), `${br1Dev.deviceId} شاف قضية فرع تاني ${branchCase.id}`);
       return 'مفيش تسريب بين الفروع';
     });
