@@ -982,8 +982,13 @@ export function ScannerStudio({
 
                   <div className="mt-4 space-y-2.5">
                     {!scannerApi ? (
-                      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
-                        المسح بالماسح الضوئي يعمل في نسخة الكمبيوتر فقط. من المتصفح أو الهاتف استخدم استيراد الصور من الجهاز.
+                      <div
+                        data-scanner-unavailable="1"
+                        className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200"
+                      >
+                        {typeof window !== 'undefined' && (window as any).electronAPI
+                          ? 'المسح المباشر من الماسح الضوئي مش متاح في الغلاف اللي شغّال دلوقتي. استورد صور الصفحات أو ملف PDF من الزرار اللي تحت، وكل حاجة تانية في الماسح شغالة زي ما هي.'
+                          : 'المسح بالماسح الضوئي يعمل في نسخة الكمبيوتر فقط. من المتصفح أو الهاتف استخدم استيراد الصور من الجهاز.'}
                       </div>
                     ) : (
                       <>

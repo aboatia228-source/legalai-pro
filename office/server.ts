@@ -306,6 +306,74 @@ async function startServer() {
     return express.json({ limit: '50mb' })(req, res, next);
   });
 
+  // حفظ مستند الماسح في مجلد القضية على جهاز المكتب.
+  //
+  // نفس شجرة التصنيفات اللي بيستخدمها غلاف إلكترون (documents:save-file)، لكن
+  // على السيرفر: الغلاف الجديد (Tauri) ما بيعرضش الـIPC ده، وكان زرار الحفظ
+  // بيقف ساكت. القرار هنا مقصود: الكتابة على قرص المكتب من المكتب أو المدير
+  // العام بس، وأي حد تاني بياخد رفض بالاسم.
+  const DOCUMENT_CATEGORY_FOLDERS: Record<string, string> = {
+    petition: path.join('1 - مستندات وأدلة الدعوى', 'ملف العريضة وصحف الدعاوى'),
+    notices: path.join('1 - مستندات وأدلة الدعوى', 'ملف الإعلانات والإنذارات'),
+    rulings: path.join('1 - مستندات وأدلة الدعوى', 'ملف الأحكام والقرارات'),
+    portfolio: path.join('1 - مستندات وأدلة الدعوى', 'حوافظ المستندات'),
+    minutes: path.join('1 - مستندات وأدلة الدعوى', 'محاضر الجلسات والخبراء'),
+    invoices: path.join('1 - مستندات وأدلة الدعوى', 'فواتير ورسوم'),
+    contracts: path.join('1 - مستندات وأدلة الدعوى', 'عقود ومستندات'),
+    ids: path.join('1 - مستندات وأدلة الدعوى', 'هويات وتوكيلات'),
+    notes: '3 - مذكرات الدفاع وطلبات المحكمة',
+    general: path.join('1 - مستندات وأدلة الدعوى', 'مستندات عامة'),
+  };
+
+  app.post('/api/documents/save-file', async (req, res) => {
+    try {
+      const saveRole = callerRoleOf(req);
+      if (!isLoopbackRequest(req) && saveRole !== 'general_manager') {
+        return res.status(403).json({
+          success: false,
+          error: 'DOCUMENT_SAVE_OFFICE_ONLY',
+          message: 'حفظ المستند في مجلد القضية بيتم على جهاز المكتب أو من المدير العام.',
+        });
+      }
+      const body = (req.body || {}) as any;
+      const caseDir = String(body.caseDir || '').trim();
+      const clientDir = String(body.clientDir || '').trim();
+      const category = String(body.categoryId || 'general');
+      const categoryFolder = DOCUMENT_CATEGORY_FOLDERS[category] || DOCUMENT_CATEGORY_FOLDERS.general;
+      const docsDir = caseDir
+        ? path.join(path.resolve(caseDir), categoryFolder)
+        : clientDir
+          ? path.join(path.resolve(clientDir), 'مستندات خاصة بالموكل')
+          : path.join(os.homedir(), '.legalai-pro', 'documents');
+      if (!path.isAbsolute(docsDir)) {
+        return res.status(400).json({ success: false, error: 'DOCUMENT_PATH_NOT_ABSOLUTE', message: 'مسار مجلد المستند لازم يكون مسار كامل على جهاز المكتب.' });
+      }
+      fs.mkdirSync(docsDir, { recursive: true });
+      const rawName = path.basename(String(body.fileName || `doc_${Date.now()}.pdf`));
+      const stableId = String(body.id || `doc_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
+      const safeName = `${stableId}_${rawName.replace(/[<>:"/\\|?*]/g, '_').slice(0, 120)}`;
+      const filePath = path.join(docsDir, safeName);
+      let fileSize = Number(body.sizeBytes || 0);
+      const base64 = String(body.contentBase64 || '');
+      if (base64) {
+        const clean = base64.replace(/^data:[^;]+;base64,/, '');
+        const bytes = Buffer.from(clean, 'base64');
+        fileSize = bytes.byteLength;
+        const same = fs.existsSync(filePath) && fs.statSync(filePath).size === bytes.byteLength && Buffer.compare(fs.readFileSync(filePath), bytes) === 0;
+        if (!same) {
+          const tempPath = `${filePath}.${process.pid}.tmp`;
+          fs.writeFileSync(tempPath, bytes, { mode: 0o600 });
+          fs.renameSync(tempPath, filePath);
+        }
+      } else if (!fs.existsSync(filePath)) {
+        return res.status(400).json({ success: false, error: 'DOCUMENT_BYTES_MISSING', message: 'مفيش بايتات للمستند تحفظ.' });
+      }
+      return res.json({ success: true, filePath, fileName: safeName, fileSize, folder: docsDir });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'DOCUMENT_SAVE_FAILED', message: String(err?.message || err) });
+    }
+  });
+
   const documentAiRequests = new Map<string, { startedAt: number; count: number }>();
   app.post('/api/ai/analyze-document', async (req, res) => {
     try {

@@ -167,6 +167,30 @@ export function CaseDocumentScanner({
       });
       if (!result.success) throw new Error(result.error || 'تعذر حفظ الملف داخل مجلد القضية.');
       filePath = result.filePath || '';
+    } else if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+      // الغلاف الجديد مش بيوفّر حفظ الملف في مجلد القضية، فبنحفظه على المكتب
+      // من السيرفر. لو ده فشل كمان، بنرمي الخطأ بالاسم — مفيش مستند بيتحفظ في
+      // السكوت ومجلد القضية فاضي.
+      const response = await fetch('/api/documents/save-file', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: documentId,
+          title,
+          fileName: pdf.filename,
+          contentBase64: dataUrl || (await blobToDataUrl(pdf.blob)),
+          mimeType: 'application/pdf',
+          sizeBytes: pdf.sizeBytes,
+          categoryId,
+          caseDir: selectedCase?.dir,
+          clientDir: initialClient ? initialClient.folder_path || `${clientsBasePath}\\${initialClient.name}` : undefined,
+        }),
+      });
+      const saved = await response.json().catch(() => null);
+      if (!response.ok || saved?.success !== true) {
+        throw new Error(String(saved?.message || saved?.error || `حفظ المستند في مجلد القضية فشل (${response.status})`));
+      }
+      filePath = String(saved.filePath || '');
     } else if (!savedInIndexedDb) {
       triggerBlobDownload(pdf.blob, pdf.filename);
     }
