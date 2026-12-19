@@ -26,6 +26,13 @@ const officeDirs = (appData) => {
     .map((name) => path.join(root, name));
 };
 
+// أي نسخة شغالة من المثبّت بتخلي النسخة الجديدة تسلّم نفسها وتقفل (single
+// instance)، فالتصحيح بيتعلّق بنافذة من غير منفذ تصحيح. بنقفل الأول.
+for (const name of ['legalai-tauri', 'Legal AI Pro T', 'Legal AI Pro']) {
+  try { execFileSync('taskkill', ['/IM', `${name}.exe`, '/T', '/F'], { stdio: 'ignore' }); } catch { /* مفيش */ }
+}
+await sleep(1500);
+
 const app = spawn(exe, [], {
   env: { ...process.env, LEGALAI_TAURI_DEBUG_PORT: String(port), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
   stdio: 'ignore',
@@ -58,7 +65,12 @@ try {
     }
     if (!setupPage) await sleep(200);
   }
-  if (!setupPage) throw new Error('شاشة الإعداد مش ظاهرة');
+  if (!setupPage) {
+    const seen = browser.contexts().flatMap((c) => c.pages()).map((p) => p.url()).slice(0, 6);
+    const text = browser.contexts().flatMap((c) => c.pages())[0];
+    const body = text ? String(await text.locator('body').innerText().catch(() => '')).slice(0, 200) : '';
+    throw new Error(`شاشة الإعداد مش ظاهرة — pages=${JSON.stringify(seen)} body=${body.replace(/\s+/g, ' ')}`);
+  }
   console.log('SETUP_SCREEN=yes');
 
   await setupPage.locator('#office-name').fill(officeName);
