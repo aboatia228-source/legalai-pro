@@ -408,7 +408,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                   >
                     <div className="flex items-center gap-1">
                       <button
-                        onClick={() => (onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no))}
+                        onClick={(e) => { e.stopPropagation(); return onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no); }}
                         className="truncate text-amber-700 dark:text-amber-300 hover:text-amber-600 dark:hover:text-amber-200 hover:underline cursor-pointer"
                         title={`فتح المجلد: ${cs.dir}`}
                       >
@@ -457,7 +457,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
 
                       {!phoneNoPaths && (
                       <button
-                        onClick={() => (onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no))}
+                        onClick={(e) => { e.stopPropagation(); return onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no); }}
                         className="flex items-center gap-1 px-2 py-1 liquid-glass-btn bg-slate-100 dark:bg-white/[0.06] hover:bg-amber-400 text-slate-800 dark:text-slate-200 hover:text-slate-950 rounded-lg text-[10.5px] font-bold transition-all border border-slate-300 dark:border-white/10 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
                         title="فتح مجلد مستندات القضية على الجهاز"
                       >
