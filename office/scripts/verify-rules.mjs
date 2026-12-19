@@ -40,6 +40,8 @@ const rules = [
   ['مستندات المكتب: الجهاز ماياخدش مستند مش من حقه — مرفوض بالاسم', 'scripts/loadtest/documents-lane-guards.mjs --only=2,3'],
   ['مستندات المكتب: حذف المستند بيشيل بايتاته وبيمنع تحميله', 'scripts/loadtest/documents-lane-guards.mjs --only=5'],
   ['قائمة الاعتماد للمدير العام على المكتب: مدير الفرع والمحامي مرفوضين من المسار، والجهاز بيعرف حسم بنده', 'scripts/uitest/approvals-role-guard.mjs'],
+  ['مفيش Gemini: صفر ذكر في الـhub المبني وفي الواجهة المبنية', 'scripts/verify-no-gemini.mjs'],
+  ['تنزيل الموديل بيرجع من مكانه: اتصال بيقطع ثم يكمل، والملف النهائي بالبصمة الصح', 'scripts/ai-download-resume-test.mjs'],
 ];
 
 // --from N / --to M: نطاق قواعد (للتحقق على دفعتين لما المصفوفة تطول).

@@ -51,6 +51,14 @@ let child = null;
 let starting = null;
 let restarts = 0;
 let stopping = false;
+// المحاولة التانية: التنزيل بيرجع من مكانه (ملف .part + Range)، لكن لو أول
+// تشغيل ما لقاش إنترنت أو التنزيل اتقطع، مفيش حاجة كانت بتحاول تاني غير لما
+// المستخدم يقفل البرنامج ويفتحه. دلوقتي بنحاول لوحدنا لحد ما تنجح.
+let retryTimer = null;
+let startAttempts = 0;
+const RETRY_FAST_MS = 60 * 1000;
+const RETRY_SLOW_MS = 10 * 60 * 1000;
+const RETRY_FAST_LIMIT = 10;
 let lastState = {};
 
 function dataDir() {
@@ -152,88 +160,22 @@ const { sha256File } = require('./fileDigest.cjs');
 /**
  * تنزيل الملف مرة واحدة، مع استكمال لو النت قطع (Range)، ومتابعة التحويلات.
  */
-function downloadFile(url, target) {
-  const part = target + '.part';
-  const resumeFrom = () => {
-    try {
-      return fs.statSync(part).size;
-    } catch {
-      return 0;
-    }
-  };
+const { downloadFile } = require('./aiDownload.cjs');
 
-  return new Promise((resolve, reject) => {
-    const request = (currentUrl, redirectsLeft) => {
-      let startAt = resumeFrom();
-      if (startAt >= MODEL.sizeBytes) {
-        try {
-          fs.renameSync(part, target);
-          return resolve();
-        } catch (err) {
-          return reject(err);
-        }
-      }
-      const lib = String(currentUrl).startsWith('https:') ? https : http;
-      const headers = { 'User-Agent': 'LegalAI-Pro' };
-      if (startAt > 0) headers.Range = `bytes=${startAt}-`;
-      const req = lib.get(currentUrl, { headers }, (res) => {
-        const status = res.statusCode || 0;
-        if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
-          res.resume();
-          if (redirectsLeft <= 0) return reject(new Error('تحويلات كثيرة أثناء تنزيل الموديل'));
-          return request(new URL(res.headers.location, currentUrl).toString(), redirectsLeft - 1);
-        }
-        if (status === 416) {
-          res.resume();
-          try {
-            fs.renameSync(part, target);
-            return resolve();
-          } catch (err) {
-            return reject(err);
-          }
-        }
-        if (status !== 200 && status !== 206) {
-          res.resume();
-          return reject(new Error(`تنزيل الموديل رجع HTTP ${status}`));
-        }
-        const appending = status === 206 && startAt > 0;
-        if (!appending) startAt = 0;
-        const out = fs.createWriteStream(part, { flags: appending ? 'a' : 'w' });
-        let received = startAt;
-        let lastReport = 0;
-        res.on('data', (chunk) => {
-          received += chunk.length;
-          const now = Date.now();
-          if (now - lastReport > 1500) {
-            lastReport = now;
-            const pct = Math.min(99, Math.floor((received / MODEL.sizeBytes) * 100));
-            writeState({
-              state: 'downloading',
-              progress: pct,
-              downloadedBytes: received,
-              totalBytes: MODEL.sizeBytes,
-              detail: `تنزيل موديل ${MODEL.id}: ${pct}%`,
-            });
-          }
-        });
-        res.on('error', reject);
-        out.on('error', reject);
-        res.pipe(out);
-        out.on('finish', () => {
-          out.close(() => {
-            try {
-              fs.renameSync(part, target);
-              resolve();
-            } catch (err) {
-              reject(err);
-            }
-          });
-        });
+/** تنزيل الموديل: الملف بيتكتب .part وبيرجع من مكانه لو الاتصال قطع. */
+function downloadModel(url, target) {
+  return downloadFile(url, target, {
+    totalBytes: MODEL.sizeBytes,
+    timeoutMs: 180000,
+    onProgress: ({ downloadedBytes, totalBytes, progress }) => {
+      writeState({
+        state: 'downloading',
+        progress,
+        downloadedBytes,
+        totalBytes,
+        detail: `تنزيل موديل ${MODEL.id}: ${progress}%`,
       });
-      req.on('error', reject);
-      req.setTimeout(180000, () => req.destroy(new Error('انتهت مهلة تنزيل الموديل')));
-    };
-    request(url, 6);
+    },
   });
 }
 
@@ -267,7 +209,7 @@ async function ensureModel() {
 
   fs.mkdirSync(path.dirname(target), { recursive: true });
   writeState({ state: 'downloading', progress: 0, downloadedBytes: 0, totalBytes: MODEL.sizeBytes, detail: `تنزيل موديل ${MODEL.id}` });
-  await downloadFile(MODEL.url, target);
+  await downloadModel(MODEL.url, target);
 
   writeState({ state: 'verifying', progress: 100, detail: 'التحقق من سلامة الموديل' });
   const hash = await sha256File(target);
@@ -362,11 +304,38 @@ async function startServer(modelFile) {
   return waitHealth(180000);
 }
 
+function clearRetry() {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+}
+
+/** إعادة المحاولة لوحدنا: مفيش زرار ومفيش رسالة «نزّل الموديل بنفسك». */
+function scheduleRetry(reason) {
+  if (stopping || retryTimer) return;
+  startAttempts += 1;
+  const delay = startAttempts <= RETRY_FAST_LIMIT ? RETRY_FAST_MS : RETRY_SLOW_MS;
+  writeState({
+    state: 'retrying',
+    progress: 0,
+    detail: `الذكاء المحلي لسه مش جاهز (${reason}). هحاول تاني بعد ${Math.round(delay / 1000)} ثانية لوحده.`,
+    attempts: startAttempts,
+  });
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    start().catch(() => {});
+  }, delay);
+}
+
 async function start() {
   if (starting) return starting;
+  stopping = false;
   starting = (async () => {
     try {
       if (await probeHealth(1200)) {
+        clearRetry();
+        startAttempts = 0;
         writeState({ state: 'ready', progress: 100, detail: `${MODEL.id} شغال` });
         return true;
       }
@@ -374,16 +343,21 @@ async function start() {
       const modelFile = await ensureModel();
       writeState({ state: 'loading', progress: 100, detail: 'تحميل الموديل في الذاكرة' });
       const ok = await startServer(modelFile);
-      writeState(
-        ok
-          ? { state: 'ready', progress: 100, detail: `${MODEL.id} جاهز على ${SERVER_BASE}` }
-          : { state: 'error', progress: 100, detail: 'المحرك ما اشتغلش' }
-      );
-      return ok;
+      if (ok) {
+        clearRetry();
+        startAttempts = 0;
+        writeState({ state: 'ready', progress: 100, detail: `${MODEL.id} جاهز على ${SERVER_BASE}` });
+        return true;
+      }
+      writeState({ state: 'error', progress: 100, detail: 'المحرك ما اشتغلش' });
+      scheduleRetry('المحرك ما اشتغلش');
+      return false;
     } catch (err) {
       const message = String((err && err.message) || err);
       writeState({ state: 'error', detail: message });
       console.warn('[ai] runtime unavailable:', message);
+      // التنزيل بيرجع من مكانه لما نحاول تاني، فالمحاولة التانية بتكمل مش بتبدأ من الأول.
+      scheduleRetry(message.slice(0, 120));
       return false;
     } finally {
       starting = null;
@@ -393,6 +367,7 @@ async function start() {
 }
 
 function stop() {
+  clearRetry();
   stopping = true;
   killServer();
 }
