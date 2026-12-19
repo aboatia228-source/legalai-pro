@@ -50,3 +50,6 @@ android/app/src/main/res/xml/config.xml
 # سجلات تشغيل محلية
 .legalai/
 node_modules
+
+# ملفات الاختبار المؤقتة للتحويلات
+.p2p_file_transfers/
