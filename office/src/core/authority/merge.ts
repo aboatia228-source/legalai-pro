@@ -382,6 +382,20 @@ export function mergeFieldsForDevice(params: {
   return { merged: applied.length > 0 ? merged : null, applied, conflicted };
 }
 
+
+/** سجل التغييرات على الصف: مين، من أي جهاز، وامتى، وأي نسخة. بيتقصّ على ٥٠. */
+export function appendHistory(row: Row, entry: { at: string; uid?: string; deviceId?: string; action: 'created' | 'updated' | 'approved-incoming' | 'approved-existing'; version?: number }): Row {
+  const previous = Array.isArray((row as any).history) ? (row as any).history : [];
+  const next = [...previous, {
+    at: entry.at,
+    uid: entry.uid || '',
+    deviceId: entry.deviceId || '',
+    action: entry.action,
+    version: Number(entry.version) || versionOf(row),
+  }];
+  return { ...row, history: next.slice(-50) } as Row;
+}
+
 export function mergeStore(
   previous: Record<string, any>,
   incoming: Record<string, any>,
@@ -504,6 +518,21 @@ export function mergeStore(
         if (!after) continue;
         const fields = diffRowFields(before, after);
         if (fields.length === 0) continue;
+        // سجل التغييرات على الصف نفسه: مين عدّل، من أي جهاز، وامتى.
+        const stamped = appendHistory(after, {
+          at,
+          uid: authorUid || 'office',
+          deviceId: 'office',
+          action: before ? 'updated' : 'created',
+          version: versionOf(after),
+        });
+        const rowsNow = store[collection] as Row[];
+        const rowIndex = rowsNow.findIndex((r) => r.id === raw.id);
+        if (rowIndex >= 0) {
+          const copy = [...rowsNow];
+          copy[rowIndex] = stamped;
+          store[collection] = copy;
+        }
         reviews.push({
           collection,
           id: raw.id,
@@ -597,7 +626,16 @@ export function decideReview(
   if ('approveDeviceId' in decision) {
     const chosen = item.candidates.find((c) => c.deviceId === decision.approveDeviceId);
     if (!chosen) return { store, item: null };
-    const applied = { ...chosen.row, version: item.baseVersion + 1 };
+    const applied = appendHistory(
+      { ...chosen.row, version: item.baseVersion + 1 },
+      {
+        at: (item as any).decidedAt || item.openedAt,
+        uid: chosen.authorUid || chosen.deviceId,
+        deviceId: chosen.deviceId,
+        action: 'approved-incoming',
+        version: item.baseVersion + 1,
+      },
+    );
     if (idx >= 0) rows[idx] = applied; else rows.push(applied);
     item.status = 'approved';
     item.decidedDeviceId = decision.approveDeviceId;

@@ -46,6 +46,7 @@ import {
   generateCaseTimelineReport
 } from '../../lib/sessionUtils';
 import { buildCaseWhatsAppSummary, openWhatsApp } from '../../lib/whatsappUtils';
+import { RecordHistory } from '../RecordHistory';
 import { printCaseSummaryPdf } from '../../lib/printPdfUtils';
 
 
@@ -390,6 +391,9 @@ export const CaseDetailsModal: React.FC<Props> = ({
         className="relative w-full max-w-4xl liquid-glass sheet-surface liquid-glass-card rounded-2xl shadow-2xl border border-slate-200/80 dark:border-white/15 overflow-hidden flex flex-col max-h-[92vh] bg-slate-50/98 dark:bg-slate-900/95"
         dir="rtl"
       >
+        <div className="px-3 pt-3 shrink-0">
+          <RecordHistory record={caseItem as any} compact />
+        </div>
         {/* Top Accent Header Bar */}
         <div className="bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 p-3 md:p-4 lg:p-5 text-slate-950 flex items-start justify-between gap-2 md:gap-3 shadow-md shrink-0">
           <div className="flex items-start gap-2 md:gap-3 min-w-0 flex-1">

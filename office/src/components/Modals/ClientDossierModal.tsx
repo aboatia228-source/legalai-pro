@@ -42,6 +42,7 @@ import {
 import { Archive } from 'lucide-react';
 import { buildClientWhatsAppMessage, openWhatsApp } from '../../lib/whatsappUtils';
 import { printClientInfoPdf } from '../../lib/printPdfUtils';
+import { RecordHistory } from '../RecordHistory';
 
 interface Props {
   client: Client | null;
@@ -210,6 +211,9 @@ export const ClientDossierModal: React.FC<Props> = ({
         className="relative w-full max-w-4xl max-h-[90vh] modal-surface-clean rounded-2xl shadow-2xl flex flex-col overflow-hidden fast-gpu"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="px-6 pt-3">
+          <RecordHistory record={client as any} compact />
+        </div>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04]">
           <div className="flex items-center gap-3">

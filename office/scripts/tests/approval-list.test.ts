@@ -98,4 +98,12 @@ assert.equal(addItem.changeKind, 'add');
 const approvedAdd = decideReview(added.store, 'clients', 'cl2', { approveDeviceId: 'ph_hussam' });
 assert.ok(approvedAdd.store.clients.some((c: any) => c.id === 'cl2'), 'بعد الاعتماد الإضافة دخلت');
 
-console.log('APPROVAL_LIST_OK device_edit_queued=yes office_edit_approved_item=yes candidates=2 office_served=yes older_device_edit_visible=yes approve=applied reject=restored unauthorised=refused add_queued=yes');
+// 8) سجل التغييرات على الصف: المكتب بيسجّل تعديله، والاعتماد بيسجّل الجهاز اللي اتعتمد.
+const officeHistory = ((officeStep.store.cases[0] as any).history || []);
+assert.ok(officeHistory.length >= 1, 'تعديل المكتب ما اتسجلش في سجل التغييرات');
+assert.equal(officeHistory[officeHistory.length - 1].deviceId, 'office');
+const approvedHistory = ((approved.store.cases[0] as any).history || []);
+assert.ok(approvedHistory.some((h: any) => h.action === 'approved-incoming' && h.deviceId === 'ph_hussam'),
+  `سجل الاعتماد ناقص: ${JSON.stringify(approvedHistory).slice(0, 160)}`);
+
+console.log('APPROVAL_LIST_OK device_edit_queued=yes office_edit_approved_item=yes candidates=2 office_served=yes older_device_edit_visible=yes approve=applied reject=restored unauthorised=refused add_queued=yes history=yes');
