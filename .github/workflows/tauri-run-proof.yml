@@ -142,6 +142,28 @@ jobs:
           node scripts/uitest/tauri-measure.mjs --exe="$env:ELECTRON_EXE" --label=electronwarm --shot="$env:RUNNER_TEMP\electronwarm-screen"
           Start-Sleep -Seconds 4
 
+      - name: إثبات إن المخزن على القرص مقفول في المثبّت نفسه
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # المثبّت نفسه شغّل البرنامج فوق: الملف اللي على القرص لازم يكون مشفّر،
+          # ومفتاحه مقفول بمفتاح ويندوز جنبه — مش سجلات مقروءة ولا مفتاح مكشوف.
+          $roots = @($env:APPDATA, $env:LOCALAPPDATA) | Where-Object { $_ }
+          $store = $null
+          foreach ($r in $roots) {
+            $found = Get-ChildItem $r -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $store = $found; break }
+          }
+          if (-not $store) { Write-Error 'مفيش مخزن على القرص بعد تشغيل المثبّت'; exit 1 }
+          $raw = Get-Content $store.FullName -Raw
+          Write-Host ("STORE_FILE: {0} ({1} بايت)" -f $store.FullName, $store.Length)
+          if (-not $raw.TrimStart().StartsWith('{"sealed"')) { Write-Error 'المخزن في المثبّت مكشوف على القرص'; exit 1 }
+          if ($raw -match '"clients"\s*:') { Write-Error 'سجلات مقروءة جوه ملف المخزن'; exit 1 }
+          Write-Host 'STORE_SEALED_IN_INSTALL: yes'
+          $key = Join-Path $store.DirectoryName 'store.key.dpapi'
+          if (-not (Test-Path $key)) { Write-Error 'مفيش مفتاح مقفول جنب المخزن'; exit 1 }
+          Write-Host ("SEALED_KEY: {0} بايت" -f (Get-Item $key).Length)
+
       - name: إثبات منع فتح مخزن قديم أو منفذ مشغول
         working-directory: office
         shell: pwsh
