@@ -845,6 +845,9 @@ export default function App() {
                 canManageRecords={roleProfile?.role === 'general_manager'}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `إجراء: ${title}`)}
+                noticesBasePath={settings.clientsBasePath || undefined}
+                profile={roleProfile}
+                onNotify={showToast}
               />
             )}
 

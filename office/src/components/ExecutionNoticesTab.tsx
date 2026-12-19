@@ -6,6 +6,7 @@ import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
 import { PendingApprovalNotice } from './PendingApprovalBadge';
+import { LegalNoticeActionModal } from './Modals/LegalNoticeActionModal';
 import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
 
 interface Props {
@@ -18,6 +19,10 @@ interface Props {
   canManageRecords?: boolean;
   onOpenClientDossier: (client: Client) => void;
   onOpenFolder?: (path: string, title: string) => void;
+  /** مجلد الإعلانات على الجهاز، وبروفايل المكتب: بيستخدموا في إجراء الإعلان. */
+  noticesBasePath?: string;
+  profile?: any;
+  onNotify?: (message: string) => void;
 }
 
 export const ExecutionNoticesTab: React.FC<Props> = ({
@@ -29,6 +34,9 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
   canManageRecords = false,
   onOpenClientDossier,
   onOpenFolder,
+  noticesBasePath = 'C:\\المكتب القانوني',
+  profile,
+  onNotify,
 }) => {
   // تعديلات الجهاز المستنية اعتماد المكتب: بتتعرض على الشاشة بدل ما تتخفي.
   const pendingApprovalIds = usePendingApprovalRows();
@@ -36,6 +44,9 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
   const [activeFilter, setActiveFilter] = useState<'ALL' | ExecutionType>('ALL');
   const [selectedExecId, setSelectedExecId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // إجراء على الإعلان: النافذة اللي كانت موجودة في نسخته الأصلية واتشالت في
+  // إعادة البناء. بترجّع هنا من نفس الشاشة اللي الإعلان بيتسجل فيها.
+  const [isNoticeActionOpen, setIsNoticeActionOpen] = useState(false);
 
   const filtered =
     activeFilter === 'ALL' ? executions : executions.filter((e) => e.type === activeFilter);
@@ -72,6 +83,20 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
         primaryActionIcon={<Plus className="w-4 h-4" />}
         onPrimaryAction={onOpenAddModal}
       />
+
+      {/* إجراء على إعلان: إنذار/إعلان جاهز بمستند محكمة في خطوة واحدة */}
+      <div className="shrink-0 flex flex-wrap items-center gap-2 px-4 pb-2">
+        <button
+          type="button"
+          onClick={() => setIsNoticeActionOpen(true)}
+          data-notice-action="1"
+          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/15 border border-sky-400/30 text-sky-700 dark:text-sky-200 hover:bg-sky-500/25 flex items-center gap-1.5"
+          title="اختر نوع الإعلان، وولّد مستند المحكمة، وافتح مجلد الإعلانات"
+        >
+          <Scroll className="w-3.5 h-3.5" />
+          إجراء على إعلان
+        </button>
+      </div>
 
       {/* Filter buttons */}
       <div className="shrink-0 flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-slate-200/80 dark:border-white/10">
@@ -312,6 +337,16 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
         </table>
         </div>
       </DataTableContainer>
+
+      <LegalNoticeActionModal
+        isOpen={isNoticeActionOpen}
+        onClose={() => setIsNoticeActionOpen(false)}
+        basePath={noticesBasePath}
+        profile={profile}
+        onOpenFolder={onOpenFolder || (() => {})}
+        onOpenAddNoticeModal={() => { setIsNoticeActionOpen(false); onOpenAddModal(); }}
+        onNotify={onNotify}
+      />
     </WorkspaceCardShell>
   );
 };
