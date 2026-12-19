@@ -36,10 +36,10 @@ async function stop(app, browser) {
   if (app?.pid) { try { execFileSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* خلص */ } }
 }
 
-// ١) نسخة إلكترون قديمة على نفس الجهاز: البرنامج ما يفتحهاش، ما يغيّرش
-//    فيها، وما يشغّلش الهب — بدل ما يفتح مكتب جديد فاضي جنب بياناته.
+// ١) نسخة إلكترون قديمة على نفس الجهاز: البرنامج بيفتح مكتب جديد ويعمل عادي،
+//    وما بيلمسش مجلد البيانات القديمة، وبيقول مرة واحدة إن البيانات لسه مكانها.
 {
-  const appData = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'tauri-guard-foreign-'));
+  const appData = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'tauri-guard-legacy-'));
   const root = path.join(appData, 'LegalAIPro-Main');
   fs.mkdirSync(root, { recursive: true });
   const target = path.join(root, '.office_sync_db.json');
@@ -47,14 +47,20 @@ async function stop(app, browser) {
   fs.writeFileSync(target, before, 'utf8');
   const { app, browser, page } = await launch(appData, 9232);
   try {
-    await page.getByText(/قاعدة بيانات قديمة/).waitFor({ timeout: 15000 });
-    assert.equal(fs.readFileSync(target, 'utf8'), before, 'المخزن الغريب اتغيّر');
+    // البرنامج بيفتح شاشة الإعداد عادي — مش بيقف.
+    await page.locator('#office-name').waitFor({ timeout: 20000 });
+    await page.locator('#office-name').fill('مكتب بعد نسخة قديمة');
+    await page.getByRole('button', { name: 'حفظ وفتح المكتب' }).click();
+    await page.waitForTimeout(4000);
+    // مجلد البيانات القديمة زي ما هو بالحرف.
+    assert.equal(fs.readFileSync(target, 'utf8'), before, 'مجلد البيانات القديمة اتغيّر');
+    // إشعار واحد مكتوب في السجل، ومكتب جديد اتعمل.
     const logPath = path.join(appData, 'LegalAIPro-Offices', 'hub.log');
     const log = fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '';
-    assert.ok(log.includes('startup blocked:'), 'مفيش سطر منع تشغيل في السجل');
-    assert.ok(!log.includes('starting hub from'), 'الهب اشتغل على مخزن مش بتاعنا');
-    await page.screenshot({ path: path.join(process.env.RUNNER_TEMP, 'tauri-startup-blocked-legacy.png') });
-    console.log('TAURI_STARTUP_GUARD_OK reason=legacy-store store_unchanged=yes hub_not_started=yes');
+    assert.ok(log.includes('legacy store present: notice shown'), 'مفيش إشعار بالبيانات القديمة');
+    const offices = fs.readdirSync(path.join(appData, 'LegalAIPro-Offices')).filter((n) => n.startsWith('office-'));
+    assert.equal(offices.length, 1, 'المكتب الجديد ما اتعملش');
+    console.log('TAURI_LEGACY_NOTICE_OK old_store_untouched=yes new_office_created=yes app_started=yes');
   } finally {
     await stop(app, browser);
   }

@@ -429,8 +429,7 @@ fn office_count(root: &Path) -> usize {
 }
 
 /// مخزن النسخة القديمة (إلكترون) في المسار المشترك `%APPDATA%\\LegalAIPro-Main`.
-/// لو موجود، التنصيب الجديد ما يفتحش مكتب جديد جنبه وما يكتبش فيه: بياناته
-/// بتفضل زي ما هي لحد ما حد يراجع الاتنين.
+/// بنقراه بالاسم بس — مش بنفتحه ولا بنكتب فيه.
 fn legacy_store_present() -> bool {
     let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
     let legacy = PathBuf::from(base).join("LegalAIPro-Main");
@@ -441,6 +440,28 @@ fn legacy_store_present() -> bool {
     ]
     .iter()
     .any(|p| p.exists())
+}
+
+/// إشعار مرة واحدة: فيه بيانات نسخة قديمة على الجهاز، البرنامج فتح مكتب جديد،
+/// والبيانات القديمة زي ما هي. القرار فيها لصاحب المكتب مش للبرنامج.
+fn maybe_show_legacy_notice(app: &tauri::AppHandle) {
+    use tauri_plugin_dialog::DialogExt;
+    if !legacy_store_present() {
+        return;
+    }
+    let root = offices_root();
+    let marker = root.join(".legacy-notice-shown");
+    if marker.exists() {
+        return;
+    }
+    append_hub_log(&root, "legacy store present: notice shown, old folder untouched");
+    app.dialog()
+        .message("فيه بيانات نسخة قديمة على الجهاز في مكانها زي ما هي — البرنامج ما فتحهاش ولا استخدمها ولا مسحها. البرنامج فتح مكتب جديد. القرار في البيانات القديمة ليك انت.")
+        .title("بيانات نسخة قديمة")
+        .kind(tauri_plugin_dialog::MessageDialogKind::Info)
+        .show(move |_| {
+            let _ = std::fs::write(&marker, b"1");
+        });
 }
 
 /// هل فيه مخزن على الجهاز من غير سجل إعداد؟ يبقى مش بتاعنا، وما نلمسوش.
@@ -601,6 +622,7 @@ fn finish_distribution_setup(
         append_hub_log(&dir, &format!("setup rolled back: {}", reason));
         return Err(reason);
     }
+    maybe_show_legacy_notice(&app);
     // مش بنقفل نافذة الإعداد هنا: لو قفلناها قبل ما نافذة المكتب تتبني، البرنامج
     // بيقفل نفسه (آخر نافذة اتقفلت) والطلب اللي فاضي يبني المكتب ما بيتنفذش.
     // الإعداد بيتقفل من ui_ready بعد ما المكتب يرسم.
@@ -1091,12 +1113,6 @@ fn main() {
                     append_hub_log(&root, "startup blocked: a store exists but this install has no setup record");
                     return open_startup_problem(&handle, "foreign-store");
                 }
-                // نسخة إلكترون على نفس الجهاز: بياناتها في مسارها، وما بنفتحش
-                // مكتب جديد جنبها بدل ما تبان البيانات كأنها اختفت.
-                if legacy_store_present() {
-                    append_hub_log(&root, "startup blocked: legacy office store present");
-                    return open_startup_problem(&handle, "legacy");
-                }
                 // أكتر من مكتب على نفس حساب ويندوز: مش هنختار بالنيابة عن حد.
                 if office_count(&root) > 1 {
                     append_hub_log(&root, "startup blocked: more than one office on this account");
@@ -1111,6 +1127,7 @@ fn main() {
                 return open_startup_problem(&handle, &reason);
             }
             append_hub_log(&office.dir, &format!("office window opened +{}ms", boot.elapsed().as_millis()));
+            maybe_show_legacy_notice(&handle);
 
             let open_item = MenuItem::with_id(app, "open", "افتح المكتب", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "خروج نهائي", true, None::<&str>)?;
