@@ -570,6 +570,19 @@ export default function App() {
         />
       )}
 
+      {/* المكتب مش واصل: الشل بيفتح محلياً، ولازم يقولها صريح — مش يسيب
+          المستخدم فاكر إن شغله وصل المكتب. */}
+      {!sync.firstLoadPending && (sync.syncStatus === 'offline' || sync.syncStatus === 'error') && (
+        <div
+          data-offline-local-mode="1"
+          role="status"
+          className="relative z-20 mx-2 mt-1 rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
+        >
+          <b>المكتب مش واصل — شغال على البيانات المحلية.</b> كل تعديل بيتسجل على الجهاز ده،
+          وأول ما المكتب يرجع هيتزامن تلقائياً. آخر مزامنة ناجحة: {sync.lastSyncTime || 'لسه مفيش'}.
+        </div>
+      )}
+
       {/* Main App Wrapper */}
       <div className={`relative z-10 flex flex-1 min-h-0 overflow-hidden${sync.firstLoadPending ? ' invisible' : ''}`}>
         {/* Sidebar */}

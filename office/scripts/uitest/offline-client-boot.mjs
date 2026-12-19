@@ -59,7 +59,11 @@ for (const c of cases) {
     const afterClick = await page.evaluate(() => document.body.innerText);
     localDataVisible = afterClick.includes('موكل أوفلاين');
   }
-  console.log(`CASE=${c.key} REACHED_SHELL=${reachedShell} LOCAL_DATA=${localDataVisible} MS=${elapsed} SCREEN="${text.replace(/\s+/g, ' ').slice(0, 100)}"`);
+  const banner = await page.locator('[data-offline-local-mode]').first();
+  const bannerVisible = await banner.count();
+  const bannerText = bannerVisible ? (await banner.innerText()).replace(/\s+/g, ' ') : '';
+  console.log(`CASE=${c.key} REACHED_SHELL=${reachedShell} LOCAL_DATA=${localDataVisible} OFFLINE_BANNER=${bannerVisible} MS=${elapsed}`);
+  console.log(`BANNER_TEXT=${bannerText.slice(0, 220)}`);
   await page.screenshot({ path: `/downloads/offline-boot-${c.key}.png` });
   await ctx.close();
 }
