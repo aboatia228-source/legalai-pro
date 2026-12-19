@@ -6,6 +6,7 @@ import dns from 'dns';
 import net from 'net';
 import path from 'path';
 import os from 'os';
+import { spawnSync } from 'node:child_process';
 import fs from 'fs';
 import crypto from 'crypto';
 import dgram from 'dgram';
@@ -5051,6 +5052,41 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   };
 
   // API Route: Automatically create and organize opponent folder & file inside client folder
+  /**
+   * اختصار مجلد الخصم التاني: ملف اختصار ويندوز ظاهر في المستكشف باسم
+   * «ملفات القضية — افتح من هنا»، بيفتح مجلد الخصم الأساسي. ملف صغير واحد،
+   * مش نسخة من المستندات، وبيتنقل مع النسخ الاحتياطي من غير ما يتكسر.
+   */
+  function writeOpponentShortcut(baseRoot: string, clientItem: any, opponentItem: any, primaryItem: any) {
+    try {
+      const sCli = sanitizeName(clientItem?.name) || 'موكل_بدون_اسم';
+      const sOpp = sanitizeName(opponentItem?.name) || 'خصم_غير_محدد';
+      const sPrimary = sanitizeName(primaryItem?.name) || 'خصم_غير_محدد';
+      const targetDir = path.join(baseRoot, sCli, sPrimary);
+      const linkDir = path.join(baseRoot, sCli, sOpp);
+      fs.mkdirSync(linkDir, { recursive: true });
+      const linkPath = path.join(linkDir, 'ملفات القضية — افتح من هنا.lnk');
+      if (process.platform !== 'win32') {
+        // على غير ويندوز: ملف نصي صغير بنفس المعنى بدل ما نسيبه فاضي.
+        fs.writeFileSync(path.join(linkDir, 'ملفات القضية — افتح من هنا.txt'), `ملفات القضية في مجلد الخصم الأساسي:\n${targetDir}\n`, 'utf-8');
+        return;
+      }
+      const script = [
+        '$ws = New-Object -ComObject WScript.Shell',
+        `$s = $ws.CreateShortcut('${linkPath.replace(/'/g, "''")}')`,
+        `$s.TargetPath = '${targetDir.replace(/'/g, "''")}'`,
+        "$s.Description = 'ملفات القضية في مجلد الخصم الأساسي'",
+        '$s.Save()',
+      ].join('; ');
+      const result = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 15000 });
+      if (result.status !== 0) {
+        fs.writeFileSync(path.join(linkDir, 'ملفات القضية — افتح من هنا.txt'), `ملفات القضية في مجلد الخصم الأساسي:\n${targetDir}\n`, 'utf-8');
+      }
+    } catch (err) {
+      console.warn('Opponent shortcut notice:', err);
+    }
+  }
+
   app.post('/api/ensure-client-case-folder', (req, res) => {
     try {
       const {
@@ -5142,19 +5178,29 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         fs.writeFileSync(path.join(oppPath, `ملف_الخصم_${sOpp}.txt`), oppSummary, 'utf-8');
       };
 
+      // القضية بتتكتب مرة واحدة، في مجلد الخصم الأساسي. الخصوم التانيين
+      // بياخدوا اختصار (اختصار ويندوز ظاهر في المستكشف) بيوصل لنفس المجلد —
+      // مش نسخة تانية من المستندات. ده اللي كان بيعمل نسخة كاملة لكل خصم.
+      const primaryOppEntry = oppEntries[0];
+      const otherOppEntries = oppEntries.slice(1);
       for (const cItem of clientEntries) {
-        for (const oItem of oppEntries) {
-          try {
-            writeCaseTree(path.join(process.cwd(), 'workspace_storage', 'الموكلين'), cItem, oItem);
-          } catch (fsErr) {
-            console.warn('Local fs notice:', fsErr);
+        const localRoot = path.join(process.cwd(), 'workspace_storage', 'الموكلين');
+        try {
+          writeCaseTree(localRoot, cItem, primaryOppEntry);
+          for (const oItem of otherOppEntries) {
+            writeOpponentShortcut(localRoot, cItem, oItem, primaryOppEntry);
           }
-          if (process.platform === 'win32') {
-            try {
-              writeCaseTree(clientsBasePath, cItem, oItem);
-            } catch {
-              // ignore if drive not mapped
+        } catch (fsErr) {
+          console.warn('Local fs notice:', fsErr);
+        }
+        if (process.platform === 'win32') {
+          try {
+            writeCaseTree(clientsBasePath, cItem, primaryOppEntry);
+            for (const oItem of otherOppEntries) {
+              writeOpponentShortcut(clientsBasePath, cItem, oItem, primaryOppEntry);
             }
+          } catch (err) {
+            console.warn('Case folder notice:', err);
           }
         }
       }
