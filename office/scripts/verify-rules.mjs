@@ -28,10 +28,12 @@ const rules = [
   ['مسارات الربط والنسخ الاحتياطي بترفض المحامي على السيرفر', 'scripts/uitest/mesh-admin-guard.mjs'],
 ];
 
-// --from N: ابدأ من القاعدة رقم N (للتحقق من قواعد معيّنة بدون إعادة تشغيل الكل).
+// --from N / --to M: نطاق قواعد (للتحقق على دفعتين لما المصفوفة تطول).
 const fromArg = process.argv.indexOf('--from');
 const fromIndex = fromArg >= 0 ? Math.max(0, Number(process.argv[fromArg + 1] || 1) - 1) : 0;
-const selected = rules.slice(fromIndex);
+const toArg = process.argv.indexOf('--to');
+const toIndex = toArg >= 0 ? Math.min(rules.length, Number(process.argv[toArg + 1] || rules.length)) : rules.length;
+const selected = rules.slice(fromIndex, toIndex);
 let failed = 0;
 for (const [name, script] of selected) {
   const started = Date.now();
