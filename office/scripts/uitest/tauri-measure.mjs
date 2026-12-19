@@ -3,11 +3,6 @@
 // نفس السكربت بيتشغل على Tauri وعلى Electron بنفس الطريقة عشان المقارنة تبقى عادلة.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
-import snapshotTools from '../../tools/shared/backupSnapshot.cjs';
-import restoreTools from '../../tools/shared/backupRestore.cjs';
-import backupCrypto from '../../tools/shared/backupCrypto.cjs';
-import backupZip from '../../tools/shared/backupZip.cjs';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -161,44 +156,40 @@ Write-Output ("SHOT {0}x{1}" -f $b.Width, $b.Height)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// تدريب الاستعادة: بنمشي على مسار النسخة اللي صاحب المكتب بيضغط عليه فعلًا
+// (tauriBackup: ضغط + قفل بعبارة مرور + فحص + استعادة بتحفظ المخزن القديم جانبًا).
+// الأداة القديمة (backupSnapshot) كانت بتقرا legal_office_database.json — اسم
+// مخزن إلكترون — فما كانتش بتشوف مخزن Tauri خالص وتقول «مفيش قاعدة بيانات».
 async function runRestoreDrill() {
+  const tauriBackup = (await import('../../electron/tauriBackup.cjs')).default;
   const source = path.join(restoreSandbox, 'source');
-  const sourceFile = seedStore(path.join(source, 'LegalAIPro-Main'));
+  const sourceFile = seedStore(source);
   const contents = fs.readFileSync(sourceFile);
   const outgoing = path.join(restoreSandbox, 'outgoing');
-  const archive = path.join(restoreSandbox, 'backup.zip');
-  const encrypted = path.join(restoreSandbox, 'backup.enc');
-  const recovered = path.join(restoreSandbox, 'recovered.zip');
-  fs.mkdirSync(outgoing);
+  const password = 'عبارة-قياس-الاستعادة-1';
+
+  const made = await tauriBackup.backup({ dataDir: source, folder: outgoing, password });
+  assert.equal(made.ok, true, 'النسخة ما اتعملتش');
+  assert.ok(fs.existsSync(made.file), 'ملف النسخة مش موجود');
+
+  // مشفّرة فعلًا: أسماء الموكلين مش مقروءة جوه الملف.
+  const raw = fs.readFileSync(made.file);
+  assert.ok(!raw.includes(Buffer.from(CLIENT_MARK, 'utf8')), 'النسخة فيها أسماء مقروءة');
+
+  // عبارة غلط بترفض برسالة، وما بتلمسش حاجة.
+  await assert.rejects(() => tauriBackup.inspect({ archivePath: made.file, password: 'غلط-خالص-9' }), /عبارة المرور/);
+
+  // الاستعادة: المخزن الحالي بيتحفظ جانبًا، والمسترجَع هو نسخة الأصل بالحرف.
   fs.mkdirSync(dataDir, { recursive: true });
   const dest = path.join(dataDir, '.office_sync_db.json');
   fs.writeFileSync(dest, '{"rollback":"keep original destination untouched in a separate folder"}');
-  const rootKey = crypto.randomBytes(32);
-  const freshKey = () => Buffer.from(rootKey);
-  const auth = (body, signature) => backupCrypto.manifestMac(freshKey, body, signature);
-  const unseal = () => { throw new Error('no legacy store in this fixture'); };
-  try {
-    await snapshotTools.snapshot(source, outgoing, unseal, {}, auth);
-    await backupZip.zipFromDirectory(outgoing, archive);
-    await backupCrypto.writeEncrypted(archive, encrypted, { makeRootKey: freshKey });
-    await backupCrypto.readEncrypted(encrypted, recovered, { readRootKey: freshKey });
-    const stage = fs.mkdtempSync(path.join(restoreTools.ensureStateRoot(fixtureAppData), 'incoming-'));
-    await backupZip.expandZipSafely(recovered, stage);
-    const manifest = snapshotTools.verifySnapshot(stage, unseal, auth);
-    assert.equal(manifest.editions[0].counts.clients, CLIENTS);
-    assert.equal(manifest.editions[0].counts.cases, CASES);
-    restoreTools.queueRestore(fixtureAppData, stage, unseal, auth);
-    const result = restoreTools.applyPendingRestore(fixtureAppData, unseal, auth);
-    assert.equal(result.ok, true);
-    assert.deepEqual(fs.readFileSync(dest), contents);
-    assert.deepEqual(fs.readFileSync(sourceFile), contents);
-    const rollback = path.join(result.setAside, 'LegalAIPro-Main', '.office_sync_db.json');
-    assert.equal(JSON.parse(fs.readFileSync(rollback, 'utf8')).rollback, 'keep original destination untouched in a separate folder');
-    log('VERIFIED_RESTORE_OK', 'archive encrypted, checked, restored, rollback retained');
-    return dest;
-  } finally {
-    rootKey.fill(0);
-  }
+  const restored = await tauriBackup.restore({ archivePath: made.file, password, dataDir });
+  assert.equal(restored.ok, true, 'الاستعادة ما كملتش');
+  assert.deepEqual(fs.readFileSync(dest), contents, 'المسترجَع مش نسخة الأصل');
+  const rollback = path.join(restored.previousStoreKeptAt, '.office_sync_db.json');
+  assert.equal(JSON.parse(fs.readFileSync(rollback, 'utf8')).rollback, 'keep original destination untouched in a separate folder');
+  log('VERIFIED_RESTORE_OK', 'password backup encrypted, wrong password refused, restored, previous store kept aside');
+  return dest;
 }
 
 const storeFile = verifiedRestore ? await runRestoreDrill() : seedStore();
