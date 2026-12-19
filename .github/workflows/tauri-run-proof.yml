@@ -113,6 +113,21 @@ jobs:
           "TAURI_EXE=$($tauriExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "ELECTRON_EXE=$($electronExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: بوابات الشجرة — الفصل والتكرار والقوائم والأرقام
+        working-directory: office
+        shell: pwsh
+        run: |
+          # نفس بوابات حزمة الأندرويد: الشجرة والواجهة لازم يعدّوا منها قبل أي
+          # قياس، وإلا الحزمة بتطلع بقواعد مشغولة على حزمة تانية.
+          node scripts/verify-separation.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'فصل الشجرة فشل' }
+          node scripts/verify-no-duplication.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'التكرار المانع فشل' }
+          node scripts/verify-menus.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'القوائم مكسورة' }
+          node scripts/verify-pairing-address.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'عنوان الربط فشل' }
+
       - name: «أول تشغيل» — إكمال شاشة الإعداد قبل أي قياس
         working-directory: office
         shell: pwsh
