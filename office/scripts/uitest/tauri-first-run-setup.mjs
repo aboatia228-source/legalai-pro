@@ -35,8 +35,12 @@ await sleep(1500);
 
 const app = spawn(exe, [], {
   env: { ...process.env, LEGALAI_TAURI_DEBUG_PORT: String(port), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
-  stdio: 'ignore',
+  stdio: ['ignore', 'pipe', 'pipe'],
 });
+// الستderr بتاع الغلاف: أي فشل في Rust بيبان هنا، مش في الشاشة.
+let appErr = '';
+app.stderr.on('data', (d) => { appErr += String(d); });
+app.stdout.on('data', (d) => { appErr += String(d); });
 
 let browser = null;
 let ok = false;
@@ -69,7 +73,7 @@ try {
     const seen = browser.contexts().flatMap((c) => c.pages()).map((p) => p.url()).slice(0, 6);
     const text = browser.contexts().flatMap((c) => c.pages())[0];
     const body = text ? String(await text.locator('body').innerText().catch(() => '')).slice(0, 200) : '';
-    throw new Error(`شاشة الإعداد مش ظاهرة — pages=${JSON.stringify(seen)} body=${body.replace(/\s+/g, ' ')}`);
+    throw new Error(`شاشة الإعداد مش ظاهرة — pages=${JSON.stringify(seen)} body=${body.replace(/\s+/g, ' ')} stderr=${appErr.slice(-400).replace(/\s+/g, ' ')}`);
   }
   console.log('SETUP_SCREEN=yes');
 
