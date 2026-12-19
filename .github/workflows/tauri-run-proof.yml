@@ -183,6 +183,15 @@ jobs:
           # سطر القفل من الهب نفسه (مش استنتاج): آخر سطور hub.log جنب المخزن،
           # وأول 80 حرف من الملف عشان يبان مقفول ولا نص.
           Write-Host ("STORE_HEAD: " + $raw.Substring(0, [Math]::Min(80, $raw.Length)).Replace("`n", " "))
+          # كل ملفات مجلد المكتب وسجل الإعداد ومؤشر المكتب النشط: بيقولوا هل
+          # الهب فتح المكتب ده أصلًا، ولا المجلد اتملى من بره البرنامج.
+          Write-Host '--- office dir ---'
+          Get-ChildItem $store.Directory.FullName -Force | ForEach-Object { Write-Host ("  {0}  {1} بايت" -f $_.Name, $_.Length) }
+          $rootDir = Split-Path $store.Directory.FullName -Parent
+          $active = Join-Path $rootDir 'active-office'
+          if (Test-Path $active) { Write-Host ("ACTIVE_OFFICE: " + (Get-Content $active -Raw).Trim()) } else { Write-Host 'ACTIVE_OFFICE: (مفيش)' }
+          $rec = Join-Path $store.Directory.FullName '.office_setup.json'
+          if (Test-Path $rec) { Write-Host ("SETUP_RECORD: " + (Get-Content $rec -Raw).Replace("`n"," ").Substring(0, [Math]::Min(200, (Get-Content $rec -Raw).Length))) } else { Write-Host 'SETUP_RECORD: (مفيش)' }
           $hubLog = Join-Path $store.Directory.FullName 'hub.log'
           if (Test-Path $hubLog) {
             Write-Host '--- hub.log (آخر 25 سطر) ---'
