@@ -57,6 +57,7 @@ import {
   type AiConfig,
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
+import { scanClientRoot, scanClientDir, buildMigrationReport, buildDriftReport } from './server/folderTree';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
 import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
@@ -5216,6 +5217,152 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ---------- شجرة ملفات المكتب على القرص (قراءة فقط) ----------
+  // المجلدات دي على جهاز المكتب، فمفيش قراءة من برّه إلا للمدير العام.
+  const foldersGuard = (req: any, res: any) => {
+    const role = callerRoleOf(req);
+    if (!isLoopbackRequest(req) && role !== 'general_manager') {
+      res.status(403).json({
+        success: false,
+        error: 'FOLDERS_OFFICE_ONLY',
+        message: 'قراءة مجلدات المكتب بتتم على جهاز المكتب أو من المدير العام.',
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const resolveRoot = (raw: any) => {
+    const given = String(raw || '').trim();
+    if (!given) return path.join(process.cwd(), 'workspace_storage', 'الموكلين');
+    return path.resolve(given);
+  };
+
+  app.post('/api/folders/tree', (req, res) => {
+    try {
+      if (!foldersGuard(req, res)) return;
+      const body = (req.body || {}) as any;
+      const baseRoot = resolveRoot(body.baseRoot);
+      if (!fs.existsSync(baseRoot)) {
+        return res.status(404).json({
+          success: false,
+          error: 'FOLDERS_ROOT_MISSING',
+          message: `مجلد الموكلين مش موجود على الجهاز: ${baseRoot}`,
+        });
+      }
+      const clientName = String(body.clientName || '').trim();
+      const clients = clientName
+        ? [scanClientDir(path.join(baseRoot, clientName))].filter((c) => c.opponents.length > 0)
+        : scanClientRoot(baseRoot);
+      return res.json({ success: true, baseRoot, clients, scannedAt: new Date().toISOString() });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'FOLDERS_TREE_FAILED', message: err?.message || String(err) });
+    }
+  });
+
+  app.post('/api/folders/migration-report', (req, res) => {
+    try {
+      if (!foldersGuard(req, res)) return;
+      const baseRoot = resolveRoot((req.body || {}).baseRoot);
+      if (!fs.existsSync(baseRoot)) {
+        return res.status(404).json({
+          success: false,
+          error: 'FOLDERS_ROOT_MISSING',
+          message: `مجلد الموكلين مش موجود على الجهاز: ${baseRoot}`,
+        });
+      }
+      const report = buildMigrationReport(baseRoot, scanClientRoot(baseRoot));
+      return res.json({ success: true, report });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'FOLDERS_MIGRATION_REPORT_FAILED', message: err?.message || String(err) });
+    }
+  });
+
+  app.post('/api/folders/drift-report', (req, res) => {
+    try {
+      if (!foldersGuard(req, res)) return;
+      const baseRoot = resolveRoot((req.body || {}).baseRoot);
+      if (!fs.existsSync(baseRoot)) {
+        return res.status(404).json({
+          success: false,
+          error: 'FOLDERS_ROOT_MISSING',
+          message: `مجلد الموكلين مش موجود على الجهاز: ${baseRoot}`,
+        });
+      }
+      const documents = Array.isArray(officeDbStore?.documents) ? officeDbStore.documents : [];
+      const report = buildDriftReport(baseRoot, scanClientRoot(baseRoot), documents);
+      return res.json({ success: true, report });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'FOLDERS_DRIFT_REPORT_FAILED', message: err?.message || String(err) });
+    }
+  });
+
+  /**
+   * تسجيل ملف حطه المستخدم بإيده في مجلد القضية: بيتحوّل لسجل مستند
+   * في البرنامج بدل ما يفضل ملف مجهول على القرص. الملف نفسه ما بيتحركش.
+   */
+  app.post('/api/folders/register-file', (req, res) => {
+    try {
+      if (!foldersGuard(req, res)) return;
+      const body = (req.body || {}) as any;
+      const baseRoot = resolveRoot(body.baseRoot);
+      const clientName = String(body.clientName || '').trim();
+      const opponent = String(body.opponent || '').trim();
+      const caseNo = String(body.caseNo || '').trim();
+      const relPath = String(body.relPath || '').trim();
+      if (!clientName || !relPath) {
+        return res.status(400).json({ success: false, error: 'REGISTER_FIELDS_MISSING', message: 'اسم الموكل ومسار الملف مطلوبين.' });
+      }
+      const fullPath = path.resolve(baseRoot, clientName, opponent, relPath);
+      const rootResolved = path.resolve(baseRoot);
+      if (!fullPath.startsWith(rootResolved + path.sep)) {
+        return res.status(400).json({ success: false, error: 'REGISTER_PATH_OUTSIDE_ROOT', message: 'مسار الملف برّه مجلد الموكلين.' });
+      }
+      let st: fs.Stats | null = null;
+      try {
+        st = fs.statSync(fullPath);
+      } catch {
+        st = null;
+      }
+      if (!st || !st.isFile()) {
+        return res.status(404).json({ success: false, error: 'REGISTER_FILE_MISSING', message: 'الملف مش موجود على القرص بالمسار ده.' });
+      }
+      const fileName = path.basename(fullPath);
+      const existing = (Array.isArray(officeDbStore?.documents) ? officeDbStore.documents : []).find(
+        (d: any) =>
+          String(d?.file_name || '').trim().toLowerCase() === fileName.toLowerCase() &&
+          String(d?.case_no || '').trim() === caseNo
+      );
+      if (existing) {
+        return res.json({ success: true, alreadyRegistered: true, document: existing });
+      }
+      const doc = {
+        id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        title: fileName.replace(/\.[^.]+$/, ''),
+        file_name: fileName,
+        file_path: fullPath,
+        file_url: '',
+        size_bytes: st.size,
+        file_size_bytes: st.size,
+        client_name: clientName,
+        opponent_name: opponent,
+        case_no: caseNo,
+        doc_type: 'مستند مضاف يدوياً',
+        document_category: 'general',
+        source: 'folder_scan',
+        created_at: new Date().toISOString(),
+      };
+      if (!officeDbStore) officeDbStore = {} as any;
+      if (!Array.isArray(officeDbStore.documents)) officeDbStore.documents = [];
+      officeDbStore.documents.push(doc);
+      officeDbStore.updated_at = new Date().toISOString();
+      const saved = persistOfficeDbStoreSync();
+      return res.json({ success: true, saved, document: doc });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'REGISTER_FILE_FAILED', message: err?.message || String(err) });
     }
   });
 
