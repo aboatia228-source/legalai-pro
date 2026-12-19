@@ -113,7 +113,7 @@ jobs:
           "TAURI_EXE=$($tauriExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "ELECTRON_EXE=$($electronExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: أول تشغيل: إكمال شاشة الإعداد قبل أي قياس
+      - name: «أول تشغيل» — إكمال شاشة الإعداد قبل أي قياس
         working-directory: office
         shell: pwsh
         timeout-minutes: 10
