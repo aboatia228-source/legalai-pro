@@ -113,6 +113,18 @@ jobs:
           "TAURI_EXE=$($tauriExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "ELECTRON_EXE=$($electronExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: أول تشغيل: إكمال شاشة الإعداد قبل أي قياس
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          # المثبّت على جهاز نضيف بيفتح شاشة الإعداد، ومفيش مكتب يعني مفيش مخزن
+          # يقراه. بنكمّل الإعداد الأول، وبعدها القياس بيحط السجلات في مجلد المكتب
+          # اللي البرنامج نفسه عمله.
+          $ErrorActionPreference = 'Continue'
+          node scripts/uitest/tauri-first-run-setup.mjs --exe="$env:TAURI_EXE" --port=9252
+          if ($LASTEXITCODE -ne 0) { throw 'شاشة الإعداد ما كملتش' }
+
       - name: قياس Tauri على مخزن فيه سجلات
         working-directory: office
         shell: pwsh
