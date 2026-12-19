@@ -221,9 +221,15 @@ async function runPhone(role, port) {
       assert(text.includes('موكل مكتب 1'), 'موكلين المكتب مش ظاهرين على التليفون');
       return 'الموكلين ظاهرين';
     });
-    await step(`${tag} إضافة موكل من فورم التليفون`, async () => {
+    await step(`${tag} إضافة موكل من فورم التليفون (للمدير العام بس)`, async () => {
       const name = `موكل تليفون ${Date.now() % 100000}`;
       const addBtn = page.getByText('إضافة موكل', { exact: false }).first();
+      if (role !== 'general_manager') {
+        // القاعدة: بيانات الموكلين للمدير العام بس. الزرار ما يظهرش لدور تاني —
+        // الزرار اللي بيظهر وبعدين يترفض عيب زي الصلاحية الناقصة.
+        assert(await addBtn.count() === 0, 'زر إضافة موكل ظاهر لدور مش من حقه');
+        return `مخفي لـ${role} (بيانات الموكلين للمدير العام)`;
+      }
       assert(await addBtn.count() > 0, 'زر إضافة موكل مش موجود');
       await addBtn.click();
       await page.waitForTimeout(900);
