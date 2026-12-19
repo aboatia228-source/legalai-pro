@@ -46,7 +46,11 @@ seed.pendingApprovals = [{
 }];
 seed.reviews = [{
   collection: 'cases', id: 'k1', baseVersion: 1, baseRow: cases[0], status: 'open', openedAt: iso(now - 12e5), changeKind: 'update',
-  candidates: [{ deviceId: 'phone_law', uid: 'u_law', role: 'assistant_lawyer', at: iso(now - 12e5), row: { ...cases[0], caseType: 'تجاري' }, changedFields: ['caseType'] }],
+  conflictFields: ['caseType'],
+  candidates: [
+    { deviceId: 'phone_bm', uid: 'u_bm', authorName: 'مدير الفرع', channel: 'قناة مدير الفرع', submittedAt: iso(now - 12e5), row: { ...cases[0], caseType: 'تجاري' }, fields: [{ field: 'caseType', oldValue: 'مدني', newValue: 'تجاري' }] },
+    { deviceId: 'phone_law', uid: 'u_law', authorName: 'المحامي المساعد', channel: 'قناة المحامي المساعد', submittedAt: iso(now - 9e5), row: { ...cases[0], caseType: 'إداري' }, fields: [{ field: 'caseType', oldValue: 'مدني', newValue: 'إداري' }] },
+  ],
 }];
 seed.pendingConflicts = [{
   id: 'cf_seed_1', collection: 'cases', recordId: 'k1', createdAt: iso(now - 18e5), deviceId: 'phone_law',
@@ -85,6 +89,9 @@ const browser = await chromium.launch();
 
 // ── المكتب (سطح المكتب) ────────────────────────────────────────────
 const officeCtx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: hdr });
+// نسخة المكتب: قشرة سطح المكتب. من غيرها الشاشة بتطلع «جهاز بعرض سطح مكتب»
+// وسطر الحالة بيقول «متصل بالمكتب» — كلام جهاز مش كلام مكتب.
+await officeCtx.addInitScript(() => { window.electronAPI = { isElectron: true, openPdf: async () => ({ success: true }) }; });
 const officePage = await officeCtx.newPage();
 await officePage.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
 for (let i = 0; i < 60; i += 1) { if (await officePage.evaluate(() => document.body.innerText.includes('الرئيسية'))) break; await officePage.waitForTimeout(250); }
@@ -108,6 +115,7 @@ for (const label of uniqueNav) {
 
 // حالات المزامنة: «غير متصل» بتغيير قراءة الحالة المحلية.
 const offlineCtx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: hdr });
+await offlineCtx.addInitScript(() => { window.electronAPI = { isElectron: true, openPdf: async () => ({ success: true }) }; });
 await offlineCtx.route('**/api/office/self-status', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, tailscale: false, interfacesUp: 1, at: iso(Date.now()) }) }));
 const offlinePage = await offlineCtx.newPage();
 await offlinePage.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
