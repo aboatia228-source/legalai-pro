@@ -161,11 +161,21 @@ jobs:
           $ErrorActionPreference = 'Stop'
           # المثبّت نفسه شغّل البرنامج فوق: الملف اللي على القرص لازم يكون مشفّر،
           # ومفتاحه مقفول بمفتاح ويندوز جنبه — مش سجلات مقروءة ولا مفتاح مكشوف.
-          $roots = @($env:APPDATA, $env:LOCALAPPDATA) | Where-Object { $_ }
+          # المخزن بتاع نسخة Tauri هو اللي جوّه مجلد مكاتب البرنامج، مش مخزن
+          # إلكترون اللي في Roaming\LegalAIPro-Main. بنجيب الأحدث جوّه مجلد
+          # المكاتب بس، والمسح الواسع يبقى احتياطي لو المجلد مش موجود.
           $store = $null
-          foreach ($r in $roots) {
-            $found = Get-ChildItem $r -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($found) { $store = $found; break }
+          $officeRoot = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          if (Test-Path $officeRoot) {
+            $store = Get-ChildItem $officeRoot -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          }
+          if (-not $store) {
+            $roots = @($env:APPDATA, $env:LOCALAPPDATA) | Where-Object { $_ }
+            foreach ($r in $roots) {
+              $found = Get-ChildItem $r -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($found) { $store = $found; break }
+            }
           }
           if (-not $store) { Write-Error 'مفيش مخزن على القرص بعد تشغيل المثبّت'; exit 1 }
           $raw = Get-Content $store.FullName -Raw
