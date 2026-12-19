@@ -5221,6 +5221,58 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
+  // ---------- دمج أسماء الخصوم: تقرير + موافقة + فك دمج ----------
+  const opponentsManagerGuard = (req: any, res: any) => {
+    const role = callerRoleOf(req);
+    if (role !== 'general_manager') {
+      res.status(403).json({
+        success: false,
+        error: 'OPPONENTS_MERGE_MANAGER_ONLY',
+        message: 'دمج أسماء الخصوم قرار المدير العام — مش بيحصل من جهاز تاني.',
+      });
+      return false;
+    }
+    return true;
+  };
+
+  app.get('/api/opponents/merge-candidates', (req, res) => {
+    try {
+      if (!opponentsManagerGuard(req, res)) return;
+      return res.json({ success: true, report: buildOpponentMergeCandidates(officeDbStore || {}) });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'OPPONENT_CANDIDATES_FAILED', message: err?.message || String(err) });
+    }
+  });
+
+  app.post('/api/opponents/merge', (req, res) => {
+    try {
+      if (!opponentsManagerGuard(req, res)) return;
+      const body = (req.body || {}) as any;
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      const result = applyOpponentMerge(officeDbStore, ids, body.keeperId ? String(body.keeperId) : undefined);
+      if (!result.ok) return res.status(400).json({ success: false, error: result.error, message: result.message });
+      const saved = persistOfficeDbStoreSync();
+      return res.json({ success: true, saved, snapshot: result.snapshot });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'OPPONENT_MERGE_FAILED', message: err?.message || String(err) });
+    }
+  });
+
+  app.post('/api/opponents/split', (req, res) => {
+    try {
+      if (!opponentsManagerGuard(req, res)) return;
+      const body = (req.body || {}) as any;
+      const keeperId = String(body.keeperId || '');
+      if (!keeperId) return res.status(400).json({ success: false, error: 'KEEPER_REQUIRED', message: 'محتاج السجل اللي اتعمل عليه الدمج.' });
+      const result = splitOpponentMerge(officeDbStore, keeperId);
+      if (!result.ok) return res.status(400).json({ success: false, error: result.error, message: result.message });
+      const saved = persistOfficeDbStoreSync();
+      return res.json({ success: true, saved, snapshot: result.snapshot });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'OPPONENT_SPLIT_FAILED', message: err?.message || String(err) });
+    }
+  });
+
   // ---------- شجرة ملفات المكتب على القرص (قراءة فقط) ----------
   // المجلدات دي على جهاز المكتب، فمفيش قراءة من برّه إلا للمدير العام.
   const foldersGuard = (req: any, res: any) => {
@@ -6292,8 +6344,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       .replace(/ة/g, 'ه')
       .replace(/[\u0640\u200f\u200e]/g, '')
       .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-      // المسافات نفسها ما بتفرقش: «عبد الرحيم» و«عبدالرحيم» اسم واحد.
-      .replace(/\s+/g, '')
+      // المسافة بين الكلمتين بتفضل هنا: هي الفرق بين «محمد فتحي» و«محمد فتحى»
+      // وبين «محمد علي» و«محمدعلي». توحيد المسافات بيحصل في مفتاح الكتابة لوحده.
+      .replace(/\s+/g, ' ')
+      .trim()
       .toLowerCase();
   }
 
@@ -6313,7 +6367,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const counters = target.counters && typeof target.counters === 'object' ? { ...target.counters } : {};
     let changed = false;
 
-    // أسماء الخصوم من القضايا (الشكل الجديد opponents[] والشكل القديم opp نص واحد)
     const namesFromCases: { name: string; caseRow: any }[] = [];
     for (const caseRow of cases) {
       if (!caseRow || caseRow.isDeleted || caseRow.is_deleted) continue;
@@ -6339,36 +6392,30 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
     if (records.length === 0 && namesFromCases.length === 0) return false;
 
-    // توحيد السجلات الموجودة: الأصل هو الأقل رقم ملف، ولو مفيش أرقام الأقدم إنشاءً.
-    const byNormalized = new Map<string, any>();
-    const ordered = [...records].sort((a, b) => {
-      const fa = Number(a?.fileNo) > 0 ? Number(a.fileNo) : Number.MAX_SAFE_INTEGER;
-      const fb = Number(b?.fileNo) > 0 ? Number(b.fileNo) : Number.MAX_SAFE_INTEGER;
-      if (fa !== fb) return fa - fb;
-      return String(a?.createdAt || '').localeCompare(String(b?.createdAt || ''));
-    });
-    for (const rec of ordered) {
+    // مفتاح الهوية = الاسم زي ما اتكتب بالحرف: بيشيل التشكيل والتطويل
+    // والمسافات الزيادة وحالة الحرف بس. مش بيوحّد «ى/ي» ولا «ة/ه» ولا «أ/ا»،
+    // عشان «محمد فتحي» و«محمد فتحى» يبقوا سجلين منفصلين لحد ما المكتب يوافق
+    // على الدمج. التوحيد الكامل بيحصل في مفتاح الكتابة بتاع تقرير الدمج بس.
+    const identityKey = (raw: unknown) =>
+      String(raw || '')
+        .replace(/[\u0617-\u061A\u064B-\u0652\u0670\u06D6-\u06ED]/g, '')
+        .replace(/[\u0640\u200f\u200e]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+
+    const byIdentity = new Map<string, any>();
+    for (const rec of records) {
       if (rec.isMerged) continue;
-      const key = normalizeOpponentName(rec.name);
+      const key = identityKey(rec.name);
       if (!key) continue;
-      const keeper = byNormalized.get(key);
-      if (!keeper) {
-        byNormalized.set(key, rec);
-        continue;
+      if (!rec.spellingKey) {
+        rec.spellingKey = normalizeOpponentName(rec.name).replace(/\s+/g, '');
+        changed = true;
       }
-      // سجل مكرّر: اسمه بيتحفظ كاسم بديل عند الأصل، والسجل بيتعلّم مدمج.
-      const aliases: string[] = Array.isArray(keeper.aliases) ? keeper.aliases : [];
-      const displayName = String(rec.name || '').trim();
-      if (displayName && displayName !== keeper.name && !aliases.includes(displayName)) {
-        keeper.aliases = [...aliases, displayName];
-      }
-      rec.isMerged = true;
-      rec.mergedInto = keeper.id || '';
-      rec.mergedAt = new Date().toISOString();
-      changed = true;
+      if (!byIdentity.has(key)) byIdentity.set(key, rec);
     }
 
-    // سجل جديد لكل اسم مش موجود
     let next = Number(counters.opponentFileNo) > 0 ? Number(counters.opponentFileNo) : 100;
     const used = new Set<number>();
     for (const rec of records) {
@@ -6377,42 +6424,34 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
     const seenNames = new Set<string>();
     for (const { name } of namesFromCases) {
-      const key = normalizeOpponentName(name);
+      const key = identityKey(name);
       if (!key || seenNames.has(key)) continue;
       seenNames.add(key);
-      if (byNormalized.has(key)) continue;
+      if (byIdentity.has(key)) continue;
       next += 1;
       while (used.has(next)) next += 1;
       used.add(next);
       const rec = {
         id: `opp_${next}`,
-        name: String(name).trim(),
+        name: String(name).trim().replace(/\s+/g, ' '),
         fileNo: next,
         createdAt: new Date().toISOString(),
         aliases: [],
+        spellingKey: normalizeOpponentName(name).replace(/\s+/g, ''),
         source: 'case',
       };
       records.push(rec);
-      byNormalized.set(key, rec);
+      byIdentity.set(key, rec);
       changed = true;
     }
 
-    // ربط كل قضية بسجلات خصومها
+    // ربط كل قضية بسجل خصمها المكتوب. مفيش دمج هنا خالص.
     for (const { name, caseRow } of namesFromCases) {
-      const key = normalizeOpponentName(name);
-      const rec = key ? byNormalized.get(key) : null;
+      const rec = byIdentity.get(identityKey(name));
       if (!rec?.id) continue;
       const ids: string[] = Array.isArray(caseRow.opponentIds) ? caseRow.opponentIds.filter(Boolean) : [];
       if (!ids.includes(rec.id)) {
         caseRow.opponentIds = [...ids, rec.id];
-        changed = true;
-      }
-      // الاسم اللي اتكتب في القضية بشكل مختلف بيتحفظ كاسم بديل عند السجل،
-      // عشان المكتب يشوف كل الصيغ اللي استخدمها فعلًا.
-      const written = String(name).trim();
-      const aliasesNow: string[] = Array.isArray(rec.aliases) ? rec.aliases : [];
-      if (written && written !== String(rec.name || '').trim() && !aliasesNow.includes(written)) {
-        rec.aliases = [...aliasesNow, written];
         changed = true;
       }
     }
@@ -6423,6 +6462,179 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       return true;
     }
     return false;
+  }
+
+  /**
+   * قائمة الدمج المقترحة — تقرير بس، مفيش دمج بيحصل لوحده.
+   *
+   * الخصم اللي اسمه مكتوب بشكلين («محمد فتحي» / «محمد فتحى») ممكن يكون
+   * شخصين مختلفين فعلًا، والقرار للمكتب مش للكود. التقرير بيوري كل مجموعة
+   * بأسمائها وأرقام ملفها وعدد قضايا كل واحد، والمقترح إننا نسيب الأقدم.
+   * والمجموعات اللي الفرق بينها أكبر من فرق كتابة بتتحط في قسم «محتاج قرارك».
+   */
+  function buildOpponentMergeCandidates(target: any) {
+    const records: any[] = Array.isArray(target?.opponents) ? target.opponents.filter((r: any) => r && !r.isMerged) : [];
+    const cases: any[] = Array.isArray(target?.cases) ? target.cases : [];
+    const caseCountFor = (id: string) =>
+      cases.filter((c) => Array.isArray(c?.opponentIds) && c.opponentIds.includes(id)).length;
+
+    const groups = new Map<string, any[]>();
+    for (const rec of records) {
+      const key = String(rec.spellingKey || normalizeOpponentName(rec.name));
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(rec);
+    }
+
+    const spellingGroups: any[] = [];
+    const needDecision: any[] = [];
+    const described = new Set<string>();
+
+    for (const [key, group] of groups) {
+      if (group.length < 2) continue;
+      const sorted = [...group].sort((a, b) => Number(a.fileNo) - Number(b.fileNo));
+      const entry = {
+        matchKey: key,
+        variants: sorted.map((rec) => ({
+          id: String(rec.id || ''),
+          name: String(rec.name || ''),
+          fileNo: Number(rec.fileNo) || 0,
+          caseCount: caseCountFor(String(rec.id || '')),
+        })),
+        proposedKeeperId: String(sorted[0].id || ''),
+        proposedKeeperName: String(sorted[0].name || ''),
+        differences: sorted
+          .slice(1)
+          .map((rec) => `${rec.name} ↔ ${sorted[0].name}`),
+      };
+      spellingGroups.push(entry);
+      sorted.forEach((rec) => described.add(String(rec.id || '')));
+    }
+
+    // قسم «محتاج قرارك»: أسماء مش متطابقة في الحروف لكن قريبة جداً (نفس
+    // البداية و٧٠٪ من الحروف). بتتعرض للقرار بس — ما بتتدمجش تلقائياً أبداً.
+    const bare = (rec: any) => String(rec.spellingKey || normalizeOpponentName(rec.name)).replace(/\s+/g, '');
+    const remaining = records.filter((rec) => !described.has(String(rec.id || '')));
+    const pairs: any[] = [];
+    for (let i = 0; i < remaining.length; i += 1) {
+      for (let j = i + 1; j < remaining.length; j += 1) {
+        const a = bare(remaining[i]);
+        const b = bare(remaining[j]);
+        if (!a || !b) continue;
+        const min = Math.min(a.length, b.length);
+        if (min < 6) continue;
+        let same = 0;
+        while (same < min && a[same] === b[same]) same += 1;
+        if (same >= 6 && same / Math.max(a.length, b.length) >= 0.7) {
+          pairs.push({
+            variants: [remaining[i], remaining[j]].map((rec) => ({
+              id: String(rec.id || ''),
+              name: String(rec.name || ''),
+              fileNo: Number(rec.fileNo) || 0,
+              caseCount: caseCountFor(String(rec.id || '')),
+            })),
+            note: 'الاسمان قريبان في الحروف لكن مش نفس الكتابة — ممكن يكونا شخصين.',
+          });
+        }
+      }
+    }
+
+    return {
+      generatedAt: new Date().toISOString(),
+      spellingGroups,
+      needDecision: pairs,
+      totals: { records: records.length, spellingGroups: spellingGroups.length, needDecision: pairs.length },
+      notes: [
+        'التقرير ده مقترح بس: مفيش أي دمج بيحصل قبل موافقة المكتب.',
+        'المجموعة اللي بتتوافق بتندمج في السجل الأقدم (أقل رقم ملف)، والاسم التاني بيتحفظ كاسم بديل.',
+        'أي دمج ممكن يترجع (فك الدمج) — السجل بيرجع بمعرّفه ورقم ملفه القديم.',
+      ],
+    };
+  }
+
+  /** دمج مجموعة وافق عليها المكتب. بيرجع snapshot كامل عشان الدمج يترجع. */
+  function applyOpponentMerge(target: any, ids: string[], keeperId?: string) {
+    const records: any[] = Array.isArray(target?.opponents) ? target.opponents : [];
+    const wanted = (Array.isArray(ids) ? ids : []).map(String).filter(Boolean);
+    const chosen = records.filter((r) => wanted.includes(String(r.id || '')) && !r.isMerged);
+    if (chosen.length < 2) {
+      return { ok: false as const, error: 'MERGE_NEEDS_TWO', message: 'الدمج محتاج سجلين على الأقل من نفس المجموعة.' };
+    }
+    const sorted = [...chosen].sort((a, b) => Number(a.fileNo) - Number(b.fileNo));
+    const keeper = keeperId ? chosen.find((r) => String(r.id) === String(keeperId)) || sorted[0] : sorted[0];
+    const others = chosen.filter((r) => r !== keeper);
+    const cases: any[] = Array.isArray(target?.cases) ? target.cases : [];
+    const caseLinks: Record<string, string[]> = {};
+    for (const caseRow of cases) {
+      if (!Array.isArray(caseRow?.opponentIds)) continue;
+      if (caseRow.opponentIds.some((id: string) => others.some((o) => String(o.id) === String(id)))) {
+        caseLinks[String(caseRow.id || '')] = [...caseRow.opponentIds];
+      }
+    }
+    const snapshot = {
+      at: new Date().toISOString(),
+      keeperId: String(keeper.id || ''),
+      merged: others.map((r) => ({ id: String(r.id || ''), name: String(r.name || ''), fileNo: Number(r.fileNo) || 0 })),
+      caseLinks,
+    };
+    const aliases: string[] = Array.isArray(keeper.aliases) ? keeper.aliases : [];
+    for (const other of others) {
+      const name = String(other.name || '').trim();
+      if (name && name !== keeper.name && !aliases.includes(name)) aliases.push(name);
+      other.isMerged = true;
+      other.mergedInto = keeper.id;
+      other.previousFileNo = Number(other.fileNo) || 0;
+      other.mergedAt = snapshot.at;
+    }
+    keeper.aliases = aliases;
+    keeper.mergeSnapshots = [...(Array.isArray(keeper.mergeSnapshots) ? keeper.mergeSnapshots : []), snapshot];
+    const otherIds = new Set(others.map((o) => String(o.id)));
+    for (const caseRow of cases) {
+      if (!Array.isArray(caseRow?.opponentIds)) continue;
+      const nextIds: string[] = [];
+      for (const id of caseRow.opponentIds) {
+        const mapped = otherIds.has(String(id)) ? String(keeper.id) : String(id);
+        if (!nextIds.includes(mapped)) nextIds.push(mapped);
+      }
+      caseRow.opponentIds = nextIds;
+    }
+    target.opponentMergeLog = [
+      { at: snapshot.at, keeperId: snapshot.keeperId, mergedIds: snapshot.merged.map((m) => m.id) },
+      ...(Array.isArray(target.opponentMergeLog) ? target.opponentMergeLog : []),
+    ].slice(0, 200);
+    return { ok: true as const, snapshot };
+  }
+
+  /** فك الدمج: بيرجّع كل سجل لمعرّفه ورقم ملفه وروابط قضاياه. */
+  function splitOpponentMerge(target: any, keeperId: string) {
+    const records: any[] = Array.isArray(target?.opponents) ? target.opponents : [];
+    const keeper = records.find((r) => String(r.id || '') === String(keeperId));
+    if (!keeper) return { ok: false as const, error: 'KEEPER_NOT_FOUND', message: 'السجل مش موجود.' };
+    const snapshots: any[] = Array.isArray(keeper.mergeSnapshots) ? keeper.mergeSnapshots : [];
+    if (snapshots.length === 0) return { ok: false as const, error: 'NOTHING_TO_SPLIT', message: 'السجل ده مش ناتج دمج.' };
+    const snapshot = snapshots[snapshots.length - 1];
+    keeper.mergeSnapshots = snapshots.slice(0, -1);
+    for (const merged of snapshot.merged || []) {
+      const rec = records.find((r) => String(r.id || '') === String(merged.id));
+      if (!rec) continue;
+      rec.isMerged = false;
+      delete rec.mergedInto;
+      delete rec.mergedAt;
+      if (Number(merged.fileNo) > 0) rec.fileNo = merged.fileNo;
+      delete rec.previousFileNo;
+      const aliases: string[] = Array.isArray(keeper.aliases) ? keeper.aliases : [];
+      keeper.aliases = aliases.filter((a) => a !== merged.name);
+    }
+    const cases: any[] = Array.isArray(target?.cases) ? target.cases : [];
+    for (const [caseId, ids] of Object.entries(snapshot.caseLinks || {})) {
+      const caseRow = cases.find((c) => String(c.id || '') === String(caseId));
+      if (caseRow) caseRow.opponentIds = [...(ids as string[])];
+    }
+    target.opponentMergeLog = [
+      { at: new Date().toISOString(), action: 'split', keeperId: String(keeper.id), mergedIds: (snapshot.merged || []).map((m: any) => m.id) },
+      ...(Array.isArray(target.opponentMergeLog) ? target.opponentMergeLog : []),
+    ].slice(0, 200);
+    return { ok: true as const, snapshot };
   }
 
   function persistOfficeDbStoreSync(): boolean {

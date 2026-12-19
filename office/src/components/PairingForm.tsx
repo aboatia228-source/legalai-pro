@@ -3,7 +3,7 @@ import { Link2, Loader2, QrCode } from 'lucide-react';
 import { hubPairDeviceAt, type PairAttemptResult } from '../auth/hubClient';
 import { setHubBaseUrl } from '../lib/hubEndpoint';
 import { pairingFieldsFromScan } from '../lib/pairingFill';
-import { scanPairingCode } from '../lib/pairingScan';
+import { scanPairingCode, hasPairingCamera } from '../lib/pairingScan';
 
 /**
  * نموذج الربط الوحيد: زر المسح في الأول، وبعده العنوان والكود، وبعدهم الربط.
@@ -23,6 +23,8 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
   const [scanned, setScanned] = React.useState<string | null>(null);
   const [scanning, setScanning] = React.useState(false);
   const [attempts, setAttempts] = React.useState<PairAttemptResult[]>([]);
+  // الكاميرا على تليفون أندرويد بس. على الكمبيوتر الزرار مش موجود خلاص.
+  const cameraAvailable = React.useMemo(() => hasPairingCamera(), []);
 
   /**
    * الربط بيجرّب عناوين المكتب واحد ورا التاني (اللي جوه الـQR)، وأول عنوان
@@ -115,15 +117,17 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
 
   return (
     <form onSubmit={submit} className="space-y-3" dir="rtl">
-      <button
-        type="button"
-        onClick={() => void scan()}
-        disabled={busy || scanning}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-60"
-      >
-        {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
-        {scanning ? 'الكاميرا مفتوحة — امسح كود الربط' : 'امسح كود الربط من شاشة المكتب'}
-      </button>
+      {cameraAvailable && (
+        <button
+          type="button"
+          onClick={() => void scan()}
+          disabled={busy || scanning}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-60"
+        >
+          {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
+          {scanning ? 'الكاميرا مفتوحة — امسح كود الربط' : 'امسح كود الربط من شاشة المكتب'}
+        </button>
+      )}
 
       {intro}
 

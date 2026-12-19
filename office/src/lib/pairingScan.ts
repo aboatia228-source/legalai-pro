@@ -30,6 +30,14 @@ export type PairingScanResult =
  */
 export const SCAN_TIMEOUT_MS = 120_000;
 
+/**
+ * هل المسح بالكاميرا متاح على الجهاز ده؟ على تليفون أندرويد بس (بلجن أصلي).
+ * على الكمبيوتر بيرجع false، والزرار ما بيتعرضش خالص — مش معطّل ولا بيشرح نفسه.
+ */
+export function hasPairingCamera(): boolean {
+  return scannerPlugin() !== null;
+}
+
 export async function scanPairingCode(): Promise<PairingScanResult> {
   const plugin = scannerPlugin();
   if (!plugin) {
