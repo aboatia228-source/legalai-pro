@@ -42,20 +42,27 @@ interface TreeClient {
   hasSharedFolder: boolean;
 }
 
+interface MigrationMove {
+  clientName: string;
+  caseNo: string;
+  kind: 'to-shared' | 'keep-one' | 'needs-decision';
+  copies: { opponent: string; fileCount: number; relPath: string; files: string[] }[];
+  targetFolder: string;
+  targetPath: string;
+  keepOpponent: string;
+  removeOpponents: string[];
+  opponentCount: number;
+  reason: string;
+}
+
 interface MigrationReport {
   clientCount: number;
   opponentCount: number;
   caseCount: number;
   fileCount: number;
-  moves: {
-    clientName: string;
-    caseNo: string;
-    foundIn: { opponent: string; fileCount: number; relPath: string }[];
-    targetFolder: string;
-    targetPath: string;
-    reason: string;
-  }[];
-  duplicatedCaseCount: number;
+  toShared: MigrationMove[];
+  keepOne: MigrationMove[];
+  needsDecision: MigrationMove[];
   notes: string[];
 }
 
@@ -361,20 +368,53 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, ini
             <div>قضايا: {migration.caseCount}</div>
             <div>ملفات: {migration.fileCount}</div>
           </div>
-          {migration.moves.length === 0 ? (
+          {migration.toShared.length + migration.keepOne.length + migration.needsDecision.length === 0 ? (
             <div className="text-sm">مفيش قضايا مكرّرة في أكتر من مجلد خصم.</div>
           ) : (
-            <div className="space-y-2">
-              {migration.moves.map((mv) => (
-                <div key={`${mv.clientName}-${mv.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
-                  <div className="font-semibold">
-                    {mv.clientName} — قضية {mv.caseNo}
-                  </div>
-                  <div>موجودة في: {mv.foundIn.map((f) => `${f.opponent} (${f.fileCount} ملف)`).join('، ')}</div>
-                  <div className="text-emerald-700 dark:text-emerald-300">هتتنقل لـ: {mv.targetPath}</div>
-                  <div className="text-slate-600 dark:text-slate-300">{mv.reason}</div>
+            <div className="space-y-3">
+              {migration.toShared.length > 0 && (
+                <div>
+                  <div className="mb-1 text-xs font-bold">قضايا لها أكتر من خصم — هتتنقل لـ«قضايا الخصوم المشتركة»</div>
+                  {migration.toShared.map((mv) => (
+                    <div key={`shared-${mv.clientName}-${mv.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
+                      <div className="font-semibold">{mv.clientName} — قضية {mv.caseNo} ({mv.opponentCount} خصوم)</div>
+                      <div>موجودة في: {mv.copies.map((c) => `${c.opponent} (${c.fileCount} ملف)`).join('، ')}</div>
+                      <div className="text-emerald-700 dark:text-emerald-300">هتتنقل لـ: {mv.targetPath}</div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
+
+              {migration.keepOne.length > 0 && (
+                <div>
+                  <div className="mb-1 text-xs font-bold">قضية بخصم واحد مكرّرة بنفس المحتوى — نسخة واحدة تفضل والباقي يتشال</div>
+                  {migration.keepOne.map((mv) => (
+                    <div key={`keep-${mv.clientName}-${mv.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
+                      <div className="font-semibold">{mv.clientName} — قضية {mv.caseNo} (خصم واحد)</div>
+                      <div className="text-emerald-700 dark:text-emerald-300">تفضل في: {mv.keepOpponent}</div>
+                      {mv.removeOpponents.length > 0 && <div className="text-rose-700 dark:text-rose-300">تتشال من: {mv.removeOpponents.join('، ')}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {migration.needsDecision.length > 0 && (
+                <div>
+                  <div className="mb-1 text-xs font-bold">محتاج قرارك — النسخ مختلفة أو القضية مش في السجلات</div>
+                  {migration.needsDecision.map((mv) => (
+                    <div key={`decide-${mv.clientName}-${mv.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
+                      <div className="font-semibold">{mv.clientName} — قضية {mv.caseNo}</div>
+                      <div className="text-slate-600 dark:text-slate-300">{mv.reason}</div>
+                      {mv.copies.map((c) => (
+                        <div key={c.opponent} className="mt-1 rounded border border-slate-200 p-1 dark:border-slate-700">
+                          <span className="font-semibold">{c.opponent}</span> — {c.fileCount} ملف
+                          {c.files.length > 0 && <div className="text-[10px] text-slate-500">{c.files.slice(0, 8).join('، ')}{c.files.length > 8 ? '…' : ''}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           <ul className="mt-2 list-disc pr-4 text-[11px] text-slate-600 dark:text-slate-300">

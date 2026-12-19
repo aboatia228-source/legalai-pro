@@ -17,7 +17,22 @@ import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep } from './harness.mjs';
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
-const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [], documents: [] });
+const seed = makeSeed({
+  role: 'general_manager',
+  clients: [],
+  cases: [
+    // خصم واحد — لكنها مكرّرة على القرص (بقايا البج القديم)
+    { id: 'k1245', no: '1245', client: 'موكل الاختبار', opponents: [{ name: 'شركة النيل' }], version: 1 },
+    // خصمان — مكانها المشترك
+    { id: 'k1400', no: '1400', client: 'موكل الاختبار', opponents: [{ name: 'شركة النيل' }, { name: 'محمد فتحي' }], version: 1 },
+    // خصم واحد والنسخ مختلفة
+    { id: 'k1500', no: '1500', client: 'موكل الاختبار', opponents: [{ name: 'ورثة علي' }], version: 1 },
+    // خصم واحد ونسخة مكرّرة بنفس المحتوى بالحرف
+    { id: 'k1600', no: '1600', client: 'موكل الاختبار', opponents: [{ name: 'شركة النيل' }], version: 1 },
+  ],
+  sessions: [],
+  documents: [],
+});
 seed.deviceTokenKey = TOKEN_KEY;
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foldertree-'));
@@ -38,6 +53,30 @@ fs.writeFileSync(path.join(dupe, '1 - مستندات وأدلة الدعوى', '
 const sharedDir = path.join(baseRoot, client, 'قضايا الخصوم المشتركة', 'دعوى_1300');
 fs.mkdirSync(path.join(sharedDir, '1 - مستندات وأدلة الدعوى'), { recursive: true });
 fs.writeFileSync(path.join(sharedDir, '1 - مستندات وأدلة الدعوى', 'توكيل.pdf'), 'z'.repeat(50));
+// 1400: قضية بخصمين مكرّرة في مجلدين — لازم تقترح «قضايا الخصوم المشتركة»
+const d1400a = path.join(baseRoot, client, 'شركة النيل', 'دعوى_1400');
+const d1400b = path.join(baseRoot, client, 'محمد فتحي', 'دعوى_1400');
+fs.mkdirSync(d1400a, { recursive: true });
+fs.mkdirSync(d1400b, { recursive: true });
+fs.writeFileSync(path.join(d1400a, 'صحيفة.pdf'), 'a'.repeat(20));
+fs.writeFileSync(path.join(d1400b, 'صحيفة.pdf'), 'a'.repeat(20));
+// 1500: خصم واحد والنسخ مختلفة — قرار المكتب
+const d1500a = path.join(baseRoot, client, 'ورثة علي', 'دعوى_1500');
+const d1500b = path.join(baseRoot, client, 'محمد فتحي', 'دعوى_1500');
+fs.mkdirSync(d1500a, { recursive: true });
+fs.mkdirSync(d1500b, { recursive: true });
+fs.writeFileSync(path.join(d1500a, 'عقد.pdf'), 'x'.repeat(10));
+fs.writeFileSync(path.join(d1500b, 'عقد.pdf'), 'x'.repeat(10));
+fs.writeFileSync(path.join(d1500b, 'ورقة_زيادة.pdf'), 'y'.repeat(10));
+
+// 1600: خصم واحد ونسختين بنفس المحتوى — واحدة تفضل والباقي يتشال
+const d1600a = path.join(baseRoot, client, 'شركة النيل', 'دعوى_1600');
+const d1600b = path.join(baseRoot, client, 'ورثة علي', 'دعوى_1600');
+fs.mkdirSync(d1600a, { recursive: true });
+fs.mkdirSync(d1600b, { recursive: true });
+fs.writeFileSync(path.join(d1600a, 'توكيل.pdf'), 't'.repeat(30));
+fs.writeFileSync(path.join(d1600b, 'توكيل.pdf'), 't'.repeat(30));
+
 // ملف اتحط بالإيد في مجلد القضية الأساسي، مش مسجّل في البرنامج
 const dropped = path.join(keep, '1 - مستندات وأدلة الدعوى', 'محضر_جلسة_يدوي.pdf');
 fs.writeFileSync(dropped, 'y'.repeat(30));
@@ -71,19 +110,20 @@ try {
   const mig = await post('/api/folders/migration-report', { baseRoot });
   const report = mig.body?.report || {};
   check('١ تقرير الترحيل رجع', mig.status === 200 && mig.body?.success === true, `status=${mig.status}`);
-  const mv = (report.moves || []).find((m) => m.caseNo === '1245');
-  check('٢ القضية المكرّرة اتلقطت كترحيل', Boolean(mv), `moves=${(report.moves || []).length}`);
-  check('٣ الترحيل بيقترح «قضايا الخصوم المشتركة»', String(mv?.targetFolder || '') === 'قضايا الخصوم المشتركة', String(mv?.targetFolder || ''));
-  check(
-    '٤ الترحيل بيسمّي كل النسخ اللي لقاها',
-    (mv?.foundIn || []).length === 2 && (mv?.foundIn || []).every((f) => f.fileCount > 0),
-    JSON.stringify(mv?.foundIn || [])
-  );
+  const toShared = (report.toShared || []).find((m) => m.caseNo === '1400');
+  const keepOne = (report.keepOne || []).find((m) => m.caseNo === '1600');
+  const decide = (report.needsDecision || []).find((m) => m.caseNo === '1500');
+  check('٢ قضية بخصمين اتقترح نقلها للمشترك', Boolean(toShared) && String(toShared.targetFolder) === 'قضايا الخصوم المشتركة', JSON.stringify((report.toShared || []).map((m) => m.caseNo)));
+  check('٣ قضية بخصم واحد مكرّرة بنفس المحتوى: نسخة واحدة تفضل', Boolean(keepOne) && keepOne.keepOpponent === 'شركة النيل' && keepOne.removeOpponents.includes('ورثة علي'), JSON.stringify(keepOne || {}));
+  check('٤ قضية بخصم واحد والنسخ مختلفة: محتاجة قرار', Boolean(decide) && decide.kind === 'needs-decision' && decide.copies.length === 2, JSON.stringify((report.needsDecision || []).map((m) => m.caseNo)));
+  const diffContent = (report.needsDecision || []).find((m) => m.caseNo === '1245');
+  check('٤أ النسخ اللي محتواها مختلف مش بتتاخد فيها قرار آلي', Boolean(diffContent) && diffContent.copies.some((c) => c.files.length !== diffContent.copies[0].files.length), JSON.stringify(diffContent?.copies?.map((c) => c.files.length) || []));
+  check('٥ القضية المكرّرة بخصم واحد مش مقترح نقلها للمشترك', !(report.toShared || []).some((m) => m.caseNo === '1245'), '');
 
   // ٢ الشجرة
   const tree = await post('/api/folders/tree', { baseRoot });
   const cl = (tree.body?.clients || [])[0];
-  check('٥ الشجرة رجّعت الموكل والخصوم', tree.status === 200 && (cl?.opponents || []).length === 2, `opponents=${(cl?.opponents || []).length}`);
+  check('٦ الشجرة رجّعت الموكل والخصوم', tree.status === 200 && (cl?.opponents || []).length === 3, `opponents=${(cl?.opponents || []).length}`);
   check('٦ القضية المشتركة ظاهرة في مجلدها المشترك', cl?.hasSharedFolder === true && (cl?.sharedCases || []).length === 1, JSON.stringify((cl?.sharedCases || []).map((c) => c.caseNo)));
   check('٧ القضية المشتركة مش في مجلد أي خصم', (cl?.opponents || []).every((o) => !(o.cases || []).some((c) => c.caseNo === '1300')), '');
 

@@ -5493,7 +5493,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           message: `مجلد الموكلين مش موجود على الجهاز: ${baseRoot}`,
         });
       }
-      const report = buildMigrationReport(baseRoot, scanClientRoot(baseRoot));
+      const report = buildMigrationReport(baseRoot, scanClientRoot(baseRoot), Array.isArray(officeDbStore?.cases) ? officeDbStore.cases : []);
       return res.json({ success: true, report });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: 'FOLDERS_MIGRATION_REPORT_FAILED', message: err?.message || String(err) });

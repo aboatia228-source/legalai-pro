@@ -20,6 +20,10 @@ const seed = makeSeed({
   ],
   cases: [
     { id: 'k_1245', no: '1245', client: 'شركة النيل للتجارة', opponents: [{ name: 'محمد فتحي' }], court: 'محكمة أسيوط', caseType: 'مدني', status: 'متداولة', version: 1 },
+    // قضية بخصمين مكرّرة في مجلدين — الترحيل بيقترح نقلها للمشترك
+    { id: 'k_1400', no: '1400', client: 'شركة النيل للتجارة', opponents: [{ name: 'محمد فتحي' }, { name: 'ورثة علي حسين' }], court: 'محكمة أسيوط', caseType: 'مدني', status: 'متداولة', version: 1 },
+    // قضية بخصم واحد مكرّرة بنفس المحتوى — نسخة واحدة تفضل
+    { id: 'k_1600', no: '1600', client: 'شركة النيل للتجارة', opponents: [{ name: 'محمد فتحي' }], court: 'محكمة أسيوط', caseType: 'مدني', status: 'متداولة', version: 1 },
   ],
 });
 const dir = `/tmp/foldertreecap-${Date.now()}`;
@@ -43,6 +47,13 @@ const sh = path.join(baseRoot, 'شركة النيل للتجارة', 'قضايا
 mk(sh, 'توكيل_خاص.pdf', 51000);
 mk(sh, 'محضر_صلح.pdf', 23000);
 mk(path.join(baseRoot, 'حسن عبد الرحيم', 'سامي محمود', 'دعوى_880'), 'توكيل.pdf', 22000);
+
+// 1400: بخصمين، مكرّرة في مجلدين (بقايا البج القديم)
+mk(path.join(baseRoot, 'شركة النيل للتجارة', 'محمد فتحي', 'دعوى_1400'), 'صحيفة_الدعوى.pdf', 61000);
+mk(path.join(baseRoot, 'شركة النيل للتجارة', 'ورثة علي حسين', 'دعوى_1400'), 'صحيفة_الدعوى.pdf', 61000);
+// 1600: بخصم واحد، نسختين بنفس المحتوى
+mk(path.join(baseRoot, 'شركة النيل للتجارة', 'محمد فتحي', 'دعوى_1600'), 'توكيل.pdf', 18000);
+mk(path.join(baseRoot, 'شركة النيل للتجارة', 'ورثة علي حسين', 'دعوى_1600'), 'توكيل.pdf', 18000);
 
 const PORT = 4761;
 const child = spawn('node', ['dist/server.cjs'], {
@@ -118,6 +129,8 @@ if (await mig.count().catch(() => 0)) { await mig.click({ timeout: 4000 }).catch
 const migText = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 console.log('MIGRATION_SHOWS_DUPLICATE=' + /قضية 1245/.test(migText));
 console.log('MIGRATION_SHOWS_TARGET=' + /هتتنقل لـ/.test(migText));
+console.log('MIGRATION_SHOWS_KEEP=' + /نسخة واحدة تفضل/.test(migText));
+console.log('MIGRATION_SHOWS_DECISION=' + /محتاج قرارك/.test(migText));
 await page.screenshot({ path: '/downloads/folder-tree-migration.png' });
 
 // تقرير الانحراف

@@ -164,14 +164,30 @@ export function scanClientRoot(baseRoot: string): TreeClient[] {
     .map((e) => scanClientDir(path.join(baseRoot, e.name)));
 }
 
+export interface MigrationCopy {
+  opponent: string;
+  fileCount: number;
+  relPath: string;
+  files: string[];
+}
+
+export type MigrationKind = 'to-shared' | 'keep-one' | 'needs-decision';
+
 export interface MigrationMove {
   clientName: string;
   caseNo: string;
-  /** مكان القضية دلوقتي — أكتر من مجلد خصم معناها نسخ مكرّرة. */
-  foundIn: { opponent: string; fileCount: number; relPath: string }[];
-  /** المكان الصح بعد الترحيل. */
+  kind: MigrationKind;
+  /** النسخ اللي على القرص دلوقتي. */
+  copies: MigrationCopy[];
+  /** المكان الصح بعد الترحيل — فاضي لما القرار للمكتب. */
   targetFolder: string;
   targetPath: string;
+  /** المجلد اللي هيفضل (لحالة «نسخة واحدة تفضل»). */
+  keepOpponent: string;
+  /** المجلدات اللي بتتشال (لحالة «نسخة واحدة تفضل»). */
+  removeOpponents: string[];
+  /** عدد الخصوم من سجل القضية: 0 يعني القضية مش في السجلات. */
+  opponentCount: number;
   reason: string;
 }
 
@@ -182,58 +198,124 @@ export interface MigrationReport {
   opponentCount: number;
   caseCount: number;
   fileCount: number;
-  /** قضايا لازم تتنقل لـ«قضايا الخصوم المشتركة» — تقرير بس، مفيش نقل قبل موافقة. */
-  moves: MigrationMove[];
-  /** مجلدات الخصوم اللي فيها أكتر من نسخة من نفس القضية. */
-  duplicatedCaseCount: number;
+  /** قضية بأكتر من خصم → مكانها «قضايا الخصوم المشتركة». */
+  toShared: MigrationMove[];
+  /** قضية بخصم واحد مكرّرة بنفس المحتوى → نسخة واحدة تفضل، والباقي يتشال. */
+  keepOne: MigrationMove[];
+  /** خصم واحد والمحتوى مختلف، أو القضية مش في السجلات → قرار المكتب. */
+  needsDecision: MigrationMove[];
   notes: string[];
 }
 
 /**
- * تقرير الترحيل للشكل الجديد: أي قضية موجودة في أكتر من مجلد خصم لازم تتنقل
- * لـ«قضايا الخصوم المشتركة» بمحتواها كامل — مش بنختار نسخة رابحة ولا بننسخ.
- * التقرير بيسمّي كل نسخة ومحتواها، والقرار للمكتب.
+ * الترحيل بيفرّق بين تلات حالات، وكل واحدة ليها شكل مختلف على الشاشة:
+ *  ١. قضية لها أكتر من خصم → تتنقل لـ«قضايا الخصوم المشتركة».
+ *  ٢. قضية بخصم واحد ومكرّرة في أكتر من مجلد خصم ومحتواها زي بعض →
+ *     نسخة واحدة تفضل في مجلد خصمها والباقي يتشال.
+ *  ٣. قضية بخصم واحد والنسخ محتواها مختلف، أو القضية مش في السجلات →
+ *     مفيش اختيار آلي: المكتب هو اللي يقرر، وكل نسخة بتتعرض بمحتوياتها.
+ * التقرير قراءة فقط — مفيش نقل ولا حذف قبل موافقة.
  */
-export function buildMigrationReport(baseRoot: string, clients: TreeClient[]): MigrationReport {
-  const moves: MigrationMove[] = [];
+export function buildMigrationReport(baseRoot: string, clients: TreeClient[], cases: any[] = []): MigrationReport {
+  const toShared: MigrationMove[] = [];
+  const keepOne: MigrationMove[] = [];
+  const needsDecision: MigrationMove[] = [];
   let caseCount = 0;
   let opponentCount = 0;
   let fileCount = 0;
-  let duplicatedCaseCount = 0;
+
+  const opponentsByCase = new Map<string, string[]>();
+  for (const row of cases || []) {
+    if (!row || row.isDeleted || row.is_deleted) continue;
+    const no = String(row.no || '').trim();
+    if (!no) continue;
+    const names = Array.isArray(row.opponents) && row.opponents.length > 0
+      ? row.opponents.map((o: any) => String(o?.name || '').trim()).filter(Boolean)
+      : String(row.opp || row.opponent || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
+    opponentsByCase.set(no, names);
+  }
 
   for (const client of clients) {
     opponentCount += client.opponents.length;
     caseCount += client.sharedCases.length;
-    const byCase = new Map<string, { opponent: string; fileCount: number; relPath: string }[]>();
+    const byCase = new Map<string, MigrationCopy[]>();
     for (const opp of client.opponents) {
       fileCount += opp.fileCount;
       for (const c of opp.cases) {
         caseCount += 1;
         const key = c.caseNo || '(بدون رقم)';
         if (!byCase.has(key)) byCase.set(key, []);
-        byCase.get(key)!.push({ opponent: opp.name, fileCount: c.files.length, relPath: c.relPath });
+        byCase.get(key)!.push({
+          opponent: opp.name,
+          fileCount: c.files.length,
+          relPath: c.relPath,
+          files: c.files.map((f) => f.name).sort(),
+        });
       }
     }
     for (const [caseNo, copies] of byCase) {
       if (copies.length < 2) continue;
-      duplicatedCaseCount += 1;
-      moves.push({
-        clientName: client.name,
-        caseNo,
-        foundIn: copies,
-        targetFolder: SHARED_CASES_FOLDER,
-        targetPath: `${client.name}/${SHARED_CASES_FOLDER}/${CASE_DIR_PREFIX}${caseNo}`,
-        reason: 'القضية موجودة في أكتر من مجلد خصم — مكانها «قضايا الخصوم المشتركة» بمحتواها كامل.',
+      const known = opponentsByCase.get(caseNo);
+      const opponentCountForCase = known ? known.length : 0;
+      const base = { clientName: client.name, caseNo, copies, opponentCount: opponentCountForCase };
+
+      if (opponentCountForCase > 1) {
+        toShared.push({
+          ...base,
+          kind: 'to-shared',
+          targetFolder: SHARED_CASES_FOLDER,
+          targetPath: `${client.name}/${SHARED_CASES_FOLDER}/${CASE_DIR_PREFIX}${caseNo}`,
+          keepOpponent: '',
+          removeOpponents: copies.map((c) => c.opponent),
+          reason: 'القضية لها أكتر من خصم — مكانها «قضايا الخصوم المشتركة» بمحتواها كامل.',
+        });
+        continue;
+      }
+
+      // مقارنة المحتوى: نفس أسماء الملفات = نسخ مكرّرة من نفس الشغل.
+      const signature = (c: MigrationCopy) => c.files.join('|');
+      const identical = copies.every((c) => signature(c) === signature(copies[0]));
+      if (opponentCountForCase === 1 && identical) {
+        const wantedOpponent = known?.[0] || '';
+        const keeper =
+          copies.find((c) => c.opponent === wantedOpponent) ||
+          copies.find((c) => c.opponent.includes(wantedOpponent) || wantedOpponent.includes(c.opponent)) ||
+          copies[0];
+        keepOne.push({
+          ...base,
+          kind: 'keep-one',
+          targetFolder: keeper.opponent,
+          targetPath: `${client.name}/${keeper.opponent}/${CASE_DIR_PREFIX}${caseNo}`,
+          keepOpponent: keeper.opponent,
+          removeOpponents: copies.filter((c) => c !== keeper).map((c) => c.opponent),
+          reason: `القضية لها خصم واحد (${wantedOpponent || keeper.opponent}) والنسخ محتواها زي بعض — نسخة واحدة تفضل في مجلد خصمها والباقي يتشال.`,
+        });
+        continue;
+      }
+
+      needsDecision.push({
+        ...base,
+        kind: 'needs-decision',
+        targetFolder: '',
+        targetPath: '',
+        keepOpponent: '',
+        removeOpponents: [],
+        reason:
+          opponentCountForCase === 0
+            ? 'القضية مش في السجلات، فمش عارف عدد خصومها — المكتب يقرر.'
+            : 'القضية لها خصم واحد والنسخ محتواها مختلف — واحدة ممكن يكون فيها ورقة مش في التانية، فالقرار للمكتب.',
       });
     }
   }
 
   const notes = [
     'التقرير ده قراءة فقط: مفيش ملف اتنقل ولا اتمسح.',
-    'الترحيل بينقل القضية المشتركة بمحتواها كامل لـ«قضايا الخصوم المشتركة» — مش بيختار نسخة رابحة ولا بينسخ.',
-    'مفيش نقل قبل موافقة المكتب على القائمة دي.',
+    'مفيش نقل ولا حذف قبل موافقة المكتب على القائمة دي.',
+    'النسخ اللي محتواها مختلف ما بيتاخدش فيها قرار آلي — كل نسخة معروضة بمحتوياتها.',
   ];
-  if (moves.length === 0) notes.push('مفيش قضايا مكرّرة في أكتر من مجلد خصم على القرص اللي اتقرأ.');
+  if (toShared.length + keepOne.length + needsDecision.length === 0) {
+    notes.push('مفيش قضايا مكرّرة في أكتر من مجلد خصم على القرص اللي اتقرأ.');
+  }
 
   return {
     baseRoot,
@@ -242,8 +324,9 @@ export function buildMigrationReport(baseRoot: string, clients: TreeClient[]): M
     opponentCount,
     caseCount,
     fileCount,
-    moves,
-    duplicatedCaseCount,
+    toShared,
+    keepOne,
+    needsDecision,
     notes,
   };
 }
