@@ -1,3 +1,4 @@
+const { say, readJob } = require('./hostCommon.cjs');
 'use strict';
 /**
  * منفّذ النسخة الاحتياطية لنسخة Tauri: بياخد الطلب JSON على stdin، بينفّذ
@@ -8,17 +9,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const backup = require('./tauriBackup.cjs');
 
-const say = (value) => process.stdout.write(JSON.stringify(value) + '\n');
-
-function readJob() {
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => { raw += chunk; });
-    process.stdin.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch (e) { reject(e); } });
-    process.stdin.on('error', reject);
-  });
-}
 
 // المجلد اللي اختاره صاحب المكتب بيتحفظ في ملف صغير جنب المخزن،
 // ومستبعد من النسخة نفسها (مش جزء من البيانات).

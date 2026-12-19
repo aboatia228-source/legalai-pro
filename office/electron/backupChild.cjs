@@ -6,20 +6,10 @@
  */
 const fs = require('node:fs');
 const { snapshot, verifySnapshot } = require('./backupSnapshot.cjs');
+const { say, readJob } = require('./hostCommon.cjs');
 const { manifestMac } = require('./backupCrypto.cjs');
 const { zipFromDirectory, expandZipSafely } = require('./backupZip.cjs');
 
-const say = (value) => { process.stdout.write(JSON.stringify(value) + '\n'); };
-
-function readJob() {
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => { raw += chunk; });
-    process.stdin.on('end', () => { try { resolve(JSON.parse(raw)); } catch (e) { reject(e); } });
-    process.stdin.on('error', reject);
-  });
-}
 
 (async () => {
   const job = await readJob();

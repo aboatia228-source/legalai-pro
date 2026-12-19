@@ -1,7 +1,7 @@
 import SHARED from '../../shared/ui-strings.json';
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useCallback } from 'react';
-import { formatDateTime, formatTime } from '../lib/format';
+import { formatBytes, formatDateTime, formatTime } from '../lib/format';
 import { formatNumber } from '../lib/format';
 import { safeJsonStringify } from '../lib/safeJson';
 import {
@@ -162,13 +162,6 @@ const BLOCK_DURATION_PRESETS = [
   { label: '6 ساعات', minutes: 360 },
   { label: '24 ساعة', minutes: 1440 },
 ];
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 /**
  * شاشة الربط لغير المدير العام: قراءة حالة الاتصال واختبارها، ومدير الفرع
