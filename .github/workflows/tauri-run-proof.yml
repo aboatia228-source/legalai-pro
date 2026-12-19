@@ -203,6 +203,45 @@ jobs:
           node scripts/uitest/tauri-measure.mjs --exe="$env:ELECTRON_EXE" --label=electronwarm --shot="$env:RUNNER_TEMP\electronwarm-screen"
           Start-Sleep -Seconds 4
 
+      - name: صور المعرض من البرنامج المثبّت نفسه
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          # المعرض بيتصور من الحزمة: بنفتح البرنامج المثبّت، وبنتعلّق بمكتبه
+          # نفسه (نفس الخدمة ونفس الواجهة) بدل ما نقوم بمكتب من الشجرة.
+          $ErrorActionPreference = 'Stop'
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          $officeDir = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $officeDir) { Write-Error 'مفيش مجلد مكتب بعد الإعداد'; exit 1 }
+          $record = Get-Content (Join-Path $officeDir.FullName '.office_setup.json') -Raw | ConvertFrom-Json
+          $hubPort = [int]$record.hubPort
+          $uiPort = $hubPort + 1
+          Start-Process -FilePath $env:TAURI_EXE | Out-Null
+          $secretFile = Join-Path $officeDir.FullName '.office_ui_secret'
+          $secret = ''
+          for ($i = 0; $i -lt 120 -and -not $secret; $i++) {
+            if (Test-Path $secretFile) { $secret = (Get-Content $secretFile -Raw).Trim() }
+            if (-not $secret) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $secret) { Write-Error 'مفيش سر واجهة للمكتب'; exit 1 }
+          $ready = $false
+          for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
+            try { $r = Invoke-WebRequest -Uri "http://127.0.0.1:$uiPort/" -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -eq 200) { $ready = $true } } catch { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $ready) { Write-Error 'واجهة المكتب ما قامتش على المنفذ المتوقع'; exit 1 }
+          New-Item -ItemType Directory -Force -Path 'C:\downloads\gallery' | Out-Null
+          node scripts/uitest/visual-gallery.mjs --attach="http://127.0.0.1:$uiPort" --secret="$secret"
+          if ($LASTEXITCODE -ne 0) { throw 'تصوير المعرض فشل' }
+          $dst = Join-Path $env:RUNNER_TEMP 'gallery'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          Copy-Item 'C:\downloads\gallery\*' $dst -Force
+          $count = (Get-ChildItem $dst -Filter '*.png').Count
+          Write-Host "GALLERY_SHOTS=$count"
+          Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+
       - name: إثبات إن المخزن على القرص مقفول في المثبّت نفسه
         if: always()
         shell: pwsh
@@ -342,5 +381,6 @@ jobs:
             ${{ runner.temp }}/tauri-screen-boot-*.png
             ${{ runner.temp }}/tauri.log
             ${{ runner.temp }}/hub-logs/**
+            ${{ runner.temp }}/gallery/**
           if-no-files-found: warn
           retention-days: 14

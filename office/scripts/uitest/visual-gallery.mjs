@@ -58,12 +58,21 @@ seed.pendingConflicts = [{
   existing: cases[0], incoming: { ...cases[0], caseType: 'تجاري' },
 }];
 
-const PORT = 4801;
-const dir = `/tmp/gallery-${Date.now()}`;
-fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: ['ignore', 'pipe', 'pipe'] });
-const base = `http://127.0.0.1:${PORT}`;
+// وضعان: (١) بنقوم بمكتب من الشجرة (الافتراضي)، (٢) بنتعلّق بمكتب البرنامج
+// المثبّت نفسه — نفس الخدمة ونفس الواجهة اللي صاحب المكتب بيفتحها، عشان
+// صور المعرض تبقى من الحزمة اللي هتتسلّم مش من نسخة جانبية.
+const attach = (process.argv.find((a) => a.startsWith('--attach=')) || '').split('=')[1] || '';
+const attachSecret = (process.argv.find((a) => a.startsWith('--secret=')) || '').split('=')[1] || '';
+const PORT = attach ? Number(new URL(attach).port) : 4801;
+let dir = '';
+let child = null;
+if (!attach) {
+  dir = `/tmp/gallery-${Date.now()}`;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+  child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: ['ignore', 'pipe', 'pipe'] });
+}
+const base = attach || `http://127.0.0.1:${PORT}`;
 // الأجهزة بتكلم المكتب على عنوان الشبكة، مش loopback: من الـloopback المكتب
 // بيعتبر الطلب من نفسه (سلطة المكتب) وده بيلغي فحص الصلاحيات.
 const lanIp = (() => {
@@ -73,8 +82,10 @@ const lanIp = (() => {
 })();
 const lanBase = `http://${lanIp}:${PORT}`;
 for (let i = 0; i < 160; i += 1) { try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch {} await sleep(250); }
-let secret = '';
-for (let i = 0; i < 60; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+let secret = attachSecret;
+if (!secret) {
+  for (let i = 0; i < 60; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+}
 const hdr = secret ? { 'x-legalai-office-ui': secret } : {};
 const manifest = [];
 const slug = (s) => s.replace(/[^\u0621-\u064Aa-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
