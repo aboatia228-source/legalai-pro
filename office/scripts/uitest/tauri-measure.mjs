@@ -27,7 +27,25 @@ const verifiedRestore = opt['verified-restore'] === '1';
 if (verifiedRestore) assert.equal(process.env.GITHUB_ACTIONS, 'true', 'restore drill is CI-only');
 const restoreSandbox = verifiedRestore ? fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'tauri-restore-')) : null;
 const fixtureAppData = restoreSandbox ? path.join(restoreSandbox, 'target') : process.env.APPDATA;
-const dataDir = verifiedRestore ? path.join(fixtureAppData, 'LegalAIPro-Main') : (opt['data-dir'] || path.join(process.env.APPDATA || '', 'LegalAIPro-Main'));
+// مجلد بيانات المكتب لنسخة Tauri: البرنامج بيحتفظ بمكاتبه تحت LegalAIPro-Offices،
+// كل مكتب في مجلد باسم مفتاحه. القياس لازم يحط المخزن حيث البرنامج بيقرا،
+// مش في مجلد إلكترون القديم — وإلا البرنامج بيفتح فاضي والقياس بيقيس لا شيء.
+const officesRoot = path.join(process.env.APPDATA || '', 'LegalAIPro-Offices');
+function tauriOfficeDir() {
+  try {
+    const dirs = fs.readdirSync(officesRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => path.join(officesRoot, d.name));
+    const withSetup = dirs.filter((d) => fs.existsSync(path.join(d, '.office_setup.json')));
+    if (withSetup.length === 1) return withSetup[0];
+    if (dirs.length === 1) return dirs[0];
+  } catch { /* لسه مفيش مكاتب */ }
+  return '';
+}
+const dataDir = verifiedRestore
+  ? path.join(fixtureAppData, 'LegalAIPro-Main')
+  : (opt['data-dir'] || tauriOfficeDir() || path.join(process.env.APPDATA || '', 'LegalAIPro-Main'));
+
 const CLIENTS = Number(opt.clients || 400);
 const CASES = Number(opt.cases || 200);
 const CLIENT_MARK = 'موكل قياس';
