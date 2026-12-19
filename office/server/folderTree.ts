@@ -14,6 +14,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const CASE_DIR_PREFIX = 'دعوى_';
+/** مجلد القضايا اللي لها أكتر من خصم — اسمه من كلام محمد بالحرف. */
+export const SHARED_CASES_FOLDER = 'قضايا الخصوم المشتركة';
 const SHORTCUT_PREFIXES = ['ملفات القضية — افتح من هنا'];
 
 export interface TreeFile {
@@ -44,6 +46,9 @@ export interface TreeClient {
   name: string;
   relPath: string;
   opponents: TreeOpponent[];
+  /** القضايا اللي لها أكتر من خصم — بتعيش في مجلد واحد وبتكون في أي مجلد خصم. */
+  sharedCases: TreeCase[];
+  hasSharedFolder: boolean;
 }
 
 function safeReadDir(dir: string) {
@@ -81,9 +86,34 @@ function collectFiles(dir: string, baseDir: string, depth = 0): TreeFile[] {
 /** بيقرا مجلد موكل واحد: الخصوم، والقضايا اللي تحت كل خصم، والاختصارات. */
 export function scanClientDir(clientDir: string): TreeClient {
   const opponents: TreeOpponent[] = [];
+  const sharedCases: TreeCase[] = [];
+  let hasSharedFolder = false;
+  const readCase = (caseDir: string, baseDir: string): TreeCase => {
+    const files = collectFiles(caseDir, baseDir);
+    const subFolders = safeReadDir(caseDir)
+      .filter((s) => s.isDirectory())
+      .map((s) => ({ name: s.name, fileCount: collectFiles(path.join(caseDir, s.name), baseDir).length }));
+    return {
+      caseNo: path.basename(caseDir).slice(CASE_DIR_PREFIX.length).trim(),
+      dirName: path.basename(caseDir),
+      relPath: path.relative(baseDir, caseDir),
+      files,
+      subFolders,
+    };
+  };
   for (const oppEnt of safeReadDir(clientDir)) {
     if (!oppEnt.isDirectory()) continue;
     const oppDir = path.join(clientDir, oppEnt.name);
+    // «قضايا الخصوم المشتركة» مش خصم — دي قضايا بأكتر من خصم، ومكانها هنا وبس.
+    if (oppEnt.name === SHARED_CASES_FOLDER) {
+      hasSharedFolder = true;
+      for (const ent of safeReadDir(oppDir)) {
+        if (ent.isDirectory() && ent.name.startsWith(CASE_DIR_PREFIX)) {
+          sharedCases.push(readCase(path.join(oppDir, ent.name), clientDir));
+        }
+      }
+      continue;
+    }
     const cases: TreeCase[] = [];
     let shortcut: TreeOpponent['shortcut'] = null;
     for (const ent of safeReadDir(oppDir)) {
@@ -123,7 +153,7 @@ export function scanClientDir(clientDir: string): TreeClient {
       fileCount: cases.reduce((n, c) => n + c.files.length, 0),
     });
   }
-  return { name: path.basename(clientDir), relPath: '.', opponents };
+  return { name: path.basename(clientDir), relPath: '.', opponents, sharedCases, hasSharedFolder };
 }
 
 /** بيقرا مجلد الموكلين كله. */
@@ -134,14 +164,15 @@ export function scanClientRoot(baseRoot: string): TreeClient[] {
     .map((e) => scanClientDir(path.join(baseRoot, e.name)));
 }
 
-export interface MigrationDuplicate {
+export interface MigrationMove {
   clientName: string;
   caseNo: string;
-  /** المجلد اللي هيفضل هو مصدر القضية. */
-  keepOpponent: string;
-  keepFileCount: number;
-  /** المجلدات اللي فيها نسخة تانية من نفس القضية. */
-  duplicateOpponents: { opponent: string; fileCount: number; onlyHere: string[] }[];
+  /** مكان القضية دلوقتي — أكتر من مجلد خصم معناها نسخ مكرّرة. */
+  foundIn: { opponent: string; fileCount: number; relPath: string }[];
+  /** المكان الصح بعد الترحيل. */
+  targetFolder: string;
+  targetPath: string;
+  reason: string;
 }
 
 export interface MigrationReport {
@@ -151,73 +182,58 @@ export interface MigrationReport {
   opponentCount: number;
   caseCount: number;
   fileCount: number;
-  /** قضايا نفس رقمها في أكتر من مجلد خصم — دي اللي الترحيل بيتعامل معاها. */
-  duplicates: MigrationDuplicate[];
-  /** مجلدات خصم فيها اختصار بس من غير أي قضية — الاختصار لوحده مش قضية. */
-  shortcutOnlyOpponents: { clientName: string; opponent: string }[];
-  /** مستندات موجودة في النسخة المكرّرة ومش موجودة في النسخة اللي هتفضل. */
-  filesOnlyInDuplicates: number;
+  /** قضايا لازم تتنقل لـ«قضايا الخصوم المشتركة» — تقرير بس، مفيش نقل قبل موافقة. */
+  moves: MigrationMove[];
+  /** مجلدات الخصوم اللي فيها أكتر من نسخة من نفس القضية. */
+  duplicatedCaseCount: number;
   notes: string[];
 }
 
 /**
- * اختيار النسخة اللي هتفضل: أكتر ملفات، ولو التعادل، أول اسم أبجدياً —
- * عشان التقرير يطلع بنفس الشكل كل مرة على نفس القرص.
+ * تقرير الترحيل للشكل الجديد: أي قضية موجودة في أكتر من مجلد خصم لازم تتنقل
+ * لـ«قضايا الخصوم المشتركة» بمحتواها كامل — مش بنختار نسخة رابحة ولا بننسخ.
+ * التقرير بيسمّي كل نسخة ومحتواها، والقرار للمكتب.
  */
 export function buildMigrationReport(baseRoot: string, clients: TreeClient[]): MigrationReport {
-  const duplicates: MigrationDuplicate[] = [];
-  const shortcutOnlyOpponents: { clientName: string; opponent: string }[] = [];
+  const moves: MigrationMove[] = [];
   let caseCount = 0;
   let opponentCount = 0;
   let fileCount = 0;
-  let filesOnlyInDuplicates = 0;
+  let duplicatedCaseCount = 0;
 
   for (const client of clients) {
     opponentCount += client.opponents.length;
-    const byCase = new Map<string, TreeOpponent[]>();
+    caseCount += client.sharedCases.length;
+    const byCase = new Map<string, { opponent: string; fileCount: number; relPath: string }[]>();
     for (const opp of client.opponents) {
       fileCount += opp.fileCount;
-      if (opp.cases.length === 0 && opp.shortcut) {
-        shortcutOnlyOpponents.push({ clientName: client.name, opponent: opp.name });
-      }
       for (const c of opp.cases) {
         caseCount += 1;
         const key = c.caseNo || '(بدون رقم)';
         if (!byCase.has(key)) byCase.set(key, []);
-        byCase.get(key)!.push(opp);
+        byCase.get(key)!.push({ opponent: opp.name, fileCount: c.files.length, relPath: c.relPath });
       }
     }
-    for (const [caseNo, opps] of byCase) {
-      if (opps.length < 2) continue;
-      const ranked = [...opps].sort((a, b) => b.fileCount - a.fileCount || a.name.localeCompare(b.name, 'ar'));
-      const keep = ranked[0];
-      const keepFiles = new Set(
-        (keep.cases.find((c) => (c.caseNo || '(بدون رقم)') === caseNo)?.files || []).map((f) => f.name)
-      );
-      const dupes = ranked.slice(1).map((opp) => {
-        const files = opp.cases.find((c) => (c.caseNo || '(بدون رقم)') === caseNo)?.files || [];
-        const onlyHere = files.filter((f) => !keepFiles.has(f.name)).map((f) => f.relPath);
-        filesOnlyInDuplicates += onlyHere.length;
-        return { opponent: opp.name, fileCount: files.length, onlyHere };
-      });
-      duplicates.push({
+    for (const [caseNo, copies] of byCase) {
+      if (copies.length < 2) continue;
+      duplicatedCaseCount += 1;
+      moves.push({
         clientName: client.name,
         caseNo,
-        keepOpponent: keep.name,
-        keepFileCount: keep.fileCount,
-        duplicateOpponents: dupes,
+        foundIn: copies,
+        targetFolder: SHARED_CASES_FOLDER,
+        targetPath: `${client.name}/${SHARED_CASES_FOLDER}/${CASE_DIR_PREFIX}${caseNo}`,
+        reason: 'القضية موجودة في أكتر من مجلد خصم — مكانها «قضايا الخصوم المشتركة» بمحتواها كامل.',
       });
     }
   }
 
   const notes = [
     'التقرير ده قراءة فقط: مفيش ملف اتنقل ولا اتمسح.',
-    'النسخة اللي هتفضل هي اللي فيها أكتر ملفات، ولو التعادل أول اسم أبجدياً.',
-    'الملفات اللي موجودة في النسخة المكرّرة بس بتظهر باسمها قبل أي نقل.',
+    'الترحيل بينقل القضية المشتركة بمحتواها كامل لـ«قضايا الخصوم المشتركة» — مش بيختار نسخة رابحة ولا بينسخ.',
+    'مفيش نقل قبل موافقة المكتب على القائمة دي.',
   ];
-  if (duplicates.length === 0) {
-    notes.push('مفيش قضايا مكرّرة على القرص اللي اتقرأ.');
-  }
+  if (moves.length === 0) notes.push('مفيش قضايا مكرّرة في أكتر من مجلد خصم على القرص اللي اتقرأ.');
 
   return {
     baseRoot,
@@ -226,9 +242,8 @@ export function buildMigrationReport(baseRoot: string, clients: TreeClient[]): M
     opponentCount,
     caseCount,
     fileCount,
-    duplicates,
-    shortcutOnlyOpponents,
-    filesOnlyInDuplicates,
+    moves,
+    duplicatedCaseCount,
     notes,
   };
 }

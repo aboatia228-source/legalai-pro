@@ -38,13 +38,10 @@ mk(keep, 'محضر_جلسة_يدوي.pdf', 34000);
 const dupe = path.join(baseRoot, 'شركة النيل للتجارة', 'ورثة علي حسين', 'دعوى_1245', '1 - مستندات وأدلة الدعوى');
 mk(dupe, 'عقد_الإيجار.pdf', 120000);
 mk(dupe, 'إيصال_سداد.pdf', 40000);
-const sc = path.join(baseRoot, 'شركة النيل للتجارة', 'شركة المقاولات المتحدة');
-fs.mkdirSync(sc, { recursive: true });
-fs.writeFileSync(
-  path.join(sc, 'ملفات القضية — افتح من هنا.txt'),
-  `ملفات القضية في مجلد الخصم الأساسي:\n${path.join(baseRoot, 'شركة النيل للتجارة', 'محمد فتحي')}\n`,
-  'utf-8'
-);
+// قضية بأكتر من خصم: مكانها «قضايا الخصوم المشتركة» وبس
+const sh = path.join(baseRoot, 'شركة النيل للتجارة', 'قضايا الخصوم المشتركة', 'دعوى_1300', '1 - مستندات وأدلة الدعوى');
+mk(sh, 'توكيل_خاص.pdf', 51000);
+mk(sh, 'محضر_صلح.pdf', 23000);
 mk(path.join(baseRoot, 'حسن عبد الرحيم', 'سامي محمود', 'دعوى_880'), 'توكيل.pdf', 22000);
 
 const PORT = 4761;
@@ -88,7 +85,7 @@ const heading = await page.evaluate(() => {
 console.log('HEADING=' + heading);
 const body = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 console.log('HAS_NILE=' + body.includes('شركة النيل للتجارة'));
-console.log('HAS_SHORTCUT_TEXT=' + body.includes('اختصار لمجلد خصم تاني'));
+console.log('HAS_SHARED=' + body.includes('قضايا الخصوم المشتركة'));
 await page.screenshot({ path: '/downloads/folder-tree-screen.png' });
 
 // افتح الموكل عشان يبان الخصوم والقضايا
@@ -106,7 +103,7 @@ const mig = page.getByRole('button', { name: 'تقرير الترحيل', exact:
 if (await mig.count().catch(() => 0)) { await mig.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(2500); }
 const migText = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 console.log('MIGRATION_SHOWS_DUPLICATE=' + /قضية 1245/.test(migText));
-console.log('MIGRATION_SHOWS_KEEP=' + /النسخة اللي تفضل/.test(migText));
+console.log('MIGRATION_SHOWS_TARGET=' + /هتتنقل لـ/.test(migText));
 await page.screenshot({ path: '/downloads/folder-tree-migration.png' });
 
 // تقرير الانحراف

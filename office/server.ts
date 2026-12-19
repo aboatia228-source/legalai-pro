@@ -71,6 +71,9 @@ dotenv.config();
 const SYNC_CURSOR_OVERLAP_MS = 2_000;
 
 /** مجموعات المزامنة اللي وقت تعديلها بيتحفظ زي ما الجهاز بعته. */
+/** مجلد القضايا اللي لها أكتر من خصم — اسمه من كلام محمد بالحرف. */
+const SHARED_CASES_FOLDER = 'قضايا الخصوم المشتركة';
+
 const STAMP_COLLECTIONS = [
   'clients', 'cases', 'sessions', 'hearings', 'documents', 'archive',
   'executions', 'borrowings', 'notes', 'audio_notes', 'reviewCases', 'financeTransactions',
@@ -5147,11 +5150,20 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         .map((o: any) => (o.role ? `${o.name} (${o.role})` : o.name))
         .join('، ');
 
-      const writeCaseTree = (baseRoot: string, cItem: any, oItem: any) => {
+      // مكان القضية بيتحدد من عدد الخصوم: خصم واحد → مجلد الخصم،
+      // أكتر من خصم → «قضايا الخصوم المشتركة» وبس. مفيش نسخة ولا اختصار.
+      const opponentNames = oppEntries
+        .map((o: any) => String(o?.name || '').trim())
+        .filter(Boolean);
+      const placementFolder =
+        opponentNames.length > 1
+          ? SHARED_CASES_FOLDER
+          : sanitizeName(opponentNames[0]) || 'خصم_غير_محدد';
+
+      const writeCaseTree = (baseRoot: string, cItem: any, folderName: string) => {
         const sCli = sanitizeName(cItem.name) || 'موكل_بدون_اسم';
-        const sOpp = sanitizeName(oItem.name) || 'خصم_غير_محدد';
-        const oppPath = path.join(baseRoot, sCli, sOpp);
-        const cPath = path.join(oppPath, `دعوى_${safeCaseNo}`);
+        const targetDir = path.join(baseRoot, sCli, folderName);
+        const cPath = path.join(targetDir, `دعوى_${safeCaseNo}`);
         fs.mkdirSync(cPath, { recursive: true });
         subFolders.forEach((sub) => {
           fs.mkdirSync(path.join(cPath, sub), { recursive: true });
@@ -5163,54 +5175,134 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 الخصوم: ${allOppsText}
 المحكمة: ${caseCourt || 'غير محددة'}
 موضوع الدعوى: ${caseSub || 'غير محدد'}
+المكان في الشجرة: ${folderName === SHARED_CASES_FOLDER ? 'قضايا الخصوم المشتركة (القضية لها أكتر من خصم)' : `مجلد الخصم: ${folderName}`}
 تاريخ الإنشاء والتنظيم: ${new Date().toLocaleString('ar-EG')}
 المسار: ${cPath}
 ======================================================`;
 
         fs.writeFileSync(path.join(cPath, 'بطاقة_القضية.txt'), caseContent, 'utf-8');
-        const oppSummary = buildCumulativeOpponentSummary(
-          oItem.name,
-          oItem.role || opponentRole,
-          cItem.name,
-          cItem.role || clientRole,
-          oppPath,
-          { no: caseNo || safeCaseNo, sub: caseSub, court: caseCourt },
-          allCasesForClientOpp
-        );
-        fs.writeFileSync(path.join(oppPath, `ملف_الخصم_${sOpp}.txt`), oppSummary, 'utf-8');
+
+        // ملف ملخّص الخصم بيتكتب في مجلد الخصم بس — القضية المشتركة مالهاش خصم واحد.
+        if (folderName !== SHARED_CASES_FOLDER) {
+          const oppSummary = buildCumulativeOpponentSummary(
+            folderName,
+            opponentRole,
+            cItem.name,
+            cItem.role || clientRole,
+            targetDir,
+            { no: caseNo || safeCaseNo, sub: caseSub, court: caseCourt },
+            allCasesForClientOpp
+          );
+          fs.writeFileSync(path.join(targetDir, `ملف_الخصم_${folderName}.txt`), oppSummary, 'utf-8');
+        }
       };
 
-      // القضية بتتكتب مرة واحدة، في مجلد الخصم الأساسي. الخصوم التانيين
-      // بياخدوا اختصار (اختصار ويندوز ظاهر في المستكشف) بيوصل لنفس المجلد —
-      // مش نسخة تانية من المستندات. ده اللي كان بيعمل نسخة كاملة لكل خصم.
-      const primaryOppEntry = oppEntries[0];
-      const otherOppEntries = oppEntries.slice(1);
+      /**
+       * نقل مجلد القضية لمكانه الصح لو عدد الخصوم اتغيّر (ضيف خصم تاني، أو
+       * فضل خصم واحد). النقل مش نسخ: المجلد بيمشي بمحتواه. ولو النقل فشل
+       * (ملف مفتوح أو مقفول) بنسيب المجلد زي ما هو ومش بنعمل نصف نقل —
+       * الفشل بيترجع للمستخدم بسبب واضح.
+       */
+      const relocateCaseFolder = (baseRoot: string, cItem: any, folderName: string) => {
+        const sCli = sanitizeName(cItem.name) || 'موكل_بدون_اسم';
+        const clientDir = path.join(baseRoot, sCli);
+        const targetDir = path.join(clientDir, folderName);
+        const targetCaseDir = path.join(targetDir, `دعوى_${safeCaseNo}`);
+        if (!fs.existsSync(clientDir)) return { moved: false as const, reason: 'CLIENT_DIR_MISSING' };
+        let sourceDir: string | null = null;
+        for (const ent of fs.readdirSync(clientDir, { withFileTypes: true })) {
+          if (!ent.isDirectory()) continue;
+          const candidate = path.join(clientDir, ent.name, `دعوى_${safeCaseNo}`);
+          if (ent.name === folderName) continue;
+          if (fs.existsSync(candidate)) {
+            sourceDir = candidate;
+            break;
+          }
+        }
+        if (!sourceDir) return { moved: false as const, reason: 'NO_OTHER_COPY' };
+        if (fs.existsSync(targetCaseDir)) {
+          return { moved: false as const, reason: 'TARGET_EXISTS', sourceDir };
+        }
+        try {
+          fs.mkdirSync(targetDir, { recursive: true });
+          fs.renameSync(sourceDir, targetCaseDir);
+          return { moved: true as const, from: sourceDir, to: targetCaseDir };
+        } catch (err: any) {
+          return { moved: false as const, reason: 'MOVE_FAILED', detail: String(err?.message || err), sourceDir };
+        }
+      };
+
+      const moves: any[] = [];
       for (const cItem of clientEntries) {
         const localRoot = path.join(process.cwd(), 'workspace_storage', 'الموكلين');
         try {
-          writeCaseTree(localRoot, cItem, primaryOppEntry);
-          for (const oItem of otherOppEntries) {
-            writeOpponentShortcut(localRoot, cItem, oItem, primaryOppEntry);
+          const relocation = relocateCaseFolder(localRoot, cItem, placementFolder);
+          if (relocation.moved || relocation.reason === 'MOVE_FAILED' || relocation.reason === 'TARGET_EXISTS') {
+            moves.push({ root: localRoot, ...relocation });
           }
+          writeCaseTree(localRoot, cItem, placementFolder);
         } catch (fsErr) {
           console.warn('Local fs notice:', fsErr);
         }
         if (process.platform === 'win32') {
           try {
-            writeCaseTree(clientsBasePath, cItem, primaryOppEntry);
-            for (const oItem of otherOppEntries) {
-              writeOpponentShortcut(clientsBasePath, cItem, oItem, primaryOppEntry);
+            const relocation = relocateCaseFolder(clientsBasePath, cItem, placementFolder);
+            if (relocation.moved || relocation.reason === 'MOVE_FAILED' || relocation.reason === 'TARGET_EXISTS') {
+              moves.push({ root: clientsBasePath, ...relocation });
             }
+            writeCaseTree(clientsBasePath, cItem, placementFolder);
           } catch (err) {
             console.warn('Case folder notice:', err);
           }
         }
       }
 
+      // مسار مجلد القضية بيتخزن على سجل القضية نفسه، فـ«افتح المجلد» بيمشي
+      // من السجل مش بيدوّر على القرص، وبيفضل صح بعد أي نقل.
+      const storedFolderPath = (() => {
+        const root = process.platform === 'win32'
+          ? clientsBasePath
+          : path.join(process.cwd(), 'workspace_storage', 'الموكلين');
+        const sCli = sanitizeName(primaryClient.name) || 'موكل_بدون_اسم';
+        return path.join(root, sCli, placementFolder, `دعوى_${safeCaseNo}`);
+      })();
+      if (officeDbStore && Array.isArray(officeDbStore.cases)) {
+        const row = officeDbStore.cases.find(
+          (c: any) => String(c?.no || '').trim() === String(caseNo || '').trim()
+        );
+        if (row) {
+          row.folder_path = storedFolderPath;
+          row.folder_kind = placementFolder === SHARED_CASES_FOLDER ? 'shared' : 'opponent';
+          row.folder_opponent = placementFolder === SHARED_CASES_FOLDER ? '' : placementFolder;
+          try { persistOfficeDbStoreSync(); } catch { /* الحفظ بيقول فشله لوحده */ }
+        }
+      }
+
+      // سطر في تاريخ القضية نفسها: ليه اتنقلت، ولو النقل فشل السبب.
+      const moveLine = moves.some((m) => m.moved)
+        ? `انتقل إلى ${SHARED_CASES_FOLDER} لأن القضية بقى لها أكتر من خصم`
+        : moves.some((m) => m.reason === 'MOVE_FAILED' || m.reason === 'TARGET_EXISTS')
+        ? `النقل إلى ${SHARED_CASES_FOLDER} ما تمّش: الملف مقفول أو مكانه مشغول — المجلد سايب زي ما هو`
+        : '';
+      if (moveLine && officeDbStore && Array.isArray(officeDbStore.cases)) {
+        const row = officeDbStore.cases.find(
+          (c: any) => String(c?.no || '').trim() === String(caseNo || '').trim()
+        );
+        if (row) {
+          row.history = [
+            ...(Array.isArray(row.history) ? row.history : []),
+            { at: new Date().toISOString(), uid: 'office', deviceId: 'office', action: 'updated', version: Number(row.version) || 1, note: moveLine },
+          ].slice(-50);
+          try { persistOfficeDbStoreSync(); } catch { /* الحفظ بيقول فشله لوحده */ }
+        }
+      }
+
       return res.json({
         success: true,
         clientFolder,
-        opponentFolder,
+        opponentFolder: placementFolder === SHARED_CASES_FOLDER ? path.join(clientFolder, SHARED_CASES_FOLDER) : opponentFolder,
+        sharedCasesFolder: placementFolder === SHARED_CASES_FOLDER ? SHARED_CASES_FOLDER : '',
+        moves,
         caseFolder,
         opponentFilePath,
         caseFilePath,
@@ -5270,6 +5362,80 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       return res.json({ success: true, saved, snapshot: result.snapshot });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: 'OPPONENT_SPLIT_FAILED', message: err?.message || String(err) });
+    }
+  });
+
+  /**
+   * مجلد القضية من سجلها: المسار المخزّن على القضية، ولو مش موجود بيتحسب
+   * من شكل الشجرة (خصم واحد → مجلد الخصم، أكتر من خصم → قضايا الخصوم
+   * المشتركة). لو المجلد مش موجود على القرص، بنقول ده صريح وبنعرض إعادة
+   * إنشائه — مش بنفتح مكان غلط ولا بنسكت.
+   */
+  app.post('/api/cases/folder', (req, res) => {
+    try {
+      const body = (req.body || {}) as any;
+      const caseNo = String(body.caseNo || '').trim();
+      const caseId = String(body.caseId || '').trim();
+      const recreate = body.recreate === true;
+      const rows: any[] = Array.isArray(officeDbStore?.cases) ? officeDbStore.cases : [];
+      const row = caseId
+        ? rows.find((c: any) => String(c?.id || '') === caseId)
+        : rows.find((c: any) => String(c?.no || '').trim() === caseNo);
+      if (!row) {
+        return res.status(404).json({ success: false, error: 'CASE_NOT_FOUND', message: 'القضية مش موجودة في السجلات.' });
+      }
+      const clientName = String(body.clientName || row.client || (Array.isArray(row.clients) ? row.clients[0]?.name : '') || '').trim();
+      const opponentNames = Array.isArray(row.opponents) && row.opponents.length > 0
+        ? row.opponents.map((o: any) => String(o?.name || '').trim()).filter(Boolean)
+        : String(row.opp || row.opponent || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
+      const folderName = opponentNames.length > 1
+        ? SHARED_CASES_FOLDER
+        : sanitizeName(opponentNames[0]) || 'خصم_غير_محدد';
+      const root = String(body.baseRoot || '').trim()
+        ? path.resolve(String(body.baseRoot).trim())
+        : path.join(process.cwd(), 'workspace_storage', 'الموكلين');
+      const derived = path.join(root, sanitizeName(clientName) || 'موكل_بدون_اسم', folderName, `دعوى_${sanitizeName(String(row.no || caseNo)) || 'رقم_دعوى_غير_مسجل'}`);
+      const stored = String(row.folder_path || '').trim();
+      const candidate = stored || derived;
+      const exists = fs.existsSync(candidate);
+
+      if (!exists && !recreate) {
+        return res.json({
+          success: true,
+          exists: false,
+          folderPath: candidate,
+          folderKind: folderName === SHARED_CASES_FOLDER ? 'shared' : 'opponent',
+          message: `مجلد القضية مش موجود على الجهاز: ${candidate}`,
+          canRecreate: true,
+        });
+      }
+      if (!exists && recreate) {
+        const subFolders = ['1 - مستندات وأدلة الدعوى', '2 - محاضر الجلسات والأحكام', '3 - مذكرات الدفاع وطلبات المحكمة'];
+        fs.mkdirSync(candidate, { recursive: true });
+        subFolders.forEach((sub) => fs.mkdirSync(path.join(candidate, sub), { recursive: true }));
+        fs.writeFileSync(
+          path.join(candidate, 'بطاقة_القضية.txt'),
+          `======================================================\nرقم القضية: ${row.no || 'غير مسجل'}\nالموكل: ${clientName}\nالخصوم: ${opponentNames.join('، ')}\nالمكان في الشجرة: ${folderName === SHARED_CASES_FOLDER ? SHARED_CASES_FOLDER : `مجلد الخصم: ${folderName}`}\nتاريخ إعادة الإنشاء: ${new Date().toLocaleString('ar-EG')}\n======================================================`,
+          'utf-8'
+        );
+      }
+      // المسار المخزّن بيتصلّح لو كان ناقص أو قديم.
+      if (row.folder_path !== candidate) {
+        row.folder_path = candidate;
+        row.folder_kind = folderName === SHARED_CASES_FOLDER ? 'shared' : 'opponent';
+        row.folder_opponent = folderName === SHARED_CASES_FOLDER ? '' : folderName;
+        try { persistOfficeDbStoreSync(); } catch { /* الحفظ بيقول فشله لوحده */ }
+      }
+      return res.json({
+        success: true,
+        exists: true,
+        recreated: !exists && recreate,
+        folderPath: candidate,
+        folderKind: folderName === SHARED_CASES_FOLDER ? 'shared' : 'opponent',
+        message: exists ? '' : 'اتعمل مجلد القضية من جديد.',
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'CASE_FOLDER_FAILED', message: err?.message || String(err) });
     }
   });
 

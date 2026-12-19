@@ -34,14 +34,10 @@ fs.writeFileSync(path.join(keep, '1 - مستندات وأدلة الدعوى', '
 fs.writeFileSync(path.join(keep, '1 - مستندات وأدلة الدعوى', 'صحيفة_الدعوى.pdf'), 'x'.repeat(80));
 fs.writeFileSync(path.join(dupe, '1 - مستندات وأدلة الدعوى', 'عقد_الإيجار.pdf'), 'x'.repeat(120));
 fs.writeFileSync(path.join(dupe, '1 - مستندات وأدلة الدعوى', 'إيصال_سداد.pdf'), 'x'.repeat(40));
-// خصم تالت: اختصار بس
-const shortcutDir = path.join(baseRoot, client, 'ورثة علي');
-fs.mkdirSync(shortcutDir, { recursive: true });
-fs.writeFileSync(
-  path.join(shortcutDir, 'ملفات القضية — افتح من هنا.txt'),
-  `ملفات القضية في مجلد الخصم الأساسي:\n${path.join(baseRoot, client, 'شركة النيل')}\n`,
-  'utf-8'
-);
+// قضية بأكتر من خصم: مكانها «قضايا الخصوم المشتركة» وبس
+const sharedDir = path.join(baseRoot, client, 'قضايا الخصوم المشتركة', 'دعوى_1300');
+fs.mkdirSync(path.join(sharedDir, '1 - مستندات وأدلة الدعوى'), { recursive: true });
+fs.writeFileSync(path.join(sharedDir, '1 - مستندات وأدلة الدعوى', 'توكيل.pdf'), 'z'.repeat(50));
 // ملف اتحط بالإيد في مجلد القضية الأساسي، مش مسجّل في البرنامج
 const dropped = path.join(keep, '1 - مستندات وأدلة الدعوى', 'محضر_جلسة_يدوي.pdf');
 fs.writeFileSync(dropped, 'y'.repeat(30));
@@ -75,22 +71,21 @@ try {
   const mig = await post('/api/folders/migration-report', { baseRoot });
   const report = mig.body?.report || {};
   check('١ تقرير الترحيل رجع', mig.status === 200 && mig.body?.success === true, `status=${mig.status}`);
-  const dup = (report.duplicates || []).find((d) => d.caseNo === '1245');
-  check('٢ القضية المكرّرة اتلقطت', Boolean(dup), `duplicates=${(report.duplicates || []).length}`);
-  check('٣ النسخة اللي هتفضل هي اللي فيها ملفات أكتر', dup?.keepOpponent === 'شركة النيل', `keep=${dup?.keepOpponent}`);
+  const mv = (report.moves || []).find((m) => m.caseNo === '1245');
+  check('٢ القضية المكرّرة اتلقطت كترحيل', Boolean(mv), `moves=${(report.moves || []).length}`);
+  check('٣ الترحيل بيقترح «قضايا الخصوم المشتركة»', String(mv?.targetFolder || '') === 'قضايا الخصوم المشتركة', String(mv?.targetFolder || ''));
   check(
-    '٤ الملف الموجود في النسخة التانية بس مذكور باسمه',
-    JSON.stringify(dup?.duplicateOpponents?.[0]?.onlyHere || []).includes('إيصال_سداد.pdf'),
-    JSON.stringify(dup?.duplicateOpponents?.[0]?.onlyHere || [])
+    '٤ الترحيل بيسمّي كل النسخ اللي لقاها',
+    (mv?.foundIn || []).length === 2 && (mv?.foundIn || []).every((f) => f.fileCount > 0),
+    JSON.stringify(mv?.foundIn || [])
   );
-  check('٥ الخصم اللي عنده اختصار بس ما اتحسبش قضية', (report.shortcutOnlyOpponents || []).some((s) => s.opponent === 'ورثة علي'), JSON.stringify(report.shortcutOnlyOpponents));
 
   // ٢ الشجرة
   const tree = await post('/api/folders/tree', { baseRoot });
   const cl = (tree.body?.clients || [])[0];
-  const shortcutOpp = (cl?.opponents || []).find((o) => o.name === 'ورثة علي');
-  check('٦ الشجرة رجّعت الموكل والخصوم', tree.status === 200 && (cl?.opponents || []).length === 3, `opponents=${(cl?.opponents || []).length}`);
-  check('٧ الاختصار ظاهر كاختصار مش قضية', Boolean(shortcutOpp?.shortcut) && (shortcutOpp?.cases || []).length === 0, `cases=${(shortcutOpp?.cases || []).length}`);
+  check('٥ الشجرة رجّعت الموكل والخصوم', tree.status === 200 && (cl?.opponents || []).length === 2, `opponents=${(cl?.opponents || []).length}`);
+  check('٦ القضية المشتركة ظاهرة في مجلدها المشترك', cl?.hasSharedFolder === true && (cl?.sharedCases || []).length === 1, JSON.stringify((cl?.sharedCases || []).map((c) => c.caseNo)));
+  check('٧ القضية المشتركة مش في مجلد أي خصم', (cl?.opponents || []).every((o) => !(o.cases || []).some((c) => c.caseNo === '1300')), '');
 
   // ٣ الانحراف قبل التسجيل
   const drift1 = await post('/api/folders/drift-report', { baseRoot });

@@ -31,7 +31,6 @@ interface TreeOpponent {
   name: string;
   relPath: string;
   cases: TreeCase[];
-  shortcut: { fileName: string; pointsTo: string } | null;
   fileCount: number;
 }
 
@@ -39,6 +38,8 @@ interface TreeClient {
   name: string;
   relPath: string;
   opponents: TreeOpponent[];
+  sharedCases: TreeCase[];
+  hasSharedFolder: boolean;
 }
 
 interface MigrationReport {
@@ -46,15 +47,15 @@ interface MigrationReport {
   opponentCount: number;
   caseCount: number;
   fileCount: number;
-  duplicates: {
+  moves: {
     clientName: string;
     caseNo: string;
-    keepOpponent: string;
-    keepFileCount: number;
-    duplicateOpponents: { opponent: string; fileCount: number; onlyHere: string[] }[];
+    foundIn: { opponent: string; fileCount: number; relPath: string }[];
+    targetFolder: string;
+    targetPath: string;
+    reason: string;
   }[];
-  shortcutOnlyOpponents: { clientName: string; opponent: string }[];
-  filesOnlyInDuplicates: number;
+  duplicatedCaseCount: number;
   notes: string[];
 }
 
@@ -132,6 +133,8 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, onNotify }: Props)
         cases += o.cases.length;
         files += o.fileCount;
       });
+      cases += c.sharedCases.length;
+      files += c.sharedCases.reduce((n, cs) => n + cs.files.length, 0);
     });
     return { clients: tree.length, opponents, cases, files };
   }, [tree]);
@@ -277,15 +280,8 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, onNotify }: Props)
                         className="flex w-full items-center justify-between text-sm"
                       >
                         <span className="font-semibold">{opp.name}</span>
-                        <span className="text-xs text-slate-500">
-                          {opp.shortcut ? 'اختصار لمجلد خصم تاني' : `${opp.cases.length} قضية — ${opp.fileCount} ملف`}
-                        </span>
+                        <span className="text-xs text-slate-500">{`${opp.cases.length} قضية — ${opp.fileCount} ملف`}</span>
                       </button>
-                      {opp.shortcut && (
-                        <div className="mt-1 text-xs text-slate-500">
-                          الاختصار: {opp.shortcut.fileName} ← {opp.shortcut.pointsTo || 'المجلد الأساسي'}
-                        </div>
-                      )}
                       {openOpponent === key && opp.cases.length > 0 && (
                         <div className="mt-2 space-y-1">
                           {opp.cases.map((cs) => (
@@ -320,6 +316,21 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, onNotify }: Props)
                     </div>
                   );
                 })}
+                {client.hasSharedFolder && (
+                  <div className="rounded-lg bg-amber-50 p-2 dark:bg-amber-950/30">
+                    <div className="text-sm font-semibold">قضايا الخصوم المشتركة</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                      {client.sharedCases.length} قضية بأكتر من خصم — مكانها هنا وبس، ومش في مجلد أي خصم.
+                    </div>
+                    <div className="mt-1 space-y-1">
+                      {client.sharedCases.map((cs) => (
+                        <div key={cs.dirName} className="rounded border border-amber-200 p-2 text-[11px] dark:border-amber-800">
+                          <span className="font-semibold">قضية {cs.caseNo || 'بدون رقم'}</span> — {cs.files.length} ملف
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {client.opponents.length === 0 && <div className="text-xs text-slate-500">مفيش خصوم في المجلد ده.</div>}
               </div>
             )}
@@ -336,32 +347,20 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, onNotify }: Props)
             <div>قضايا: {migration.caseCount}</div>
             <div>ملفات: {migration.fileCount}</div>
           </div>
-          {migration.duplicates.length === 0 ? (
+          {migration.moves.length === 0 ? (
             <div className="text-sm">مفيش قضايا مكرّرة في أكتر من مجلد خصم.</div>
           ) : (
             <div className="space-y-2">
-              {migration.duplicates.map((dup) => (
-                <div key={`${dup.clientName}-${dup.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
+              {migration.moves.map((mv) => (
+                <div key={`${mv.clientName}-${mv.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
                   <div className="font-semibold">
-                    {dup.clientName} — قضية {dup.caseNo}
+                    {mv.clientName} — قضية {mv.caseNo}
                   </div>
-                  <div>النسخة اللي تفضل: {dup.keepOpponent} ({dup.keepFileCount} ملف)</div>
-                  {dup.duplicateOpponents.map((d) => (
-                    <div key={d.opponent} className="mt-1 text-slate-600 dark:text-slate-300">
-                      نسخة تانية في: {d.opponent} ({d.fileCount} ملف)
-                      {d.onlyHere.length > 0 && (
-                        <span className="text-rose-700 dark:text-rose-300"> — ملفات هناك بس: {d.onlyHere.join('، ')}</span>
-                      )}
-                    </div>
-                  ))}
+                  <div>موجودة في: {mv.foundIn.map((f) => `${f.opponent} (${f.fileCount} ملف)`).join('، ')}</div>
+                  <div className="text-emerald-700 dark:text-emerald-300">هتتنقل لـ: {mv.targetPath}</div>
+                  <div className="text-slate-600 dark:text-slate-300">{mv.reason}</div>
                 </div>
               ))}
-              <div className="text-xs">ملفات موجودة في النسخ المكرّرة بس: {migration.filesOnlyInDuplicates}</div>
-            </div>
-          )}
-          {migration.shortcutOnlyOpponents.length > 0 && (
-            <div className="mt-2 text-xs text-slate-600 dark:text-slate-300">
-              مجلدات فيها اختصار بس من غير قضية: {migration.shortcutOnlyOpponents.map((s) => `${s.clientName}/${s.opponent}`).join('، ')}
             </div>
           )}
           <ul className="mt-2 list-disc pr-4 text-[11px] text-slate-600 dark:text-slate-300">
