@@ -24,6 +24,28 @@ export default defineConfig(() => {
     },
     plugins: [
       {
+        // مسار اختبار محصور: بيسمح للاختبار إنه يدخل البرنامج بدور معيّن.
+        // موجود بس لما LEGALAI_TEST_ROLE_ENTRY=1 وقت البناء؛ في نسخة الإصدار
+        // الموديول بيرجع null، والكود بيتشال من الحزمة (مش بيتقفل وقت التشغيل).
+        name: 'legalai-test-role-entry',
+        resolveId(id: string) {
+          if (id === 'virtual:legalai-test-role-entry') return '\0virtual:legalai-test-role-entry';
+          return null;
+        },
+        load(id: string) {
+          if (id !== '\0virtual:legalai-test-role-entry') return null;
+          const enabled = String(process.env.LEGALAI_TEST_ROLE_ENTRY || '') === '1';
+          if (!enabled) return 'export const roleEntry = null;';
+          // الدور بيتقرا وقت التشغيل من ?test_role= — الحزمة دي بتتبني للاختبار
+          // بس، ونسخة الإصدار مفيهاش الموديول ده أصلاً.
+          return `const __params = new URLSearchParams(window.location.search);
+const __role = __params.get('test_role') || '';
+export const roleEntry = __role
+  ? { marker: 'LEGALAI_TEST_ROLE_ENTRY_V1', uid: 'test_' + __role, role: __role, name: 'مستخدم اختبار (' + __role + ')', branchId: 'main' }
+  : null;`;
+        },
+      },
+      {
         // لوحة الألوان في index.html كانت نسخة تالتة مكتوبة بالأرقام، وبتفضل
         // ذهبي بعد أي تغيير في themePalettes.ts. بقت بتتولد من نفس الإعدادات
         // وقت البناء، فمفيش نسخة تالتة تتفرقع.

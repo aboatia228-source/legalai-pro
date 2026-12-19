@@ -19,12 +19,14 @@ import { officeRoot, makeSeed, sleep } from './harness.mjs';
 import crypto from 'node:crypto';
 import { chromium } from 'playwright';
 
-const LOCAL_ONLY = process.argv.includes('--local');
-const roles = [
+const TEST_ROLE_MODE = process.argv.includes('--test-role');
+const ALL_ROLES = [
   { role: 'general_manager', uid: 'u_gm', name: 'المدير العام', deviceId: 'pc_gm' },
   { role: 'branch_manager', uid: 'u_bm', name: 'مدير الفرع', deviceId: 'pc_bm' },
   { role: 'assistant_lawyer', uid: 'u_law', name: 'محامي مساعد', deviceId: 'pc_law' },
 ];
+const onlyRole = process.argv.includes('--role') ? process.argv[process.argv.indexOf('--role') + 1] : '';
+const roles = onlyRole ? ALL_ROLES.filter((r) => r.role === onlyRole) : ALL_ROLES;
 
 const extraUsers = roles.map((r) => ({ uid: r.uid, email: `${r.uid}@office.example`, displayName: r.name, role: r.role, branchId: 'main', disabled: false, deviceIds: [r.deviceId] }));
 const devices = roles.map((r) => ({ deviceId: r.deviceId, uid: r.uid, role: r.role, branchId: 'main', lawyerId: r.uid, lawyerName: r.name, deviceName: `كمبيوتر ${r.name}`, authToken: `TOK_${r.uid}`, isActive: true, status: 'active' }));
@@ -40,7 +42,7 @@ const seed = makeSeed({
 
 // مفتاح توقيع التوكنات: بنكتبه في المخزن قبل تشغيل السيرفر عشان نقدر نوقّع
 // توكن لكل دور، وإلا البرنامج بيفتح شاشة «دخول الأجهزة».
-if (!LOCAL_ONLY) seed.deviceTokenKey = crypto.randomBytes(32).toString('hex');
+if (!TEST_ROLE_MODE) seed.deviceTokenKey = crypto.randomBytes(32).toString('hex');
 
 const dir = `/tmp/matrix-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
@@ -91,7 +93,7 @@ const mintToken = (r) => {
   return `lai1.${body}.${sig}`;
 };
 for (const r of roles) r.token = mintToken(r);
-if (LOCAL_ONLY) roles.length = 1;
+
 console.log('TOKEN_KEY_PRESENT=' + Boolean(tokenKey));
 
 const browser = await chromium.launch();
@@ -104,10 +106,11 @@ for (const r of roles) {
       localStorage.setItem('legalai_device_id', r.deviceId);
       localStorage.setItem('legalai_device_token', r.token);
     }
-  }, { r, base, localOnly: LOCAL_ONLY });
+  }, { r, base, localOnly: TEST_ROLE_MODE });
   const page = await ctx.newPage();
   page.on('response', (res) => { const u = res.url(); if (u.includes('/api/')) console.log(`NET ${r.role} ${res.status()} ${u.replace(base, '')}`); });
-  await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+  const url = TEST_ROLE_MODE ? `${base}/?test_role=${r.role}` : `${base}/`;
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
   for (let i = 0; i < 40; i += 1) {
     const txt = await page.evaluate(() => document.body.innerText);
     if (txt.includes('الرئيسية') && !txt.includes('بنجهّز مكتبك')) break;
@@ -137,7 +140,7 @@ for (const r of roles) {
   }
   lines.push('');
 }
-fs.writeFileSync(LOCAL_ONLY ? '/tmp/role-control-matrix-local.md' : '/downloads/role-control-matrix.md', lines.join('\n'));
+fs.writeFileSync('/downloads/role-control-matrix.md', lines.join('\n'));
 fs.writeFileSync('/tmp/matrix.json', JSON.stringify(matrix, null, 2));
 console.log('MATRIX_ROWS=' + matrix.length);
 console.log('ROLE_CONTROL_MATRIX_OK');

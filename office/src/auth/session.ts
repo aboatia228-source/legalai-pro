@@ -13,6 +13,8 @@ import { wipeDeviceStorage } from './syncScope';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
 import { STORAGE_KEYS } from '../lib/storageKeys';
+// موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
+import { roleEntry } from 'virtual:legalai-test-role-entry';
 
 export type SessionStatus =
   | 'loading'
@@ -152,6 +154,26 @@ export function useSession(): SessionController {
   // Offline-first: a paired device opens from its cached profile right away and
   // only asks the hub in the background. The gate never blocks a paired device.
   const [state, setState] = useState<SessionState>(() => {
+    // مسار الاختبار: بناء مخصص للاختبار بس (LEGALAI_TEST_ROLE_ENTRY=1).
+    if (roleEntry) {
+      return {
+        ...EMPTY_STATE,
+        status: 'ready',
+        profile: {
+          uid: roleEntry.uid,
+          email: '',
+          displayName: roleEntry.name,
+          role: normalizeRole(roleEntry.role) || 'assistant_lawyer',
+          branchId: roleEntry.branchId,
+        },
+        authUser: { uid: roleEntry.uid, email: null, displayName: roleEntry.name, photoURL: null },
+        hubAvailable: false,
+        hubClaimed: true,
+        offline: true,
+        localOnly: true,
+        error: null,
+      };
+    }
     if (isDemoMode()) {
       const profile = demoProfile();
       return {
@@ -198,6 +220,8 @@ export function useSession(): SessionController {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
+    // مسار الاختبار: الدور متثبت من البناء، ومفيش whoami يعمل عليه Refresh.
+    if (roleEntry) return;
     // وضع العرض: مفيش مكتب ومفيش ربط، الحالة التجريبية بتفضل زي ما هي.
     if (isDemoMode()) return;
     const cachedBefore = readCachedProfile();
