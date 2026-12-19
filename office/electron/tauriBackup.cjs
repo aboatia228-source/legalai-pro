@@ -14,7 +14,7 @@ const zip = require('./backupZip.cjs');
 const portable = require('./portableArchive.cjs');
 
 const MANIFEST = 'tauri-backup-manifest.json';
-const SKIP = new Set(['node_modules']);
+const SKIP = new Set(['node_modules', 'backup-folder.txt']);
 const isWorkPath = (rel) => /(^|\/)(backup-work|incoming|inspect|portable-work)-/.test(rel);
 
 const digestFile = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
