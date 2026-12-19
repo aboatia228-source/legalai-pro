@@ -6,6 +6,8 @@ import { openWhatsApp } from '../lib/whatsappUtils';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
+import { PendingApprovalNotice } from './PendingApprovalBadge';
+import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
 
 interface Props {
   borrowings: BorrowItem[];
@@ -28,6 +30,9 @@ export const BorrowingTab: React.FC<Props> = ({
   onOpenClientDossier,
   onOpenFolder,
 }) => {
+  // تعديلات الجهاز المستنية اعتماد المكتب: بتتعرض على الشاشة بدل ما تتخفي.
+  const pendingApprovalIds = usePendingApprovalRows();
+
   const [selectedBorrowId, setSelectedBorrowId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const pendingCount = borrowings.filter(
@@ -39,6 +44,7 @@ export const BorrowingTab: React.FC<Props> = ({
       isFullscreen={isFullscreen}
       onCloseFullscreen={() => setIsFullscreen(false)}
     >
+      <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
         icon={<FileSignature className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />}
         title="تتبع إعارة المستندات وأصول التوكيلات الرسمية"

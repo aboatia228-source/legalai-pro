@@ -28,6 +28,8 @@ import { PaginationControls } from './PaginationControls';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
+import { PendingApprovalNotice } from './PendingApprovalBadge';
+import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
 
 const PAGE_SIZE = 50;
 
@@ -79,6 +81,9 @@ export const FinanceTab: React.FC<Props> = ({
   onOpenClientDossier,
   onNotify,
 }) => {
+  // تعديلات الجهاز المستنية اعتماد المكتب: بتتعرض على الشاشة بدل ما تتخفي.
+  const pendingApprovalIds = usePendingApprovalRows();
+
   const [activeSubTab, setActiveSubTab] = useState<'clients-accounts' | 'transactions-ledger' | 'analytics'>('clients-accounts');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'income' | 'expense'>('all');
@@ -316,6 +321,7 @@ export const FinanceTab: React.FC<Props> = ({
 
   return (
     <>
+      <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <WorkspaceCardShell
         isFullscreen={isFullscreen}
         onCloseFullscreen={() => setIsFullscreen(false)}

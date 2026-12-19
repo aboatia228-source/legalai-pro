@@ -1465,6 +1465,23 @@ export function useOfficeSyncEngine({
             for (const row of list) if (row && row.id) pushedIds.add(String(row.id));
           }
           writePendingRows(pushedIds);
+          // المكتب ممكن يكون حسم بند من اللي رفعناه قبل كده (اعتماد أو رفض).
+          // المحسوم بيتشال من المنتظر، فالسحب اللي بعده بيجيب نسخة المكتب
+          // ويغطي تعديلنا — يعني الجهاز «بيمسح نسخته وياخد المعتمد» زي ما المستخدم طلب.
+          try {
+            const reviewsRes = await fetch('/api/sync/my-reviews', { headers: syncAuthHeaders(), cache: 'no-store' });
+            if (reviewsRes.ok) {
+              const body = await reviewsRes.json().catch(() => null);
+              const decided: string[] = Array.isArray(body?.decided) ? body.decided.map(String) : [];
+              if (decided.length > 0) {
+                const nextPending = readPendingRows();
+                for (const id of decided) nextPending.delete(id);
+                writePendingRows(nextPending);
+              }
+            }
+          } catch (err) {
+            console.warn('[sync] my-reviews unreadable:', String(err));
+          }
         }
         // المصروفات الميدانية اللي المكتب خدها في الدفعة دي: بنختم عليها محليًا
         // إنها وصلت. المحامي مابيستقبلش رد تأكيد (بيبعت بس)، ومسحة الأسبوع

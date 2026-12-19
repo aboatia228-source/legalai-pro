@@ -3836,7 +3836,7 @@ async function startServer() {
       const { store: nextStore, report } = authorityMergeStore(
         shapedStore,
         { ...data, deletedIds: incomingDeletedIds },
-        { deviceId, isOffice, at: new Date().toISOString(), canEdit: canEditRow },
+        { deviceId, isOffice, at: new Date().toISOString(), canEdit: canEditRow, authorRole: deviceRole, authorName: String((req as any).legalaiActor?.profile?.displayName || ''), authorUid: String((req as any).legalaiActor?.profile?.uid || '') },
       );
       // المكتب هو الأساس: أي تعارض بين تعديل جهاز ونسخة المكتب بيترفض بالاسم،
       // وبيرجع للجهاز في نفس الرد عشان يعرف ليه تعديله ما اتنفذش.
@@ -3965,9 +3965,44 @@ async function startServer() {
   // قرار المدير العام على تعديلين متعارضين: يعتمد واحد، أو يرفض الاتنين.
   app.get('/api/sync/reviews', (req, res) => {
     try {
+      // القائمة للمكتب وللمدير العام بس. مدير الفرع طرف في الخلاف، مش الحكم.
+      const readerRole = callerRoleOf(req);
+      if (!isLoopbackRequest(req) && readerRole !== 'general_manager') {
+        return res.status(403).json({
+          success: false,
+          error: 'APPROVALS_OFFICE_ONLY',
+          message: 'قائمة الاعتماد للمدير العام على جهاز المكتب فقط.',
+        });
+      }
       const store = ensureStoreInitialized();
       const open = visibleSyncReviews(req, store.reviews || []);
-      return res.json({ success: true, reviews: open });
+      // المحسوم كمان: تعديل المكتب بيتطبق فورًا وبيتعرض في القائمة كبند معتمد
+      // باسم صاحبه ووقته، وآخر القرارات بتفضل ظاهرة لحد ما تدخل الجديدة.
+      const all = Array.isArray(store.reviews) ? store.reviews : [];
+      const decided = all.filter((row: any) => row && row.status !== 'open').slice(-100).reverse();
+      return res.json({ success: true, reviews: open, decided });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: String(err) });
+    }
+  });
+
+  // حالة تعديلات الجهاز اللي بيطلب: بيفتح ولا اتحسم؟ عشان الجهاز يمسح
+  // تعديله المحلي لما المكتب يحسمه (معتمد أو مرفوض) وياخد نسخة المكتب.
+  app.get('/api/sync/my-reviews', (req, res) => {
+    try {
+      const deviceId = reqDeviceId(req);
+      if (!deviceId) return res.json({ success: true, open: [], decided: [] });
+      const store = ensureStoreInitialized();
+      const rows = Array.isArray(store.reviews) ? store.reviews : [];
+      const open: string[] = [];
+      const decided: string[] = [];
+      for (const row of rows) {
+        const mine = Array.isArray(row?.candidates) && row.candidates.some((c: any) => String(c?.deviceId || '') === deviceId);
+        if (!mine) continue;
+        if (row.status === 'open') open.push(String(row.id));
+        else decided.push(String(row.id));
+      }
+      return res.json({ success: true, open, decided });
     } catch (err) {
       return res.status(500).json({ success: false, error: String(err) });
     }
@@ -3979,14 +4014,14 @@ async function startServer() {
       const collection = String(body.collection || '');
       const id = String(body.id || '');
       if (!collection || !id) return res.status(400).json({ success: false, error: 'ناقص' });
-      // الاعتماد للمدير العام أو مدير الفرع. المكتب المحلي بيعدّي بحكم إنه المكتب.
+      // الاعتماد للمدير العام أو للمكتب نفسه بس. مدير الفرع ما بيعتمدش.
       const deciderRole = callerRoleOf(req);
       const deciderIsOffice = isLoopbackRequest(req);
-      if (!deciderIsOffice && deciderRole !== 'general_manager' && deciderRole !== 'branch_manager') {
+      if (!deciderIsOffice && deciderRole !== 'general_manager') {
         return res.status(403).json({
           success: false,
-          error: 'APPROVAL_REQUIRES_MANAGER',
-          message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.',
+          error: 'APPROVAL_REQUIRES_GENERAL_MANAGER',
+          message: 'الاعتماد للمدير العام على جهاز المكتب فقط.',
         });
       }
       const store = ensureStoreInitialized();

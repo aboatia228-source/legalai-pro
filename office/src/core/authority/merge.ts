@@ -93,6 +93,12 @@ export interface MergeOptions {
   authorUid?: string;
   authorName?: string;
   /**
+   * دور اللي بيكتب. المدير العام هو اللي بيعتمد، فما يصحّش إن تعديله هو
+   * نفسه يقف مستني اعتماده: تعديله بيتطبق فورًا وبيتسجّل في القائمة معتمد
+   * باسمه ووقته — زي تعديل المكتب بالظبط.
+   */
+  authorRole?: string;
+  /**
    * بوابة الصلاحية قبل ما التعديل يتحول لمرشح: نفس اللي بيتطبق على الكتابة
    * العادية (صف المحامي لنفسه، نطاق الفرع، المالية). لو رجّعت false، التعديل
    * بيترفض ومابيتحولش لمرشح — يعني مفيش تعديل غير مسموح بيوصل للقائمة.
@@ -383,11 +389,21 @@ export function mergeStore(
 ): { store: Record<string, any>; report: MergeReport } {
   const report: MergeReport = { applied: [], unchanged: 0, conflicts: [], underReview: [] };
   const at = options.at || '1970-01-01T00:00:00.000Z';
-  const reviews: ReviewItem[] = Array.isArray(previous?.reviews) ? previous.reviews.map((r: ReviewItem) => ({ ...r, candidates: [...(r.candidates || [])] })) : [];
+  let reviews: ReviewItem[] = Array.isArray(previous?.reviews) ? previous.reviews.map((r: ReviewItem) => ({ ...r, candidates: [...(r.candidates || [])] })) : [];
   const editBases: Record<string, { version: number; row: Row | null; deviceId: string }> =
     previous?.editBases && typeof previous.editBases === 'object' ? { ...previous.editBases } : {};
+  const appliedBeforeDeletions = report.applied.length;
   const tombstones = applyDeletions(previous?.tombstones || {}, incoming?.deletedIds || incoming?.tombstones, report, at);
+  // الحذف اللي دخل في النداء ده: بيتسجّل في قائمة الاعتماد كمان (أثره، مش قراره).
+  const deletionIdsThisCall = report.applied.slice(appliedBeforeDeletions)
+    .filter((entry) => entry.collection === 'deletions')
+    .map((entry) => entry.id);
   const store: Record<string, any> = { ...previous };
+  const deviceOutside = String(options.deviceId || '');
+  const fromDeviceOutside = Boolean(deviceOutside) && !options.isOffice;
+  const deviceNameOutside = String(options.deviceName || '');
+  const authorUidOutside = String(options.authorUid || '');
+  const authorNameOutside = String(options.authorName || '');
   const collections: Collection[] = ['clients', 'cases', 'sessions', 'financeTransactions', 'notes', 'documents', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases', 'hearings'];
   for (const collection of collections) {
     const prevRows = Array.isArray(previous?.[collection]) ? previous[collection] : [];
@@ -398,7 +414,7 @@ export function mergeStore(
     // اعتماد مفتوح، والمكتب بيفضل بيخدم نسخته الحالية لحد ما المدير يقرر.
     // الوقت مش هو الحكم: حتى لو تعديل الجهاز أقدم، بيفضل ظاهر ومستني قرار.
     const device = String(options.deviceId || '');
-    const fromDevice = Boolean(device) && !options.isOffice;
+    const fromDevice = Boolean(device) && !options.isOffice && String(options.authorRole || '') !== 'general_manager';
     const deviceName = String(options.deviceName || '');
     const authorUid = String(options.authorUid || '');
     const authorName = String(options.authorName || '');
@@ -444,57 +460,26 @@ export function mergeStore(
         report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
         continue;
       }
-      const open = openReviewFor(raw.id);
-      const base = editBases[`${collection}:${raw.id}`];
-      // دمج الحقول: الأساس اللي الجهاز بعته (__base) أو الأساس اللي المكتب
-      // حافظه. اللي الجهاز غيّره بيتطبق، والتعارض على الحقل اللي اتغيّر من
-      // الاتنين بس، وباقي الحقول بتتطبق فورًا.
-      const baseRow = (raw as any).__base && typeof (raw as any).__base === 'object'
-        ? ((raw as any).__base as Row)
-        : (base?.row || null);
-      if (baseRow && current) {
-        const outcome = mergeFieldsForDevice({
-          baseRow, incoming: raw, current, at, deviceId: device, uid: authorUid,
-        });
-        if (outcome.conflicted.length > 0) {
-          const item = ensureReview(raw.id, current);
-          addCandidate(item, raw);
-          (item as any).conflictFields = outcome.conflicted;
-          report.underReview.push({ collection, id: raw.id, deviceId: device });
+      // الحذف مش تعديل مستني قرار: لو التغيير الوحيد في الصف إنه اتحذف،
+      // بيتطبق فورًا (تأجيل الحذف بيرجّع الصف المحذوف في السحب اللي بعده).
+      const DELETION_FLAGS = new Set(['isDeleted', 'is_deleted', 'deletedAt', 'deleted_at']);
+      if (current) {
+        const changed = diffRowFields(current, raw).map((f) => f.field);
+        if (changed.length > 0 && changed.every((field) => DELETION_FLAGS.has(field))) {
+          passable.push(raw);
+          continue;
         }
-        if (outcome.merged) passable.push(outcome.merged);
-        if (outcome.applied.length > 0) {
-          report.applied.push({ collection, id: raw.id, change: 'updated' });
-        }
-        continue;
       }
-      // تعديل بيدخل القائمة لو: (أ) فيه بند اعتماد مفتوح لنفس الصف، أو
-      // (ب) الجهاز عدّل نسخة أقدم من اللي المكتب بيخدمها، أو (ج) نفس إصدار
-      // المكتب بمحتوى مختلف — يعني اتنين عدّلوا من نفس القاعدة. الوقت مش
-      // الحكم، والمكتب ما بيرجعش لقاعدة.
-      const currentVersion = versionOf(current || {});
-      const incomingVersion = versionOf(raw);
-      const stripMeta = (row: Row | null) => {
-        if (!row) return '';
-        const copy: Row = { ...row };
-        for (const k of ['version', 'updatedAt', 'updated_at', 'syncedAt', 'lastSyncedAt', 'serverTime']) delete copy[k];
-        return JSON.stringify(copy);
-      };
-      const behind = Boolean(current) && incomingVersion < currentVersion;
-      // نفس الإصدار بمحتوى مختلف مش تعارض: ده الشكل العادي لدفعة جهاز.
-      // التعارض الحقيقي: بند مفتوح، أو جهاز بيعدّل نسخة أقدم من اللي المكتب
-      // بيخدمها (يعني حد تاني عدّل من نفس القاعدة قبله).
-      void stripMeta;
-      const competing = Boolean(
-        (base && current && base.deviceId !== device && incomingVersion === base.version && currentVersion > base.version) || behind,
-      );
-      if (open || competing) {
-        const item = ensureReview(raw.id, current);
-        addCandidate(item, raw);
-        report.underReview.push({ collection, id: raw.id, deviceId: device });
-        continue;
-      }
-      passable.push(raw);
+      // كل تعديل من جهاز بيتحوّل لمرشح مستني قرار المكتب: ما بيتطبقش، وما
+      // بيتغطّاش، وما بيختفيش. حتى الإضافة الجديدة من جهاز بتستنى اعتماد،
+      // عشان المكتب يشوف كل اللي دخل قاعدته. الوقت مش الحكم.
+      const item = ensureReview(raw.id, current);
+      addCandidate(item, raw);
+      const ownCandidate = item.candidates.find((c) => c.deviceId === device);
+      const fieldSet = new Set<string>(Array.isArray((item as any).conflictFields) ? (item as any).conflictFields : []);
+      for (const field of ownCandidate?.fields || []) fieldSet.add(field.field);
+      (item as any).conflictFields = [...fieldSet];
+      report.underReview.push({ collection, id: raw.id, deviceId: device });
     }
 
     const merged = mergeCollection(collection, prevRows, passable, report);
@@ -507,6 +492,41 @@ export function mergeStore(
       if (row.is_deleted === true && row.isDeleted === true && row.deletedAt === at) return row;
       return { ...row, is_deleted: true, isDeleted: true, deletedAt: at };
     });
+
+    // تعديل المكتب بيتطبق فورًا (المكتب هو اللي بيعتمد)، وبيتسجّل في القائمة
+    // كبند «اتعتمد» باسم صاحبه ووقته — عشان السجل يبقى كامل زي ما المستخدم طلب.
+    if (!fromDevice) {
+      const appliedHere = new Set(report.applied.filter((entry) => entry.collection === collection).map((entry) => entry.id));
+      for (const raw of incomingRows) {
+        if (!raw || typeof raw.id !== 'string' || !appliedHere.has(raw.id)) continue;
+        const before = prevRows.find((r) => r.id === raw.id) || null;
+        const after = (store[collection] as Row[]).find((r) => r.id === raw.id) || null;
+        if (!after) continue;
+        const fields = diffRowFields(before, after);
+        if (fields.length === 0) continue;
+        reviews.push({
+          collection,
+          id: raw.id,
+          baseVersion: versionOf(before || {}) || 1,
+          baseRow: before,
+          candidates: [{
+            deviceId: 'office',
+            channel: 'المكتب',
+            authorUid,
+            authorName: authorName || 'المكتب',
+            submittedAt: at,
+            row: after,
+            fields,
+          }],
+          status: 'approved',
+          openedAt: at,
+          changeKind: before ? 'update' : 'add',
+          decidedAt: at,
+          decidedByUid: authorUid || 'office',
+          decidedDeviceId: 'office',
+        });
+      }
+    }
 
     // remember the base each device edit started from, so a competing edit can be put back
     if (fromDevice) {
@@ -524,6 +544,39 @@ export function mergeStore(
   store.deletedIds = Object.fromEntries(
     Object.entries(tombstones).map(([id, v]: [string, any]) => [id, v && typeof v === 'object' ? v.deletedAt : v]),
   );
+  // الحذف اللي جه من جهاز: بيتطبق فورًا (الحذف بيسبق أي صف قديم، وتأجيله
+  // بيرجّع الصف المحذوف)، وبيسيب بند «اتعتمد» في القائمة باسم صاحبه.
+  if (fromDeviceOutside && deletionIdsThisCall.length > 0) {
+    for (const id of deletionIdsThisCall) {
+      reviews.push({
+        collection: 'deletions' as any,
+        id,
+        baseVersion: 1,
+        baseRow: null,
+        candidates: [{
+          deviceId: deviceOutside,
+          channel: deviceNameOutside,
+          authorUid: authorUidOutside,
+          authorName: authorNameOutside,
+          submittedAt: at,
+          row: { id },
+          fields: [{ field: 'deleted', oldValue: false, newValue: true }],
+        }],
+        status: 'approved',
+        openedAt: at,
+        changeKind: 'delete',
+        decidedAt: at,
+        decidedByUid: authorUidOutside,
+        decidedDeviceId: deviceOutside,
+      });
+    }
+  }
+  // القائمة بتكبر مع كل تعديل؛ بنسيب آخر ٢٠٠ بند محسوم وبنشيل الأقدم.
+  const decidedItems = reviews.filter((r) => r.status !== 'open');
+  if (decidedItems.length > 200) {
+    const drop = new Set(decidedItems.slice(0, decidedItems.length - 200));
+    reviews = reviews.filter((r) => !drop.has(r));
+  }
   store.reviews = reviews;
   store.editBases = editBases;
   return { store, report };

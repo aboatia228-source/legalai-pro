@@ -5,6 +5,8 @@ import { ActionMenu } from './ActionMenu';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
+import { PendingApprovalNotice } from './PendingApprovalBadge';
+import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
 
 interface Props {
   executions: ExecutionItem[];
@@ -28,6 +30,9 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
   onOpenClientDossier,
   onOpenFolder,
 }) => {
+  // تعديلات الجهاز المستنية اعتماد المكتب: بتتعرض على الشاشة بدل ما تتخفي.
+  const pendingApprovalIds = usePendingApprovalRows();
+
   const [activeFilter, setActiveFilter] = useState<'ALL' | ExecutionType>('ALL');
   const [selectedExecId, setSelectedExecId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -55,6 +60,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
       isFullscreen={isFullscreen}
       onCloseFullscreen={() => setIsFullscreen(false)}
     >
+      <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
         icon={<Stamp className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />}
         title="جدول متابعة الإعلانات القضائية ومأموريات الخبراء والتنفيذ"

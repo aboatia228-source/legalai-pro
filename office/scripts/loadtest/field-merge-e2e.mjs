@@ -67,42 +67,58 @@ try {
     return 'dev_a, dev_b';
   });
 
+  const openItems = () => (readStore().reviews || []).filter((r) => r.collection === 'sessions' && r.id === 's1' && r.status === 'open');
+
   const pushA = await dev('POST', '/api/sync', 'dev_a', tokenA, { device_id: 'dev_a', sessions: [{ ...baseSession, subject: 'موضوع عدّله أ', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
-  check('١) جهاز أ غيّر «الموضوع» → بيتطبق', () => {
+  check('١) جهاز أ غيّر «الموضوع» → بيتسجل في القائمة ومش بيتطبق', () => {
     assert(pushA.status === 200, `status ${pushA.status}`);
-    assert(String(row().subject) === 'موضوع عدّله أ', `المخزن: ${row().subject}`);
-    return 'applied';
+    assert(String(row().subject) === 'موضوع أصلي', `المخزن اتغيّر: ${row().subject}`);
+    const items = openItems();
+    assert(items.length === 1, `عدد بنود الاعتماد: ${items.length}`);
+    const fields = (items[0].candidates?.[0]?.fields || []).map((f) => f.field);
+    assert(fields.includes('subject'), `حقول المرشح: ${JSON.stringify(fields)}`);
+    return 'queued, office served its copy';
   });
 
   const pushB = await dev('POST', '/api/sync', 'dev_b', tokenB, { device_id: 'dev_b', sessions: [{ ...baseSession, notes: 'ملاحظات عدّلها ب', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
-  check('٢) جهاز ب غيّر «الملاحظات» → يتطبق، وموضوع أ يفضل', () => {
+  check('٢) جهاز ب غيّر «الملاحظات» → مرشح تاني في نفس البند، وبرضه مفيش تطبيق', () => {
     assert(pushB.status === 200, `status ${pushB.status}`);
     const s = row();
-    assert(String(s.notes) === 'ملاحظات عدّلها ب', `الملاحظات: ${s.notes}`);
-    assert(String(s.subject) === 'موضوع عدّله أ', `الموضوع اتمسح: ${s.subject}`);
-    return 'both applied';
+    assert(String(s.notes) === 'ملاحظات أصلية', `الملاحظات اتطبقت: ${s.notes}`);
+    assert(String(s.subject) === 'موضوع أصلي', `الموضوع اتغيّر: ${s.subject}`);
+    const items = openItems();
+    assert(items.length === 1, `بنود الاعتماد: ${items.length}`);
+    assert((items[0].candidates || []).length === 2, `المرشحين: ${(items[0].candidates || []).length}`);
+    return 'two candidates side by side';
   });
 
   const pushC = await dev('POST', '/api/sync', 'dev_b', tokenB, { device_id: 'dev_b', sessions: [{ ...baseSession, subject: 'موضوع عدّله ب', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
-  check('٣) نفس الحقل → تعارض على «الموضوع» وحده، والملاحظات سليمة', () => {
+  check('٣) نفس الحقل من جهاز تاني → الحقل بيبان عند الاتنين والمكتب بيختار', () => {
     assert(pushC.status === 200, `status ${pushC.status}`);
-    const reviews = (readStore().reviews || []).filter((r) => r.collection === 'sessions' && r.id === 's1' && r.status === 'open');
-    assert(reviews.length === 1, `عدد بنود الاعتماد: ${reviews.length}`);
-    const fields = reviews[0].conflictFields || [];
-    assert(fields.includes('subject'), `حقول التعارض: ${JSON.stringify(fields)}`);
-    const s = row();
-    assert(String(s.subject) === 'موضوع عدّله أ', `الحقل المتعارض اتغيّر: ${s.subject}`);
-    assert(String(s.notes) === 'ملاحظات عدّلها ب', `الملاحظات اتأثرت: ${s.notes}`);
-    return `conflictFields=${JSON.stringify(fields)}`;
+    const items = openItems();
+    assert(items.length === 1, `بنود الاعتماد: ${items.length}`);
+    const withSubject = (items[0].candidates || []).filter((c) => (c.fields || []).some((f) => f.field === 'subject'));
+    assert(withSubject.length >= 1, 'مفيش مرشح على الموضوع');
+    assert(String(row().subject) === 'موضوع أصلي', `المكتب ما خدمش نسخته: ${row().subject}`);
+    return `candidates=${(items[0].candidates || []).length}`;
   });
 
-  check('٤) أثر لكل حقل: مين وامتى ومن أي جهاز', () => {
-    const audit = row().fieldAudit || [];
-    const subject = audit.find((a) => a.field === 'subject');
-    const notes = audit.find((a) => a.field === 'notes');
-    assert(subject && notes, `الأثر ناقص: ${JSON.stringify(audit).slice(0, 160)}`);
-    assert(subject.deviceId === 'dev_a' && notes.deviceId === 'dev_b', `الأجهزة: ${subject.deviceId}/${notes.deviceId}`);
-    return `${audit.length} entries`;
+  const approve = await office('POST', '/api/sync/reviews/decide', { collection: 'sessions', id: 's1', approveDeviceId: 'dev_a' });
+  check('٤) المكتب يعتمد مرشح أ → بيتطبق هو، والباقي مرفوض', () => {
+    assert(approve.status === 200, `status ${approve.status} ${JSON.stringify(approve.body || {})}`);
+    assert(approve.body?.status === 'approved', `القرار: ${approve.body?.status}`);
+    const s = row();
+    assert(String(s.subject) === 'موضوع عدّله أ', `المعتمد مش هو اللي اتطبق: ${s.subject}`);
+    assert(String(s.notes) === 'ملاحظات أصلية', `حقل تاني اتغيّر: ${s.notes}`);
+    return 'approved candidate applied alone';
+  });
+
+  const mine = await dev('GET', '/api/sync/my-reviews', 'dev_b', tokenB);
+  check('٥) الجهاز ب يعرف إن بنده اتحسم → يمسح نسخته وياخد المعتمد', () => {
+    assert(mine.status === 200, `status ${mine.status}`);
+    const decided = Array.isArray(mine.body?.decided) ? mine.body.decided : [];
+    assert(decided.includes('s1'), `المحسوم: ${JSON.stringify(decided)}`);
+    return 'device learns the decision';
   });
 } finally {
   try { child.kill('SIGKILL'); } catch {}

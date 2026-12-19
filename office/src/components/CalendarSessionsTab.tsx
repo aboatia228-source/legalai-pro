@@ -38,6 +38,8 @@ import {
   getSessionLitigationDegree,
 } from '../lib/sessionUtils';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
+import { PendingApprovalNotice } from './PendingApprovalBadge';
+import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
 import { DataTableContainer } from './ui/DataTableContainer';
 
 interface Props {
@@ -73,6 +75,9 @@ export const CalendarSessionsTab: React.FC<Props> = ({
   onOpenFolder,
   onNotify,
 }) => {
+  // تعديلات الجهاز المستنية اعتماد المكتب: بتتعرض على الشاشة بدل ما تتخفي.
+  const pendingApprovalIds = usePendingApprovalRows();
+
   const today = new Date();
   const initialTodayStr = getTodayDateStr();
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
@@ -390,6 +395,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
+      <PendingApprovalNotice ids={pendingApprovalIds} />
       {/* Top Section: Interactive Calendar + Daily Roll details */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
         {/* Calendar Card (7 cols) */}

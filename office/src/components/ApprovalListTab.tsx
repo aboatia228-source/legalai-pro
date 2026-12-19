@@ -68,6 +68,7 @@ const showValue = (value: unknown) => {
 
 export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }> = ({ onNotify }) => {
   const [items, setItems] = React.useState<ReviewItem[]>([]);
+  const [decided, setDecided] = React.useState<ReviewItem[]>([]);
   const [status, setStatus] = React.useState<'reading' | 'ok' | 'failed'>('reading');
   const [failure, setFailure] = React.useState('');
   const [busy, setBusy] = React.useState('');
@@ -81,10 +82,12 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
       })
       .then((body) => {
         setItems(Array.isArray(body?.reviews) ? body.reviews : []);
+        setDecided(Array.isArray(body?.decided) ? body.decided : []);
         setStatus('ok');
       })
       .catch((err) => {
         setItems([]);
+        setDecided([]);
         setStatus('failed');
         setFailure(String((err as Error)?.message || err));
       });
@@ -244,6 +247,38 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
           </div>
         );
       })}
+
+      {/* المكتب عدّل بنفسه: بيتطبق فورًا وبيظهر هنا كبند معتمد باسم صاحبه ووقته،
+          عشان سجل القرارات يبقى كامل حتى في التعديلات اللي محتاجتش انتظار. */}
+      {decided.length > 0 && (
+        <div className="pt-2 space-y-2" data-approval-decided="1">
+          <h3 className="text-xs font-bold text-slate-300">اتعتمد من المكتب</h3>
+          <p className="text-[11px] text-slate-500">
+            دي تعديلات اتعملت على جهاز المكتب نفسه: بتتطبق فورًا، وبتفضل مسجّلة هنا بمين عملها وامتى.
+          </p>
+          <ul className="space-y-1">
+            {decided.map((item) => {
+              const candidate = (item.candidates || [])[0];
+              const officeRow = item.baseRow || candidate?.row || {};
+              const name = showValue(officeRow.caseNo || officeRow.no || officeRow.name || officeRow.clientName || officeRow.title || item.id);
+              const when = candidate?.submittedAt || (item as any).decidedAt || '';
+              return (
+                <li key={`decided-${item.collection}:${item.id}`} className="rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-2 py-1.5 text-[11px] text-slate-300">
+                  <span className="px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-200 border border-sky-400/30 font-bold ml-1">
+                    {COLLECTION_LABEL[item.collection] || item.collection}
+                  </span>
+                  <b className="text-slate-100">{name}</b>
+                  <span className="text-slate-400"> — {candidate?.authorName || 'المكتب'}</span>
+                  {when ? <span className="text-slate-500"> — {String(when).slice(0, 16).replace('T', ' ')}</span> : null}
+                  <span className="mx-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30 font-bold">
+                    {item.status === 'approved' ? 'معتمد' : 'مرفوض'}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 };

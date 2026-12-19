@@ -9,6 +9,8 @@ import { PaginationControls } from './PaginationControls';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
+import { PendingApprovalNotice } from './PendingApprovalBadge';
+import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
 
 const PAGE_SIZE = 50;
 
@@ -36,6 +38,9 @@ export const ClientsTab: React.FC<Props> = ({
   onDeleteClient,
   canManageRecords = false,
 }) => {
+  // تعديلات الجهاز المستنية اعتماد المكتب: بتتعرض على الشاشة بدل ما تتخفي.
+  const pendingApprovalIds = usePendingApprovalRows();
+
   // على الهاتف لا نعرض أي مسار ملفات على جهاز المكتب.
   const phoneNoPaths = isNativeShell();
   const [filterQuery, setFilterQuery] = useState('');
@@ -86,6 +91,7 @@ export const ClientsTab: React.FC<Props> = ({
       isFullscreen={isFullscreen}
       onCloseFullscreen={() => setIsFullscreen(false)}
     >
+      <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
         icon={<Users className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />}
         title="دليل الموكلين وملفاتهم المستقلة"

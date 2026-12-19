@@ -105,8 +105,9 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   // الشاشة تظهر للجميع، لكن عمليات الإدارة داخلها للمدير العام فقط:
   // مدير الفرع يربط أجهزة فرعه، والمساعد يشوف الحالة ويختبر الاتصال.
   'mesh-sync': ['general_manager', 'branch_manager'],
-  // قائمة الاعتماد: قرار المكتب، فمش بتتفتح للمحامي المساعد.
-  'approvals': ['general_manager', 'branch_manager'],
+  // قائمة الاعتماد: قرار المكتب في خلاف بين الأجهزة. مدير الفرع طرف في
+  // الخلاف اللي بيتحسم، مش القاضي فيه — فمش بتتفتح له ولا للمحامي المساعد.
+  'approvals': ['general_manager'],
   settings: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'users-permissions': ['general_manager'],
   // «المستخدمون والمزامنة»: عنصر واحد بشاشتين. تبويب المستخدمين جواه لسه
