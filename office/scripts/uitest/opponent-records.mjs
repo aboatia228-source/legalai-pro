@@ -95,36 +95,13 @@ try {
   const fathy = active.find((o) => o.name === 'محمد فتحى');
   check('٧ القضية بتشير للسجل المكتوب باسمها', k1?.opponentIds?.includes(fathi?.id) && k2?.opponentIds?.includes(fathy?.id), `k1=${k1?.opponentIds} k2=${k2?.opponentIds}`);
 
-  // التقرير
-  const report = await getJson('/api/opponents/merge-candidates');
-  const groups = report.body?.report?.spellingGroups || [];
-  const group = groups.find((g) => g.variants.some((v) => /فتح/.test(v.name)));
-  check('٨ تقرير الدمج فيه مجموعة الأسماء المتشابهة', report.status === 200 && Boolean(group), `groups=${groups.length}`);
-  check('٩ المجموعة بتوري كل الأسماء وأرقامها وعدد القضايا', (group?.variants || []).length === 2 && (group?.variants || []).every((v) => v.fileNo > 0 && v.caseCount >= 1), JSON.stringify(group?.variants));
-  check('١٠ التقرير بيقترح السجل الأقدم', group?.proposedKeeperId === fathi?.id, `proposed=${group?.proposedKeeperId} fathi=${fathi?.id}`);
-  check('١١ التقرير بيقول إن مفيش دمج قبل الموافقة', String((report.body?.report?.notes || []).join(' ')).includes('مفيش أي دمج'), '');
+  // مفيش تقرير دمج ومفيش دمج: كل اسم بيتكتب زي ما هو
+  check('٨ كل اسم خصم بيتسجل زي ما اتكتب', active.some((o) => o.name === 'محمد فتحي') && active.some((o) => o.name === 'محمد فتحى'), JSON.stringify(active.map((o) => o.name)));
+  check('٩ مفيش أي سجل معلَّم إنه مدمج', opponents.every((o) => !o.isMerged), '');
 
-  // الدمج بعد الموافقة
-  const merged = await postJson('/api/opponents/merge', { ids: [fathi?.id, fathy?.id] });
-  check('١٢ الدمج اتنفّذ بعد الطلب', merged.status === 200 && merged.body?.success === true, `status=${merged.status}`);
-  const afterMerge = readStore();
-  const keeper = (afterMerge.opponents || []).find((o) => o.id === fathi?.id);
-  const absorbed = (afterMerge.opponents || []).find((o) => o.id === fathy?.id);
-  check('١٣ الاسم التاني بقى اسم بديل عند السجل اللي فضل', (keeper?.aliases || []).includes('محمد فتحى'), JSON.stringify(keeper?.aliases));
-  check('١٤ السجل المدموج معلَّم مدمج ومحفوظ رقمه القديم', absorbed?.isMerged === true && Number(absorbed?.previousFileNo) > 0, JSON.stringify({ merged: absorbed?.isMerged, prev: absorbed?.previousFileNo }));
-  const k2After = (afterMerge.cases || []).find((c) => c.id === 'k2');
-  check('١٥ قضايا السجل المدموج اتحوّلت على السجل اللي فضل', k2After?.opponentIds?.includes(fathi?.id) && !k2After?.opponentIds?.includes(fathy?.id), JSON.stringify(k2After?.opponentIds));
-
-  // فك الدمج
-  const split = await postJson('/api/opponents/split', { keeperId: fathi?.id });
-  check('١٦ فك الدمج نجح', split.status === 200 && split.body?.success === true, `status=${split.status}`);
-  const afterSplit = readStore();
-  const restored = (afterSplit.opponents || []).find((o) => o.id === fathy?.id);
-  check('١٧ السجل رجع بمعرّفه ورقم ملفه', restored && !restored.isMerged && Number(restored.fileNo) === Number(absorbed?.previousFileNo), JSON.stringify({ id: restored?.id, fileNo: restored?.fileNo }));
-  const k2Restored = (afterSplit.cases || []).find((c) => c.id === 'k2');
-  check('١٨ روابط القضايا رجعت زي ما كانت', k2Restored?.opponentIds?.includes(fathy?.id), JSON.stringify(k2Restored?.opponentIds));
-  const keeperAfterSplit = (afterSplit.opponents || []).find((o) => o.id === fathi?.id);
-  check('١٩ الاسم البديل اتشال من السجل بعد الفك', !(keeperAfterSplit?.aliases || []).includes('محمد فتحى'), JSON.stringify(keeperAfterSplit?.aliases));
+  // ٥ مسار الدمج متمسوح خلاص
+  const mergeTry = await postJson('/api/opponents/merge', { ids: [fathi?.id, fathy?.id] });
+  check('١٢ مسار دمج أسماء الخصوم متمسوح', mergeTry.body?.success !== true, `status=${mergeTry.status} body=${JSON.stringify(mergeTry.body).slice(0, 60)}`);
 
   // الأرقام ما بتتغيّرش بعد كل ده
   await syncOnce();
@@ -136,5 +113,5 @@ try {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'OPPONENT_RECORDS_OK autoMerge=no report=yes merge=approved split=reversible' : `OPPONENT_RECORDS_FAILED ${failures}`);
+console.log(failures === 0 ? 'OPPONENT_RECORDS_OK records=yes numbers=stable links=yes merge=removed' : `OPPONENT_RECORDS_FAILED ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

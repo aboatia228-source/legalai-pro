@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FolderTree, RefreshCw, FileWarning, GitMerge, FilePlus2, Loader2 } from 'lucide-react';
+import { FolderTree, RefreshCw, FileWarning, FilePlus2, Loader2 } from 'lucide-react';
 import type { Client } from '../types';
 
 /**
  * شاشة شجرة ملفات القضايا: بتعرض اللي على القرص فعلاً — الموكل ← الخصم ←
- * القضية ← المستندات — مش اللي في السجلات بس. ومعاها تقرير الترحيل
- * (القضايا المكرّرة) وتقرير الانحراف (ملفات على القرص مش مسجّلة، أو سجلات
- * ملفها مش موجود)، وتسجيل الملف اللي المستخدم حاطه بإيده.
+ * القضية ← المستندات — مش اللي في السجلات بس. ومعاها تقرير الانحراف
+ * (ملفات على القرص مش مسجّلة، أو سجلات ملفها مش موجود)، وتسجيل الملف اللي
+ * المستخدم حاطه بإيده بعد التنصيب.
  *
- * كل النداءات للقراءة فقط، ما عدا تسجيل ملف — ده بيكتب سجل مستند،
- * والملف نفسه ما بيتحركش ولا بيتمسح.
+ * مفيش ترحيل ولا دمج ولا نقل ولا حذف لأي بيانات قديمة: التنصيب بيبدأ نضيف،
+ * وكل حاجة بتتعمل من أول سجل في الشكل الجديد.
  */
 
 interface TreeFile {
@@ -42,51 +42,10 @@ interface TreeClient {
   hasSharedFolder: boolean;
 }
 
-interface MigrationMove {
-  clientName: string;
-  caseNo: string;
-  kind: 'to-shared' | 'keep-one' | 'needs-decision';
-  copies: { opponent: string; fileCount: number; relPath: string; files: string[] }[];
-  targetFolder: string;
-  targetPath: string;
-  keepOpponent: string;
-  removeOpponents: string[];
-  opponentCount: number;
-  reason: string;
-}
 
-interface MigrationReport {
-  clientCount: number;
-  opponentCount: number;
-  caseCount: number;
-  fileCount: number;
-  toShared: MigrationMove[];
-  keepOne: MigrationMove[];
-  needsDecision: MigrationMove[];
-  notes: string[];
-}
 
-interface OpponentCandidate {
-  id: string;
-  name: string;
-  fileNo: number;
-  caseCount: number;
-}
 
-interface OpponentGroup {
-  matchKey: string;
-  variants: OpponentCandidate[];
-  proposedKeeperId: string;
-  proposedKeeperName: string;
-  differences: string[];
-}
 
-interface OpponentReport {
-  spellingGroups: OpponentGroup[];
-  needDecision: { variants: OpponentCandidate[]; note: string }[];
-  totals: { records: number; spellingGroups: number; needDecision: number };
-  notes: string[];
-}
 
 interface DriftReport {
   unregisteredFiles: { clientName: string; opponent: string; caseNo: string; relPath: string }[];
@@ -118,14 +77,11 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, ini
   const [tree, setTree] = useState<TreeClient[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [migration, setMigration] = useState<MigrationReport | null>(null);
   const [drift, setDrift] = useState<DriftReport | null>(null);
-  const [busyPanel, setBusyPanel] = useState<'' | 'tree' | 'migration' | 'drift' | 'opponents'>('');
+  const [busyPanel, setBusyPanel] = useState<'' | 'tree' | 'drift'>('');
   const [openClient, setOpenClient] = useState<string>(String(initialClient || ''));
   const [openOpponent, setOpenOpponent] = useState<string>('');
   const [registering, setRegistering] = useState('');
-  const [opponents, setOpponents] = useState<OpponentReport | null>(null);
-  const [merging, setMerging] = useState('');
 
   const post = useCallback(async (url: string, body: Record<string, unknown>) => {
     const res = await fetch(url, {
@@ -174,25 +130,12 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, ini
     return { clients: tree.length, opponents, cases, files };
   }, [tree]);
 
-  const showMigration = async () => {
-    setBusyPanel('migration');
-    try {
-      const data = await post('/api/folders/migration-report', { baseRoot });
-      setMigration(data.report || null);
-      setDrift(null);
-    } catch (err: any) {
-      onNotify?.(err?.message || 'تقرير الترحيل ما اشتغلش', 'error');
-    } finally {
-      setBusyPanel('');
-    }
-  };
 
   const showDrift = async () => {
     setBusyPanel('drift');
     try {
       const data = await post('/api/folders/drift-report', { baseRoot });
       setDrift(data.report || null);
-      setMigration(null);
     } catch (err: any) {
       onNotify?.(err?.message || 'تقرير الانحراف ما اشتغلش', 'error');
     } finally {
@@ -220,39 +163,7 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, ini
     }
   };
 
-  const showOpponents = async () => {
-    setBusyPanel('opponents');
-    try {
-      const res = await fetch('/api/opponents/merge-candidates');
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data?.success === false) throw new Error(String(data?.message || 'التقرير ما اشتغلش'));
-      setOpponents(data.report || null);
-    } catch (err: any) {
-      onNotify?.(err?.message || 'تقرير أسماء الخصوم ما اشتغلش', 'error');
-    } finally {
-      setBusyPanel('');
-    }
-  };
 
-  const mergeGroup = async (ids: string[]) => {
-    const key = ids.join('|');
-    setMerging(key);
-    try {
-      const res = await fetch('/api/opponents/merge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data?.success === false) throw new Error(String(data?.message || 'الدمج ما نجحش'));
-      onNotify?.('اتدمجت المجموعة — والاسم التاني محفوظ كاسم بديل', 'success');
-      await showOpponents();
-    } catch (err: any) {
-      onNotify?.(err?.message || 'الدمج ما نجحش', 'error');
-    } finally {
-      setMerging('');
-    }
-  };
 
   const knownClients = useMemo(() => new Set(clients.map((c) => String(c.name || '').trim())), [clients]);
 
@@ -281,22 +192,6 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, ini
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             تحديث الشجرة
-          </button>
-          <button
-            type="button"
-            onClick={() => void showMigration()}
-            className="flex items-center gap-1 rounded-lg border border-amber-400 px-3 py-1.5 text-sm text-amber-700 dark:text-amber-300"
-          >
-            {busyPanel === 'migration' ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitMerge className="h-4 w-4" />}
-            تقرير الترحيل
-          </button>
-          <button
-            type="button"
-            onClick={() => void showOpponents()}
-            className="flex items-center gap-1 rounded-lg border border-slate-400 px-3 py-1.5 text-sm"
-          >
-            {busyPanel === 'opponents' ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitMerge className="h-4 w-4" />}
-            أسماء الخصوم المتشابهة
           </button>
           <button
             type="button"
@@ -424,122 +319,6 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, ini
           </div>
         ))}
       </div>
-
-      {migration && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-3 dark:bg-amber-950/30">
-          <h3 className="mb-2 text-sm font-bold">تقرير الترحيل</h3>
-          <div className="mb-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-            <div>موكلون: {migration.clientCount}</div>
-            <div>خصوم: {migration.opponentCount}</div>
-            <div>قضايا: {migration.caseCount}</div>
-            <div>ملفات: {migration.fileCount}</div>
-          </div>
-          {migration.toShared.length + migration.keepOne.length + migration.needsDecision.length === 0 ? (
-            <div className="text-sm">مفيش قضايا مكرّرة في أكتر من مجلد خصم.</div>
-          ) : (
-            <div className="space-y-3">
-              {migration.toShared.length > 0 && (
-                <div>
-                  <div className="mb-1 text-xs font-bold">قضايا لها أكتر من خصم — هتتنقل لـ«قضايا الخصوم المشتركة»</div>
-                  {migration.toShared.map((mv) => (
-                    <div key={`shared-${mv.clientName}-${mv.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
-                      <div className="font-semibold">{mv.clientName} — قضية {mv.caseNo} ({mv.opponentCount} خصوم)</div>
-                      <div>موجودة في: {mv.copies.map((c) => `${c.opponent} (${c.fileCount} ملف)`).join('، ')}</div>
-                      <div className="text-emerald-700 dark:text-emerald-300">هتتنقل لـ: {mv.targetPath}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {migration.keepOne.length > 0 && (
-                <div>
-                  <div className="mb-1 text-xs font-bold">قضية بخصم واحد مكرّرة بنفس المحتوى — نسخة واحدة تفضل والباقي يتشال</div>
-                  {migration.keepOne.map((mv) => (
-                    <div key={`keep-${mv.clientName}-${mv.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
-                      <div className="font-semibold">{mv.clientName} — قضية {mv.caseNo} (خصم واحد)</div>
-                      <div className="text-emerald-700 dark:text-emerald-300">تفضل في: {mv.keepOpponent}</div>
-                      {mv.removeOpponents.length > 0 && <div className="text-rose-700 dark:text-rose-300">تتشال من: {mv.removeOpponents.join('، ')}</div>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {migration.needsDecision.length > 0 && (
-                <div>
-                  <div className="mb-1 text-xs font-bold">محتاج قرارك — النسخ مختلفة أو القضية مش في السجلات</div>
-                  {migration.needsDecision.map((mv) => (
-                    <div key={`decide-${mv.clientName}-${mv.caseNo}`} className="rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
-                      <div className="font-semibold">{mv.clientName} — قضية {mv.caseNo}</div>
-                      <div className="text-slate-600 dark:text-slate-300">{mv.reason}</div>
-                      {mv.copies.map((c) => (
-                        <div key={c.opponent} className="mt-1 rounded border border-slate-200 p-1 dark:border-slate-700">
-                          <span className="font-semibold">{c.opponent}</span> — {c.fileCount} ملف
-                          {c.files.length > 0 && <div className="text-[10px] text-slate-500">{c.files.slice(0, 8).join('، ')}{c.files.length > 8 ? '…' : ''}</div>}
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          <ul className="mt-2 list-disc pr-4 text-[11px] text-slate-600 dark:text-slate-300">
-            {migration.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {opponents && (
-        <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-3 dark:bg-slate-900/40">
-          <h3 className="mb-1 text-sm font-bold">أسماء الخصوم المتشابهة</h3>
-          <div className="mb-2 text-xs text-slate-600 dark:text-slate-300">
-            مفيش دمج بيحصل لوحده. كل مجموعة بتتعرض بأسمائها وأرقامها وعدد قضاياها، والدمج بعد موافقتك بس، والاسم التاني بيتحفظ كاسم بديل ويمكن فك الدمج.
-          </div>
-          {opponents.spellingGroups.length === 0 && opponents.needDecision.length === 0 && (
-            <div className="text-sm">مفيش أسماء خصوم متشابهة.</div>
-          )}
-          {opponents.spellingGroups.map((g) => (
-            <div key={g.matchKey} className="mb-2 rounded-lg bg-white p-2 text-xs dark:bg-slate-900">
-              <div className="font-semibold">نفس الاسم مكتوب بشكل مختلف</div>
-              <div className="mt-1 space-y-0.5">
-                {g.variants.map((v) => (
-                  <div key={v.id} className="flex justify-between">
-                    <span>{v.name}</span>
-                    <span className="text-slate-500">رقم الملف {v.fileNo} — {v.caseCount} قضية</span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-1 text-slate-600 dark:text-slate-300">المقترح: يفضل «{g.proposedKeeperName}»</div>
-              <button
-                type="button"
-                onClick={() => void mergeGroup(g.variants.map((v) => v.id))}
-                className="mt-1 flex items-center gap-1 rounded border border-emerald-400 px-2 py-0.5 text-emerald-700 dark:text-emerald-300"
-              >
-                {merging === g.variants.map((v) => v.id).join('|') ? <Loader2 className="h-3 w-3 animate-spin" /> : <GitMerge className="h-3 w-3" />}
-                ادمج المجموعة
-              </button>
-            </div>
-          ))}
-          {opponents.needDecision.length > 0 && (
-            <div className="mt-2">
-              <div className="mb-1 text-xs font-bold">محتاج قرارك</div>
-              {opponents.needDecision.map((pair) => (
-                <div key={pair.variants.map((v) => v.id).join('|')} className="mb-1 rounded bg-white p-2 text-[11px] dark:bg-slate-900">
-                  <div>{pair.variants.map((v) => `${v.name} (رقم ${v.fileNo}، ${v.caseCount} قضية)`).join('  ↔  ')}</div>
-                  <div className="text-slate-500">{pair.note}</div>
-                </div>
-              ))}
-            </div>
-          )}
-          <ul className="mt-2 list-disc pr-4 text-[11px] text-slate-600 dark:text-slate-300">
-            {opponents.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {drift && (
         <div className="rounded-xl border border-rose-300 bg-rose-50/60 p-3 dark:bg-rose-950/30">

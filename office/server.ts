@@ -57,7 +57,7 @@ import {
   type AiConfig,
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
-import { scanClientRoot, scanClientDir, buildMigrationReport, buildDriftReport } from './server/folderTree';
+import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
 import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
@@ -5198,59 +5198,38 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
 
       /**
-       * نقل مجلد القضية لمكانه الصح لو عدد الخصوم اتغيّر (ضيف خصم تاني، أو
-       * فضل خصم واحد). النقل مش نسخ: المجلد بيمشي بمحتواه. ولو النقل فشل
-       * (ملف مفتوح أو مقفول) بنسيب المجلد زي ما هو ومش بنعمل نصف نقل —
-       * الفشل بيترجع للمستخدم بسبب واضح.
+       * القضية الموجودة بتفضل مكانها. بنقرا مكانها الحالي (قراءة بس) عشان
+       * ما نعملش نسخة تانية في المجلد المشترك لما عدد الخصوم يتغيّر.
+       * مفيش نقل ولا حذف ولا إعادة تسمية لأي بيانات قديمة — قرار المكتب:
+       * الشكل الجديد بيسري على القضايا الجديدة بس.
        */
-      const relocateCaseFolder = (baseRoot: string, cItem: any, folderName: string) => {
+      const findExistingCaseFolder = (baseRoot: string, cItem: any) => {
         const sCli = sanitizeName(cItem.name) || 'موكل_بدون_اسم';
         const clientDir = path.join(baseRoot, sCli);
-        const targetDir = path.join(clientDir, folderName);
-        const targetCaseDir = path.join(targetDir, `دعوى_${safeCaseNo}`);
-        if (!fs.existsSync(clientDir)) return { moved: false as const, reason: 'CLIENT_DIR_MISSING' };
-        let sourceDir: string | null = null;
+        if (!fs.existsSync(clientDir)) return '';
         for (const ent of fs.readdirSync(clientDir, { withFileTypes: true })) {
           if (!ent.isDirectory()) continue;
           const candidate = path.join(clientDir, ent.name, `دعوى_${safeCaseNo}`);
-          if (ent.name === folderName) continue;
-          if (fs.existsSync(candidate)) {
-            sourceDir = candidate;
-            break;
-          }
+          if (fs.existsSync(candidate)) return candidate;
         }
-        if (!sourceDir) return { moved: false as const, reason: 'NO_OTHER_COPY' };
-        if (fs.existsSync(targetCaseDir)) {
-          return { moved: false as const, reason: 'TARGET_EXISTS', sourceDir };
-        }
-        try {
-          fs.mkdirSync(targetDir, { recursive: true });
-          fs.renameSync(sourceDir, targetCaseDir);
-          return { moved: true as const, from: sourceDir, to: targetCaseDir };
-        } catch (err: any) {
-          return { moved: false as const, reason: 'MOVE_FAILED', detail: String(err?.message || err), sourceDir };
-        }
+        return '';
       };
 
-      const moves: any[] = [];
+      const existingPaths: string[] = [];
       for (const cItem of clientEntries) {
         const localRoot = path.join(process.cwd(), 'workspace_storage', 'الموكلين');
         try {
-          const relocation = relocateCaseFolder(localRoot, cItem, placementFolder);
-          if (relocation.moved || relocation.reason === 'MOVE_FAILED' || relocation.reason === 'TARGET_EXISTS') {
-            moves.push({ root: localRoot, ...relocation });
-          }
-          writeCaseTree(localRoot, cItem, placementFolder);
+          const existing = findExistingCaseFolder(localRoot, cItem);
+          if (existing) existingPaths.push(existing);
+          else writeCaseTree(localRoot, cItem, placementFolder);
         } catch (fsErr) {
           console.warn('Local fs notice:', fsErr);
         }
         if (process.platform === 'win32') {
           try {
-            const relocation = relocateCaseFolder(clientsBasePath, cItem, placementFolder);
-            if (relocation.moved || relocation.reason === 'MOVE_FAILED' || relocation.reason === 'TARGET_EXISTS') {
-              moves.push({ root: clientsBasePath, ...relocation });
-            }
-            writeCaseTree(clientsBasePath, cItem, placementFolder);
+            const existing = findExistingCaseFolder(clientsBasePath, cItem);
+            if (existing) existingPaths.push(existing);
+            else writeCaseTree(clientsBasePath, cItem, placementFolder);
           } catch (err) {
             console.warn('Case folder notice:', err);
           }
@@ -5260,6 +5239,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       // مسار مجلد القضية بيتخزن على سجل القضية نفسه، فـ«افتح المجلد» بيمشي
       // من السجل مش بيدوّر على القرص، وبيفضل صح بعد أي نقل.
       const storedFolderPath = (() => {
+        if (existingPaths.length > 0) return existingPaths[existingPaths.length - 1];
         const root = process.platform === 'win32'
           ? clientsBasePath
           : path.join(process.cwd(), 'workspace_storage', 'الموكلين');
@@ -5278,31 +5258,12 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         }
       }
 
-      // سطر في تاريخ القضية نفسها: ليه اتنقلت، ولو النقل فشل السبب.
-      const moveLine = moves.some((m) => m.moved)
-        ? `انتقل إلى ${SHARED_CASES_FOLDER} لأن القضية بقى لها أكتر من خصم`
-        : moves.some((m) => m.reason === 'MOVE_FAILED' || m.reason === 'TARGET_EXISTS')
-        ? `النقل إلى ${SHARED_CASES_FOLDER} ما تمّش: الملف مقفول أو مكانه مشغول — المجلد سايب زي ما هو`
-        : '';
-      if (moveLine && officeDbStore && Array.isArray(officeDbStore.cases)) {
-        const row = officeDbStore.cases.find(
-          (c: any) => String(c?.no || '').trim() === String(caseNo || '').trim()
-        );
-        if (row) {
-          row.history = [
-            ...(Array.isArray(row.history) ? row.history : []),
-            { at: new Date().toISOString(), uid: 'office', deviceId: 'office', action: 'updated', version: Number(row.version) || 1, note: moveLine },
-          ].slice(-50);
-          try { persistOfficeDbStoreSync(); } catch { /* الحفظ بيقول فشله لوحده */ }
-        }
-      }
-
       return res.json({
         success: true,
         clientFolder,
         opponentFolder: placementFolder === SHARED_CASES_FOLDER ? path.join(clientFolder, SHARED_CASES_FOLDER) : opponentFolder,
         sharedCasesFolder: placementFolder === SHARED_CASES_FOLDER ? SHARED_CASES_FOLDER : '',
-        moves,
+        existingFolder: existingPaths[existingPaths.length - 1] || '',
         caseFolder,
         opponentFilePath,
         caseFilePath,
@@ -5313,63 +5274,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  // ---------- دمج أسماء الخصوم: تقرير + موافقة + فك دمج ----------
-  const opponentsManagerGuard = (req: any, res: any) => {
-    const role = callerRoleOf(req);
-    if (role !== 'general_manager') {
-      res.status(403).json({
-        success: false,
-        error: 'OPPONENTS_MERGE_MANAGER_ONLY',
-        message: 'دمج أسماء الخصوم قرار المدير العام — مش بيحصل من جهاز تاني.',
-      });
-      return false;
-    }
-    return true;
-  };
-
-  app.get('/api/opponents/merge-candidates', (req, res) => {
-    try {
-      if (!opponentsManagerGuard(req, res)) return;
-      return res.json({ success: true, report: buildOpponentMergeCandidates(officeDbStore || {}) });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: 'OPPONENT_CANDIDATES_FAILED', message: err?.message || String(err) });
-    }
-  });
-
-  app.post('/api/opponents/merge', (req, res) => {
-    try {
-      if (!opponentsManagerGuard(req, res)) return;
-      const body = (req.body || {}) as any;
-      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
-      const result = applyOpponentMerge(officeDbStore, ids, body.keeperId ? String(body.keeperId) : undefined);
-      if (!result.ok) return res.status(400).json({ success: false, error: result.error, message: result.message });
-      const saved = persistOfficeDbStoreSync();
-      return res.json({ success: true, saved, snapshot: result.snapshot });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: 'OPPONENT_MERGE_FAILED', message: err?.message || String(err) });
-    }
-  });
-
-  app.post('/api/opponents/split', (req, res) => {
-    try {
-      if (!opponentsManagerGuard(req, res)) return;
-      const body = (req.body || {}) as any;
-      const keeperId = String(body.keeperId || '');
-      if (!keeperId) return res.status(400).json({ success: false, error: 'KEEPER_REQUIRED', message: 'محتاج السجل اللي اتعمل عليه الدمج.' });
-      const result = splitOpponentMerge(officeDbStore, keeperId);
-      if (!result.ok) return res.status(400).json({ success: false, error: result.error, message: result.message });
-      const saved = persistOfficeDbStoreSync();
-      return res.json({ success: true, saved, snapshot: result.snapshot });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: 'OPPONENT_SPLIT_FAILED', message: err?.message || String(err) });
-    }
-  });
-
   /**
    * مجلد القضية من سجلها: المسار المخزّن على القضية، ولو مش موجود بيتحسب
    * من شكل الشجرة (خصم واحد → مجلد الخصم، أكتر من خصم → قضايا الخصوم
-   * المشتركة). لو المجلد مش موجود على القرص، بنقول ده صريح وبنعرض إعادة
-   * إنشائه — مش بنفتح مكان غلط ولا بنسكت.
+   * المشتركة). لو المجلد مش موجود على القرص، بنقول ده صريح وبنعيد إنشائه.
    */
   app.post('/api/cases/folder', (req, res) => {
     try {
@@ -5387,14 +5295,19 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const clientName = String(body.clientName || row.client || (Array.isArray(row.clients) ? row.clients[0]?.name : '') || '').trim();
       const opponentNames = Array.isArray(row.opponents) && row.opponents.length > 0
         ? row.opponents.map((o: any) => String(o?.name || '').trim()).filter(Boolean)
-        : String(row.opp || row.opponent || '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
+        : String(row.opp || row.opponent || '').split(/[،,]/).map((x: string) => x.trim()).filter(Boolean);
       const folderName = opponentNames.length > 1
         ? SHARED_CASES_FOLDER
         : sanitizeName(opponentNames[0]) || 'خصم_غير_محدد';
       const root = String(body.baseRoot || '').trim()
         ? path.resolve(String(body.baseRoot).trim())
         : path.join(process.cwd(), 'workspace_storage', 'الموكلين');
-      const derived = path.join(root, sanitizeName(clientName) || 'موكل_بدون_اسم', folderName, `دعوى_${sanitizeName(String(row.no || caseNo)) || 'رقم_دعوى_غير_مسجل'}`);
+      const derived = path.join(
+        root,
+        sanitizeName(clientName) || 'موكل_بدون_اسم',
+        folderName,
+        `دعوى_${sanitizeName(String(row.no || caseNo)) || 'رقم_دعوى_غير_مسجل'}`
+      );
       const stored = String(row.folder_path || '').trim();
       const candidate = stored || derived;
       const exists = fs.existsSync(candidate);
@@ -5419,7 +5332,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           'utf-8'
         );
       }
-      // المسار المخزّن بيتصلّح لو كان ناقص أو قديم.
       if (row.folder_path !== candidate) {
         row.folder_path = candidate;
         row.folder_kind = folderName === SHARED_CASES_FOLDER ? 'shared' : 'opponent';
@@ -5479,24 +5391,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       return res.json({ success: true, baseRoot, clients, scannedAt: new Date().toISOString() });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: 'FOLDERS_TREE_FAILED', message: err?.message || String(err) });
-    }
-  });
-
-  app.post('/api/folders/migration-report', (req, res) => {
-    try {
-      if (!foldersGuard(req, res)) return;
-      const baseRoot = resolveRoot((req.body || {}).baseRoot);
-      if (!fs.existsSync(baseRoot)) {
-        return res.status(404).json({
-          success: false,
-          error: 'FOLDERS_ROOT_MISSING',
-          message: `مجلد الموكلين مش موجود على الجهاز: ${baseRoot}`,
-        });
-      }
-      const report = buildMigrationReport(baseRoot, scanClientRoot(baseRoot), Array.isArray(officeDbStore?.cases) ? officeDbStore.cases : []);
-      return res.json({ success: true, report });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: 'FOLDERS_MIGRATION_REPORT_FAILED', message: err?.message || String(err) });
     }
   });
 
@@ -6628,179 +6522,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       return true;
     }
     return false;
-  }
-
-  /**
-   * قائمة الدمج المقترحة — تقرير بس، مفيش دمج بيحصل لوحده.
-   *
-   * الخصم اللي اسمه مكتوب بشكلين («محمد فتحي» / «محمد فتحى») ممكن يكون
-   * شخصين مختلفين فعلًا، والقرار للمكتب مش للكود. التقرير بيوري كل مجموعة
-   * بأسمائها وأرقام ملفها وعدد قضايا كل واحد، والمقترح إننا نسيب الأقدم.
-   * والمجموعات اللي الفرق بينها أكبر من فرق كتابة بتتحط في قسم «محتاج قرارك».
-   */
-  function buildOpponentMergeCandidates(target: any) {
-    const records: any[] = Array.isArray(target?.opponents) ? target.opponents.filter((r: any) => r && !r.isMerged) : [];
-    const cases: any[] = Array.isArray(target?.cases) ? target.cases : [];
-    const caseCountFor = (id: string) =>
-      cases.filter((c) => Array.isArray(c?.opponentIds) && c.opponentIds.includes(id)).length;
-
-    const groups = new Map<string, any[]>();
-    for (const rec of records) {
-      const key = String(rec.spellingKey || normalizeOpponentName(rec.name));
-      if (!key) continue;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(rec);
-    }
-
-    const spellingGroups: any[] = [];
-    const needDecision: any[] = [];
-    const described = new Set<string>();
-
-    for (const [key, group] of groups) {
-      if (group.length < 2) continue;
-      const sorted = [...group].sort((a, b) => Number(a.fileNo) - Number(b.fileNo));
-      const entry = {
-        matchKey: key,
-        variants: sorted.map((rec) => ({
-          id: String(rec.id || ''),
-          name: String(rec.name || ''),
-          fileNo: Number(rec.fileNo) || 0,
-          caseCount: caseCountFor(String(rec.id || '')),
-        })),
-        proposedKeeperId: String(sorted[0].id || ''),
-        proposedKeeperName: String(sorted[0].name || ''),
-        differences: sorted
-          .slice(1)
-          .map((rec) => `${rec.name} ↔ ${sorted[0].name}`),
-      };
-      spellingGroups.push(entry);
-      sorted.forEach((rec) => described.add(String(rec.id || '')));
-    }
-
-    // قسم «محتاج قرارك»: أسماء مش متطابقة في الحروف لكن قريبة جداً (نفس
-    // البداية و٧٠٪ من الحروف). بتتعرض للقرار بس — ما بتتدمجش تلقائياً أبداً.
-    const bare = (rec: any) => String(rec.spellingKey || normalizeOpponentName(rec.name)).replace(/\s+/g, '');
-    const remaining = records.filter((rec) => !described.has(String(rec.id || '')));
-    const pairs: any[] = [];
-    for (let i = 0; i < remaining.length; i += 1) {
-      for (let j = i + 1; j < remaining.length; j += 1) {
-        const a = bare(remaining[i]);
-        const b = bare(remaining[j]);
-        if (!a || !b) continue;
-        const min = Math.min(a.length, b.length);
-        if (min < 6) continue;
-        let same = 0;
-        while (same < min && a[same] === b[same]) same += 1;
-        if (same >= 6 && same / Math.max(a.length, b.length) >= 0.7) {
-          pairs.push({
-            variants: [remaining[i], remaining[j]].map((rec) => ({
-              id: String(rec.id || ''),
-              name: String(rec.name || ''),
-              fileNo: Number(rec.fileNo) || 0,
-              caseCount: caseCountFor(String(rec.id || '')),
-            })),
-            note: 'الاسمان قريبان في الحروف لكن مش نفس الكتابة — ممكن يكونا شخصين.',
-          });
-        }
-      }
-    }
-
-    return {
-      generatedAt: new Date().toISOString(),
-      spellingGroups,
-      needDecision: pairs,
-      totals: { records: records.length, spellingGroups: spellingGroups.length, needDecision: pairs.length },
-      notes: [
-        'التقرير ده مقترح بس: مفيش أي دمج بيحصل قبل موافقة المكتب.',
-        'المجموعة اللي بتتوافق بتندمج في السجل الأقدم (أقل رقم ملف)، والاسم التاني بيتحفظ كاسم بديل.',
-        'أي دمج ممكن يترجع (فك الدمج) — السجل بيرجع بمعرّفه ورقم ملفه القديم.',
-      ],
-    };
-  }
-
-  /** دمج مجموعة وافق عليها المكتب. بيرجع snapshot كامل عشان الدمج يترجع. */
-  function applyOpponentMerge(target: any, ids: string[], keeperId?: string) {
-    const records: any[] = Array.isArray(target?.opponents) ? target.opponents : [];
-    const wanted = (Array.isArray(ids) ? ids : []).map(String).filter(Boolean);
-    const chosen = records.filter((r) => wanted.includes(String(r.id || '')) && !r.isMerged);
-    if (chosen.length < 2) {
-      return { ok: false as const, error: 'MERGE_NEEDS_TWO', message: 'الدمج محتاج سجلين على الأقل من نفس المجموعة.' };
-    }
-    const sorted = [...chosen].sort((a, b) => Number(a.fileNo) - Number(b.fileNo));
-    const keeper = keeperId ? chosen.find((r) => String(r.id) === String(keeperId)) || sorted[0] : sorted[0];
-    const others = chosen.filter((r) => r !== keeper);
-    const cases: any[] = Array.isArray(target?.cases) ? target.cases : [];
-    const caseLinks: Record<string, string[]> = {};
-    for (const caseRow of cases) {
-      if (!Array.isArray(caseRow?.opponentIds)) continue;
-      if (caseRow.opponentIds.some((id: string) => others.some((o) => String(o.id) === String(id)))) {
-        caseLinks[String(caseRow.id || '')] = [...caseRow.opponentIds];
-      }
-    }
-    const snapshot = {
-      at: new Date().toISOString(),
-      keeperId: String(keeper.id || ''),
-      merged: others.map((r) => ({ id: String(r.id || ''), name: String(r.name || ''), fileNo: Number(r.fileNo) || 0 })),
-      caseLinks,
-    };
-    const aliases: string[] = Array.isArray(keeper.aliases) ? keeper.aliases : [];
-    for (const other of others) {
-      const name = String(other.name || '').trim();
-      if (name && name !== keeper.name && !aliases.includes(name)) aliases.push(name);
-      other.isMerged = true;
-      other.mergedInto = keeper.id;
-      other.previousFileNo = Number(other.fileNo) || 0;
-      other.mergedAt = snapshot.at;
-    }
-    keeper.aliases = aliases;
-    keeper.mergeSnapshots = [...(Array.isArray(keeper.mergeSnapshots) ? keeper.mergeSnapshots : []), snapshot];
-    const otherIds = new Set(others.map((o) => String(o.id)));
-    for (const caseRow of cases) {
-      if (!Array.isArray(caseRow?.opponentIds)) continue;
-      const nextIds: string[] = [];
-      for (const id of caseRow.opponentIds) {
-        const mapped = otherIds.has(String(id)) ? String(keeper.id) : String(id);
-        if (!nextIds.includes(mapped)) nextIds.push(mapped);
-      }
-      caseRow.opponentIds = nextIds;
-    }
-    target.opponentMergeLog = [
-      { at: snapshot.at, keeperId: snapshot.keeperId, mergedIds: snapshot.merged.map((m) => m.id) },
-      ...(Array.isArray(target.opponentMergeLog) ? target.opponentMergeLog : []),
-    ].slice(0, 200);
-    return { ok: true as const, snapshot };
-  }
-
-  /** فك الدمج: بيرجّع كل سجل لمعرّفه ورقم ملفه وروابط قضاياه. */
-  function splitOpponentMerge(target: any, keeperId: string) {
-    const records: any[] = Array.isArray(target?.opponents) ? target.opponents : [];
-    const keeper = records.find((r) => String(r.id || '') === String(keeperId));
-    if (!keeper) return { ok: false as const, error: 'KEEPER_NOT_FOUND', message: 'السجل مش موجود.' };
-    const snapshots: any[] = Array.isArray(keeper.mergeSnapshots) ? keeper.mergeSnapshots : [];
-    if (snapshots.length === 0) return { ok: false as const, error: 'NOTHING_TO_SPLIT', message: 'السجل ده مش ناتج دمج.' };
-    const snapshot = snapshots[snapshots.length - 1];
-    keeper.mergeSnapshots = snapshots.slice(0, -1);
-    for (const merged of snapshot.merged || []) {
-      const rec = records.find((r) => String(r.id || '') === String(merged.id));
-      if (!rec) continue;
-      rec.isMerged = false;
-      delete rec.mergedInto;
-      delete rec.mergedAt;
-      if (Number(merged.fileNo) > 0) rec.fileNo = merged.fileNo;
-      delete rec.previousFileNo;
-      const aliases: string[] = Array.isArray(keeper.aliases) ? keeper.aliases : [];
-      keeper.aliases = aliases.filter((a) => a !== merged.name);
-    }
-    const cases: any[] = Array.isArray(target?.cases) ? target.cases : [];
-    for (const [caseId, ids] of Object.entries(snapshot.caseLinks || {})) {
-      const caseRow = cases.find((c) => String(c.id || '') === String(caseId));
-      if (caseRow) caseRow.opponentIds = [...(ids as string[])];
-    }
-    target.opponentMergeLog = [
-      { at: new Date().toISOString(), action: 'split', keeperId: String(keeper.id), mergedIds: (snapshot.merged || []).map((m: any) => m.id) },
-      ...(Array.isArray(target.opponentMergeLog) ? target.opponentMergeLog : []),
-    ].slice(0, 200);
-    return { ok: true as const, snapshot };
   }
 
   function persistOfficeDbStoreSync(): boolean {

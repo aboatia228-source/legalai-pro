@@ -85,38 +85,39 @@ try {
   const oppEntries = fs.existsSync(oppDir1) ? fs.readdirSync(oppDir1) : [];
   check('٦ مفيش مجلد خصم ولا اختصار للقضية المشتركة', oppEntries.length === 0, JSON.stringify(oppEntries));
 
-  // ٣) القضية اللي كان لها خصم واحد واتضاف لها تاني → بتتنقل
+  // ٣) القضية الموجودة ما بتتحركش لما عدد الخصوم يتغيّر — قرار محمد:
+  //    مفيش نقل ولا حذف ولا إعادة تسمية لبيانات موجودة.
   const beforeHistory = (readStore().cases || []).find((c) => c.id === 'k1')?.history?.length || 0;
   const moved = await ensure(['شركة النيل', 'حسن عبد الرحيم'], '1245');
-  check('٧ القضية اتنقلت للمجلد المشترك', fs.existsSync(path.join(root, SHARED, 'دعوى_1245')), `status=${moved.status}`);
-  check('٨ مفيش نسخة سايبة في مجلد الخصم', !fs.existsSync(path.join(root, 'شركة النيل', 'دعوى_1245')), '');
+  check('٧ القضية القديمة فضلت في مجلد خصمها', fs.existsSync(path.join(root, 'شركة النيل', 'دعوى_1245')), `status=${moved.status}`);
+  check('٨ مفيش نسخة جديدة اتعملت في المشترك', !fs.existsSync(path.join(root, SHARED, 'دعوى_1245')), '');
   const rowAfter = (readStore().cases || []).find((c) => c.id === 'k1');
-  check('٩ مسار المجلد على السجل بقى في المشترك', String(rowAfter?.folder_path || '').includes(SHARED) && rowAfter?.folder_kind === 'shared', String(rowAfter?.folder_path || ''));
+  check('٩ مسار السجل لسه بيشير لمكانها الحالي', String(rowAfter?.folder_path || '').includes('شركة النيل'), String(rowAfter?.folder_path || ''));
   const history = Array.isArray(rowAfter?.history) ? rowAfter.history : [];
-  check('١٠ سطر في تاريخ القضية بيقول ليه اتنقلت', history.length > beforeHistory && /انتقل إلى/.test(String(history[history.length - 1]?.note || '')), JSON.stringify(history[history.length - 1] || {}));
+  check('١٠ مفيش سطر نقل في تاريخ القضية', history.length === beforeHistory && !history.some((h) => /انتقل/.test(String(h?.note || ''))), JSON.stringify(history.slice(-1)));
 
-  // ٤) رجوع لخصم واحد → بيرجع لمجلد الخصم
-  await ensure(['حسن عبد الرحيم'], '1245');
-  check('١١ رجعت لمجلد الخصم لما فضل خصم واحد', fs.existsSync(path.join(root, 'حسن عبد الرحيم', 'دعوى_1245')), '');
-  check('١٢ ما فضلتش في المشترك', !fs.existsSync(path.join(root, SHARED, 'دعوى_1245')), '');
+  // ٤) قضية جديدة بخصم واحد → مجلد الخصم (الشكل الجديد للجديد بس)
+  await ensure(['حسن عبد الرحيم'], '1600');
+  check('١١ قضية جديدة بخصم واحد اتعملت في مجلد الخصم', fs.existsSync(path.join(root, 'حسن عبد الرحيم', 'دعوى_1600')), '');
 
   // ٥) «افتح المجلد» من السجل
   const openShared = await post('/api/cases/folder', { caseId: 'k2' });
   check('١٣ قضية مشتركة بتفتح مجلدها من السجل', openShared.body?.exists === true && String(openShared.body?.folderPath || '').includes(SHARED), String(openShared.body?.folderPath || ''));
   const openSingle = await post('/api/cases/folder', { caseId: 'k1' });
-  check('١٤ قضية بخصم واحد بتفتح مجلد خصمها', openSingle.body?.exists === true && String(openSingle.body?.folderPath || '').includes('حسن عبد الرحيم'), String(openSingle.body?.folderPath || ''));
+  check('١٤ قضية بخصم واحد بتفتح مجلد خصمها', openSingle.body?.exists === true && String(openSingle.body?.folderPath || '').includes('شركة النيل'), String(openSingle.body?.folderPath || ''));
 
   // ٦) مجلد متمسوح → بيقول مش موجود ويعرض إعادة الإنشاء
-  fs.rmSync(path.join(root, 'حسن عبد الرحيم', 'دعوى_1245'), { recursive: true, force: true });
+  const singleDir = String(openSingle.body?.folderPath || '');
+  fs.rmSync(singleDir, { recursive: true, force: true });
   const missing = await post('/api/cases/folder', { caseId: 'k1' });
   check('١٥ المجلد المتمسوح بيتقال إنه مش موجود', missing.body?.exists === false && missing.body?.canRecreate === true, JSON.stringify(missing.body).slice(0, 120));
   const recreated = await post('/api/cases/folder', { caseId: 'k1', recreate: true });
-  check('١٦ إعادة الإنشاء بتعمل المجلد تاني', recreated.body?.exists === true && fs.existsSync(path.join(root, 'حسن عبد الرحيم', 'دعوى_1245')), JSON.stringify(recreated.body).slice(0, 120));
+  check('١٦ إعادة الإنشاء بتعمل المجلد تاني', recreated.body?.exists === true && fs.existsSync(singleDir), JSON.stringify(recreated.body).slice(0, 120));
 } finally {
   try { child.kill('SIGKILL'); } catch { /* ignore */ }
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
   try { fs.rmSync(path.join(officeRoot, 'workspace_storage', 'الموكلين', 'موكل الاختبار'), { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'CASE_SHAPE_OK single=opponent-folder shared=shared-folder move=yes path=stored' : `CASE_SHAPE_FAILED ${failures}`);
+console.log(failures === 0 ? 'CASE_SHAPE_OK single=opponent-folder shared=shared-folder existing-untouched=yes path=stored' : `CASE_SHAPE_FAILED ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

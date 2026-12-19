@@ -131,29 +131,6 @@ if (await clientBtn.count().catch(() => 0)) {
 }
 await page.screenshot({ path: '/downloads/folder-tree-expanded.png' });
 
-// تقرير الترحيل
-const mig = page.getByRole('button', { name: 'تقرير الترحيل', exact: false }).first();
-if (await mig.count().catch(() => 0)) { await mig.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(2500); }
-const migText = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
-console.log('MIGRATION_SHOWS_DUPLICATE=' + /قضية 1245/.test(migText));
-console.log('MIGRATION_SHOWS_TARGET=' + /هتتنقل لـ/.test(migText));
-console.log('MIGRATION_SHOWS_KEEP=' + /نسخة واحدة تفضل/.test(migText));
-console.log('MIGRATION_SHOWS_DECISION=' + /محتاج قرارك/.test(migText));
-await page.screenshot({ path: '/downloads/folder-tree-migration.png' });
-
-// أسماء الخصوم المتشابهة
-const oppBtn = page.getByRole('button', { name: 'أسماء الخصوم المتشابهة', exact: false }).first();
-if (await oppBtn.count().catch(() => 0)) { await oppBtn.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(2500); }
-const oppText = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
-console.log('OPPONENT_GROUP_SHOWN=' + /نفس الاسم مكتوب بشكل مختلف/.test(oppText));
-console.log('OPPONENT_MERGE_BUTTON=' + /ادمج المجموعة/.test(oppText));
-await page.evaluate(() => {
-  const el = Array.from(document.querySelectorAll('h3')).find((h) => /أسماء الخصوم المتشابهة/.test(h.textContent || ''));
-  el?.scrollIntoView({ block: 'center' });
-});
-await page.waitForTimeout(800);
-await page.screenshot({ path: '/downloads/opponents-merge-report.png' });
-
 // تقرير الانحراف
 const dr = page.getByRole('button', { name: 'تقرير الانحراف', exact: false }).first();
 if (await dr.count().catch(() => 0)) { await dr.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(2500); }
