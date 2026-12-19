@@ -182,6 +182,29 @@ jobs:
           node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=taurirestore --port=9240 --shot="$env:RUNNER_TEMP\taurirestore-screen" --verified-restore=1
           if ($LASTEXITCODE -ne 0) { throw 'Restored records did not render in the installed app' }
 
+      - name: تشخيص المسارات لما أي خطوة تفشل
+        if: always()
+        shell: pwsh
+        run: |
+          # لما القياس يقول «السجلات ما ظهرتش»، السؤال الأول هو: البرنامج بيقرا
+          # منين، والقياس بيحط الملف فين؟ السطور دي بتجاوب من غير بناء تاني.
+          Write-Host "== APPDATA=$env:APPDATA"
+          $roots = @($env:APPDATA, $env:LOCALAPPDATA) | Where-Object { $_ }
+          foreach ($r in $roots) {
+            Get-ChildItem $r -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue | ForEach-Object {
+              $head = ''
+              try { $head = (Get-Content $_.FullName -Raw).Substring(0, [Math]::Min(40, $_.Length)) } catch {}
+              Write-Host ("STORE_AT: {0} ({1} بايت) head={2}" -f $_.FullName, $_.Length, $head)
+            }
+            Get-ChildItem $r -Recurse -Filter 'hub.log' -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host ("HUBLOG_AT: {0}" -f $_.FullName)
+              Get-Content $_.FullName -Tail 25 | ForEach-Object { Write-Host ("  | " + $_) }
+            }
+            Get-ChildItem $r -Recurse -Filter 'store.key.dpapi' -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host ("KEY_AT: {0} ({1} بايت)" -f $_.FullName, $_.Length)
+            }
+          }
+
       - name: رفع اللقطات والسجل
         if: always()
         uses: actions/upload-artifact@v4
