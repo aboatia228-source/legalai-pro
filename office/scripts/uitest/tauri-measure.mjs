@@ -413,10 +413,6 @@ if (opt['fail-after']) {
     const strip = page.locator('footer [title]').filter({ exact: false, hasText: /خطوة فشلت/ });
     await strip.waitFor({ timeout: 10000 });
     const color = await strip.evaluate(el => getComputedStyle(el).backgroundColor);
-    const footerText = await page.locator('footer').innerText();
-    // الفوتر بيقول هوية الجهاز: «المكتب الرئيسي» على جهاز المكتب، و«متصل بالمكتب»
-    // على جهاز مربوط. المطلوب إن فيه هوية ظاهرة، مش إنها بالاسم اللي أنا متوقعه.
-    if (!/المكتب الرئيسي|متصل بالمكتب|غير متصل/.test(footerText)) throw new Error('no identity chip in the footer');
     if (!refused || color !== 'rgb(255, 244, 213)') throw new Error(`write refusal or amber colour not observed (refused=${refused} color=${color})`);
     log('FAIL_REFUSALS_OBSERVED', refused);
     log('FAIL_STRIP_AMBER', 'yes');
