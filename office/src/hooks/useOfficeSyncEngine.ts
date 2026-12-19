@@ -310,6 +310,13 @@ export function useOfficeSyncEngine({
   // لسه ما وصلناش سجلات من المكتب في الجلسة دي: الشاشة بتقول «بيجهّز» بدل ما تبان
   // مكتب فاضي (الفرق بين «بيحمّل» و«بياناتك ضاعت»).
   const [firstLoadPending, setFirstLoadPending] = React.useState(true);
+  // المكتب ممكن يكون مقفول أو الشبكة مقطوعة: الجهاز ما يقعدش على شاشة التحضير
+  // للأبد. بعد 8 ثواني بندخل الشل بالبيانات المحلية، والمزامنة تكمّل لما ترجع.
+  // القاعدة: كل جهاز بيسجّل لوحده — المحامي في المحكمة مش هيستنى المكتب.
+  React.useEffect(() => {
+    const timer = setTimeout(() => setFirstLoadPending(false), 8000);
+    return () => clearTimeout(timer);
+  }, []);
   // سبب آخر فشل مزامنة — بيظهر للمستخدم بدل ما يشوف «مشكلة في المزامنة» وبس.
   const [syncErrorDetail, setSyncErrorDetail] = useState<string>(() => {
     try {
