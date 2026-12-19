@@ -36,6 +36,9 @@ const rules = [
   ['مسح التليفون بالأدوار التلاتة: زرار إضافة موكل للمدير العام بس، والمالية مقفولة للمحامي المساعد', 'scripts/uitest/phone-role-gate-sweep.mjs'],
   ['الدمج على مستوى الحقل: حقلين مختلفين بيتطبقوا، ونفس الحقل بس هو اللي بيتعارض', 'scripts/tests/field-level-merge.test.ts'],
   ['الدمج على مستوى الحقل من جهاز على الشبكة: حقلين مختلفين بيتطبقوا ونفس الحقل بيتعارض لوحده', 'scripts/loadtest/field-merge-e2e.mjs'],
+  ['مستندات المكتب: البايتات ملك المكتب وبتفضل بعد إعادة التشغيل', 'scripts/loadtest/documents-lane-guards.mjs --only=1,4'],
+  ['مستندات المكتب: الجهاز ماياخدش مستند مش من حقه — مرفوض بالاسم', 'scripts/loadtest/documents-lane-guards.mjs --only=2,3'],
+  ['مستندات المكتب: حذف المستند بيشيل بايتاته وبيمنع تحميله', 'scripts/loadtest/documents-lane-guards.mjs --only=5'],
 ];
 
 // --from N / --to M: نطاق قواعد (للتحقق على دفعتين لما المصفوفة تطول).
@@ -50,10 +53,12 @@ for (const [name, script] of selected) {
   // على ويندوز مفيش npx كملف تنفيذي مباشر (npx.cmd) — النداء العادي كان
   // بيرجع فوراً ويفشل قواعد .ts كلها من غير سبب ظاهر. بنستخدم tsx من node_modules.
   // tsx بيتشغل بـnode نفسه (مش .cmd) — ده بيشتغل على ويندوز ولينكس بنفس الشكل.
-  const isTs = script.endsWith('.ts');
+  // السكربت ممكن يبقى معاه وسائط (زي --only=1,4) — بنفصلهم عن المسار.
+  const [scriptPath, ...scriptArgs] = String(script).split(/\s+/).filter(Boolean);
+  const isTs = scriptPath.endsWith('.ts');
   const tsxCli = path.join(officeRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const runner = process.execPath;
-  const args = isTs ? [tsxCli, script] : [script];
+  const args = isTs ? [tsxCli, scriptPath, ...scriptArgs] : [scriptPath, ...scriptArgs];
   const res = spawnSync(runner, args, { encoding: 'utf8', timeout: 240000 });
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const ok = res.status === 0;

@@ -2362,6 +2362,88 @@ async function startServer() {
   const WEB_MAX_TRANSFER_FILE_BYTES = 512 * 1024 * 1024;
   const webDownloadTransfers = new Map<string, any>();
 
+  // ── المستندات: من يقدر يشوف مستند معين؟ ────────────────────────────
+  // نفس قاعدة الصف: المكتب والمدير العام بيشوفوا كل حاجة، مدير الفرع فرعه،
+  // والمحامي المساعد مستنده هو أو مستند قضية مسندة له. البايتات بتتحمي بنفس
+  // القاعدة، مش بملكية التحويل بس.
+  function deviceMaySeeDocument(profile: any, deviceRow: any, docRow: any): boolean {
+    if (!docRow) return false;
+    const role = String(profile?.role || deviceRow?.role || '');
+    if (role === 'general_manager') return true;
+    const docBranch = String(docRow.branchId || 'main');
+    const myBranch = String(profile?.branchId || deviceRow?.branchId || 'main');
+    if (role === 'branch_manager') return docBranch === myBranch;
+    if (role === 'assistant_lawyer') {
+      if (docBranch !== myBranch) return false;
+      const uid = String(profile?.uid || deviceRow?.uid || '');
+      const owner = String(docRow.created_by_uid || docRow.uploaded_by_uid || docRow.ownerUid || '');
+      if (uid && owner && owner === uid) return true;
+      const caseId = String(docRow.caseId || docRow.case_id || '');
+      if (caseId) {
+        const store = ensureStoreInitialized();
+        const theCase = (Array.isArray(store.cases) ? store.cases : []).find((c: any) => String(c?.id || '') === caseId);
+        const assigned = String(theCase?.assigned_to || theCase?.lawyerId || theCase?.lawyer_id || '');
+        if (assigned && assigned === uid) return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  function documentRowFor(store: any, collection: string, recordId: string): any {
+    const list = Array.isArray(store?.[collection]) ? store[collection] : [];
+    return list.find((r: any) => String(r?.id || '') === String(recordId || '')) || null;
+  }
+
+  // فهرس التحويلات بيتحفظ على القرص: بعد إعادة تشغيل البرنامج المكتب لسه
+  // بيملك بايتات الملفات الكبيرة، مش بيضيعها مع الذاكرة.
+  const TRANSFER_INDEX_PATH = path.join(DATA_DIR, 'web_transfers.json');
+  function persistTransferIndex(): void {
+    try {
+      const rows = Array.from(webDownloadTransfers.entries()).map(([id, entry]) => [id, entry]);
+      const tmp = `${TRANSFER_INDEX_PATH}.tmp-${process.pid}`;
+      fs.writeFileSync(tmp, JSON.stringify(rows), 'utf-8');
+      fs.renameSync(tmp, TRANSFER_INDEX_PATH);
+    } catch { /* الفهرس إضافة، مش شرط للتحميل */ }
+  }
+  function loadTransferIndex(): void {
+    try {
+      if (!fs.existsSync(TRANSFER_INDEX_PATH)) return;
+      const rows = JSON.parse(fs.readFileSync(TRANSFER_INDEX_PATH, 'utf-8'));
+      if (!Array.isArray(rows)) return;
+      for (const pair of rows) {
+        if (!Array.isArray(pair) || pair.length !== 2) continue;
+        const [id, entry] = pair;
+        if (!entry || typeof entry !== 'object') continue;
+        if (entry.file_path && !fs.existsSync(String(entry.file_path))) continue;
+        webDownloadTransfers.set(String(id), entry);
+      }
+    } catch { /* فهرس تالف: بنبدأ فاضي */ }
+  }
+  function dropTransferBytes(transferId: string): void {
+    const entry = webDownloadTransfers.get(transferId);
+    webDownloadTransfers.delete(transferId);
+    if (entry?.file_path) {
+      try { fs.rmSync(String(entry.file_path), { force: true }); } catch { /* best effort */ }
+    }
+    persistTransferIndex();
+  }
+  // بعد أي حذف/دمج: أي تحويل مستنده اتشال أو اتحذف، بايتاته بتتشال معاه.
+  function sweepDocumentTransfers(): void {
+    const store = ensureStoreInitialized();
+    let changed = false;
+    for (const [id, entry] of Array.from(webDownloadTransfers.entries())) {
+      const doc = documentRowFor(store, String(entry.collection || 'documents'), String(entry.record_id || ''));
+      const gone = !doc || doc.isDeleted === true || doc.is_deleted === true;
+      if (!gone) continue;
+      webDownloadTransfers.delete(id);
+      try { fs.rmSync(String(entry.file_path || ''), { force: true }); } catch { /* best effort */ }
+      changed = true;
+    }
+    if (changed) persistTransferIndex();
+  }
+
+
   function safeWebTransferId(value: unknown): string {
     const id = String(value || '').trim();
     return /^[a-f0-9-]{32,36}$/i.test(id) ? id : '';
@@ -2499,6 +2581,10 @@ async function startServer() {
           webDownloadTransfers.set(transferId, {
             file_path: candidate,
             device_id: deviceId,
+            collection,
+            record_id: String(uuid || ''),
+            branchId: String(record.branchId || ''),
+            owner_uid: String(record.created_by_uid || record.uploaded_by_uid || ''),
             size_bytes: stat.size,
             sha256: sha,
             chunk_size: WEB_FILE_TRANSFER_CHUNK_BYTES,
@@ -2506,6 +2592,7 @@ async function startServer() {
             chunk_hashes: chunkHashes,
             expires_at: Date.now() + 24 * 60 * 60 * 1000,
           });
+          persistTransferIndex();
           const { _pending_transfer_base64, ...cleanRecord } = record;
           list[i] = {
             ...cleanRecord,
@@ -5904,6 +5991,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // أو نصّه بعد انقطاع كهرباء — وده بالظبط شكل الملف «غير المقروء».
     const tmpPath = `${DB_STORAGE_PATH}.tmp-${process.pid}`;
     const payload = JSON.stringify(officeDbStore, null, 2);
+    // أي مستند اتشال أو اتحذف: بايتاته بتتشال معاه، مش تفضل قابلة للتحميل.
+    try { sweepDocumentTransfers(); } catch { /* التنظيف مش شرط للحفظ */ }
     const fd = fs.openSync(tmpPath, 'w');
     try {
       fs.writeFileSync(fd, payload, 'utf-8');
@@ -7277,8 +7366,19 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const id = safeWebTransferId(req.params.transferId);
       const entry = webDownloadTransfers.get(id);
       const index = Number(req.params.index);
-      if (!entry || entry.device_id !== auth.device.deviceId || entry.expires_at < Date.now() || !Number.isInteger(index) || index < 0 || index >= entry.chunk_count) {
+      if (!entry || !Number.isInteger(index) || index < 0 || index >= entry.chunk_count) {
         return res.status(404).json({ success: false, error: 'DOWNLOAD_TRANSFER_NOT_FOUND' });
+      }
+      // ملكية التحويل مش كفاية: لازم الجهاز ده يشوف المستند نفسه.
+      const storeForDoc = ensureStoreInitialized();
+      const docRow = documentRowFor(storeForDoc, String(entry.collection || 'documents'), String(entry.record_id || ''));
+      if (!docRow || docRow.isDeleted === true || docRow.is_deleted === true) {
+        dropTransferBytes(id);
+        return res.status(410).json({ success: false, error: 'DOCUMENT_DELETED', message: 'المستند ده اتشال، وملفه مبقاش موجود على المكتب.' });
+      }
+      const actorForDoc: any = (req as any).legalaiActor;
+      if (!deviceMaySeeDocument(actorForDoc?.profile, auth.device, docRow)) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_NOT_YOURS', message: 'المستند ده مش من حق الجهاز ده. المكتب رفض التحميل.' });
       }
       const resolvedSrc = path.resolve(String(entry.file_path || ''));
       if (!resolvedSrc.startsWith(WEB_TRANSFER_ROOT + path.sep)) {
@@ -7922,6 +8022,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     console.error('[server] listen failed:', err);
   });
 
+  try { loadTransferIndex(); } catch { /* فهرس مش متاح */ }
   httpServer.listen(PORT, onListening);
 }
 
