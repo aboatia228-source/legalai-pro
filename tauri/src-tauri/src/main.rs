@@ -141,6 +141,35 @@ async fn backup_snapshot(app: tauri::AppHandle, job: String) -> Result<String, S
         .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?
 }
 
+/// نفس بحث سكربت النسخة، بس لأي سكربت في resources/electron.
+fn resolve_electron_script(app: &tauri::AppHandle, name: &str) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(dir) = app.path().resource_dir() {
+        candidates.push(dir.join("electron").join(name));
+        candidates.push(dir.join("resources").join("electron").join(name));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("electron").join(name));
+            candidates.push(parent.join("resources").join("electron").join(name));
+        }
+    }
+    candidates.push(PathBuf::from("../office/electron").join(name));
+    candidates.into_iter().find(|p| p.exists())
+}
+
+/// النسخة الاحتياطية بعبارة مرور: العملية نفسها في tauriBackupHost.cjs،
+/// والعبارة بتيجي في الطلب وبتفضل في الذاكرة — مفيش كتابة ليها في أي مكان.
+#[tauri::command]
+async fn backup_job(app: tauri::AppHandle, job: String) -> Result<String, String> {
+    let node = resolve_node(&app);
+    let script = resolve_electron_script(&app, "tauriBackupHost.cjs")
+        .ok_or_else(|| "سكربت النسخة الاحتياطية مش موجود في الحزمة (resources/electron/tauriBackupHost.cjs).".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || run_backup_child(&node, &script, &job))
+        .await
+        .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?
+}
+
 fn port_open(port: u16) -> bool {
     let addr = format!("127.0.0.1:{}", port);
     match addr.parse() {
@@ -596,6 +625,25 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
       if (!invoke) throw new Error('الغلاف مش جاهز');
       return invoke('backup_snapshot', {{ job: typeof job === 'string' ? job : JSON.stringify(job) }});
     }},
+    // النسخة الاحتياطية: العبارة بتتكتب في الشاشة وبتتبعت للطلب بس.
+    backup: {{
+      state: async (folder) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'state', folder: folder || '' }}) }}));
+      }},
+      runNow: async (job) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'backup', ...(job || {{}}) }}) }}));
+      }},
+      inspect: async (job) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'inspect', ...(job || {{}}) }}) }}));
+      }},
+      restore: async (job) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'restore', ...(job || {{}}) }}) }}));
+      }},
+    }},
     // فتح رابط/واتساب في البرنامج الافتراضي: أمر في الغلاف.
     openExternal: async (target) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
@@ -958,7 +1006,7 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external])
+        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external, backup_job])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
