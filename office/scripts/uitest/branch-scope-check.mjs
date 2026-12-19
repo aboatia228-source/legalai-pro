@@ -79,3 +79,5 @@ try {
 } finally {
   try { child.kill('SIGKILL'); } catch {}
 }
+// دليل إن القاعدة عدّت بنفسها، مش مجرد خروج بكود صفر.
+console.log(failures === 0 ? 'BRANCH_SCOPE_OK' : `BRANCH_SCOPE_FAILED ${failures}`);

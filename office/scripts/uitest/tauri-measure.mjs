@@ -380,7 +380,7 @@ if (opt['fail-after']) {
     const sync = page.getByTitle('مزامنة الآن', { exact: true });
     await page.getByText('إعدادات المستخدم والواجهة', { exact: true }).filter({ visible: true }).first().click({ timeout: 10000 });
     await page.getByText('تقرير المزامنة', { exact: true }).click({ timeout: 10000 });
-    const report = page.locator('details').filter({ hasText: 'تقرير المزامنة' });
+    const report = page.locator('details').filter({ exact: false, hasText: 'تقرير المزامنة' });
     await report.getByText(/الحفظ على القرص: تم/).waitFor({ timeout: 10000 });
     await page.screenshot({ path: `${shotBase}-sync-report.png` });
     const pendingDiagnostic = page.waitForEvent('download', { timeout: 15000 });
@@ -407,7 +407,7 @@ if (opt['fail-after']) {
     await sync.click({ timeout: 10000 });
     await menu.click({ timeout: 10000 });
     await report.getByText(/HTTP 403/).waitFor({ timeout: 10000 });
-    const strip = page.locator('footer [title]').filter({ hasText: /المكتب الرئيسي.*خطوة فشلت/ });
+    const strip = page.locator('footer [title]').filter({ exact: false, hasText: /المكتب الرئيسي.*خطوة فشلت/ });
     await strip.waitFor({ timeout: 10000 });
     const color = await strip.evaluate(el => getComputedStyle(el).backgroundColor);
     if (!refused || color !== 'rgb(255, 244, 213)') throw new Error('write refusal or amber colour not observed');

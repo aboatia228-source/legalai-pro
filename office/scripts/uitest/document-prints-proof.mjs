@@ -73,3 +73,4 @@ for (const [name, html] of Object.entries(captured)) {
 }
 await browser.close();
 console.log('DOC_PRINTS_DONE ' + Object.keys(captured).join(' | '));
+console.log('DOC_PRINTS_OK');

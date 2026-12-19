@@ -70,3 +70,4 @@ check('المسحة ما بترجّعش أي حذف للمكتب — النتي�
 });
 
 console.log(`\nALL PASS  ${passed} فحص للمسحة الميدانية`);
+console.log('FIELD_SWEEP_LOCAL_ONLY_OK');

@@ -24,7 +24,7 @@ try {
   await menu.click();
   await page.getByText('إعدادات المستخدم والواجهة', { exact: true }).filter({ visible: true }).first().click();
   await page.getByText('تقرير المزامنة', { exact: true }).click();
-  const report = page.locator('details').filter({ hasText: 'تقرير المزامنة' });
+  const report = page.locator('details').filter({ exact: false, hasText: 'تقرير المزامنة' });
   await report.getByText(/الموكلون: 1/).waitFor({ timeout: 12000 });
   await report.getByText(/الحفظ على القرص: تم/).waitFor({ timeout: 12000 });
   await page.screenshot({ path: '/downloads/office-sync-report.png' });

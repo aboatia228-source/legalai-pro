@@ -61,7 +61,7 @@ try {
     await p.locator('input[placeholder*="اكتبها بكلامك"]').filter({ visible: true }).first().fill(description);
     if (withCase) {
       // القائمة اللي فيها «بدون قضية» هي قائمة القضية
-      const sel = p.locator('select').filter({ has: p.locator('option', { hasText: 'بدون قضية' }) }).first();
+      const sel = p.locator('select').filter({ has: p.locator('option', { exact: false, hasText: 'بدون قضية' }) }).first();
       const values = await sel.locator('option').evaluateAll((opts) => opts.map((o) => o.value));
       const target = values.find((v) => v);
       if (target) await sel.selectOption(target);

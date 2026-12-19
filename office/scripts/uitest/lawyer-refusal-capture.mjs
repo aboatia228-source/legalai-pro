@@ -81,7 +81,7 @@ try {
   console.log('AFTER_NAV: ' + afterNav.body);
   console.log('VISIBLE_INPUTS: ' + afterNav.inputs);
   // نعدّل القرار في صف مش بتاع المحامي
-  const row = page.locator('tr', { hasText: '92002' }).first();
+  const row = page.locator('tr', { hasText: '92002', exact: false }).first();
   const inputs = row.locator('input, textarea');
   const count = await inputs.count();
   console.log('inputs in row:', count);
@@ -116,7 +116,7 @@ try {
       });
       console.log('TOAST_OPACITY=' + opacity);
       try {
-        const toastEl = page.locator('div', { hasText: 'اترفض عند المكتب' }).last();
+        const toastEl = page.locator('div', { hasText: 'اترفض عند المكتب', exact: false }).last();
         await toastEl.screenshot({ path: '/downloads/lawyer-refusal-toast-element.png' });
         console.log('TOAST_ELEMENT_SHOT=ok');
       } catch (e) { console.log('TOAST_ELEMENT_SHOT=fail ' + String(e.message).slice(0, 80)); }

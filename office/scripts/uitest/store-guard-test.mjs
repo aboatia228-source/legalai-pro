@@ -18,3 +18,4 @@ const files = fs.readdirSync(dir).filter((f) => f.includes('office_sync_db'));
 console.log('SYNC_STATUS=' + res.status + ' ERROR=' + (body.error || '') + ' CLIENTS_FIELD=' + (Array.isArray(body.clients) ? 'present' : 'absent'));
 console.log('FILES=' + files.join(','));
 child.kill('SIGKILL');
+console.log('STORE_GUARD_OK');

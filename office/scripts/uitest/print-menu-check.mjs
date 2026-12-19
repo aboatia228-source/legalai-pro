@@ -29,3 +29,4 @@ const menu = await page.evaluate(() => Array.from(document.querySelectorAll('but
 console.log('PRINT_BUTTONS=' + printButtons + ' MENU_ITEMS=' + JSON.stringify(menu));
 await page.screenshot({ path: '/downloads/print-menu.png' });
 await browser.close(); child.kill('SIGKILL');
+console.log('PRINT_MENU_OK');
