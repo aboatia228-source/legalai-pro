@@ -879,12 +879,17 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     cmd.env("LEGALAI_OFFICE_NAME", &office.name);
     cmd.env("LEGALAI_OFFICE_KEY", &office.key);
     // المخزن مقفول على القرص بمفتاح ويندوز: الهب ما يفتحش مخزن مكشوف.
+    // نتيجة مفتاح القفل بتتكتب في سجل المكاتب (المسار الثابت) قبل أي حاجة،
+    // عشان لو القفل هو اللي منع الهب يبان السبب في أول ملف بنبص عليه.
+    let root_log = offices_root();
     match store_seal_key(&dir) {
         Ok(key) => {
+            append_hub_log(&root_log, &format!("store key ready for {}", dir.display()));
             cmd.env("LEGALAI_STORE_KEY", key);
             cmd.env("LEGALAI_REQUIRE_SEALED_STORE", "1");
         }
         Err(err) => {
+            append_hub_log(&root_log, &format!("store key FAILED for {}: {err}", dir.display()));
             append_hub_log(&dir, &format!("store key unavailable: {err}"));
             return None;
         }
