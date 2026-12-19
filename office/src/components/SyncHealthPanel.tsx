@@ -15,18 +15,74 @@ interface Props {
   onNotify?: (msg: string) => void;
 }
 
-const formatMs = (ms: number | null | undefined): string =>
-  typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? `${Math.round(ms)} مللي ثانية` : '—';
+const formatMs = (ms: number | null | undefined, measured: boolean): string => {
+  if (!measured) return 'مفيش رد';
+  return typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? `${Math.round(ms)} مللي ثانية` : '—';
+};
+
+/** جهاز ظاهر في شاشة الأجهزة: كل جهاز وحالته، مش الجهاز اللي أنت عليه بس. */
+interface OfficeDevice {
+  deviceId: string;
+  deviceName: string;
+  platform: string;
+  appVersion: string;
+  lastSeen: string;
+}
+
+const DEVICE_STALE_MS = 15 * 60 * 1000;
+
+const deviceState = (device: OfficeDevice) => {
+  const seenAt = device.lastSeen ? Date.parse(device.lastSeen) : NaN;
+  if (!Number.isFinite(seenAt)) {
+    return { stale: true, unknown: true, label: 'آخر ظهور غير معروف', at: '—' };
+  }
+  const ageMs = Date.now() - seenAt;
+  return {
+    stale: ageMs > DEVICE_STALE_MS,
+    unknown: false,
+    label: ageMs > DEVICE_STALE_MS ? `آخر ظهور من ${Math.round(ageMs / 60000)} دقيقة` : 'متصل',
+    at: formatDateTime(device.lastSeen),
+  };
+};
 
 export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
   const [reach, setReach] = useState(() => readHubReachability());
   const [diag, setDiag] = useState(() => readSyncDiagnostic());
   const [checking, setChecking] = useState(false);
+  const [devices, setDevices] = useState<OfficeDevice[] | null>(null);
+  const [devicesError, setDevicesError] = useState('');
+
+  const loadDevices = useCallback(async () => {
+    try {
+      const res = await fetch('/api/office/devices', { headers: { Accept: 'application/json' } });
+      if (res.status === 403) {
+        setDevices(null);
+        setDevicesError('قائمة الأجهزة بتتقرأ من جهاز المكتب بس');
+        return;
+      }
+      const body = await res.json().catch(() => null);
+      const list = body && Array.isArray(body.devices) ? body.devices : [];
+      setDevices(
+        list.map((d: any) => ({
+          deviceId: String(d.deviceId || d.device_id || ''),
+          deviceName: String(d.deviceName || d.device_name || 'جهاز غير معروف'),
+          platform: String(d.platform || ''),
+          appVersion: String(d.appVersion || d.app_version || ''),
+          lastSeen: String(d.lastSeen || d.last_seen || ''),
+        }))
+      );
+      setDevicesError('');
+    } catch (err) {
+      setDevices(null);
+      setDevicesError(`مقدرناش نقرأ قائمة الأجهزة: ${String((err as Error)?.message || err)}`);
+    }
+  }, []);
 
   const refresh = useCallback(() => {
     setReach(readHubReachability());
     setDiag(readSyncDiagnostic());
-  }, []);
+    void loadDevices();
+  }, [loadDevices]);
 
   useEffect(() => {
     refresh();
@@ -68,7 +124,43 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
         <h4 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
           <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />
           <span>حالة الأجهزة والمزامنة</span>
-          {hasFault ? (
+          <div data-sync-devices="1" className="rounded-xl border border-slate-200 dark:border-white/10">
+        <div className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-white/10">
+          أجهزة المكتب {devices ? `(${devices.length})` : ''}
+        </div>
+        {devicesError ? (
+          <p data-sync-devices-error="1" className="px-2.5 py-2 text-[11.5px] text-slate-600 dark:text-slate-300">{devicesError}</p>
+        ) : !devices ? (
+          <p className="px-2.5 py-2 text-[11.5px] text-slate-600 dark:text-slate-300">بنقرا الأجهزة…</p>
+        ) : devices.length === 0 ? (
+          <p className="px-2.5 py-2 text-[11.5px] text-slate-600 dark:text-slate-300">مفيش أجهزة مسجّلة على المكتب لسه.</p>
+        ) : (
+          <ul className="divide-y divide-slate-200/70 dark:divide-white/5">
+            {devices.map((device) => {
+              const state = deviceState(device);
+              return (
+                <li key={device.deviceId || device.deviceName} data-sync-device-row={device.deviceId} className="px-2.5 py-2 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-semibold text-slate-900 dark:text-slate-100 truncate">{device.deviceName}</div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                      {device.platform || 'نظام غير معروف'}{device.appVersion ? ` · إصدار ${device.appVersion}` : ''} · آخر ظهور: {state.at}
+                    </div>
+                  </div>
+                  <span
+                    data-sync-device-state={state.stale ? 'stale' : 'fresh'}
+                    className={`shrink-0 inline-flex items-center gap-1 text-[11px] font-bold ${state.stale ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}`}
+                  >
+                    {state.stale && <span className="w-2 h-2 rounded-full bg-rose-600 dark:bg-rose-400" aria-hidden="true" />}
+                    {state.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {hasFault ? (
             <span data-sync-fault-dot="1" className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 dark:text-rose-300">
               <span className="w-2 h-2 rounded-full bg-rose-600 dark:bg-rose-400" aria-hidden="true" />
               عطل
@@ -99,7 +191,7 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
           <dd data-sync-health-reach-at className="font-semibold text-slate-900 dark:text-slate-100">
             {reach ? formatDateTime(reach.at) : 'مفيش فحص اتسجل'}
           </dd>
-          <dd className="text-slate-600 dark:text-slate-300">زمن الاستجابة: <span data-sync-health-reach-ms className="font-mono tabular-nums">{formatMs(reach?.ms)}</span></dd>
+          <dd className="text-slate-600 dark:text-slate-300">زمن الاستجابة: <span data-sync-health-reach-ms className="font-mono tabular-nums">{formatMs(reach?.ms, Boolean(reach && reach.ok))}</span></dd>
         </div>
         <div className="rounded-xl bg-slate-50 dark:bg-white/5 px-2.5 py-2">
           <dt className="text-slate-600 dark:text-slate-300">آخر مزامنة</dt>
@@ -108,7 +200,7 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
           </dd>
           <dd className="text-slate-600 dark:text-slate-300">
             {diag ? (diag.kind === 'full' ? 'سحب كامل' : 'سحب جزئي') : '—'} · زمن الرد:{' '}
-            <span data-sync-health-sync-ms className="font-mono tabular-nums">{formatMs(diag?.ms)}</span>
+            <span data-sync-health-sync-ms className="font-mono tabular-nums">{formatMs(diag?.ms, Boolean(diag && !diag.error && !diag.aborted && (diag.status || 0) < 400))}</span>
           </dd>
         </div>
       </dl>

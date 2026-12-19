@@ -10,8 +10,20 @@ import { officeRoot, makeSeed, sleep } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
+// جهازين على المكتب: واحد ظهر قريب وواحد آخر ظهوره قديم — ده اللي بيخلي
+// النقطة الحمراء معناها حاجة (فحص فاشل أو انقطاع)، مش زينة.
+seed.devices = {
+  'legalai_master_office_dev_fresh': { officeId: 'legalai_master_office', deviceId: 'dev_fresh', deviceName: 'كمبيوتر الاستقبال', platform: 'windows', appVersion: '1.2.55', lastSeen: new Date(Date.now() - 60 * 1000).toISOString(), revoked: false },
+  'legalai_master_office_dev_stale': { officeId: 'legalai_master_office', deviceId: 'dev_stale', deviceName: 'تابلت المحامي', platform: 'android', appVersion: '1.2.54', lastSeen: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), revoked: false },
+};
 const dir = `/tmp/synchealth-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+// الأجهزة بتتقرا من مخزن المكتب المحلي (ملف تاني)، مش من مخزن المزامنة.
+fs.writeFileSync(path.join(dir, 'local_offices_store.json'), JSON.stringify({
+  offices: {},
+  profiles: {},
+  devices: seed.devices,
+}, null, 2));
 const PORT = 4697;
 const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
 const base = `http://127.0.0.1:${PORT}`;
@@ -68,6 +80,10 @@ console.log('FAULT_REPORT=' + badReport);
 console.log('FAULT_TEXT=' + badText.slice(0, 220));
 const msText = await bad.page.locator('[data-sync-health-reach-ms]').innerText().catch(() => '');
 console.log('LATENCY_SHOWN=' + msText);
+const deviceRows = await bad.page.locator('[data-sync-device-row]').count();
+const deviceStates = await bad.page.locator('[data-sync-device-state]').evaluateAll((els) => els.map((e) => e.getAttribute('data-sync-device-state')));
+console.log('DEVICE_ROWS=' + deviceRows);
+console.log('DEVICE_STATES=' + JSON.stringify(deviceStates));
 if (badReport) {
   const box = await bad.page.locator('[data-sync-health-panel="1"]').boundingBox();
   if (box) await bad.page.screenshot({ path: '/downloads/sync-health-fault.png', clip: { x: Math.max(0, box.x - 6), y: Math.max(0, box.y - 6), width: Math.min(1200, box.width + 12), height: box.height + 12 } });
@@ -81,7 +97,10 @@ console.log('HEALTHY_FAULT_DOT=' + goodDot);
 console.log('HEALTHY_OK_BADGE=' + goodOk);
 await good.ctx.close();
 
-const ok = badDot === 1 && badReport === 1 && badText.includes('فشل') && msText.includes('مللي') && goodDot === 0 && goodOk === 1;
+const ok = badDot === 1 && badReport === 1 && badText.includes('فشل')
+  && msText.includes('مفيش رد')
+  && deviceRows === 2 && deviceStates.includes('stale') && deviceStates.includes('fresh')
+  && goodDot === 0 && goodOk === 1;
 console.log(ok ? 'SYNC_HEALTH_PANEL_OK' : 'SYNC_HEALTH_PANEL_FAILED');
 await browser.close(); child.kill('SIGKILL');
 process.exit(ok ? 0 : 1);

@@ -5370,8 +5370,11 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // API Route: List Devices for Office
   app.get('/api/office/devices', requireLocalAdmin, async (req, res) => {
     try {
-      const officeId = req.query.officeId as string;
-      if (!officeId) return res.status(400).json({ error: 'officeId مطلوب' });
+      // الجهاز اللي بيسأل مش لازم يعرف رقم المكتب: بنستخدم مكتب المخزن نفسه.
+      const officeId =
+        (req.query.officeId as string) ||
+        String(getLocalOfficeStore()?.officeId || '') ||
+        'legalai_master_office';
 
       const supabaseAdmin = getSupabaseAdmin();
       if (supabaseAdmin) {
