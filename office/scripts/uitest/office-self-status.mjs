@@ -58,6 +58,8 @@ const chip = async () => page.evaluate(() => {
   return el ? (el.textContent || '').trim() : '';
 });
 const activeText = await chip();
+// على نسخة المكتب السطر ده كلمة واحدة بس: «متصل» أو «غير متصل». مفيش «بالمكتب».
+const exactChip = /^(متصل|غير متصل)$/.test(activeText.trim()) && !/بالمكتب|hub|خادم/.test(activeText);
 
 // ١) Tailscale وقف: لازم يتحول «غير متصل» في ثانيتين.
 tailscaleUp = false;
@@ -94,8 +96,8 @@ for (let i = 0; i < 30; i += 1) {
 const fetchLog = await page.evaluate(() => window.__fetchLog || []);
 const outbound = fetchLog.filter((f) => f.outbound).length;
 await page.screenshot({ path: '/downloads/office-self-status.png' });
-console.log(JSON.stringify({ usableMs, activeText, offlineAfterMs, offlineText, usableWhileOffline, offlineAfterNetwork, backMs, outbound }, null, 2));
+console.log(JSON.stringify({ exactChip, usableMs, activeText, offlineAfterMs, offlineText, usableWhileOffline, offlineAfterNetwork, backMs, outbound }, null, 2));
 await ctx.close(); await browser.close(); child.kill('SIGKILL');
-const ok = activeText.includes('متصل') && offlineAfterMs >= 0 && offlineAfterMs <= 2500 && usableWhileOffline.ok && offlineAfterNetwork && outbound === 0;
+const ok = exactChip && activeText.includes('متصل') && offlineAfterMs >= 0 && offlineAfterMs <= 2500 && usableWhileOffline.ok && offlineAfterNetwork && outbound === 0;
 console.log(ok ? 'OFFICE_SELF_STATUS_OK' : 'OFFICE_SELF_STATUS_FAILED');
 process.exit(ok ? 0 : 1);

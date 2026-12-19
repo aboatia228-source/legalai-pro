@@ -28,6 +28,9 @@ let secret = '';
 for (let i = 0; i < 60; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
+// نسخة المكتب: قشرة سطح المكتب. من غيرها الشاشة بتبقى «جهاز بعرض سطح مكتب»
+// وبساعتها سطر الحالة بيقول «متصل بالمكتب» — وده كلام جهاز، مش كلام المكتب.
+await ctx.addInitScript(() => { window.electronAPI = { isElectron: true, openPdf: async () => ({ success: true }) }; });
 const page = await ctx.newPage();
 await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
 for (let i = 0; i < 60; i += 1) { if (await page.evaluate(() => document.body.innerText.includes('قائمة الاعتماد'))) break; await page.waitForTimeout(250); }
