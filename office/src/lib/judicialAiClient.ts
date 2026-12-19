@@ -1,6 +1,6 @@
 import { CaseItem, Client, DocumentItem, ExecutionItem, NoteItem, Session } from '../types';
 import { getLocalPdfBlob } from '../utils/documentScanner/localPdfStore';
-import { getHubBaseUrl, isNativeShell } from './hubEndpoint';
+import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from './hubEndpoint';
 
 export type AiDraftMode = 'full_draft' | 'defenses_enrich' | 'refine_text' | 'rebuttal';
 
@@ -319,6 +319,9 @@ export async function readFileAsAttachment(file: File): Promise<CaseDossierAttac
  */
 function hubUnreachableMessage(): string {
   try {
+    if (isOfficeHostEdition()) {
+      return 'الذكاء القضائي واقف على جهاز المكتب دلوقتي — جرّب تاني بعد شوية. الشغل محفوظ على الجهاز ده.';
+    }
     if (isNativeShell() && !getHubBaseUrl()) {
       return 'هذا الجهاز غير مربوط بكمبيوتر المكتب، وصياغة الذكاء القضائي تحتاج الاتصال بالمكتب. اربط الجهاز من «الإعدادات ← الربط والمزامنة» ثم أعد المحاولة.';
     }

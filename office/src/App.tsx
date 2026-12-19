@@ -564,7 +564,7 @@ export default function App() {
       {/* شاشة تحضير مسمّاة: المكتب ما يبانش فاضي ولا نصّه فاضي وهو بيجهّز */}
       {sync.firstLoadPending && (
         <StartupPrepScreen
-          step={sync.syncStatus === 'syncing' ? 'بنوصل بالمكتب…' : 'بيجهّز قاعدة البيانات… بنقرا سجلات المكتب'}
+          step={isOfficeHostEdition() ? 'بنجهّز بيانات المكتب على الجهاز ده…' : (sync.syncStatus === 'syncing' ? 'بنوصل بالمكتب…' : 'بيجهّز قاعدة البيانات… بنقرا سجلات المكتب')}
           detail={sync.syncErrorDetail || undefined}
           onRetry={sync.handleManualSync}
         />
@@ -572,7 +572,7 @@ export default function App() {
 
       {/* المكتب مش واصل: الشل بيفتح محلياً، ولازم يقولها صريح — مش يسيب
           المستخدم فاكر إن شغله وصل المكتب. */}
-      {!sync.firstLoadPending && (sync.syncStatus === 'offline' || sync.syncStatus === 'error') && (
+      {!isOfficeHostEdition() && !sync.firstLoadPending && (sync.syncStatus === 'offline' || sync.syncStatus === 'error') && (
         <div
           data-offline-local-mode="1"
           role="status"
@@ -1061,7 +1061,7 @@ export default function App() {
               </div>
             )}
 
-            {getHubBaseUrlResult().ok === false && (
+            {!isOfficeHostEdition() && getHubBaseUrlResult().ok === false && (
               <div
                 data-hub-url-read-failed="1"
                 role="alert"
@@ -1072,7 +1072,7 @@ export default function App() {
               </div>
             )}
 
-            {getSecureStoreInitError() !== '' && (
+            {!isOfficeHostEdition() && getSecureStoreInitError() !== '' && (
               <div
                 data-secure-store-failed="1"
                 role="alert"
@@ -1083,7 +1083,7 @@ export default function App() {
               </div>
             )}
 
-            {getDeviceIdReadFailure() !== '' && (
+            {!isOfficeHostEdition() && getDeviceIdReadFailure() !== '' && (
               <div
                 data-device-id-read-failed="1"
                 role="alert"
@@ -1163,7 +1163,7 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'users-sync' && usersSyncTab === 'sync' && canAccess('mesh-sync') && (
+            {activeTab === 'users-sync' && usersSyncTab === 'sync' && canAccess('mesh-sync') && !isOfficeHostEdition() && (
               <P2pSettingsPanel
                 isPhone={isNativeShell()}
                 phoneApprovals={sync.pendingApprovals}
@@ -1259,23 +1259,16 @@ export default function App() {
             })();
             const officeHost = isOfficeHostEdition();
             if (officeHost && !problem) {
-              const pairedText =
-                officePairedDevices === null
-                  ? 'المكتب الرئيسي'
-                  : officePairedDevices === 0
-                  ? 'المكتب الرئيسي — مفيش أجهزة مربوطة'
-                  : `المكتب الرئيسي — ${officePairedDevices} جهاز مربوط`;
+              // نسخة المكتب: مفيش سطر حالة اتصال. اللي بيتبعت هو حالة المخزن
+              // على الجهاز ده — مفيش «مربوط»، مفيش عدّاد أجهزة، مفيش وصلة.
               return (
                 <div
-                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 bg-sky-500/10 border-sky-500/25 text-sky-300"
-                  title={
-                    sync.lastSyncTime
-                      ? `ده الجهاز اللي بيحفظ سجل المكتب. آخر مزامنة داخلية: ${sync.lastSyncTime}`
-                      : 'ده الجهاز اللي بيحفظ سجل المكتب. مفيش مزامنة داخلية لسه.'
-                  }
+                  data-office-store-state="1"
+                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                  title={sync.lastSyncTime ? `آخر حفظ على ملف البيانات: ${sync.lastSyncTime}` : 'البيانات بتتحفظ على ملف على الجهاز ده.'}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
-                  <span className="truncate">{pairedText}</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  <span className="truncate">{sync.lastSyncTime ? `البيانات على الجهاز ده — آخر حفظ: ${sync.lastSyncTime}` : 'البيانات على الجهاز ده'}</span>
                 </div>
               );
             }
@@ -1290,7 +1283,7 @@ export default function App() {
                   title={sync.syncErrorDetail || 'خطوة في دورة المزامنة الداخلية فشلت. سجل المكتب على القرص سليم.'}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                  <span className="truncate">المكتب الرئيسي — خطوة فشلت: {causeText}</span>
+                  <span className="truncate">حفظ على ملف البيانات — خطوة فشلت: {causeText}</span>
                 </div>
               );
             }

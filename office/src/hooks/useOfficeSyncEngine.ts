@@ -309,7 +309,8 @@ export function useOfficeSyncEngine({
   const syncPausedUntilRef = React.useRef(0);
   // لسه ما وصلناش سجلات من المكتب في الجلسة دي: الشاشة بتقول «بيجهّز» بدل ما تبان
   // مكتب فاضي (الفرق بين «بيحمّل» و«بياناتك ضاعت»).
-  const [firstLoadPending, setFirstLoadPending] = React.useState(true);
+  // نسخة المكتب: مفيش «استنى أول سحب» — المخزن بيفتح على طول.
+  const [firstLoadPending, setFirstLoadPending] = React.useState(() => !isOfficeHostEdition());
   // المكتب ممكن يكون مقفول أو الشبكة مقطوعة: الجهاز ما يقعدش على شاشة التحضير
   // للأبد. بعد 8 ثواني بندخل الشل بالبيانات المحلية، والمزامنة تكمّل لما ترجع.
   // القاعدة: كل جهاز بيسجّل لوحده — المحامي في المحكمة مش هيستنى المكتب.
@@ -1706,10 +1707,12 @@ export function useOfficeSyncEngine({
           const localRecordCount = (casesRef.current?.length || 0) + (clientsRef.current?.length || 0) +
             (sessionsRef.current?.length || 0) + (notesRef.current?.length || 0) + (financeRef.current?.length || 0);
           // سبب الوصول للمكتب قبل أي سحب: بيتحفظ ويتعرض في التقرير وشريط الحالة.
-          try {
-            await probeHubReachability();
-          } catch {
-            /* probe is diagnostic only */
+          if (!isOfficeHostEdition()) {
+            try {
+              await probeHubReachability();
+            } catch {
+              /* probe is diagnostic only */
+            }
           }
           resetFinanceApplyTrace();
           const pullUrl = syncPullUrl(localRecordCount === 0);

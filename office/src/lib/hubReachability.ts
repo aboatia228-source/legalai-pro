@@ -46,6 +46,11 @@ export function readHubReachability(): HubReachability | null {
 }
 
 export async function probeHubReachability(): Promise<HubReachability> {
+  // عدّاد للاختبار: نسخة المكتب ممنوع تنده الفحص ده خالص.
+  try {
+    const w = window as unknown as Record<string, unknown>;
+    w.__legalaiHubProbeCalls = Number(w.__legalaiHubProbeCalls || 0) + 1;
+  } catch { /* ignore */ }
   const startedAt = Date.now();
   const base = String(getHubBaseUrl() || '').trim().replace(/\/+$/, '');
   const finish = (partial: Partial<HubReachability>): HubReachability => {

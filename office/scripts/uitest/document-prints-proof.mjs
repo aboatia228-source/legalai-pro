@@ -4,10 +4,12 @@
  * الترتيب هو اللي بيتحكم فيه: أقرب جلسة قادمة الأول، واللي عدّت في قسم تحت.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const bundle = '/tmp/printpdf.mjs';
+// مجلد مؤقت من النظام: على ويندوز مفيش /tmp، والمسار الثابت كان بيوقّع البناء.
+const bundle = path.join(os.tmpdir(), 'printpdf.mjs');
 // البناء بـesbuild من الـAPI مباشرة — مش عن طريق npx (اللي بيبقى .cmd على ويندوز
 // والنداء المباشر عليه بيرجع فوراً من غير ما يبني).
 const esbuild = (await import('esbuild')).default ?? (await import('esbuild'));
