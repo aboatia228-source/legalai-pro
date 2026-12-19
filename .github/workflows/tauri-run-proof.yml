@@ -155,6 +155,7 @@ jobs:
           Start-Sleep -Seconds 4
 
       - name: إثبات إن المخزن على القرص مقفول في المثبّت نفسه
+        if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
