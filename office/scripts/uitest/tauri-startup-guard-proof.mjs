@@ -36,7 +36,8 @@ async function stop(app, browser) {
   if (app?.pid) { try { execFileSync('taskkill', ['/PID', String(app.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* خلص */ } }
 }
 
-// ١) مخزن غريب: البرنامج ما يفتحوش، ما يغيّرش فيه، وما يشغّلش الهب.
+// ١) نسخة إلكترون قديمة على نفس الجهاز: البرنامج ما يفتحهاش، ما يغيّرش
+//    فيها، وما يشغّلش الهب — بدل ما يفتح مكتب جديد فاضي جنب بياناته.
 {
   const appData = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'tauri-guard-foreign-'));
   const root = path.join(appData, 'LegalAIPro-Main');
@@ -46,14 +47,14 @@ async function stop(app, browser) {
   fs.writeFileSync(target, before, 'utf8');
   const { app, browser, page } = await launch(appData, 9232);
   try {
-    await page.getByText(/ملفات مكتب على الجهاز من غير إعداد/).waitFor({ timeout: 15000 });
+    await page.getByText(/قاعدة بيانات قديمة/).waitFor({ timeout: 15000 });
     assert.equal(fs.readFileSync(target, 'utf8'), before, 'المخزن الغريب اتغيّر');
     const logPath = path.join(appData, 'LegalAIPro-Offices', 'hub.log');
     const log = fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '';
     assert.ok(log.includes('startup blocked:'), 'مفيش سطر منع تشغيل في السجل');
     assert.ok(!log.includes('starting hub from'), 'الهب اشتغل على مخزن مش بتاعنا');
-    await page.screenshot({ path: path.join(process.env.RUNNER_TEMP, 'tauri-startup-blocked-foreign.png') });
-    console.log('TAURI_STARTUP_GUARD_OK reason=foreign-store store_unchanged=yes hub_not_started=yes');
+    await page.screenshot({ path: path.join(process.env.RUNNER_TEMP, 'tauri-startup-blocked-legacy.png') });
+    console.log('TAURI_STARTUP_GUARD_OK reason=legacy-store store_unchanged=yes hub_not_started=yes');
   } finally {
     await stop(app, browser);
   }

@@ -428,6 +428,21 @@ fn office_count(root: &Path) -> usize {
         .count()
 }
 
+/// مخزن النسخة القديمة (إلكترون) في المسار المشترك `%APPDATA%\\LegalAIPro-Main`.
+/// لو موجود، التنصيب الجديد ما يفتحش مكتب جديد جنبه وما يكتبش فيه: بياناته
+/// بتفضل زي ما هي لحد ما حد يراجع الاتنين.
+fn legacy_store_present() -> bool {
+    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
+    let legacy = PathBuf::from(base).join("LegalAIPro-Main");
+    [
+        legacy.join(".office_sync_db.json"),
+        legacy.join(".office_sync_db.json.bak"),
+        legacy.join("LegalAIPro_MasterStorage").join("legal_office_database.json"),
+    ]
+    .iter()
+    .any(|p| p.exists())
+}
+
 /// هل فيه مخزن على الجهاز من غير سجل إعداد؟ يبقى مش بتاعنا، وما نلمسوش.
 fn foreign_store_present(dir: &Path) -> bool {
     let candidates = [
@@ -1075,6 +1090,12 @@ fn main() {
                 if foreign_store_present(&root) {
                     append_hub_log(&root, "startup blocked: a store exists but this install has no setup record");
                     return open_startup_problem(&handle, "foreign-store");
+                }
+                // نسخة إلكترون على نفس الجهاز: بياناتها في مسارها، وما بنفتحش
+                // مكتب جديد جنبها بدل ما تبان البيانات كأنها اختفت.
+                if legacy_store_present() {
+                    append_hub_log(&root, "startup blocked: legacy office store present");
+                    return open_startup_problem(&handle, "legacy");
                 }
                 // أكتر من مكتب على نفس حساب ويندوز: مش هنختار بالنيابة عن حد.
                 if office_count(&root) > 1 {
