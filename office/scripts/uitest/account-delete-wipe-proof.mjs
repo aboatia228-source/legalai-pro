@@ -4,7 +4,7 @@
  * (سجلات، كاش، توكن، إعدادات) ويرجع لشاشة الربط كأنه لسه متثبت.
  * وكمان: لو التليفون كان أوفلاين وقت الحذف، المسح بيحصل أول مزامنة ناجحة بعده.
  */
-import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from './harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();

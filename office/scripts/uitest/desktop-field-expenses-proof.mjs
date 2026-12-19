@@ -4,7 +4,7 @@
  * للمخزن نفسه. والقفل زي ما هو: المحامي المساعد لسه مقفول عليه مالية المكتب.
  */
 import fs from 'node:fs';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText } from './harness.mjs';
 
 const clients = [{ id: 'c_fx', name: 'موكل مصروفات الكمبيوتر 77777', phone: '01000000077', status: 'active', branchId: 'main' }];
 const cases = [{ id: 'k_fx', no: 'قضية مصروفات الكمبيوتر 88888', client: 'موكل مصروفات الكمبيوتر 77777', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }];
