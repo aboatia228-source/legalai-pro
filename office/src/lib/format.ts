@@ -98,6 +98,15 @@ export function formatFileSize(bytes: number): string {
 }
 
 /** وقت النسخة كما بتعرضه شاشات النسخ الاحتياطي: التاريخ الكامل أو «لسه مفيش». */
+/** حجم بالعربي: بايت / ك.ب / م.ب — مصدر واحد لكل الشاشات. */
+export function formatBytes(n?: number | null): string {
+  const bytes = Number(n || 0);
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 بايت';
+  if (bytes < 1024) return `${Math.round(bytes)} بايت`;
+  if (bytes < 1048576) return `${formatNumber(bytes / 1024, 0)} ك.ب`;
+  return `${formatNumber(bytes / 1048576, 1)} م.ب`;
+}
+
 export function formatWhen(iso?: string): string {
   const time = Date.parse(iso || '');
   return Number.isFinite(time) ? formatDateTime(new Date(time)) : 'لسه مفيش';

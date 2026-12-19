@@ -65,12 +65,7 @@ interface Props {
   onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
-const formatBytes = (n: number) => {
-  if (!n) return '0';
-  if (n < 1024) return `${n} بايت`;
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} ك.ب`;
-  return `${(n / (1024 * 1024)).toFixed(1)} م.ب`;
-};
+import { formatBytes } from '../lib/format';
 
 export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, initialCaseNo, onBack, onNotify }: Props) {
   const baseRoot = String(clientsBasePath || '').trim();

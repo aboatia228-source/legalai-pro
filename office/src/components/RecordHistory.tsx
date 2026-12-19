@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatWhen } from '../lib/format';
 import { History, ChevronDown, ChevronUp, User, Smartphone, Clock } from 'lucide-react';
 
 export interface RecordHistoryEntry {
@@ -29,19 +30,6 @@ const ACTION_LABELS: Record<RecordHistoryEntry['action'], string> = {
   'approved-incoming': 'اعتماد نسخة الجهاز',
   'approved-existing': 'الإبقاء على نسخة المكتب',
 };
-
-function formatWhen(value?: string): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('ar-EG', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 /**
  * Audit trail for one record: who created it, who changed it, when and from

@@ -32,8 +32,16 @@ for (const match of renders) {
 for (const id of menuIds) {
   if (!rendered.has(id)) problems.push(`عنصر بلا شاشة: ${id}`);
 }
+// شاشات بتتفتح من جوه شاشة تانية مش من الشريط — كل واحدة لازم تتكتب هنا
+// بسببها، عشان ما يبقاش الاستثناء صامت.
+const SCREENS_WITHOUT_NAV = new Map([
+  ['folder-tree', 'بتتفتح من شاشة القضايا على موكل واحد (initialClient) وليها زر رجوع'],
+]);
 for (const id of rendered.keys()) {
-  if (!menuIds.includes(id)) problems.push(`شاشة بلا عنصر في الشريط: ${id}`);
+  if (!menuIds.includes(id) && !SCREENS_WITHOUT_NAV.has(id)) problems.push(`شاشة بلا عنصر في الشريط: ${id}`);
+}
+for (const id of SCREENS_WITHOUT_NAV.keys()) {
+  if (!rendered.has(id)) problems.push(`استثناء لقائمة مش موجودة أصلًا: ${id}`);
 }
 
 // ٣) مفيش شاشة من مكانين: نفس المكوّن تحت معرّفين
