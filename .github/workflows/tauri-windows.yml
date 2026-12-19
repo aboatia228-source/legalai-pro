@@ -57,6 +57,12 @@ jobs:
           $res = 'tauri/src-tauri/resources/dist'
           New-Item -ItemType Directory -Force -Path $res | Out-Null
           Copy-Item 'office/dist/*' $res -Recurse -Force
+          # سكربتات النسخة الاحتياطية والاستعادة (نفس ملفات إلكترون) — الغلاف
+          # بيشغّلها بـnode الـsidecar، فلازم تكون جوه الحزمة.
+          $resElectron = 'tauri/src-tauri/resources/electron'
+          New-Item -ItemType Directory -Force -Path $resElectron | Out-Null
+          Copy-Item 'office/electron/*.cjs' $resElectron -Force
+          Write-Host ("ELECTRON_SCRIPTS: {0} ملف" -f (Get-ChildItem $resElectron -Filter *.cjs).Count)
           New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
           if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
           Write-Host 'RESOURCES_READY'

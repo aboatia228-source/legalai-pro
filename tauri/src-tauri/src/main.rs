@@ -73,6 +73,68 @@ fn resolve_node(app: &tauri::AppHandle) -> PathBuf {
     PathBuf::from("node")
 }
 
+/// سكربت النسخة الاحتياطية: نفس ملف إلكترون (`backupChild.cjs`)، بيتشحن في
+/// الحزمة تحت `resources/electron`. في التطوير بنجيبه من الشجرة.
+fn resolve_backup_child(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(dir) = app.path().resource_dir() {
+        candidates.push(dir.join("electron").join("backupChild.cjs"));
+        candidates.push(dir.join("resources").join("electron").join("backupChild.cjs"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("electron").join("backupChild.cjs"));
+            candidates.push(parent.join("resources").join("electron").join("backupChild.cjs"));
+        }
+    }
+    candidates.push(PathBuf::from("../office/electron/backupChild.cjs"));
+    candidates.into_iter().find(|p| p.exists())
+}
+
+/// تشغيل النسخة الاحتياطية: بنكتب الـjob على stdin وبنجمع اللي السكربت
+/// بيطبعه (سطر JSON لكل خطوة، وآخر سطر هو النتيجة). مفيش تفسير هنا —
+/// السكربت هو اللي بيقرر، والغلاف بينقل.
+fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, String> {
+    let mut child = Command::new(node)
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env("ELECTRON_RUN_AS_NODE", "1")
+        .spawn()
+        .map_err(|err| format!("مش قادر أشغّل عملية النسخة الاحتياطية: {err}"))?;
+    if let Some(stdin) = child.stdin.as_mut() {
+        stdin
+            .write_all(job.as_bytes())
+            .map_err(|err| format!("مش قادر أبعت طلب النسخة الاحتياطية: {err}"))?;
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|err| format!("عملية النسخة الاحتياطية ما خلصتش: {err}"))?;
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let last = stdout
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .last()
+        .unwrap_or("")
+        .to_string();
+    if last.is_empty() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("النسخة الاحتياطية ما رجعتش نتيجة: {}", stderr.trim()));
+    }
+    Ok(last)
+}
+
+#[tauri::command]
+async fn backup_snapshot(app: tauri::AppHandle, job: String) -> Result<String, String> {
+    let node = resolve_node(&app);
+    let script = resolve_backup_child(&app)
+        .ok_or_else(|| "سكربت النسخة الاحتياطية مش موجود في الحزمة (resources/electron/backupChild.cjs).".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || run_backup_child(&node, &script, &job))
+        .await
+        .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?
+}
+
 fn port_open(port: u16) -> bool {
     let addr = format!("127.0.0.1:{}", port);
     match addr.parse() {
@@ -503,6 +565,12 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     isElectron: true,
     platform: 'win32',
     edition: 'main',
+    // النسخة الاحتياطية: نفس سكربت إلكترون بنفس الـjob، والغلاف بينقل النتيجة.
+    // (ده الجزء الأول بس — سطح النسخ والاستعادة في الإعدادات لسه مش موصول.)
+    backupSnapshot: async (job) => {{
+      if (!invoke) throw new Error('الغلاف مش جاهز');
+      return invoke('backup_snapshot', {{ job: typeof job === 'string' ? job : JSON.stringify(job) }});
+    }},
     // البوابة في نافذة مستقلة: أمر في الغلاف، ومفيش بديل في المتصفح.
     openGovWindow: async (target) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
@@ -722,7 +790,7 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window])
+        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
