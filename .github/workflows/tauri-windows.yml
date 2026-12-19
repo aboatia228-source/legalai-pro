@@ -76,6 +76,28 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Error 'بناء Tauri فشل'; exit 1 }
           Get-ChildItem 'target/release/bundle/nsis' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("BUNDLE: {0} {1} بايت" -f $_.Name, $_.Length) }
 
+      - name: تسمية المثبّت بالاسم اللي بيشوفه صاحب المكتب
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # الاسم المعروض من office/package.json (displayVersion) — مكان واحد،
+          # والملف اللي بينزل عند صاحب المكتب بيقول نفس اللي شايفه في البرنامج.
+          $pkg = Get-Content 'office/package.json' -Raw | ConvertFrom-Json
+          $display = [string]$pkg.displayVersion
+          $numeric = [string]$pkg.version
+          if (-not $display) { $display = "M-$numeric" }
+          $dir = 'tauri/src-tauri/target/release/bundle/nsis'
+          $built = Get-ChildItem $dir -Filter '*.exe' | Where-Object { $_.Name -like '*setup*' } | Select-Object -First 1
+          if (-not $built) { Write-Error "مفيش مثبّت في $dir"; exit 1 }
+          Write-Host ("INSTALLER_BUILT: {0}" -f $built.Name)
+          $final = Join-Path $dir ("Legal AI Pro {0} x64-setup.exe" -f $display)
+          Move-Item $built.FullName $final -Force
+          $size = (Get-Item $final).Length
+          Write-Host ("INSTALLER_FINAL: {0} ({1} بايت)" -f (Split-Path $final -Leaf), $size)
+          # الرقم الرقمي جوه بيانات الحزمة زي ما ويندوز بيطلب.
+          $exe = Get-Item $final
+          Write-Host ("INSTALLER_META: {0} | رقم رقمي {1}" -f $exe.VersionInfo.ProductVersion, $numeric)
+
       - name: رفع الملفات
         uses: actions/upload-artifact@v4
         with:
