@@ -142,6 +142,17 @@ async fn backup_snapshot(app: tauri::AppHandle, job: String) -> Result<String, S
 }
 
 /// نفس بحث سكربت النسخة، بس لأي سكربت في resources/electron.
+/// بيحط مسار بيانات المكتب في الطلب لو الشاشة ما بعتتهوش.
+fn with_data_dir(job: &str) -> Result<String, String> {
+    let mut value: serde_json::Value = serde_json::from_str(job).map_err(|e| format!("طلب غير صالح: {e}"))?;
+    let needs_dir = value.get("dataDir").map(|v| v.as_str().unwrap_or("").is_empty()).unwrap_or(true);
+    if needs_dir {
+        let office = load_office().ok_or_else(|| "مفيش مكتب مسجّل على الجهاز ده.".to_string())?;
+        value["dataDir"] = serde_json::Value::String(office.dir.display().to_string());
+    }
+    serde_json::to_string(&value).map_err(|e| format!("طلب غير صالح: {e}"))
+}
+
 fn resolve_electron_script(app: &tauri::AppHandle, name: &str) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(dir) = app.path().resource_dir() {
@@ -163,6 +174,9 @@ fn resolve_electron_script(app: &tauri::AppHandle, name: &str) -> Option<PathBuf
 #[tauri::command]
 async fn backup_job(app: tauri::AppHandle, job: String) -> Result<String, String> {
     let node = resolve_node(&app);
+    // مسار بيانات المكتب بيتحدد هنا في الغلاف، مش من الشاشة: الواجهة ما تقررش
+    // على أي مجلد بتشتغل النسخة.
+    let job = with_data_dir(&job)?;
     let script = resolve_electron_script(&app, "tauriBackupHost.cjs")
         .ok_or_else(|| "سكربت النسخة الاحتياطية مش موجود في الحزمة (resources/electron/tauriBackupHost.cjs).".to_string())?;
     tauri::async_runtime::spawn_blocking(move || run_backup_child(&node, &script, &job))
@@ -651,10 +665,13 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
         if (!invoke) throw new Error('الغلاف مش جاهز');
         return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'state', folder: folder || '' }}) }}));
       }},
-      runNow: async (job) => {{
+      // نفس اللي الشاشة بتناديه للنسخة الكاملة: العبارة بتيجي مع الطلب.
+      runPortable: async (job) => {{
         if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'backup', ...(job || {{}}) }}) }}));
+        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'runPortable', ...(job || {{}}) }}) }}));
       }},
+      // الغلاف مش بيحفظ عبارة مرور — النداء ده مقفول بالاسم مش بالنسيان.
+      passphrase: async () => ({{ ok: false, error: 'النسخة دي مش بتحفظ عبارة المرور.' }}),
       inspect: async (job) => {{
         if (!invoke) throw new Error('الغلاف مش جاهز');
         return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'inspect', ...(job || {{}}) }}) }}));
