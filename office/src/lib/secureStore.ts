@@ -83,23 +83,6 @@ async function initSecureStoreUnsafe(): Promise<void> {
     } catch {
       value = '';
     }
-    if (!value) {
-      // ترحيل من التخزين العادي (نسخة قديمة) ثم مسحه.
-      const legacy = storage?.getItem(key) || '';
-      if (legacy) {
-        value = legacy;
-        try {
-          await pluginRef.set({ key, value: legacy });
-        } catch {
-          /* لو الفشل هنا، القيمة بتفضل في الذاكرة للجلسة دي بس */
-        }
-      }
-    }
-    try {
-      storage?.removeItem(key);
-    } catch {
-      /* ignore */
-    }
     if (value) memory.set(key, value);
   }
   ready = true;

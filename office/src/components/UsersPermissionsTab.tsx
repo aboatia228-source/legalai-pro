@@ -47,7 +47,6 @@ import {
 import {
   hubListConflicts,
   hubResolveConflict,
-  hubBranchMigration,
   hubCreatePairingToken,
   hubMintOfficeIdentity,
   hubOfficeIdentityState,
@@ -57,7 +56,6 @@ import {
   hubUnbindDevice,
   hubDeleteUser,
   hubSetUserModules,
-  type BranchMigrationReport,
   type PairingOffer,
   type PendingConflictRecord,
 } from '../auth/hubClient';
@@ -97,7 +95,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [conflicts, setConflicts] = useState<PendingConflictRecord[] | null>(null);
-  const [migration, setMigration] = useState<BranchMigrationReport | null>(null);
   const [pairingTokens, setPairingTokens] = useState<PairingOffer[]>([]);
   const [pairingOffer, setPairingOffer] = useState<{
     pairing: PairingOffer;
@@ -127,12 +124,11 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
   const loadAll = async () => {
     setLoading(true);
-    const [userRows, branchRows, conflictRows, migrationReport, tokenRows, identityState] = await Promise.all([
+    const [userRows, branchRows, conflictRows, tokenRows, identityState] = await Promise.all([
       listUsers(),
       listBranches(),
       hubListConflicts(),
-      hubBranchMigration(),
-      hubListPairingTokens(),
+        hubListPairingTokens(),
       hubOfficeIdentityState(),
     ]);
     // من أول تحميل: لو هوية المكتب ناقصة، الشريط وزر الإصلاح بيظهروا فورًا.
@@ -140,7 +136,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
     setUsers(userRows);
     setBranches(branchRows);
     setConflicts(conflictRows);
-    setMigration(migrationReport);
     setPairingTokens(tokenRows || []);
     setLoading(false);
   };
@@ -658,24 +653,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         </div>
       )}
 
-      {migration && (
-        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-2">
-          <div className="text-xs font-bold text-slate-200">ترحيل الفروع (مرة واحدة)</div>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            السجلات التي أُنشئت قبل ربط الفروع نُسبت إلى الفرع الرئيسي ({migration.targetBranch}).
-            عدد السجلات المرحّلة: {migration.total} — بتاريخ {formatDateTime(new Date(migration.at))}.
-          </p>
-          {migration.total > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {Object.entries(migration.counts).map(([key, count]) => (
-                <span key={key} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-500 dark:text-slate-300">
-                  {MODULE_LABELS[key] || key}: {count}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {conflicts && conflicts.length > 0 && (
         <div className="liquid-glass rounded-2xl border border-rose-500/30 p-4 space-y-3">

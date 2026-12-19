@@ -520,27 +520,6 @@ export async function hubResetOfficeStore(): Promise<OfficeResetReport | null> {
   return body as OfficeResetReport;
 }
 
-export interface BranchMigrationReport {
-  at: string;
-  targetBranch: string;
-  total: number;
-  counts: Record<string, number>;
-}
-
-export async function hubBranchMigration(): Promise<BranchMigrationReport | null> {
-  const body = await request('/api/access/branch-migration');
-  if (!body || body.__status || !body.report) return null;
-  return body.report as BranchMigrationReport;
-}
-
-export async function hubRunBranchMigration(): Promise<BranchMigrationReport | null> {
-  const body = await request('/api/access/migrate-branches', {
-    method: 'POST',
-    body: JSON.stringify({ branchId: 'main' }),
-  });
-  if (!body || body.__status || !body.report) return null;
-  return body.report as BranchMigrationReport;
-}
 
 /** Saves the device token the hub issues at pairing; every sync sends it. */
 export function saveDeviceToken(token: string): void {

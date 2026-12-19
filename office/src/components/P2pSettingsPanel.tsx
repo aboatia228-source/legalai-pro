@@ -94,7 +94,6 @@ import { ROLE_LABELS, type UserRole } from '../auth/roles';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
 import { SyncHealthPanel } from './SyncHealthPanel';
-import { LegacyDataNotice } from './LegacyDataNotice';
 import { HubConnectionCard } from './HubConnectionCard';
 
 interface Props {
@@ -1409,7 +1408,6 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           onReject={(item) => onQuickReject?.(item)}
         />
         <HubConnectionCard onNotify={onNotify} />
-        <LegacyDataNotice />
         <SyncHealthPanel onNotify={onNotify} />
         <SyncDiagnosticCard refreshToken={phonePairing?.lastSyncLabel} />
       </div>

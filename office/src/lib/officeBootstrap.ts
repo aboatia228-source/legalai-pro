@@ -36,18 +36,14 @@ export function countRecordRows(data: unknown): number {
   return total;
 }
 
-export type BootstrapSource = 'hub' | 'migrate-local' | 'empty';
+export type BootstrapSource = 'hub' | 'empty';
 
 /**
- * - hub: مخزن المكتب فيه سجلات → هو المصدر، والمحلي مايتقراش.
- * - migrate-local: مخزن المكتب فاضي والمحلي فيه سجلات → ترحيل مرة واحدة
- *   (نسخة المحلي بتتحفظ جانبًا، وبعدها بيترفع للمكتب).
- * - empty: الاتنين فاضيين → مفيش حاجة تتحمّل.
+ * - hub: مخزن المكتب فيه سجلات → هو المصدر الوحيد.
+ * - empty: المخزن فاضي → مفيش حاجة بتتحمّل، والبرنامج بيبدأ فاضي.
+ * (ترحيل المخزن المحلي اتشال بقرار المستخدم: مفيش قراءة لبيانات قديمة.)
  */
-export function decideBootstrap(hubRows: number, localRows: number): BootstrapSource {
+export function decideBootstrap(hubRows: number): BootstrapSource {
   const hub = Number.isFinite(hubRows) ? Math.max(0, Math.trunc(hubRows)) : 0;
-  const local = Number.isFinite(localRows) ? Math.max(0, Math.trunc(localRows)) : 0;
-  if (hub > 0) return 'hub';
-  if (local > 0) return 'migrate-local';
-  return 'empty';
+  return hub > 0 ? 'hub' : 'empty';
 }

@@ -2165,8 +2165,7 @@ export function useOfficeSyncEngine({
     const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
 
     // الإقلاع على جهاز المكتب: مخزن المكتب هو المصدر الوحيد.
-    // المحلي المشفر بيتقري مرة واحدة بس — وبس لو مخزن المكتب فاضي — وبيتحفظ
-    // جانبًا قبل الترحيل. غيره مخزن المكتب هو اللي بيحمّل الشاشة.
+    // مفيش قراءة لمخزن محلي ومفيش ترحيل — لو المخزن فاضي البرنامج بيبدأ فاضي.
     const bootstrapDesktopStore = async () => {
       let hub: any = null;
       try {
@@ -2175,52 +2174,13 @@ export function useOfficeSyncEngine({
       } catch {
         /* المكتب مش بيرد: بنكمل، والقرار هيقول empty */
       }
-      const hubRows = countRecordRows(hub);
-      let localData: any = null;
-      try {
-        const localRes = await api?.getAllData?.();
-        if (localRes?.success) localData = localRes.data;
-      } catch (err) {
-        console.warn('[unify] local store read failed:', String(err));
-      }
-      const localRows = countRecordRows(localData);
-      const decision = decideBootstrap(hubRows, localRows);
-
-      if (decision === 'migrate-local') {
-        let copies: string[] = [];
-        try {
-          const snap = await api?.snapshotOfficeStore?.('pre-unification');
-          if (snap?.copies) copies = snap.copies;
-        } catch (err) {
-          console.warn('[unify] snapshot before migration failed:', String(err));
-        }
-        ingestIncomingOfficeData(localData, { notifyOnNew: false });
-        try {
-          await pushSnapshotToLocalApi(undefined, { strict: true });
-        } catch (err) {
-          console.warn('[unify] seed push failed:', describeSyncFailure(err));
-        }
-        let afterRows = 0;
-        try {
-          const after = await fetch(syncPullUrl(true), { headers: syncAuthHeaders() });
-          if (after.ok) {
-            const afterJson = await after.json();
-            afterRows = countRecordRows(afterJson);
-            if (afterRows > 0) ingestIncomingOfficeData(afterJson, { notifyOnNew: false });
-          }
-        } catch {
-          /* السحب اللي بعده في الدورة العادية */
-        }
-        console.log('[unify]', JSON.stringify({ decision, hubRows, localRows, afterRows, copies, at: new Date().toISOString() }));
-      } else if (decision === 'hub') {
+      if (decideBootstrap(countRecordRows(hub)) === 'hub') {
         ingestIncomingOfficeData(hub, { notifyOnNew: false });
       }
       desktopStorageHydratedRef.current = true;
     };
 
-    if (api?.getAllData) {
-      void bootstrapDesktopStore();
-    } else desktopStorageHydratedRef.current = true;
+    void bootstrapDesktopStore();
 
     if (api?.p2p?.onDataSynced) {
       unsubs.push(

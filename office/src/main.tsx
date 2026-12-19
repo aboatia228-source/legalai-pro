@@ -1,4 +1,3 @@
-import { installStorageNamespace } from './lib/storageNamespace';
 import { initSecureStore } from './lib/secureStore';
 import { isDemoMode, seedDemoData } from './demo/demoMode';
 import { installHubFetchRewrite, isNativeShell, loadOfficeUiSecret } from './lib/hubEndpoint';
@@ -8,7 +7,6 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-installStorageNamespace();
 installHubFetchRewrite();
 
 // وضع العرض: بيانات تجريبية من غير ربط (لقطات الموقع والنسخة التجريبية بس).

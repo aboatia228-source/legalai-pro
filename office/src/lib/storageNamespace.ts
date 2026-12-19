@@ -36,62 +36,6 @@ function editionPrefix(): string {
  * مفتاح قديم بالبادئة، بناخد قيمته ونكتبها بالمفتاح المجرّد، وبنسيب القديم
  * زي ما هو (ما بنمسحش حاجة ممكن تكون لسه مستخدمة في نسخة تانية).
  */
-const LEGACY_PREFIXES = ['legalai-main::', 'legalai-assistant::'];
-
-function withLegacyMigration(raw: Storage): Storage {
-  const migrate = (key: string): string | null => {
-    for (const prefix of LEGACY_PREFIXES) {
-      try {
-        const legacy = raw.getItem(prefix + key);
-        if (legacy !== null) {
-          try { raw.setItem(key, legacy); } catch { /* القراءة أهم من الهجرة */ }
-          return legacy;
-        }
-      } catch { /* جرب البادئة التانية */ }
-    }
-    return null;
-  };
-  const shim = {
-    get length() {
-      return raw.length;
-    },
-    key(index: number) {
-      return raw.key(index);
-    },
-    getItem(key: string) {
-      const direct = raw.getItem(key);
-      if (direct !== null) return direct;
-      return migrate(key);
-    },
-    setItem(key: string, value: string) {
-      raw.setItem(key, value);
-    },
-    removeItem(key: string) {
-      raw.removeItem(key);
-    },
-    clear() {
-      raw.clear();
-    },
-  };
-  return shim as unknown as Storage;
-}
-
-let installed = false;
-
-/** بيتنادى مرة واحدة قبل أي كود بيلمس التخزين. */
-export function installStorageNamespace(): void {
-  if (installed || typeof window === 'undefined') return;
-  installed = true;
-  try {
-    const local = withLegacyMigration(window.localStorage);
-    const session = withLegacyMigration(window.sessionStorage);
-    Object.defineProperty(window, 'localStorage', { value: local, configurable: true });
-    Object.defineProperty(window, 'sessionStorage', { value: session, configurable: true });
-  } catch {
-    /* لو المتصفح منع إعادة التعريف، الأصل نفسه (المنفذ + userData) بيفصل */
-  }
-}
-
 export function storageNamespacePrefix(): string {
   return editionPrefix();
 }

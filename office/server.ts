@@ -540,7 +540,6 @@ async function startServer() {
     'pairing-token',
     'pair-device',
     'device-revoke',
-    'branch-migration',
     'sync-filter',
   ];
 
@@ -863,17 +862,6 @@ async function startServer() {
   })();
   // بيانات نسخة قديمة (قبل عزل المجلد في 2026-12-14): البرنامج مش بيقراها،
   // وبيعلن وجودها بدل ما يبان كأن الريانستول رجّع بيانات قديمة.
-  const LEGACY_DATA_DIRS = (() => {
-    const appData = String(process.env.APPDATA || '').trim();
-    if (!appData) return [] as string[];
-    return [path.join(appData, 'legalai-pro'), path.join(appData, 'Legal AI Pro')];
-  })();
-  const legacyDataFound = LEGACY_DATA_DIRS.filter((dir) => {
-    try { return fs.existsSync(dir); } catch { return false; }
-  });
-  if (legacyDataFound.length) {
-    console.warn('[hub] بيانات نسخة قديمة موجودة ومش بتتقرا:', legacyDataFound.join(' | '));
-  }
   // عدّاد تغيّر المخزن: شاشة المكتب بتسأل عنه كل ثواني وتعرض الجديد.
   // أوضح وأرخص من مقارنة وقت التعديل، وبيزيد مع كل حفظ ناجح.
   let STORE_REVISION = 1;
@@ -927,7 +915,6 @@ async function startServer() {
         clients: Array.isArray(ensureStoreInitialized().clients) ? ensureStoreInitialized().clients.length : 0,
         cases: Array.isArray(ensureStoreInitialized().cases) ? ensureStoreInitialized().cases.length : 0,
       },
-      legacyData: legacyDataFound,
       mode: accessControl.mode,
       claimed: hubUsersStore().length > 0,
       capabilities: HUB_CAPABILITIES,
@@ -2011,96 +1998,6 @@ async function startServer() {
   // ---------- ترحيل الفروع لمرة واحدة ----------
   // السجلات التي أُنشئت قبل وجود حقل الفرع تُربط بالفرع الرئيسي، ويُحفظ تقرير
   // بالعدد لكل مجموعة. يعمل تلقائياً عند أول تشغيل، ويمكن إعادته من الشاشة.
-  const BRANCH_MIGRATION_FLAG = 'branchMigrationV1';
-  const MIGRATION_COLLECTIONS = [
-    'clients',
-    'cases',
-    'sessions',
-    'hearings',
-    'documents',
-    'archive',
-    'executions',
-    'borrowings',
-    'notes',
-    'notebook_notes',
-    'legal_actions',
-    'document_loans',
-    'financeTransactions',
-    'reviewCases',
-    'audio_notes',
-  ];
-
-  let branchMigrationRunning = false;
-
-  // ==========================================================================
-  // حذف سجلات التجربة التي وافق المستخدم على حذفها (١٤ ديسمبر ٢٠٢٦):
-
-
-  function stampUntaggedBranches(store: any, targetBranch = 'main') {
-    const counts: Record<string, number> = {};
-    let total = 0;
-    for (const key of MIGRATION_COLLECTIONS) {
-      const rows = Array.isArray(store[key]) ? store[key] : null;
-      if (!rows) continue;
-      let stamped = 0;
-      store[key] = rows.map((row: any) => {
-        if (row && typeof row === 'object' && !row.branchId) {
-          stamped++;
-          return { ...row, branchId: targetBranch };
-        }
-        return row;
-      });
-      if (stamped > 0) {
-        counts[key] = stamped;
-        total += stamped;
-      }
-    }
-    const report = {
-      at: new Date().toISOString(),
-      targetBranch,
-      total,
-      counts,
-    };
-    (store as any)[BRANCH_MIGRATION_FLAG] = report;
-    return report;
-  }
-
-  function migrateUntaggedBranches(targetBranch = 'main') {
-    const store = ensureStoreInitialized();
-    if (branchMigrationRunning) return (store as any)[BRANCH_MIGRATION_FLAG] || { at: new Date().toISOString(), targetBranch, total: 0, counts: {} };
-    branchMigrationRunning = true;
-    try {
-      const report = stampUntaggedBranches(store, targetBranch);
-      if (report.total > 0) {
-        persistOfficeDbStoreSync();
-        console.log('[branch-migration] stamped', report.total, 'records ->', targetBranch, JSON.stringify(report.counts));
-      }
-      return report;
-    } finally {
-      branchMigrationRunning = false;
-    }
-  }
-
-  function ensureBranchMigration() {
-    const store = ensureStoreInitialized();
-    if ((store as any)[BRANCH_MIGRATION_FLAG]) return (store as any)[BRANCH_MIGRATION_FLAG];
-    return migrateUntaggedBranches('main');
-  }
-
-  app.get('/api/access/branch-migration', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
-    const store = ensureStoreInitialized();
-    return res.json({ success: true, report: (store as any)[BRANCH_MIGRATION_FLAG] || null });
-  });
-
-  app.post('/api/access/migrate-branches', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
-    const targetBranch = String((req.body && req.body.branchId) || 'main');
-    return res.json({ success: true, report: migrateUntaggedBranches(targetBranch) });
-  });
-
   // ---------- قائمة التعارضات: المدير العام هو من يحسم ----------
   app.get('/api/access/conflicts', (req, res) => {
     const { profile } = hubActorOf(req);
@@ -5518,7 +5415,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   };
 
   // Local persistent store fallback for offices and devices when running locally without Supabase cloud setup
-  const LEGACY_OFFICE_STORE_PATH = path.join(process.cwd(), '.local_offices_store.json');
   const OFFICE_STORE_DIR = process.env.LEGALAI_DATA_DIR
     || path.join(process.env.APPDATA || path.join(os.homedir(), '.local', 'share'), 'LegalAIPro_MasterStorage');
   const LOCAL_OFFICE_STORE_PATH = path.join(OFFICE_STORE_DIR, 'local_offices_store.json');
@@ -5568,10 +5464,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   };
   const getLocalOfficeStore = () => {
     try {
-      for (const candidate of [LOCAL_OFFICE_STORE_PATH, LEGACY_OFFICE_STORE_PATH]) {
-        if (fs.existsSync(candidate)) {
-          return JSON.parse(fs.readFileSync(candidate, 'utf-8'));
-        }
+      if (fs.existsSync(LOCAL_OFFICE_STORE_PATH)) {
+        return JSON.parse(fs.readFileSync(LOCAL_OFFICE_STORE_PATH, 'utf-8'));
       }
     } catch {}
     return { offices: {}, profiles: {}, devices: {} };
@@ -6170,24 +6064,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
     if (!officeDbStore.tombstones || typeof officeDbStore.tombstones !== 'object') {
       officeDbStore.tombstones = {};
-    }
-    if (!(officeDbStore as any).branchMigrationV1 && !branchMigrationRunning) {
-      branchMigrationRunning = true;
-      try {
-        const report = stampUntaggedBranches(officeDbStore, 'main');
-        if (report.total > 0) {
-          persistOfficeDbStoreSync();
-          console.log('[branch-migration] stamped', report.total, 'records -> main', JSON.stringify(report.counts));
-        }
-      } catch (err) {
-        console.warn('[branch-migration] failed:', String(err));
-      } finally {
-        branchMigrationRunning = false;
-      }
-    }
-    try {
-    } catch (err) {
-      console.warn('[versions] stamping failed:', String(err));
     }
     if (!(officeDbStore as any).officeSelfConflictCleanupV1) {
       try {
@@ -8474,14 +8350,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // أولاً، فربط 0.0.0.0 وحده قد يجعل المتصفح يفشل في الوصول أحياناً.
   const onListening = () => {
     console.log(`Server running on http://0.0.0.0:${PORT} (Mesh VPN API)`);
-    try {
-      const report = ensureBranchMigration();
-      if (report && report.total > 0) {
-        console.log('[branch-migration] report:', JSON.stringify(report));
-      }
-    } catch (err) {
-      console.warn('[branch-migration] startup failed:', err);
-    }
   };
 
   httpServer.on('error', (err: any) => {
