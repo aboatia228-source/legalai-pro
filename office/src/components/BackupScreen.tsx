@@ -20,6 +20,15 @@ export function BackupScreen({ onNotify, jsonBackup }: {
     <h3 className="text-sm font-bold text-slate-100">النسخ الاحتياطي: نسخة سريعة ونسخة كاملة مشفرة</h3>
     <p className="text-xs text-slate-500 dark:text-slate-300">مكان واحد للاتنين: تعمل نسخة، تشوف آخر نسخة راحت فين وامتى وحجمها، وتستعيد من أي واحدة فيهم.</p>
     <JsonBackupCard {...(jsonBackup || {})} onNotify={onNotify} />
-    {backupApi && <FullBackupPanel api={backupApi} />}
+    {backupApi ? (
+      <FullBackupPanel api={backupApi} />
+    ) : (
+      <div
+        data-backup-unavailable="1"
+        className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[11px] font-bold text-amber-700 dark:text-amber-200"
+      >
+        النسخة الكاملة المشفرة بتتعمل من غلاف البرنامج على الكمبيوتر. في الغلاف اللي شغّال دلوقتي النسخة السريعة (JSON) شغالة، والكاملة مش متاحة — مش هنسيبك تفتكر إنها اتعملت.
+      </div>
+    )}
   </section>;
 }
