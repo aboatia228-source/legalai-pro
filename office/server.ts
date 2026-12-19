@@ -2115,6 +2115,46 @@ async function startServer() {
   const DB_STORAGE_PATH = path.join(DATA_DIR, '.office_sync_db.json');
   let officeDbStore: any = null;
 
+  // قفل المخزن على قرص المكتب: المفتاح بييجي من الغلاف (ويندوز بيحتفظ بيه
+  // مربوط بحساب المستخدم)، والمخزن نفسه AES-256-GCM. مفيش كلمة سر على فتح
+  // البرنامج — البرنامج بيفتح عادي، والملف مش مقروء لو حد نسخ المجلد.
+  const STORE_SEAL_KEY_HEX = String(process.env.LEGALAI_STORE_KEY || '').trim();
+  const STORE_SEAL_KEY = /^[a-fA-F0-9]{64}$/.test(STORE_SEAL_KEY_HEX)
+    ? Buffer.from(STORE_SEAL_KEY_HEX, 'hex')
+    : null;
+  // الغلاف بيقول إن القفل إلزامي: لو المفتاح مش وصل، البرنامج ما يفتحش مخزن مكشوف.
+  const STORE_SEAL_REQUIRED = String(process.env.LEGALAI_REQUIRE_SEALED_STORE || '') === '1';
+  if (STORE_SEAL_REQUIRED && !STORE_SEAL_KEY) {
+    throw new Error('الغلاف ما بعتش مفتاح قفل المخزن — مش بنفتح مخزن مكشوف.');
+  }
+  const isSealedStoreText = (raw: string) => raw.trimStart().startsWith('{"sealed"');
+  function sealStorePayload(plain: string): string {
+    if (!STORE_SEAL_KEY) return plain;
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', STORE_SEAL_KEY, iv);
+    const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+    return JSON.stringify({
+      sealed: 'v1',
+      iv: iv.toString('base64'),
+      tag: cipher.getAuthTag().toString('base64'),
+      data: data.toString('base64'),
+    });
+  }
+  function openStoreText(raw: string): string {
+    if (!isSealedStoreText(raw)) {
+      if (STORE_SEAL_REQUIRED) throw new Error('المخزن اللي على القرص مش مقفول.');
+      return raw;
+    }
+    if (!STORE_SEAL_KEY) throw new Error('المخزن مقفول ومفتاحه مش موجود على الجهاز.');
+    const box = JSON.parse(raw);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', STORE_SEAL_KEY, Buffer.from(String(box.iv), 'base64'));
+    decipher.setAuthTag(Buffer.from(String(box.tag), 'base64'));
+    return Buffer.concat([
+      decipher.update(Buffer.from(String(box.data), 'base64')),
+      decipher.final(),
+    ]).toString('utf8');
+  }
+
   // التحميل: الملف الأساسي، وبعده النسخة الاحتياطية .bak. الملف التالف بيتحفظ
   // باسمه جانبًا بدل ما يتمسح — عطل واحد في الملف مش معناه ضياع المكتب.
   // مصدر المخزن اللي في الذاكرة: ملف سليم، نسخة احتياطية، جديد، أو فشل تحميل.
@@ -2124,7 +2164,7 @@ async function startServer() {
   const storeLoadStartedAt = Date.now();
   try {
     if (fs.existsSync(DB_STORAGE_PATH)) {
-      const saved = fs.readFileSync(DB_STORAGE_PATH, 'utf-8');
+      const saved = openStoreText(fs.readFileSync(DB_STORAGE_PATH, 'utf-8'));
       officeDbStore = JSON.parse(saved);
       storeLoadSource = 'loaded';
       console.log('✅ Loaded persistent office sync DB from disk:', officeDbStore?.updated_at);
@@ -2134,7 +2174,7 @@ async function startServer() {
     try {
       const bakPath = `${DB_STORAGE_PATH}.bak`;
       if (fs.existsSync(bakPath)) {
-        officeDbStore = JSON.parse(fs.readFileSync(bakPath, 'utf-8'));
+        officeDbStore = JSON.parse(openStoreText(fs.readFileSync(bakPath, 'utf-8')));
         storeLoadSource = 'recovered';
         console.warn('[store] recovered from .bak backup');
       }
@@ -5873,7 +5913,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     persistOfficeDbStoreSync();
     let persistedEmpty = false;
     try {
-      const onDisk = JSON.parse(fs.readFileSync(DB_STORAGE_PATH, 'utf-8'));
+      const onDisk = JSON.parse(openStoreText(fs.readFileSync(DB_STORAGE_PATH, 'utf-8')));
       persistedEmpty = STORE_COLLECTION_KEYS.every(
         (k) => !Array.isArray(onDisk[k]) || onDisk[k].length === 0
       );
@@ -6336,7 +6376,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // الـfsync ممكن اسم الملف يتغيّر قبل ما محتواه يوصل للقرص، فيطلع ملف صفر
     // أو نصّه بعد انقطاع كهرباء — وده بالظبط شكل الملف «غير المقروء».
     const tmpPath = `${DB_STORAGE_PATH}.tmp-${process.pid}`;
-    const payload = JSON.stringify(officeDbStore, null, 2);
+    const payload = sealStorePayload(JSON.stringify(officeDbStore, null, 2));
     // أي مستند اتشال أو اتحذف: بايتاته بتتشال معاه، مش تفضل قابلة للتحميل.
     try { sweepDocumentTransfers(); } catch { /* التنظيف مش شرط للحفظ */ }
     const fd = fs.openSync(tmpPath, 'w');
@@ -6350,6 +6390,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // نتأكد إن الملف على القرص فعلًا قبل ما نقول إن الحفظ تم.
     const onDisk = fs.readFileSync(DB_STORAGE_PATH, 'utf-8');
     if (onDisk.length < 2) throw new Error('الملف على القرص فاضي بعد الكتابة');
+    if (STORE_SEAL_KEY && !isSealedStoreText(onDisk)) throw new Error('الملف اتكتب مش مقفول');
   }
 
   function extractBearerTokenFromReq(req: express.Request): string {
