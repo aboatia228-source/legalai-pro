@@ -218,7 +218,18 @@ jobs:
           if (-not $officeDir) { Write-Error 'مفيش مجلد مكتب بعد الإعداد'; exit 1 }
           $record = Get-Content (Join-Path $officeDir.FullName '.office_setup.json') -Raw | ConvertFrom-Json
           $hubPort = [int]$record.hubPort
-          $uiPort = $hubPort + 1
+          # منفذ الواجهة: من ports.json اللي المكتب بيكتبه، وإلا نجرب المنفذ
+          # نفسه واللي بعده — مش بنفترض رقم.
+          $candidates = @()
+          $portsFile = Join-Path $officeDir.FullName 'ports.json'
+          if (Test-Path $portsFile) {
+            $ports = Get-Content $portsFile -Raw | ConvertFrom-Json
+            if ($ports.ui) { $candidates += [int]$ports.ui }
+            if ($ports.hub) { $candidates += [int]$ports.hub }
+          }
+          $candidates += $hubPort
+          $candidates += ($hubPort + 1)
+          $candidates = $candidates | Select-Object -Unique
           Start-Process -FilePath $env:TAURI_EXE | Out-Null
           $secretFile = Join-Path $officeDir.FullName '.office_ui_secret'
           $secret = ''
@@ -227,11 +238,18 @@ jobs:
             if (-not $secret) { Start-Sleep -Milliseconds 500 }
           }
           if (-not $secret) { Write-Error 'مفيش سر واجهة للمكتب'; exit 1 }
-          $ready = $false
-          for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
-            try { $r = Invoke-WebRequest -Uri "http://127.0.0.1:$uiPort/" -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -eq 200) { $ready = $true } } catch { Start-Sleep -Milliseconds 500 }
+          $uiPort = 0
+          for ($i = 0; $i -lt 120 -and -not $uiPort; $i++) {
+            foreach ($candidate in $candidates) {
+              try {
+                $r = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $candidate + "/") -UseBasicParsing -TimeoutSec 2
+                if ($r.StatusCode -eq 200 -and $r.Content -match 'الرئيسية') { $uiPort = $candidate; break }
+              } catch { }
+            }
+            if (-not $uiPort) { Start-Sleep -Milliseconds 500 }
           }
-          if (-not $ready) { Write-Error 'واجهة المكتب ما قامتش على المنفذ المتوقع'; exit 1 }
+          if (-not $uiPort) { Write-Error ("واجهة المكتب ما قامتش على أي من المنافذ: " + ($candidates -join ',')); exit 1 }
+          Write-Host ("GALLERY_UI_PORT=" + $uiPort)
           New-Item -ItemType Directory -Force -Path 'C:\downloads\gallery' | Out-Null
           node scripts/uitest/visual-gallery.mjs --attach="http://127.0.0.1:$uiPort" --secret="$secret"
           if ($LASTEXITCODE -ne 0) { throw 'تصوير المعرض فشل' }
