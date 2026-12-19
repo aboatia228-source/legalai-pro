@@ -2034,88 +2034,7 @@ async function startServer() {
 
   // ==========================================================================
   // حذف سجلات التجربة التي وافق المستخدم على حذفها (١٤ ديسمبر ٢٠٢٦):
-  //   ٣ موكلين باسم «موكل من التليفون» و٣ قضايا برقم 9001/2026.
-  // المطابقة ضيقة بالاسم والرقم فقط (مفيش أي مطابقة جزئية على بيانات حقيقية)،
-  // والحذف بيتم بالطريقة المعتادة: soft delete + tombstone عشان ينتشر للهاتف
-  // ولنسخة المساعد في أول مزامنة. بيشتغل مرة واحدة لكل مخزن.
-  // ==========================================================================
-  function normalizeArabicLabel(value: unknown): string {
-    return String(value || '')
-      .replace(/[\u0640\u200f\u200e]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
 
-  const PURGE_TEST_CLIENT_NAME = normalizeArabicLabel('موكل من التليفون');
-  const PURGE_TEST_CASE_NO = normalizeArabicLabel('9001/2026');
-
-  function isApprovedTestCaseNo(rawNo: unknown): boolean {
-    const normalized = normalizeArabicLabel(rawNo).replace(/\s*\/\s*/g, '/');
-    if (normalized === PURGE_TEST_CASE_NO) return true;
-    return /^9001\s*(?:\/|لسنة\s*)\s*2026$/.test(normalized);
-  }
-
-  function purgeApprovedTestRecords(store: any): Record<string, number> {
-    const counts: Record<string, number> = { clients: 0, cases: 0, sessions: 0, notes: 0, executions: 0, documents: 0 };
-    const deletes: Record<string, { id: string; type: string }> = {};
-
-    const clients = Array.isArray(store.clients) ? store.clients : [];
-    const testClientIds = new Set<string>();
-    for (const client of clients) {
-      if (!client || client.isDeleted || client.is_deleted) continue;
-      if (normalizeArabicLabel(client.name) !== PURGE_TEST_CLIENT_NAME) continue;
-      const id = String(client.id || '').trim();
-      if (!id) continue;
-      testClientIds.add(id);
-      deletes[id] = { id, type: 'client' };
-      counts.clients++;
-    }
-
-    const cases = Array.isArray(store.cases) ? store.cases : [];
-    const testCaseIds = new Set<string>();
-    const testCaseNos = new Set<string>();
-    for (const caseRow of cases) {
-      if (!caseRow || caseRow.isDeleted || caseRow.is_deleted) continue;
-      const no = String(caseRow.no || caseRow.case_no || '');
-      if (!isApprovedTestCaseNo(no)) continue;
-      const id = String(caseRow.id || '').trim();
-      if (!id) continue;
-      testCaseIds.add(id);
-      testCaseNos.add(normalizeArabicLabel(no).replace(/\s*\/\s*/g, '/'));
-      deletes[id] = { id, type: 'case' };
-      counts.cases++;
-    }
-
-    if (testCaseIds.size === 0 && testClientIds.size === 0) return counts;
-
-    const linkedCollections: Array<{ key: string; type: string; countKey: string }> = [
-      { key: 'sessions', type: 'session', countKey: 'sessions' },
-      { key: 'hearings', type: 'session', countKey: 'sessions' },
-      { key: 'notes', type: 'note', countKey: 'notes' },
-      { key: 'executions', type: 'execution', countKey: 'executions' },
-      { key: 'documents', type: 'document', countKey: 'documents' },
-    ];
-
-    for (const collection of linkedCollections) {
-      const rows = Array.isArray(store[collection.key]) ? store[collection.key] : [];
-      for (const row of rows) {
-        if (!row || row.isDeleted || row.is_deleted) continue;
-        const id = String(row.id || '').trim();
-        if (!id || deletes[id]) continue;
-        const caseId = String(row.caseId || row.case_id || '').trim();
-        const caseNo = normalizeArabicLabel(row.caseNo || row.case_no || row.no || '').replace(/\s*\/\s*/g, '/');
-        const belongsToTestCase = (caseId && testCaseIds.has(caseId)) || (caseNo && testCaseNos.has(caseNo));
-        const belongsToTestClient = testClientIds.size > 0 && testClientIds.has(String(row.clientId || row.client_id || '').trim());
-        if (!belongsToTestCase && !belongsToTestClient) continue;
-        deletes[id] = { id, type: collection.type };
-        counts[collection.countKey] = (counts[collection.countKey] || 0) + 1;
-      }
-    }
-
-    if (Object.keys(deletes).length === 0) return counts;
-    applyDeletedIdsToStore(store, deletes);
-    return counts;
-  }
 
   function stampUntaggedBranches(store: any, targetBranch = 'main') {
     const counts: Record<string, number> = {};
@@ -6266,23 +6185,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         branchMigrationRunning = false;
       }
     }
-    if (!(officeDbStore as any).purgeTestRecordsV1) {
-      try {
-        const report = purgeApprovedTestRecords(officeDbStore);
-        (officeDbStore as any).purgeTestRecordsV1 = new Date().toISOString();
-        persistOfficeDbStoreSync();
-        const total = Object.values(report).reduce((sum, n) => sum + Number(n || 0), 0);
-        console.log('[cleanup] approved test records removed:', JSON.stringify(report), 'total', total);
-      } catch (err) {
-        console.warn('[cleanup] purge failed:', String(err));
-      }
-    }
     try {
-      const stamped = stampMissingVersions(officeDbStore);
-      if (stamped > 0) {
-        persistOfficeDbStoreSync();
-        console.log('[versions] stamped', stamped, 'office records with a version number');
-      }
     } catch (err) {
       console.warn('[versions] stamping failed:', String(err));
     }
@@ -6319,21 +6222,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     'financeTransactions',
     'reviewCases',
   ];
-  function stampMissingVersions(target: any): number {
-    if (!target || typeof target !== 'object') return 0;
-    let stamped = 0;
-    for (const key of VERSIONED_COLLECTIONS) {
-      const list = target[key];
-      if (!Array.isArray(list)) continue;
-      target[key] = list.map((row: any) => {
-        if (!row || typeof row !== 'object') return row;
-        if (Number(row.version) > 0) return row;
-        stamped += 1;
-        return { ...row, version: 1 };
-      });
-    }
-    return stamped;
-  }
+
 
   function appendAuditEntry(entityType: string, action: string, recordId: string, source = 'web') {
     const store = ensureStoreInitialized();
