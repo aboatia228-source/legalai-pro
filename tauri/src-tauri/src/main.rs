@@ -651,67 +651,127 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
 /// مفتاح قفل المخزن: بيتعمل مرة واحدة على الجهاز، ومقفول بمفتاح ويندوز
 /// (DPAPI) مربوط بحساب المستخدم — فنسخة المجلد على جهاز تاني مش بتفتح.
 /// المفتاح بيتفك وقت التشغيل وبيروح للهب في الذاكرة بس، مش على القرص.
+///
+/// النداءات على crypt32 مباشرة بالـFFI: مفيش مكتبة إضافية ولا إصدار بيتغيّر
+/// تحتنا، واللي بيتنادى هو نفس اللي إلكترون بيستخدمه (DPAPI للمستخدم).
+#[cfg(target_os = "windows")]
+mod dpapi {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    pub struct DataBlob {
+        pub cb_data: u32,
+        pub pb_data: *mut u8,
+    }
+
+    #[link(name = "crypt32")]
+    extern "system" {
+        fn CryptProtectData(
+            data_in: *const DataBlob,
+            description: *const u16,
+            entropy: *const DataBlob,
+            reserved: *const c_void,
+            prompt: *const c_void,
+            flags: u32,
+            data_out: *mut DataBlob,
+        ) -> i32;
+        fn CryptUnprotectData(
+            data_in: *const DataBlob,
+            description: *mut *mut u16,
+            entropy: *const DataBlob,
+            reserved: *const c_void,
+            prompt: *const c_void,
+            flags: u32,
+            data_out: *mut DataBlob,
+        ) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn LocalFree(mem: *mut c_void) -> *mut c_void;
+    }
+
+    fn take(out: &DataBlob) -> Vec<u8> {
+        let slice = unsafe { std::slice::from_raw_parts(out.pb_data, out.cb_data as usize) };
+        let bytes = slice.to_vec();
+        unsafe {
+            let _ = LocalFree(out.pb_data as *mut c_void);
+        }
+        bytes
+    }
+
+    pub fn protect(plain: &[u8]) -> Result<Vec<u8>, String> {
+        let input = DataBlob { cb_data: plain.len() as u32, pb_data: plain.as_ptr() as *mut u8 };
+        let mut out = DataBlob { cb_data: 0, pb_data: std::ptr::null_mut() };
+        let ok = unsafe {
+            CryptProtectData(&input, std::ptr::null(), std::ptr::null(), std::ptr::null(), std::ptr::null(), 0, &mut out)
+        };
+        if ok == 0 {
+            return Err(format!("قفل مفتاح المخزن فشل ({})", std::io::Error::last_os_error()));
+        }
+        Ok(take(&out))
+    }
+
+    pub fn unprotect(sealed: &[u8]) -> Result<Vec<u8>, String> {
+        let input = DataBlob { cb_data: sealed.len() as u32, pb_data: sealed.as_ptr() as *mut u8 };
+        let mut out = DataBlob { cb_data: 0, pb_data: std::ptr::null_mut() };
+        let mut description: *mut u16 = std::ptr::null_mut();
+        let ok = unsafe {
+            CryptUnprotectData(
+                &input,
+                &mut description,
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+                &mut out,
+            )
+        };
+        if ok == 0 {
+            return Err(format!(
+                "فك قفل مفتاح المخزن فشل — المفتاح مش بتاع الحساب ده ({})",
+                std::io::Error::last_os_error()
+            ));
+        }
+        if !description.is_null() {
+            unsafe {
+                let _ = LocalFree(description as *mut c_void);
+            }
+        }
+        Ok(take(&out))
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn store_seal_key(dir: &Path) -> Result<String, String> {
-    use windows::core::PCWSTR;
-    use windows::Win32::Foundation::LocalFree;
-    use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPTOAPI_BLOB};
-
     let key_path = dir.join("store.key.dpapi");
     if key_path.exists() {
         let sealed = std::fs::read(&key_path).map_err(|e| format!("قراءة مفتاح المخزن: {e}"))?;
-        let mut input = CRYPTOAPI_BLOB {
-            cbData: sealed.len() as u32,
-            pbData: sealed.as_ptr() as *mut u8,
-        };
-        let mut output = CRYPTOAPI_BLOB::default();
-        unsafe {
-            CryptUnprotectData(&mut input, None, None, None, None, 0, &mut output)
-                .map_err(|e| format!("فك قفل مفتاح المخزن: {e}"))?;
-            let slice = std::slice::from_raw_parts(output.pbData, output.cbData as usize);
-            let plain = slice.to_vec();
-            let _ = LocalFree(output.pbData as *mut _);
-            return Ok(hex_encode(&plain));
-        }
+        let plain = dpapi::unprotect(&sealed)?;
+        return Ok(hex_encode(&plain));
     }
     let mut raw = [0u8; 32];
-    {
-        use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
-        unsafe {
-            BCryptGenRandom(None, &mut raw, BCRYPT_USE_SYSTEM_PREFERRED_RNG)
-                .map_err(|e| format!("توليد مفتاح المخزن: {e}"))?;
-        }
+    getrandom::getrandom(&mut raw).map_err(|e| format!("توليد مفتاح المخزن: {e}"))?;
+    let sealed = dpapi::protect(&raw)?;
+    if let Some(parent) = key_path.parent() {
+        let _ = std::fs::create_dir_all(parent);
     }
-    let mut input = CRYPTOAPI_BLOB {
-        cbData: raw.len() as u32,
-        pbData: raw.as_mut_ptr(),
-    };
-    let mut output = CRYPTOAPI_BLOB::default();
-    unsafe {
-        CryptProtectData(&mut input, PCWSTR::null(), None, None, None, 0, &mut output)
-            .map_err(|e| format!("قفل مفتاح المخزن: {e}"))?;
-        let slice = std::slice::from_raw_parts(output.pbData, output.cbData as usize);
-        let sealed = slice.to_vec();
-        let _ = LocalFree(output.pbData as *mut _);
-        if let Some(parent) = key_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        std::fs::write(&key_path, &sealed).map_err(|e| format!("حفظ مفتاح المخزن: {e}"))?;
-    }
+    std::fs::write(&key_path, &sealed).map_err(|e| format!("حفظ مفتاح المخزن: {e}"))?;
     Ok(hex_encode(&raw))
 }
 
-#[cfg(not(target_os = "windows"))]
-fn store_seal_key(_dir: &Path) -> Result<String, String> {
-    Err("قفل المخزن مبني على ويندوز".to_string())
-}
-
+#[cfg(target_os = "windows")]
 fn hex_encode(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for b in bytes {
         out.push_str(&format!("{:02x}", b));
     }
     out
+}
+
+#[cfg(not(target_os = "windows"))]
+fn store_seal_key(_dir: &Path) -> Result<String, String> {
+    Err("قفل المخزن مبني على ويندوز".to_string())
 }
 
 fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Receiver<()>)> {
