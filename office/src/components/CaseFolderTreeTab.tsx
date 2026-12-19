@@ -70,6 +70,10 @@ interface DriftReport {
 interface Props {
   clients: Client[];
   clientsBasePath?: string;
+  /** الوصول من شاشة القضايا: بيفتح الموكل ده على طول. */
+  initialClient?: string;
+  initialCaseNo?: string;
+  onBack?: () => void;
   onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -80,7 +84,7 @@ const formatBytes = (n: number) => {
   return `${(n / (1024 * 1024)).toFixed(1)} م.ب`;
 };
 
-export function CaseFolderTreeTab({ clients, clientsBasePath, onNotify }: Props) {
+export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, initialCaseNo, onBack, onNotify }: Props) {
   const baseRoot = String(clientsBasePath || '').trim();
   const [tree, setTree] = useState<TreeClient[]>([]);
   const [loading, setLoading] = useState(false);
@@ -88,7 +92,7 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, onNotify }: Props)
   const [migration, setMigration] = useState<MigrationReport | null>(null);
   const [drift, setDrift] = useState<DriftReport | null>(null);
   const [busyPanel, setBusyPanel] = useState<'' | 'tree' | 'migration' | 'drift'>('');
-  const [openClient, setOpenClient] = useState<string>('');
+  const [openClient, setOpenClient] = useState<string>(String(initialClient || ''));
   const [openOpponent, setOpenOpponent] = useState<string>('');
   const [registering, setRegistering] = useState('');
 
@@ -191,8 +195,18 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, onNotify }: Props)
     <div className="space-y-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="rounded-lg border border-slate-300 px-2 py-1 text-xs dark:border-slate-600"
+            >
+              رجوع للقضايا
+            </button>
+          )}
           <FolderTree className="h-5 w-5 text-emerald-500" />
           <h2 className="text-lg font-bold">شجرة ملفات القضايا</h2>
+          {initialCaseNo && <span className="text-xs text-slate-500">قضية {initialCaseNo}</span>}
         </div>
         <div className="flex flex-wrap gap-2">
           <button

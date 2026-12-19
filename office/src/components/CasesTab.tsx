@@ -2,6 +2,7 @@ import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
+  FolderTree,
   Briefcase,
   FolderPlus,
   FolderOpen,
@@ -40,6 +41,10 @@ interface Props {
   onOpenAddModal: () => void;
   onEditCase: (caseItem: CaseItem) => void;
   onOpenFolder: (path: string, title: string) => void;
+  /** فتح مجلد القضية من سجلها (مش بمسار محسوب في الواجهة). */
+  onOpenCaseFolder?: (caseItem: CaseItem) => void;
+  /** شجرة الملفات بقت من هنا مش من الشريط الجانبي. */
+  onOpenFolderTree?: (context?: { clientName?: string; caseNo?: string }) => void;
   onOpenClientDossier: (client: Client) => void;
   onOpenCaseDetails?: (caseItem: CaseItem) => void;
   onOpenNoteForCase?: (caseItem: CaseItem) => void;
@@ -55,6 +60,8 @@ export const CasesTab: React.FC<Props> = ({
   onOpenAddModal,
   onEditCase,
   onOpenFolder,
+  onOpenCaseFolder,
+  onOpenFolderTree,
   onOpenClientDossier,
   onOpenCaseDetails,
   onOpenNoteForCase,
@@ -144,6 +151,19 @@ export const CasesTab: React.FC<Props> = ({
         primaryActionIcon={<FolderPlus className="w-4 h-4" />}
         onPrimaryAction={onOpenAddModal}
       />
+
+      {onOpenFolderTree && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => onOpenFolderTree({})}
+            className="flex items-center gap-2 rounded-xl border border-amber-400/60 px-3 py-2 text-xs font-bold text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+          >
+            <FolderTree className="w-4 h-4" />
+            شجرة الملفات
+          </button>
+        </div>
+      )}
 
       <DataTableContainer
         isEmpty={filtered.length === 0}
@@ -388,7 +408,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                   >
                     <div className="flex items-center gap-1">
                       <button
-                        onClick={() => onOpenFolder(cs.dir, cs.no)}
+                        onClick={() => (onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no))}
                         className="truncate text-amber-700 dark:text-amber-300 hover:text-amber-600 dark:hover:text-amber-200 hover:underline cursor-pointer"
                         title={`فتح المجلد: ${cs.dir}`}
                       >
@@ -437,7 +457,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
 
                       {!phoneNoPaths && (
                       <button
-                        onClick={() => onOpenFolder(cs.dir, cs.no)}
+                        onClick={() => (onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no))}
                         className="flex items-center gap-1 px-2 py-1 liquid-glass-btn bg-slate-100 dark:bg-white/[0.06] hover:bg-amber-400 text-slate-800 dark:text-slate-200 hover:text-slate-950 rounded-lg text-[10.5px] font-bold transition-all border border-slate-300 dark:border-white/10 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
                         title="فتح مجلد مستندات القضية على الجهاز"
                       >
@@ -513,7 +533,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       <ActionMenu
                         title={`خيارات قضية: ${cs.no}`}
                         onEdit={() => onEditCase(cs)}
-                        onOpenFolder={() => onOpenFolder(cs.dir, cs.no)}
+                        onOpenFolder={() => (onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no))}
                         folderLabel={UI.t22}
                         onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
                         onCopyText={{ label: 'نسخ رقم القضية', text: cs.no }}

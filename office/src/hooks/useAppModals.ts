@@ -1,3 +1,4 @@
+import { resolveCaseFolder } from '../lib/caseFolder';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
@@ -195,6 +196,33 @@ export function useAppModals({
       } catch {}
     }
   }, []);
+
+  /**
+   * فتح مجلد القضية من أي شاشة: المسار بيتجاب من سجل القضية نفسه.
+   * لو المجلد مش موجود بنقول للمستخدم، وبنعمله من جديد ونفتحه — بدل ما
+   * يفضل واقف قدام «مفيش مجلد» أو يفتح مكان غلط.
+   */
+  const openCaseFolder = useCallback(
+    async (target: { id?: string; no?: string; client?: string }) => {
+      const first = await resolveCaseFolder(target);
+      if (!first.ok) {
+        showToast(first.message || 'مش قادر أفتح مجلد القضية');
+        return;
+      }
+      if (!first.exists) {
+        showToast('مجلد القضية مش موجود — بعمل واحد جديد في نفس المكان…');
+        const rebuilt = await resolveCaseFolder(target, { recreate: true });
+        if (!rebuilt.ok || !rebuilt.exists) {
+          showToast(rebuilt.message || 'ما قدرتش أعمل مجلد القضية');
+          return;
+        }
+        handleOpenFolder(rebuilt.folderPath, target.no);
+        return;
+      }
+      handleOpenFolder(first.folderPath, target.no);
+    },
+    [handleOpenFolder, showToast]
+  );
 
   const handleSendWhatsAppSummary = useCallback(() => {
     const tomStr = getTomorrowDateStr();
@@ -457,6 +485,7 @@ export function useAppModals({
     handleOpenAddNoteForCase,
     handleNavigateToSession,
     handleOpenFolder,
+    openCaseFolder,
     handleSendWhatsAppSummary,
   };
 }

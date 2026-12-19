@@ -72,10 +72,24 @@ await page.addInitScript((root) => {
 await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(6500);
 
-const entry = page.getByRole('button', { name: 'شجرة ملفات القضايا', exact: false }).first();
-const found = await entry.count().catch(() => 0);
-if (found) {
-  await entry.click({ timeout: 5000 }).catch(() => {});
+// الشريط الجانبي مبقاش فيه «شجرة ملفات القضايا»
+const sidebarTree = await page.evaluate(() => {
+  const side = document.querySelector('.app-sidebar');
+  return (side?.textContent || '').includes('شجرة ملفات القضايا');
+});
+console.log('SIDEBAR_HAS_TREE=' + sidebarTree);
+
+// من شاشة القضايا: زرار «شجرة الملفات»
+const casesEntry = page.getByRole('button', { name: 'ملفات القضايا والدعاوى', exact: false }).first();
+if (await casesEntry.count().catch(() => 0)) {
+  await casesEntry.click({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(3500);
+}
+const treeButton = page.getByRole('button', { name: 'شجرة الملفات', exact: false }).first();
+const hasButton = await treeButton.count().catch(() => 0);
+console.log('CASES_SCREEN_HAS_TREE_BUTTON=' + Boolean(hasButton));
+if (hasButton) {
+  await treeButton.click({ timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(4000);
 }
 const heading = await page.evaluate(() => {

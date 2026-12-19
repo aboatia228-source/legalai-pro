@@ -85,6 +85,7 @@ export default function App() {
   const roleProfile: RoleProfile | null = session.state.profile;
   // مرجع جاي من رد المستشار القضائي: بنفتح شاشة الموسوعة على نتيجة البحث عنه.
   const [encyclopediaQuery, setEncyclopediaQuery] = React.useState('');
+  const [folderTreeContext, setFolderTreeContext] = useState<{ clientName?: string; caseNo?: string }>({});
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     if (isDemoMode()) {
       const wanted = new URLSearchParams(window.location.search).get('tab');
@@ -769,6 +770,11 @@ export default function App() {
 
             {activeTab === 'cases' && canAccess('cases') && (
               <CasesTab
+                onOpenCaseFolder={(cs) => void modals.openCaseFolder({ id: cs.id, no: cs.no, client: cs.client })}
+                onOpenFolderTree={(ctx) => {
+                  setFolderTreeContext(ctx || {});
+                  setActiveTab('folder-tree');
+                }}
                 cases={visibleCases}
                 clients={visibleClients}
                 sessions={visibleSessions}
@@ -794,6 +800,9 @@ export default function App() {
               <CaseFolderTreeTab
                 clients={visibleClients}
                 clientsBasePath={settings.clientsBasePath}
+                initialClient={folderTreeContext.clientName}
+                initialCaseNo={folderTreeContext.caseNo}
+                onBack={() => setActiveTab('cases')}
                 onNotify={showToast}
               />
             )}
