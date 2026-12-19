@@ -52,20 +52,6 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
   const [checking, setChecking] = useState(false);
   const [devices, setDevices] = useState<OfficeDevice[] | null>(null);
   const [devicesError, setDevicesError] = useState('');
-  const [officeStorePath, setOfficeStorePath] = useState('');
-  const [officeStoreError, setOfficeStoreError] = useState('');
-
-  const loadOfficeStoreState = useCallback(async () => {
-    try {
-      const res = await fetch('/api/health', { headers: { Accept: 'application/json' } });
-      const body = await res.json().catch(() => null);
-      const store = body && body.store ? body.store : null;
-      setOfficeStorePath(String(store?.path || ''));
-      setOfficeStoreError(store && store.loaded === false ? String(store.error || 'ملف البيانات ما اتحمّلش') : '');
-    } catch (err) {
-      setOfficeStoreError(String((err as Error)?.message || err));
-    }
-  }, []);
 
   const loadDevices = useCallback(async () => {
     try {
@@ -96,8 +82,7 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
   const refresh = useCallback(() => {
     if (!isOfficeHostEdition()) setReach(readHubReachability());
     setDiag(readSyncDiagnostic());
-    if (isOfficeHostEdition()) void loadOfficeStoreState();
-    else void loadDevices();
+    void loadDevices();
   }, [loadDevices]);
 
   useEffect(() => {
@@ -134,23 +119,9 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
     );
   }
 
-  // نسخة المكتب: مسار الاتصال مش موجود أصلاً. اللي بنقوله هو حالة المخزن
-  // (ملف البيانات) على الجهاز ده — مفيش وصلة، مفيش فحص، مفيش «مش واصل».
-  if (isOfficeHostEdition()) {
-    return (
-      <div data-sync-health-panel="1" data-office-edition="1" className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-3 sm:p-4 space-y-2">
-        <h4 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
-          <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          <span>ملف البيانات</span>
-        </h4>
-        <p data-office-store-state="1" className="text-[11.5px] leading-5 text-slate-700 dark:text-slate-200">
-          {officeStoreError
-            ? `مقدرناش نقرأ ملف البيانات: ${officeStoreError}`
-            : `البيانات متسجلة على الجهاز ده${officeStorePath ? ` في: ${officeStorePath}` : ''}.`}
-        </p>
-      </div>
-    );
-  }
+  // نسخة المكتب: مفيش لوحة اتصال أصلاً. الشاشة دي بتاعة الأجهزة اللي بتوصل
+  // بالمكتب، فمبتتركّبش على المكتب خالص (حالة المخزن بتظهر في سطر الحالة).
+  if (isOfficeHostEdition()) return null;
 
   return (
     <div data-sync-health-panel="1" className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-3 sm:p-4 space-y-3">

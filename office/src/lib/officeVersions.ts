@@ -127,3 +127,73 @@ export function clearOfficeVersions(): void {
     /* ignore */
   }
 }
+
+/**
+ * أساس التعديل اللي الجهاز بيدفعه مع كل صف (__base): نسخة المكتب اللي المستخدم
+ * عدّل منها. المكتب بيحسب بيها الحقول اللي اتغيّرت فعلاً، فمابيخلطش بين حقل
+ * عدّله الجهاز وحقل جه قديم بس.
+ *
+ * بنحفظ نسخة مختصرة: كل الحقول ما عدا الحقول التقيلة (بايتات مستندات) والحقول
+ * المحسوبة، عشان التخزين يفضل صغير والفرق يبقى على القيم بس.
+ */
+const BASE_STORAGE_KEY = 'legalai_office_base_rows';
+
+type BaseRows = Record<string, Record<string, Record<string, any>>>;
+
+function readBases(): BaseRows {
+  try {
+    const raw = localStorage.getItem(BASE_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? (parsed as BaseRows) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeBases(bases: BaseRows): void {
+  try {
+    localStorage.setItem(BASE_STORAGE_KEY, JSON.stringify(bases));
+  } catch {
+    /* best effort */
+  }
+}
+
+function compactRow(row: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(row || {})) {
+    if (typeof value === 'string' && value.length > 2000) continue;
+    if (/(base64|blob|dataUrl|thumbnail)/i.test(key)) continue;
+    if (key === '__base' || key === '_base') continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/** بعد كل سحب: بنحفظ نسخة المكتب لكل سجل، وهي اللي هتتبعت كأساس في الدفع. */
+export function recordOfficeBaseRows(payload: any): void {
+  if (!payload || typeof payload !== 'object') return;
+  const bases = readBases();
+  for (const [key, value] of Object.entries(payload)) {
+    if (!Array.isArray(value)) continue;
+    const bucket = bases[key] || {};
+    for (const row of value as any[]) {
+      const id = String(row?.id || row?.uuid || '').trim();
+      if (!id) continue;
+      bucket[id] = compactRow(row);
+    }
+    bases[key] = bucket;
+  }
+  writeBases(bases);
+}
+
+/** بيضيف __base للصفوف اللي عندنا لها نسخة مكتب — من غيره مفيش دمج حقل بحقل. */
+export function attachBaseRows<T extends Record<string, any>>(collection: string, rows: T[]): T[] {
+  if (!Array.isArray(rows) || rows.length === 0) return rows;
+  const bucket = readBases()[collection];
+  if (!bucket) return rows;
+  return rows.map((row) => {
+    const id = String((row as any)?.id || '').trim();
+    const base = id ? bucket[id] : null;
+    return base ? ({ ...row, __base: base } as T) : row;
+  });
+}

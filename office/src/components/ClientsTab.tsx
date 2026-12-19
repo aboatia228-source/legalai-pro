@@ -110,9 +110,9 @@ export const ClientsTab: React.FC<Props> = ({
           setPage(0);
         }}
         searchPlaceholder="بحث بالاسم أو الهاتف أو التوكيل أو المجلد..."
-        primaryActionLabel="إضافة موكل وإنشاء ملفه"
-        primaryActionIcon={<UserPlus className="w-4 h-4" />}
-        onPrimaryAction={onOpenAddModal}
+        primaryActionLabel={canManageRecords ? 'إضافة موكل وإنشاء ملفه' : undefined}
+        primaryActionIcon={canManageRecords ? <UserPlus className="w-4 h-4" /> : undefined}
+        onPrimaryAction={canManageRecords ? onOpenAddModal : undefined}
       />
 
       <DataTableContainer

@@ -3438,12 +3438,14 @@ async function startServer() {
       // applyVersionGuard بيتنادى للشكل بس (ترقيم، وحقول created_by/updated_by/history):
       // conflict resolution بتاعه مبيشتغلش هنا (officeLocal دايمًا) لأن قرار
       // التعارض بقى في النواة — المراجعة عند المدير العام، مش حسم بالنسخة.
+      // الشكل بس: مفيش فلترة هنا. القبول والرفض بيتقرروا في mergeStore بعد كده،
+      // وأي فلترة هنا كانت بتسقّط صفوف التعديل قبل ما حد يشوفها.
       const shapedGuard = applyVersionGuard(
         store && typeof store === 'object' ? store : {},
         data,
         deviceId,
         hubActorOf(req).profile?.uid || '',
-        { officeLocal: true },
+        { officeLocal: true, shapeOnly: true },
       );
       data = shapedGuard.data;
       // نفس المُطبِّنات اللي المسار القديم بيستخدمها، عشان السجل يطلع بنفس الشكل
@@ -3454,7 +3456,19 @@ async function startServer() {
       // عشان الصفوف تطلع متطابقة من المسارين (الحذف نفسه قرار النواة).
       const shapedList = (list: any, fn: (row: any) => any) =>
         Array.isArray(list)
-          ? list.map(fn).filter(Boolean).map((row: any) => ({ ...row, is_deleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false) }))
+          ? list.map(fn).filter(Boolean).map((row: any) => {
+              const shaped = { ...row, is_deleted: Boolean(row?.isDeleted ?? row?.is_deleted ?? false) };
+              // أساس التعديل اللي الجهاز بعته بيتشكّل بنفس شكل الصف، وإلا الفرق
+              // بينهم بيطلع حقول شكل مش تعديل مستخدم.
+              if (shaped && shaped.__base && typeof shaped.__base === 'object') {
+                try {
+                  shaped.__base = fn(shaped.__base);
+                } catch {
+                  /* لو الشكل فشل، الأساس يفضل زي ما هو */
+                }
+              }
+              return shaped;
+            })
           : list;
       data = {
         ...data,
@@ -3561,6 +3575,8 @@ async function startServer() {
             const ownerUid = String(old?.created_by_uid || '');
             const ownerName = String(old?.created_by || '');
             const isOwner = Boolean(actorUid && ownerUid === actorUid) || Boolean(actorName && ownerName === actorName);
+            // المقارنة على الحقول القابلة للتعديل بس: الصف اللي جهاز تاني
+            // بيعيد إرساله من غير تعديل (والشكل زوّد عليه حقول) مش تعديل.
             if (rowSig(old) !== rowSig(row) && !isOwner) {
               rejectedRecords.push({ collection: key, id: rowId, error: 'SESSION_OWNER_ONLY', role: deviceRole });
               continue;
@@ -3723,6 +3739,13 @@ async function startServer() {
         if (nextAssign === prevAssign) return true;
         return ['general_manager', 'branch_manager'].includes(String(deviceRole || ''));
       };
+      if (process.env.LEGALAI_SYNC_DEBUG === '1') {
+        console.log('[sync-debug]', JSON.stringify({
+          collections: Object.fromEntries(Object.entries(data || {}).filter(([, v]) => Array.isArray(v)).map(([k, v]: [string, any]) => [k, v.length])),
+          storeCounts: Object.fromEntries(['sessions','cases','clients'].map((k) => [k, Array.isArray((shapedStore as any)[k]) ? (shapedStore as any)[k].length : -1])),
+          isOffice,
+        }));
+      }
       const { store: nextStore, report } = authorityMergeStore(
         shapedStore,
         { ...data, deletedIds: incomingDeletedIds },

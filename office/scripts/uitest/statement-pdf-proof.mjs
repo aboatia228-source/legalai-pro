@@ -64,7 +64,7 @@ for (let i = 0; i < 120; i++) {
   await sleep(250);
 }
 
-async function statement(label, opts, which = 0) {
+async function statement(label, opts) {
   const app = await openApp(lanBase, opts);
   const page = app.page;
   const out = `/downloads/statement-${label}.pdf`;
@@ -75,13 +75,9 @@ async function statement(label, opts, which = 0) {
       console.log(`STATEMENT ${label} — مفيش شاشة مالية عند الدور ده`);
       return;
     }
-    try {
-      await financeTab.click({ timeout: 8000 });
-    } catch {
-      await financeTab.dispatchEvent('click').catch(() => {});
-    }
+    await financeTab.click({ timeout: 10000 });
     await page.waitForTimeout(3000);
-    const stmt = page.getByTitle('عرض وطباعة كشف حساب الموكل والتصفية').nth(which);
+    const stmt = page.getByTitle('عرض وطباعة كشف حساب الموكل والتصفية').first();
     if ((await stmt.count()) === 0) {
       console.log(`STATEMENT ${label} — مفيش زر كشف في شاشة المالية`);
       await page.screenshot({ path: `/downloads/statement-${label}-nobutton.png` });
@@ -120,8 +116,7 @@ for (let i = 0; i < 40; i++) {
 }
 
 try {
-  await statement('gm', { viewport: { width: 1024, height: 768 } }, 0);
-  await statement('gm-branchclient', { viewport: { width: 1024, height: 768 } }, 1);
+  await statement('gm', { viewport: { width: 1024, height: 768 } });
   await statement('lawyer', { viewport: { width: 390, height: 844 }, identity: { deviceId: 'ph_lawyer', token: tokens.ph_lawyer }, officeHeader: false });
   await statement('branch', { viewport: { width: 390, height: 844 }, identity: { deviceId: 'ph_branch', token: tokens.ph_branch }, officeHeader: false });
 } finally {

@@ -37,7 +37,7 @@ import {
   type SyncDiagnostic,
 } from '../lib/syncDiagnostics';
 import { probeHubReachability, readHubReachability } from '../lib/hubReachability';
-import { recordOfficeVersions, withBumpedVersion } from '../lib/officeVersions';
+import { attachBaseRows, recordOfficeBaseRows, recordOfficeVersions, withBumpedVersion } from '../lib/officeVersions';
 import { countRecordRows, decideBootstrap } from '../lib/officeBootstrap';
 import { classifySyncFailure, describeSyncFailure, OfficeSyncError, requestOfficeSync, type SyncFailureKind } from '../lib/officeSyncFailure';
 import {
@@ -1240,7 +1240,7 @@ export function useOfficeSyncEngine({
       // فعلًا (سجل جديد، أو نسخة أحدث من اللي وصلت من المكتب).
       const pairedDevice = isNativeShell();
       const pushable = <T extends Record<string, any>>(collection: string, rows: T[]): T[] =>
-        pairedDevice ? withBumpedVersion(collection, rows) : rows;
+        pairedDevice ? attachBaseRows(collection, withBumpedVersion(collection, rows)) : rows;
       const nextCasesForPush = pushable('cases', nextCases as any[]) as any[];
       const nextClientsForPush = pushable('clients', nextClients as any[]) as any[];
       const nextSessionsForPush = pushable('sessions', nextSessions as any[]) as any[];
@@ -1798,6 +1798,7 @@ export function useOfficeSyncEngine({
           // بنسجّل نسخة المكتب اللي وصلت، عشان الدفع ما يبعتش إلا اللي اتغير هنا.
           try {
             recordOfficeVersions(pullJson);
+            recordOfficeBaseRows(pullJson);
           } catch {
             /* best effort */
           }

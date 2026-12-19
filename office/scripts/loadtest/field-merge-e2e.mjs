@@ -1,0 +1,111 @@
+/**
+ * الدمج على مستوى الحقل من جهاز حقيقي على الشبكة (مش loopback):
+ * جهازين عدّلوا حقلين مختلفين في نفس الجلسة → الاتنين بيتطبقوا،
+ * وجهاز تالت يحاول نفس الحقل → تعارض على الحقل ده وحده وباقي الحقول سليمة.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawn } from 'node:child_process';
+
+const officeRoot = path.resolve(new URL('../..', import.meta.url).pathname);
+const DATA_DIR = `/tmp/fieldmerge-e2e-${Date.now()}`;
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const iso = (t) => new Date(t).toISOString();
+const baseSession = {
+  id: 's1', caseId: 'k1', case_id: 'k1', subject: 'موضوع أصلي', notes: 'ملاحظات أصلية', date: '2027-01-10',
+  branchId: 'main', lawyerId: 'u_a', lawyer_id: 'u_a', lawyerName: 'محامي أ', created_by_uid: 'u_a', created_by: 'محامي أ', version: 1,
+  updatedAt: Date.now() - 86400000, updated_at: iso(Date.now() - 86400000), created_at: iso(Date.now() - 86400000),
+};
+const seed = {
+  users: [
+    { uid: 'u_owner', email: 'owner@office.example', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['pc_local'] },
+    { uid: 'u_a', email: 'a@office.example', username: 'a', displayName: 'محامي أ', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: [] },
+  ],
+  lawyerDevices: [{ deviceId: 'pc_local', uid: 'u_owner', role: 'general_manager', branchId: 'main', lawyerId: 'u_owner', lawyerName: 'المدير العام', deviceName: 'كمبيوتر المكتب', authToken: 'PCTOKEN', isActive: true, status: 'active', pairedAt: iso(Date.now() - 8e7) }],
+  clients: [{ id: 'c1', name: 'موكل', client_name: 'موكل', branchId: 'main', updatedAt: Date.now(), updated_at: iso(Date.now()), version: 1 }],
+  cases: [{ id: 'k1', caseNo: '100', case_number: '100', no: '100', clientId: 'c1', branchId: 'main', lawyerId: 'u_a', assigned_to: 'u_a', updatedAt: Date.now(), updated_at: iso(Date.now()), version: 1 }],
+  sessions: [baseSession], documents: [], notes: [], hearings: [], executions: [], archive: [], borrowings: [], audio_notes: [], reviewCases: [], financeTransactions: [],
+  pendingApprovals: [], pendingConflicts: [], reviews: [], editBases: {}, auditLog: [], meshConfig: { officeId: 'legalai_master_office' }, officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: iso(Date.now()),
+};
+fs.writeFileSync(path.join(DATA_DIR, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const PORT = 4811;
+const BASE = `http://127.0.0.1:${PORT}`;
+const lanIp = (() => { for (const l of Object.values(os.networkInterfaces())) for (const i of l || []) if (!i.internal && i.family === 'IPv4') return i.address; return '127.0.0.1'; })();
+const LAN = `http://${lanIp}:${PORT}`;
+const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: DATA_DIR, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+for (let i = 0; i < 140; i += 1) { try { const r = await fetch(`${BASE}/api/health`); if (r.ok) break; } catch {} await sleep(250); }
+const secret = (() => { try { return fs.readFileSync(path.join(DATA_DIR, '.office_ui_secret'), 'utf8').trim(); } catch { return ''; } })();
+const hdr = secret ? { 'x-legalai-office-ui': secret } : {};
+const office = async (m, url, body) => {
+  const r = await fetch(BASE + url, { method: m, headers: { 'content-type': 'application/json', ...hdr }, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch {}
+  return { status: r.status, body: j };
+};
+const dev = async (m, url, deviceId, token, body) => {
+  const r = await fetch(LAN + url, { method: m, headers: { 'content-type': 'application/json', 'x-legalai-device-id': deviceId, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch {}
+  return { status: r.status, body: j };
+};
+const pair = async (deviceId, uid) => {
+  const code = (await office('POST', '/api/access/pairing-token', { uid })).body?.pairing?.code;
+  const r = await dev('POST', '/api/access/pair-device', deviceId, '', { deviceId, code, deviceName: deviceId });
+  return r.body?.deviceToken || '';
+};
+let failed = 0;
+const check = (name, fn) => { try { const n = fn(); console.log(`PASS  ${name}${n ? ' — ' + n : ''}`); } catch (e) { failed += 1; console.log(`FAIL  ${name} — ${e.message}`); } };
+const assert = (c, m) => { if (!c) throw new Error(m); };
+const readStore = () => JSON.parse(fs.readFileSync(path.join(DATA_DIR, '.office_sync_db.json'), 'utf8'));
+const row = () => (readStore().sessions || []).find((s) => s.id === 's1') || {};
+
+try {
+  const tokenA = await pair('dev_a', 'u_a');
+  const tokenB = await pair('dev_b', 'u_a');
+  check('٠) جهازين اتربطوا وتوكنهم موقّع', () => {
+    assert(tokenA.startsWith('lai1.') && tokenB.startsWith('lai1.'), 'توكن مش موقّع');
+    return 'dev_a, dev_b';
+  });
+
+  const pushA = await dev('POST', '/api/sync', 'dev_a', tokenA, { device_id: 'dev_a', sessions: [{ ...baseSession, subject: 'موضوع عدّله أ', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
+  check('١) جهاز أ غيّر «الموضوع» → بيتطبق', () => {
+    assert(pushA.status === 200, `status ${pushA.status}`);
+    assert(String(row().subject) === 'موضوع عدّله أ', `المخزن: ${row().subject}`);
+    return 'applied';
+  });
+
+  const pushB = await dev('POST', '/api/sync', 'dev_b', tokenB, { device_id: 'dev_b', sessions: [{ ...baseSession, notes: 'ملاحظات عدّلها ب', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
+  check('٢) جهاز ب غيّر «الملاحظات» → يتطبق، وموضوع أ يفضل', () => {
+    assert(pushB.status === 200, `status ${pushB.status}`);
+    const s = row();
+    assert(String(s.notes) === 'ملاحظات عدّلها ب', `الملاحظات: ${s.notes}`);
+    assert(String(s.subject) === 'موضوع عدّله أ', `الموضوع اتمسح: ${s.subject}`);
+    return 'both applied';
+  });
+
+  const pushC = await dev('POST', '/api/sync', 'dev_b', tokenB, { device_id: 'dev_b', sessions: [{ ...baseSession, subject: 'موضوع عدّله ب', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
+  check('٣) نفس الحقل → تعارض على «الموضوع» وحده، والملاحظات سليمة', () => {
+    assert(pushC.status === 200, `status ${pushC.status}`);
+    const reviews = (readStore().reviews || []).filter((r) => r.collection === 'sessions' && r.id === 's1' && r.status === 'open');
+    assert(reviews.length === 1, `عدد بنود الاعتماد: ${reviews.length}`);
+    const fields = reviews[0].conflictFields || [];
+    assert(fields.includes('subject'), `حقول التعارض: ${JSON.stringify(fields)}`);
+    const s = row();
+    assert(String(s.subject) === 'موضوع عدّله أ', `الحقل المتعارض اتغيّر: ${s.subject}`);
+    assert(String(s.notes) === 'ملاحظات عدّلها ب', `الملاحظات اتأثرت: ${s.notes}`);
+    return `conflictFields=${JSON.stringify(fields)}`;
+  });
+
+  check('٤) أثر لكل حقل: مين وامتى ومن أي جهاز', () => {
+    const audit = row().fieldAudit || [];
+    const subject = audit.find((a) => a.field === 'subject');
+    const notes = audit.find((a) => a.field === 'notes');
+    assert(subject && notes, `الأثر ناقص: ${JSON.stringify(audit).slice(0, 160)}`);
+    assert(subject.deviceId === 'dev_a' && notes.deviceId === 'dev_b', `الأجهزة: ${subject.deviceId}/${notes.deviceId}`);
+    return `${audit.length} entries`;
+  });
+} finally {
+  try { child.kill('SIGKILL'); } catch {}
+}
+console.log(failed === 0 ? 'FIELD_MERGE_E2E_OK' : `FIELD_MERGE_E2E_FAILED ${failed}`);
+process.exit(failed === 0 ? 0 : 1);

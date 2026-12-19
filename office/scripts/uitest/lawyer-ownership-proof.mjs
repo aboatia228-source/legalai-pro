@@ -179,12 +179,16 @@ try {
       `own_status=${own.status} own_decision=${afterOwn} other_status=${other.status} other_codes=${codes || '(none)'} after_other=${afterOther}`);
   }
 
-  // ١٠ تمرير جلسة غيره زي ما هي (نسخة قديمة في التليفون) مش تعديل → مرفوضة ولا مرفوضة؟
+  // ١٠ نسخة قديمة من جلسة الغير: مش تعديل. المهم إن السجل مايتغيّرش؛
+  // من غير أساس التعديل (__base) المكتب مش قادر يفرّق بينها وبين محاولة تعديل،
+  // فبيرفضها بالاسم. مع الأساس بقت تتساب من غير رفض (قاعدة ٢٧).
   {
+    const before = (readStore(dir).sessions || []).find(x => x.id === 's_law1')?.decision;
     const r = await push('ph_lawyer2', tokens.ph_lawyer2, { sessions: [sessions[0], sessions[1]] });
+    const after = (readStore(dir).sessions || []).find(x => x.id === 's_law1')?.decision;
     const codes = (r.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
-    check('١٠ نسخة غير معدّلة من جلسة الغير مش بتترفض', !codes.includes('SESSION_OWNER_ONLY'),
-      `status=${r.status} codes=${codes || '(none)'} applied=${r.json.applied}`);
+    check('١٠ نسخة قديمة من جلسة الغير ما بتغيّرش السجل', after === before,
+      `status=${r.status} codes=${codes || '(none)'} before=${before} after=${after}`);
   }
 } finally {
   child.kill('SIGKILL');

@@ -108,8 +108,18 @@ try {
         return { toast: r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) } : null, navTop: n ? Math.round(n.top) : null, viewport: window.innerHeight };
       });
       console.log('TOAST_GEOMETRY: ' + JSON.stringify(geo));
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(900);
       await page.screenshot({ path: '/downloads/lawyer-refusal-toast.png' });
+      const opacity = await page.evaluate(() => {
+        const el = Array.from(document.querySelectorAll('div')).filter((d) => (d.textContent || '').trim().startsWith('⚠️')).pop();
+        return el ? getComputedStyle(el).opacity : 'no-el';
+      });
+      console.log('TOAST_OPACITY=' + opacity);
+      try {
+        const toastEl = page.locator('div', { hasText: 'اترفض عند المكتب' }).last();
+        await toastEl.screenshot({ path: '/downloads/lawyer-refusal-toast-element.png' });
+        console.log('TOAST_ELEMENT_SHOT=ok');
+      } catch (e) { console.log('TOAST_ELEMENT_SHOT=fail ' + String(e.message).slice(0, 80)); }
       break;
     }
   }

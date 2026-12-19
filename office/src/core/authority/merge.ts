@@ -305,6 +305,77 @@ export function applyDeletions(
   return next;
 }
 
+
+const FIELD_META = new Set(['version', 'updatedAt', 'updated_at', 'updatedBy', 'updated_by', 'updated_by_uid',
+  'updated_by_device', 'created_at', 'created_by_uid', 'created_by_device', 'syncedAt', 'lastSyncedAt',
+  'serverTime', 'history', 'fieldAudit', '__base', '_base',
+  // حقول بيكتبها البرنامج نفسه على الصف وقت الدفع/الشكل، مش تعديل من المستخدم.
+  'device_type', 'device_name', 'device_id', 'created_by', 'created_by_name',
+  'approval_status', 'approval_status_at', 'approved_by', 'approved_at',
+  'is_deleted', 'isDeleted', 'deletedAt', 'source', 'is_local', 'local_only', 'syncWithMobile',
+  'submitted_by', 'submitted_by_name', 'submitted_by_lawyer_id', 'submitted_by_lawyer_name', 'submitted_at',
+  'sync_status', 'pending_review', 'review_status', 'office_note', 'server_stamp']);
+
+/** الحقول اللي اتغيّرت فعلاً بين أساس التعديل والنسخة الجديدة. */
+export function changedFieldsBetween(baseRow: Row | null | undefined, next: Row | null | undefined): string[] {
+  if (!baseRow || !next) return [];
+  const keys = new Set([...Object.keys(baseRow || {}), ...Object.keys(next || {})]);
+  const out: string[] = [];
+  for (const key of keys) {
+    if (FIELD_META.has(key)) continue;
+    if (JSON.stringify((baseRow as any)[key]) !== JSON.stringify((next as any)[key])) out.push(key);
+  }
+  return out;
+}
+
+export interface FieldMergeOutcome {
+  merged: Row | null;
+  applied: string[];
+  conflicted: string[];
+}
+
+/**
+ * دمج الحقول لتعديل جهاز: اللي الجهاز غيّره بس بيتطبق، واللي المكتب غيّره بس
+ * بيفضل، ونفس الحقل من الاتنين بيتعارض لوحده. الأساس هو اللي الجهاز بعته (__base)،
+ * ومن غيره مفيش دمج حقل بحقل.
+ */
+export function mergeFieldsForDevice(params: {
+  baseRow: Row | null | undefined;
+  incoming: Row;
+  current: Row | null;
+  at: string;
+  deviceId: string;
+  uid?: string;
+}): FieldMergeOutcome {
+  const { baseRow, incoming, current, at, deviceId, uid } = params;
+  if (!baseRow || !current) return { merged: null, applied: [], conflicted: [] };
+  const deviceFields = changedFieldsBetween(baseRow, incoming);
+  const officeFields = new Set(changedFieldsBetween(baseRow, current));
+  const applied: string[] = [];
+  const conflicted: string[] = [];
+  const merged: Row = { ...current };
+  const audit: any[] = Array.isArray((current as any).fieldAudit) ? [...(current as any).fieldAudit] : [];
+  for (const field of deviceFields) {
+    const deviceValue = (incoming as any)[field];
+    const officeValue = (current as any)[field];
+    if (officeFields.has(field) && JSON.stringify(officeValue) !== JSON.stringify(deviceValue)) {
+      conflicted.push(field);
+      continue;
+    }
+    (merged as any)[field] = deviceValue;
+    applied.push(field);
+    audit.push({ field, from: (baseRow as any)[field], to: deviceValue, at, deviceId, uid: uid || '' });
+  }
+  if (applied.length === 0 && conflicted.length === 0) return { merged: null, applied, conflicted };
+  (merged as any).fieldAudit = audit.slice(-200);
+  // النسخة بتزيد عشان الدمج يعدّي من مقارنة الإصدارات في mergeCollection؛
+  // الحقول نفسها هي اللي اتغيّرت، مش الصف كله.
+  (merged as any).version = (Number((current as any)?.version) > 0 ? Number((current as any).version) : 1) + 1;
+  (merged as any).updatedAt = new Date(at).getTime();
+  (merged as any).updated_at = at;
+  return { merged: applied.length > 0 ? merged : null, applied, conflicted };
+}
+
 export function mergeStore(
   previous: Record<string, any>,
   incoming: Record<string, any>,
@@ -375,6 +446,28 @@ export function mergeStore(
       }
       const open = openReviewFor(raw.id);
       const base = editBases[`${collection}:${raw.id}`];
+      // دمج الحقول: الأساس اللي الجهاز بعته (__base) أو الأساس اللي المكتب
+      // حافظه. اللي الجهاز غيّره بيتطبق، والتعارض على الحقل اللي اتغيّر من
+      // الاتنين بس، وباقي الحقول بتتطبق فورًا.
+      const baseRow = (raw as any).__base && typeof (raw as any).__base === 'object'
+        ? ((raw as any).__base as Row)
+        : (base?.row || null);
+      if (baseRow && current) {
+        const outcome = mergeFieldsForDevice({
+          baseRow, incoming: raw, current, at, deviceId: device, uid: authorUid,
+        });
+        if (outcome.conflicted.length > 0) {
+          const item = ensureReview(raw.id, current);
+          addCandidate(item, raw);
+          (item as any).conflictFields = outcome.conflicted;
+          report.underReview.push({ collection, id: raw.id, deviceId: device });
+        }
+        if (outcome.merged) passable.push(outcome.merged);
+        if (outcome.applied.length > 0) {
+          report.applied.push({ collection, id: raw.id, change: 'updated' });
+        }
+        continue;
+      }
       // تعديل بيدخل القائمة لو: (أ) فيه بند اعتماد مفتوح لنفس الصف، أو
       // (ب) الجهاز عدّل نسخة أقدم من اللي المكتب بيخدمها، أو (ج) نفس إصدار
       // المكتب بمحتوى مختلف — يعني اتنين عدّلوا من نفس القاعدة. الوقت مش

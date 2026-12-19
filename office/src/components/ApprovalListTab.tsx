@@ -160,6 +160,42 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
               )}
             </div>
 
+            {/* الحقل المتعارض: قيمتين جنب بعض — مش سجلين كاملين */}
+            {Array.isArray((item as any).conflictFields) && (item as any).conflictFields.length > 0 && (
+              <div data-conflict-fields="1" className="rounded-lg border border-amber-400/40 bg-amber-400/5 p-2">
+                <div className="text-[11px] font-bold text-amber-200 mb-1">الحقل اللي اختلف عليه:</div>
+                <table className="w-full text-[11px] text-slate-200">
+                  <thead>
+                    <tr className="text-slate-400">
+                      <th className="text-right font-normal py-0.5">الحقل</th>
+                      <th className="text-right font-normal py-0.5">قيمة المكتب</th>
+                      {candidates.map((candidate) => (
+                        <th key={`h-${candidate.deviceId}`} className="text-right font-normal py-0.5">
+                          {candidate.authorName || candidate.deviceId}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {((item as any).conflictFields as string[]).map((field) => (
+                      <tr key={`cf-${field}`} className="border-t border-white/10">
+                        <td className="py-1 font-bold">{fieldLabel(field)}</td>
+                        <td className="py-1 text-slate-300">{showValue((officeRow as any)[field])}</td>
+                        {candidates.map((candidate) => {
+                          const found = (candidate.fields || []).find((f) => f.field === field);
+                          return (
+                            <td key={`cf-${field}-${candidate.deviceId}`} className="py-1 font-bold text-emerald-300">
+                              {showValue(found ? found.newValue : (candidate.row as any)?.[field])}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <div className="grid gap-2 sm:grid-cols-2">
               {candidates.map((candidate) => (
                 <div

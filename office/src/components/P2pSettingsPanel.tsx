@@ -593,7 +593,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   phonePairing,
 }) => {
   const [config, setConfig] = useState<MeshConfig>({
-    meshIp: '100.64.0.1',
+    meshIp: '',
     port: 5050,
     bindMode: 'all',
     requireApproval: true,
@@ -603,7 +603,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   });
   const [interfaces, setInterfaces] = useState<MeshInterfaceInfo>({
     localIp: '127.0.0.1',
-    meshIp: '100.64.0.1',
+    meshIp: '',
     hasDedicatedMesh: false,
     allMeshInterfaces: [],
     allLanInterfaces: [],

@@ -85,8 +85,8 @@ export async function fetchMeshConfig(): Promise<MeshConfigResponse> {
     const res = await electronMesh.getConfig();
     return {
       success: Boolean(res.success),
-      config: res.config || { meshIp: '100.64.0.1', port: 5050, bindMode: 'all', requireApproval: true, autoBackupHours: 24 },
-      interfaces: res.interfaces || { localIp: '127.0.0.1', meshIp: '100.64.0.1', hasDedicatedMesh: false },
+      config: res.config || { meshIp: '', port: 5050, bindMode: 'all', requireApproval: true, autoBackupHours: 24 },
+      interfaces: res.interfaces || { localIp: '127.0.0.1', meshIp: '', hasDedicatedMesh: false },
       serverStatus: res.serverStatus || { isRunning: false, host: '0.0.0.0', port: 5050 },
       error: res.error,
     };
@@ -102,8 +102,8 @@ export async function saveMeshConfig(config: Partial<MeshConfig>): Promise<MeshC
     const res = await electronMesh.saveConfig(config);
     return {
       success: Boolean(res.success),
-      config: res.config || { meshIp: '100.64.0.1', port: 5050, bindMode: 'all', requireApproval: true, autoBackupHours: 24 },
-      interfaces: res.interfaces || { localIp: '127.0.0.1', meshIp: '100.64.0.1', hasDedicatedMesh: false },
+      config: res.config || { meshIp: '', port: 5050, bindMode: 'all', requireApproval: true, autoBackupHours: 24 },
+      interfaces: res.interfaces || { localIp: '127.0.0.1', meshIp: '', hasDedicatedMesh: false },
       serverStatus: res.serverStatus || { isRunning: true, host: '0.0.0.0', port: Number(config.port || 5050) },
       error: res.error,
     };
