@@ -3,6 +3,10 @@
  * السكربت بيقف بكود غير صفر — يعني البناء ما يطلعش إصدار بقاعدة مش مضمونة.
  */
 import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const officeRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const rules = [
   ['صلاحيات الأدوار الستة (١١ بند)', 'scripts/uitest/permission-matrix-proof.mjs'],
@@ -37,8 +41,12 @@ const selected = rules.slice(fromIndex, toIndex);
 let failed = 0;
 for (const [name, script] of selected) {
   const started = Date.now();
-  const runner = script.endsWith('.ts') ? 'npx' : process.execPath;
-  const args = script.endsWith('.ts') ? ['tsx', script] : [script];
+  // على ويندوز مفيش npx كملف تنفيذي مباشر (npx.cmd) — النداء العادي كان
+  // بيرجع فوراً ويفشل قواعد .ts كلها من غير سبب ظاهر. بنستخدم tsx من node_modules.
+  const isTs = script.endsWith('.ts');
+  const tsxBin = process.platform === 'win32' ? 'tsx.cmd' : 'tsx';
+  const runner = isTs ? path.join(officeRoot, 'node_modules', '.bin', tsxBin) : process.execPath;
+  const args = isTs ? [script] : [script];
   const res = spawnSync(runner, args, { encoding: 'utf8', timeout: 240000 });
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const ok = res.status === 0;

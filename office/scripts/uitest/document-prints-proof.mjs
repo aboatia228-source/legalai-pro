@@ -4,11 +4,15 @@
  * الترتيب هو اللي بيتحكم فيه: أقرب جلسة قادمة الأول، واللي عدّت في قسم تحت.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 
 const bundle = '/tmp/printpdf.mjs';
-execFileSync('npx', ['esbuild', 'src/lib/printPdfUtils.ts', '--bundle', '--format=esm', '--platform=neutral', '--outfile=' + bundle, '--log-level=error'], { cwd: process.cwd() });
+// على ويندوز npx بيبقى npx.cmd، والنداء المباشر بيرجع فوراً من غير ما يبني.
+const esbuildBin = process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild';
+const esbuildPath = path.join(process.cwd(), 'node_modules', '.bin', esbuildBin);
+execFileSync(esbuildPath, ['src/lib/printPdfUtils.ts', '--bundle', '--format=esm', '--platform=neutral', '--outfile=' + bundle, '--log-level=error'], { cwd: process.cwd() });
 
 const captured = {};
 globalThis.window = {
