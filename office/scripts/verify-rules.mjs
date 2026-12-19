@@ -32,6 +32,7 @@ const rules = [
   ['مسارات الربط والنسخ الاحتياطي بترفض المحامي على السيرفر', 'scripts/uitest/mesh-admin-guard.mjs'],
   ['نسخة المكتب: مسار الاتصال مش موجود — صفر فحص، مفيش سطر/بانر/لوحة اتصال', 'scripts/uitest/office-edition-no-connection.mjs'],
   ['ضوء المكتب: «متصل» مع إنترنت وTailscale، و«غير متصل» في أقل من ثانيتين لما أي واحد يقف — بلا فحص خارجي', 'scripts/uitest/office-self-status.mjs'],
+  ['الدور من سجلات المكتب: جهاز بيقول دور أعلى بيترفض بالاسم، وسجلات المكتب ما بتتغيّرش بالتوكن', 'scripts/loadtest/role-claim-ignored.mjs'],
 ];
 
 // --from N / --to M: نطاق قواعد (للتحقق على دفعتين لما المصفوفة تطول).

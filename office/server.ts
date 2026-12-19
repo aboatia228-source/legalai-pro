@@ -3487,7 +3487,8 @@ async function startServer() {
           || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceId || '')))));
         return String(owner?.role || '');
       })();
-      const deviceRole = String(deviceRow?.role || officeUserRole || callerAuth?.device?.role || 'assistant_lawyer');
+      // الحساب هو الأصل: الدور من صف المستخدم عند المكتب، وبعده صف الجهاز.
+      const deviceRole = String(officeUserRole || deviceRow?.role || callerAuth?.device?.role || 'assistant_lawyer');
       const deviceIsManager = deviceRole === 'general_manager' || deviceRole === 'branch_manager';
 
       // ── قاعدة الصلاحيات على الخادم، مش إخفاء زرار في الشاشة ──
@@ -6240,13 +6241,39 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
     }
     const rowRole = String(deviceRow?.role || '');
+    // صف الجهاز بيتبع حساب صاحبه في سجلات المكتب: لو المكتب غيّر دور الحساب،
+    // صف الجهاز بيتظبط من سجل المكتب نفسه (مش من التوكن).
+    const accountRole = (() => {
+      try {
+        const users: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
+        const owner = users.find((u: any) => u && (String(u.uid || '') === String(deviceRow?.uid || '')
+          || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceRow?.deviceId || '')))));
+        return String(owner?.role || '');
+      } catch { return ''; }
+    })();
+    if (accountRole && rowRole && accountRole !== rowRole) {
+      try {
+        (deviceRow as any).role = accountRole;
+        (deviceRow as any).roleFromAccountAt = new Date().toISOString();
+        persistOfficeDbStoreSync();
+        console.log('[sync] device-row-follows-account', JSON.stringify({ deviceId: deviceRow?.deviceId, from: rowRole, to: accountRole }));
+      } catch { /* التوفيق مايكسرش الطلب */ }
+    }
+    const officeRole = accountRole || rowRole;
     // الدور من سجلات المكتب، مش من التوكن: التوكن مابيغيّرش صف الجهاز ولا صف
     // المستخدم. جهاز بيقول عن نفسه «مدير عام» وهو مسجّل محامي مساعد، المكتب
     // بيعتبره محامي مساعد — والفرق بيتسجل، مش بيتنفّذ.
-    if (rowRole && String(claims.r || '') !== rowRole) {
-      console.log('[sync] role-claim-ignored', JSON.stringify({ deviceId: deviceRow?.deviceId, officeRole: rowRole, tokenClaim: String(claims.r || '') }));
+    if (officeRole && String(claims.r || '') !== officeRole) {
+      // الجهاز قال عن نفسه دور غير اللي المكتب حاططه للحساب: المكتب بيمشي على
+      // سجله ويرفض الطلب بالاسم، مش يسمع كلام الجهاز.
+      return {
+        error: 'ROLE_MISMATCH',
+        message: 'الدور اللي الجهاز قاله غير الدور المسجل للحساب عند المكتب. المكتب بيمشي على سجله، والطلب ما اتنفذش.',
+        expected: channelNumberForRole(officeRole),
+        declared: number,
+      };
     }
-    const effectiveRole = String((deviceRow as any)?.role || rowRole);
+    const effectiveRole = String((deviceRow as any)?.role || officeRole);
     if (effectiveRole && number !== channelNumberForRole(effectiveRole)) {
       return {
         error: 'TOKEN_CHANNEL_MISMATCH',
