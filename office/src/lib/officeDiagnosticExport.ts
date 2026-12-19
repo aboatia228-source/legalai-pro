@@ -1,4 +1,4 @@
-import { APP_VERSION } from './appVersion';
+import { APP_VERSION_NUMERIC } from './appVersion';
 import type { OfficeSyncReport, OfficeSyncStep } from '../hooks/useOfficeSyncEngine';
 
 function healthStep(step: OfficeSyncStep | undefined) {
@@ -18,7 +18,7 @@ export function makeOfficeDiagnosticExport(report: OfficeSyncReport, now = new D
   return {
     schema: 'legalai-office-diagnostics-v1',
     exportedAt: now.toISOString(),
-    appVersion: /^\d+(?:\.\d+){2}T?$/.test(APP_VERSION) ? APP_VERSION : 'unknown',
+    appVersion: /^\d+(?:\.\d+){2}$/.test(APP_VERSION_NUMERIC) ? APP_VERSION_NUMERIC : 'unknown',
     officeStoreRead: healthStep(report.read),
     officeStoreWrite: healthStep(report.write),
   };

@@ -17,8 +17,10 @@ const HUB_PORT_LAST: u16 = 3099;
 /// هوية إصدار واحدة: نفس الرقم في الحزمة والشاشة واسم المثبّت والإصدار.
 /// قبل كده كان الغلاف بيقول 1.0.2T والشجرة بتقول 1.2.56 — رقمان مختلفان
 /// لنفس النسخة، وده أول حاجة المستخدم بيشوفها.
-// الرقم بييجي من office/package.json عن طريق build.rs — مصدر واحد.
-const DISPLAY_VERSION: &str = env!("LEGALAI_APP_VERSION");
+// الرقم الرقمي والرقم المعروض بييجوا من office/package.json عن طريق build.rs.
+// المصدر واحد، واللي بيتعرض مشتق منه (M-1.1.0) مش مكتوب بإيد في أي ملف تاني.
+const NUMERIC_VERSION: &str = env!("LEGALAI_APP_VERSION");
+const DISPLAY_VERSION: &str = env!("LEGALAI_DISPLAY_VERSION");
 /// سجل إعداد المكتب: بيتكتب مرة واحدة على الجهاز ده، وبيحمل اسم المكتب
 /// وبياناته. وجوده معناه إن التنصيب ده اتظبط ومبقى مكتب مستقل.
 const SETUP_FILE: &str = ".office_setup.json";
@@ -668,7 +670,8 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     cmd.env("PORT", office.port.to_string())
         .env("NODE_ENV", "production")
         .env("LEGALAI_DATA_DIR", &dir)
-        .env("LEGALAI_APP_VERSION", DISPLAY_VERSION)
+        .env("LEGALAI_APP_VERSION", NUMERIC_VERSION)
+        .env("LEGALAI_APP_DISPLAY_VERSION", DISPLAY_VERSION)
         .env("LEGALAI_WEB_DIR", web_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -752,7 +755,7 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
         append_hub_log(&log_dir_inner, &format!("office window building on port {}", port));
         let mut builder =
             WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url.parse().unwrap()))
-                .title("إدارة مكاتب المحاماة الرقمية")
+                .title(format!("إدارة مكاتب المحاماة الرقمية — {}", DISPLAY_VERSION))
                 .visible(false)
                 .inner_size(window_size(&handle).0, window_size(&handle).1)
                 .min_inner_size(1024.0, 700.0)

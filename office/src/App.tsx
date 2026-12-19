@@ -1418,7 +1418,7 @@ export default function App() {
               </strong>
             </button>
             <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">| LegalAI Pro © 2026</span>
-            <span className="text-slate-500 dark:text-slate-300 tabular-nums" title="نسخة التطبيق اللي شغالة دلوقتي" dir="ltr">v{APP_VERSION}</span>
+            <span className="text-slate-500 dark:text-slate-300 tabular-nums" title="نسخة التطبيق اللي شغالة دلوقتي" dir="ltr">{APP_VERSION}</span>
           </div>
           <div className="font-medium text-slate-500 dark:text-slate-400 border-r border-slate-200/70 dark:border-white/10 pr-3 mr-1 hidden sm:block shrink-0">{currentTimeStr}</div>
         </div>
