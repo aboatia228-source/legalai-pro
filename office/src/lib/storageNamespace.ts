@@ -38,7 +38,7 @@ function editionPrefix(): string {
  */
 const LEGACY_PREFIXES = ['legalai-main::', 'legalai-assistant::'];
 
-function plainStorage(raw: Storage): Storage {
+function withLegacyMigration(raw: Storage): Storage {
   const migrate = (key: string): string | null => {
     for (const prefix of LEGACY_PREFIXES) {
       try {
@@ -83,8 +83,8 @@ export function installStorageNamespace(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
   try {
-    const local = plainStorage(window.localStorage);
-    const session = plainStorage(window.sessionStorage);
+    const local = withLegacyMigration(window.localStorage);
+    const session = withLegacyMigration(window.sessionStorage);
     Object.defineProperty(window, 'localStorage', { value: local, configurable: true });
     Object.defineProperty(window, 'sessionStorage', { value: session, configurable: true });
   } catch {
