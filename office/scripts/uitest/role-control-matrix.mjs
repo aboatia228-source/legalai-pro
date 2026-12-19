@@ -57,7 +57,7 @@ const SCREENS = [
   'ملفات القضايا والدعاوى', 'مسح مستندات القضايا', 'قضايا قيد الاطلاع', 'قائمة الاعتماد',
   'المالية وحسابات الموكلين', 'المصروفات الميدانية', 'المفكرة وملاحظات القضايا',
   'الإعلانات والتنفيذ والخبراء', 'تتبع إعارة المستندات والتوكيلات', 'الذكاء الصناعي القضائي المتطور',
-  'المتصفح الحكومي والنيابة', 'مفاتيح الإجراءات والموسوعة', 'إعدادات المستند والواجهة',
+  'المتصفح الحكومي والنيابة', 'مفاتيح الإجراءات والموسوعة', 'إعدادات المستخدم والواجهة',
   'المستخدمون والمزامنة', 'النسخ الاحتياطي',
 ];
 
@@ -124,8 +124,46 @@ for (const r of roles) {
     const opened = await clickText(page, screen);
     await page.waitForTimeout(900);
     const controls = opened ? await collectControls(page) : [];
-    matrix.push({ role: r.role, roleName: r.name, screen, navVisible: opened, controls });
-    console.log(`CELL ${r.role} | ${screen} | nav=${opened} controls=${controls.length} | ${controls.slice(0, 12).join(' / ')}`);
+    // النوافذ: الأزرار المهمة للصلاحيات (إضافة/تعديل/حذف) جوه الديالوج، مش في الشريط.
+    let modalControls = [];
+    let modalOpened = false;
+    if (opened) {
+      modalOpened = await page.evaluate(() => {
+        const visible = (el) => { const r = el.getBoundingClientRect(); const st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden'; };
+        const pattern = /^(إضافة|إضافة جديد|جديد|إضافة قضية|إضافة موكل|إضافة عميل|إضافة جلسة)/;
+        const btn = Array.from(document.querySelectorAll('button')).find((b) => visible(b) && pattern.test((b.textContent || '').trim()));
+        if (!btn) return false;
+        btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        return true;
+      });
+      if (modalOpened) {
+        await page.waitForTimeout(900);
+        modalControls = await page.evaluate(() => {
+          const candidates = Array.from(document.querySelectorAll('[role=dialog], [data-modal], .fixed.inset-0'));
+          const dialog = candidates.filter((el) => { const r = el.getBoundingClientRect(); return r.width > 200 && r.height > 200; }).pop();
+          if (!dialog) return [];
+          const visible = (el) => { const r = el.getBoundingClientRect(); const st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden'; };
+          const names = Array.from(dialog.querySelectorAll('button, [role=button], a'))
+            .filter(visible)
+            .map((el) => ((el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim()))
+            .filter((t) => t && t.length <= 40);
+          return Array.from(new Set(names));
+        });
+        // إغلاق النافذة: زر إلغاء/إغلاق جواها، وبعده Escape، وبعده التأكد إنها قفلت.
+        await page.evaluate(() => {
+          const dialog = Array.from(document.querySelectorAll('[role=dialog], [data-modal], .fixed.inset-0'))
+            .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 200 && r.height > 200; }).pop();
+          if (!dialog) return;
+          const close = Array.from(dialog.querySelectorAll('button')).find((b) => /^(إلغاء|إغلاق|×|✕)/.test((b.textContent || '').trim()));
+          if (close) close.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        });
+        await page.waitForTimeout(400);
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(500);
+      }
+    }
+    matrix.push({ role: r.role, roleName: r.name, screen, navVisible: opened, controls, modalOpened, modalControls });
+    console.log(`CELL ${r.role} | ${screen} | nav=${opened} controls=${controls.length} modal=${modalOpened} modalControls=${modalControls.length} | ${modalControls.slice(0, 8).join(' / ') || controls.slice(0, 8).join(' / ')}`);
   }
   await ctx.close();
 }

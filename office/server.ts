@@ -3705,10 +3705,19 @@ async function startServer() {
       // (آخر 5 دقايق) كانت بترجّع كل السجلات كل دورة: 414 ألف حرف و9 ثواني
       // كل مزامنة على التليفون بدل دلتا صغيرة.
       data = preserveRecordStamps(data, rawBody);
+      // بوابة canEdit: الإسناد قرار إداري. جهاز مش مدير ما يقدرش يغيّر
+      // assigned_to لقضية موجودة — بيترفض عند الباب بدل ما يتنفّذ ويترفض بعدين.
+      const canEditRow = (row: any, previous: any): boolean => {
+        if (isOffice || !previous) return true;
+        const nextAssign = JSON.stringify(row?.assigned_to ?? null);
+        const prevAssign = JSON.stringify(previous?.assigned_to ?? null);
+        if (nextAssign === prevAssign) return true;
+        return ['general_manager', 'branch_manager'].includes(String(deviceRole || ''));
+      };
       const { store: nextStore, report } = authorityMergeStore(
         shapedStore,
         { ...data, deletedIds: incomingDeletedIds },
-        { deviceId, isOffice, at: new Date().toISOString() },
+        { deviceId, isOffice, at: new Date().toISOString(), canEdit: canEditRow },
       );
       // المكتب هو الأساس: أي تعارض بين تعديل جهاز ونسخة المكتب بيترفض بالاسم،
       // وبيرجع للجهاز في نفس الرد عشان يعرف ليه تعديله ما اتنفذش.
