@@ -26,7 +26,21 @@ const child = spawn('node', ['dist/server.cjs'], {
   stdio: 'ignore',
 });
 const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) { try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch {} await sleep(250); }
+// قياس النقطة ١: من لحظة تشغيل العملية لحد ما المخزن يبقى مقروء وجاهز.
+const spawnAt = Date.now();
+let storeReadyMs = -1;
+let storeInfo = null;
+for (let i = 0; i < 240; i += 1) {
+  try {
+    const r = await fetch(`${base}/api/health`);
+    if (r.ok) {
+      const b = await r.json().catch(() => null);
+      const st = b && b.store ? b.store : null;
+      if (st && st.loaded !== false) { storeReadyMs = Date.now() - spawnAt; storeInfo = st; break; }
+    }
+  } catch {}
+  await sleep(100);
+}
 let secret = '';
 for (let i = 0; i < 40; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
 
@@ -46,9 +60,16 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, 
 await ctx.addInitScript(() => {
   window.electronAPI = { isElectron: true, openPdf: async () => ({ success: true }) };
   window.__probeSeen = [];
+  window.__fetchLog = [];
+  const t0 = Date.now();
   const origFetch = window.fetch.bind(window);
   window.fetch = (input, init) => {
-    try { window.__probeSeen.push(String(typeof input === 'string' ? input : input && input.url)); } catch {}
+    try {
+      const url = String(typeof input === 'string' ? input : input && input.url);
+      const absolute = /^https?:/i.test(url) ? url : location.origin + (url.startsWith('/') ? url : '/' + url);
+      window.__probeSeen.push(url);
+      window.__fetchLog.push({ url, at: Date.now() - t0, outbound: new URL(absolute).origin !== location.origin });
+    } catch {}
     return origFetch(input, init);
   };
 });
@@ -60,8 +81,14 @@ for (let i = 0; i < 30; i += 1) {
   await page.waitForTimeout(250);
 }
 const bootMs = Date.now() - bootStart;
+const usableMsAt = Date.now() - bootStart;
 await page.waitForTimeout(2500);
 
+const usableMs = usableMsAt;
+const fetchLog = await page.evaluate(() => window.__fetchLog || []);
+const outbound = fetchLog.filter((f) => f.outbound);
+const outboundBeforeUsable = outbound.filter((f) => f.at <= usableMs);
+const firstLocalStoreRead = fetchLog.find((f) => /\/api\/(health|sync|office\/devices)/.test(f.url) && !f.outbound);
 const probeCalls = await page.evaluate(() => Number(window.__legalaiHubProbeCalls || 0));
 const probeHits = await page.evaluate(() => (window.__probeSeen || []).filter((u) => /\/api\/health|\/api\/sync|hub/.test(u)));
 const offlineBanner = await page.locator('[data-offline-local-mode]').count();
@@ -100,7 +127,12 @@ const clickByText = async (text) => page.evaluate((t) => {
   return true;
 }, text);
 for (const label of ['الموكلون', 'القضايا', 'الجلسات', 'المستخدمون والمزامنة', 'الإعدادات', 'الرئيسية']) {
-  if (await clickByText(label)) { await page.waitForTimeout(1200); results.push(await scan(label)); }
+  if (await clickByText(label)) {
+    await page.waitForTimeout(1200);
+    results.push(await scan(label));
+    const slug = label.replace(/[^\u0621-\u064Aa-zA-Z0-9]+/g, '_');
+    await page.screenshot({ path: `/downloads/office-edition-${slug}.png` });
+  }
 }
 // شاشة الربط نفسها لو وصلناها: لازم ما يكونش فيها لوحة ربط على نسخة المكتب.
 const p2pPanel = await page.evaluate(() => {
@@ -112,6 +144,9 @@ const allBad = results.flatMap((r) => r.bad.map((s) => `${r.label}: ${s}`));
 fs.mkdirSync('/downloads', { recursive: true });
 await page.screenshot({ path: '/downloads/office-edition-no-connection.png', fullPage: false });
 console.log(JSON.stringify({
+  storeReadyMs, storePath: storeInfo && storeInfo.path ? storeInfo.path : '', storeLoaded: storeInfo ? storeInfo.loaded !== false : null,
+  usableMs, firstLocalStoreReadAt: firstLocalStoreRead ? firstLocalStoreRead.at : null,
+  outboundCount: outbound.length, outboundBeforeUsable: outboundBeforeUsable.map((f) => f.url),
   bootMs, probeCalls, probeHits, offlineBanner, prepScreen, storeState, p2pPanel,
   scans: results.map((r) => ({ label: r.label, bad: r.bad.length })),
   violations: allBad,
@@ -120,6 +155,6 @@ console.log(JSON.stringify({
 await ctx.close();
 await browser.close();
 child.kill('SIGKILL');
-const ok = probeCalls === 0 && offlineBanner === 0 && prepScreen === false && storeState > 0 && p2pPanel === false && allBad.length === 0;
+const ok = probeCalls === 0 && offlineBanner === 0 && prepScreen === false && storeState > 0 && p2pPanel === false && allBad.length === 0 && storeReadyMs >= 0 && outboundBeforeUsable.length === 0;
 console.log(ok ? 'OFFICE_NO_CONNECTION_OK' : 'OFFICE_NO_CONNECTION_FAILED');
 process.exit(ok ? 0 : 1);
