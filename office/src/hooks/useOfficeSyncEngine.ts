@@ -1459,12 +1459,16 @@ export function useOfficeSyncEngine({
         // الصفوف اللي رفعناها بقت مستنية اعتماد المكتب: بنسجّلها، عشان السحب
         // مايغطّيش تعديل المستخدم قبل ما المكتب يحسمه. المكتب نفسه مش محتاجها.
         if (isNativeShell() || getHubBaseUrl() !== '') {
-          const pushedIds = readPendingRows();
-          for (const list of [nextCasesForPush, nextClientsForPush, nextSessionsForPush, nextExecutionsForPush, nextBorrowingsForPush, nextNotesForPush, nextAudioNotesForPush, financeForPush, nextReviewCasesForPush]) {
-            if (!Array.isArray(list)) continue;
-            for (const row of list) if (row && row.id) pushedIds.add(String(row.id));
+          // القائمة بقت لمكان واحد بس: الحقل اللي اتنازع عليه جهازين. الصفوف
+          // اللي بتتطبق على طول ما بتتحسبش «مستنية» — كانت بتتحسب قبل كده
+          // وكانت الشاشة تقول «في انتظار الاعتماد» على تعديل وصل فعلًا.
+          const pendingIds = readPendingRows();
+          const held = Array.isArray(ack?.underReview) ? ack.underReview : [];
+          for (const entry of held) {
+            const id = String(entry?.id || '');
+            if (id) pendingIds.add(id);
           }
-          writePendingRows(pushedIds);
+          writePendingRows(pendingIds);
           // المكتب ممكن يكون حسم بند من اللي رفعناه قبل كده (اعتماد أو رفض).
           // المحسوم بيتشال من المنتظر، فالسحب اللي بعده بيجيب نسخة المكتب
           // ويغطي تعديلنا — يعني الجهاز «بيمسح نسخته وياخد المعتمد» زي ما المستخدم طلب.

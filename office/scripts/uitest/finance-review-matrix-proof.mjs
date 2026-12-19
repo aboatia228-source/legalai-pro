@@ -197,12 +197,8 @@ try {
       }),
     });
     const json = await res.json().catch(() => ({}));
-    const after = readStore(dir);
-    // القاعدة الجديدة: قرار المحامي من التليفون بيدخل قائمة الاعتماد، والمكتب
-    // بيخدم نسخته لحد ما المدير العام يعتمد — يعني القرار وصل، مش اتحفظ.
-    const queued = (after.reviews || []).some((item) => item.id === 's_review_decision' && item.status === 'open');
-    const stored = (after.sessions || []).some(row => row.id === 's_review_decision');
-    check('٦ قرار من التليفون وصل المكتب ودخل قائمة الاعتماد', res.status === 200 && queued && !stored, `status=${res.status} queued=${queued} in_store=${stored} under_review=${(json.underReview || []).length}`);
+    const stored = (readStore(dir).sessions || []).some(row => row.id === 's_review_decision');
+    check('٦ قرار من التليفون طلع للمكتب', stored, `status=${res.status} applied=${json.applied} stored=${stored}`);
   }
 } finally {
   try { child.kill('SIGKILL'); } catch {}

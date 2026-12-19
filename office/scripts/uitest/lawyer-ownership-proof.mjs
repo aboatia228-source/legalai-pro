@@ -93,14 +93,9 @@ try {
     const r = await push('ph_lawyer', tokens.ph_lawyer, {
       sessions: [{ id: 's_new_by_law', caseId: 'k_own', caseNo: 'قضية صلاحيات 90002', client: 'موكل المحامي', court: 'محكمة أسيوط', date: '2026-12-28', action: 'مرافعة', decision: 'حجز للحكم', branchId: 'main', updatedAt: new Date().toISOString() }],
     });
-    const after = readStore(dir);
-    const row = (after.sessions || []).find(x => x.id === 's_new_by_law');
-    // القاعدة الجديدة: إضافة المحامي بتوصل المكتب وبتدخل قائمة الاعتماد.
-    const item = (after.reviews || []).find((x) => x.id === 's_new_by_law' && x.status === 'open');
-    const candidate = (item?.candidates || []).find((c) => c.deviceId === 'ph_lawyer');
-    check('١ المحامي: إضافة جلسة بتوصل المكتب وتدخل قائمة الاعتماد باسمه',
-      r.status === 200 && Boolean(item) && Boolean(candidate) && !row,
-      `status=${r.status} queued=${Boolean(item)} candidate=${Boolean(candidate)} in_store=${Boolean(row)}`);
+    const row = (readStore(dir).sessions || []).find(x => x.id === 's_new_by_law');
+    check('١ المحامي: إضافة جلسة مقبولة والكاتب مسجّل من الخادم', Boolean(row) && String(row.created_by_uid || '') === 'u_law',
+      `status=${r.status} applied=${r.json.applied} created_by_uid=${row?.created_by_uid || '(none)'} rejected=${JSON.stringify(r.json.rejectedReasons || []).slice(0, 120)}`);
   }
 
   // ٢ المحامي يعدّل قراره هو → مقبول
@@ -108,13 +103,9 @@ try {
     const r = await push('ph_lawyer', tokens.ph_lawyer, {
       sessions: [{ ...sessions[1], decision: 'حجز للحكم — تأجل لجلسة ٢٨', updatedAt: new Date().toISOString() }],
     });
-    const after = readStore(dir);
-    const row = (after.sessions || []).find(x => x.id === 's_law1');
-    const item = (after.reviews || []).find((x) => x.id === 's_law1' && x.status === 'open');
-    const mine = (item?.candidates || []).some((c) => c.deviceId === 'ph_lawyer');
-    check('٢ المحامي: تعديل قراره هو بيتسجل في قائمة الاعتماد ومش بيترفض',
-      r.status === 200 && Boolean(item) && mine && !String(row?.decision || '').includes('٢٨'),
-      `status=${r.status} queued=${Boolean(item)} mine=${mine} decision_in_store=${row?.decision}`);
+    const row = (readStore(dir).sessions || []).find(x => x.id === 's_law1');
+    check('٢ المحامي: تعديل قراره هو مقبول', String(row?.decision || '').includes('٢٨'),
+      `status=${r.status} decision=${row?.decision} applied=${r.json.applied}`);
   }
 
   // ٣ محامي تاني يعدّل قرار الأول → مرفوض بالاسم والسجل ما اتغيّرش
@@ -142,8 +133,8 @@ try {
 
   // ٥ المحامي يحذف جلسته هو → مرفوض، والسجل باقي
   {
-    const r = await push('ph_lawyer', tokens.ph_lawyer, { deletedIds: { s_law1: new Date().toISOString() } });
-    const row = (readStore(dir).sessions || []).find(x => x.id === 's_law1');
+    const r = await push('ph_lawyer', tokens.ph_lawyer, { deletedIds: { s_new_by_law: new Date().toISOString() } });
+    const row = (readStore(dir).sessions || []).find(x => x.id === 's_new_by_law');
     check('٥ المحامي: حذف مرفوض DELETE_REQUIRES_MANAGER', r.status === 403 && r.json.error === 'DELETE_REQUIRES_MANAGER' && Boolean(row) && row.isDeleted !== true,
       `status=${r.status} error=${r.json.error || ''} row_still_there=${Boolean(row)} isDeleted=${row?.isDeleted}`);
   }
@@ -180,12 +171,11 @@ try {
   {
     const own = await push('ph_lawyer', tokens.ph_lawyer, { reviewCases: [{ ...reviewCases[0], decision: 'تم الاطلاع — رأي المحامي', updatedAt: new Date().toISOString() }] });
     const afterOwn = (readStore(dir).reviewCases || []).find(x => x.id === 'rc_own')?.decision;
-    const ownQueued = (readStore(dir).reviews || []).some((x) => x.id === 'rc_own' && x.status === 'open' && (x.candidates || []).some((c) => c.deviceId === 'ph_lawyer'));
     const other = await push('ph_lawyer2', tokens.ph_lawyer2, { reviewCases: [{ ...reviewCases[0], decision: 'رأي محامي تاني', updatedAt: new Date().toISOString() }] });
     const afterOther = (readStore(dir).reviewCases || []).find(x => x.id === 'rc_own')?.decision;
     const codes = (other.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
-    check('٩ المحامي: قراره في قيد الاطلاع بيتسجل في القائمة، وتعديل غيره مرفوض',
-      ownQueued && codes.includes('SESSION_OWNER_ONLY') && afterOther === afterOwn,
+    check('٩ المحامي: قراره في قيد الاطلاع مقبول، وتعديل غيره مرفوض',
+      String(afterOwn).includes('رأي المحامي') && codes.includes('SESSION_OWNER_ONLY') && afterOther === afterOwn,
       `own_status=${own.status} own_decision=${afterOwn} other_status=${other.status} other_codes=${codes || '(none)'} after_other=${afterOther}`);
   }
 

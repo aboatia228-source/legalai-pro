@@ -116,11 +116,8 @@ try {
       sessions: [{ id: 's_law_new', caseId: 'k_perm', caseNo: 'قضية صلاحيات 70002', date: '2026-12-20', court: 'محكمة أسيوط', branchId: 'main', addedBy: 'محامي مساعد' }],
     });
     const after = readStore(dir);
-    // القاعدة الجديدة: كل تعديل من جهاز بيدخل قائمة الاعتماد قبل ما يتطبق.
-    // المهم إن المحامي مش مرفوض: الطلب عدّى واتسجل، والمكتب بيخدم نسخته لحد القرار.
-    const queued = (after.reviews || []).some((item) => item.id === 's_law_new' && item.status === 'open');
-    const inStore = (after.sessions || []).some(s => s.id === 's_law_new');
-    check('٥ المحامي: إضافة جلسة بتدخل قائمة الاعتماد', r.status === 200 && queued && !inStore, `status=${r.status} queued=${queued} in_store=${inStore} under_review=${r.json.underReview}`);
+    const added = (after.sessions || []).some(s => s.id === 's_law_new');
+    check('٥ المحامي: إضافة جلسة', added, `status=${r.status} added=${added}`);
   }
 
   // ── بند 5: دفعة محامي فيها جلسة + نفس القضية من غير أي تغيير (لازم تعدّي) ──
@@ -132,9 +129,9 @@ try {
       cases: [stamp({ ...target })],
     });
     const after = readStore(dir);
-    const queued = (after.reviews || []).some((item) => item.id === 's_law_with_case' && item.status === 'open');
+    const added = (after.sessions || []).some(s => s.id === 's_law_with_case');
     const coreSame = String((after.cases || []).find(c => c.id === 'k_perm')?.court) === String(target.court);
-    check('٥ المحامي: جلسة مع نفس القضية بلا تغيير', r.status === 200 && queued && coreSame, `status=${r.status} queued=${queued} core_same=${coreSame} rejected=${r.json.rejected}`);
+    check('٥ المحامي: جلسة مع نفس القضية بلا تغيير', added && coreSame, `status=${r.status} added=${added} core_same=${coreSame} rejected=${r.json.rejected}`);
   }
 
   // ── بند 5: المحامي يغيّر بيانات القضية الأساسية (مفروض يترفض) ──
@@ -160,10 +157,7 @@ try {
     });
     const after = readStore(dir);
     const changed = (after.cases || []).find(c => c.id === 'k_perm') || {};
-    // مدير الفرع مسموح له يعدّل، بس تعديله بيدخل قائمة الاعتماد زي أي جهاز
-    // (القائمة نفسها للمدير العام بس). المهم إنه مش مرفوض.
-    const queued = (after.reviews || []).some((item) => item.id === 'k_perm' && item.status === 'open' && (item.candidates || []).some((c) => c.deviceId === 'ph_branch'));
-    check('٥ مدير الفرع: تعديل بيانات القضية الأساسية بيدخل قائمة الاعتماد', r.status === 200 && queued, `status=${r.status} queued=${queued} court_in_store=${changed.court} rejected=${r.json.rejected}`);
+    check('٥ مدير الفرع: تعديل بيانات القضية الأساسية', String(changed.court) === 'محكمة المنصورة', `status=${r.status} court=${changed.court} رد=${JSON.stringify(r.json).slice(0, 120)}`);
   }
 
   // ── المرجع: المدير العام يضيف قضية وقضية قيد الاطلاع ويعدّل بيانات قضية ──

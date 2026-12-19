@@ -474,26 +474,39 @@ export function mergeStore(
         report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
         continue;
       }
-      // الحذف مش تعديل مستني قرار: لو التغيير الوحيد في الصف إنه اتحذف،
-      // بيتطبق فورًا (تأجيل الحذف بيرجّع الصف المحذوف في السحب اللي بعده).
-      const DELETION_FLAGS = new Set(['isDeleted', 'is_deleted', 'deletedAt', 'deleted_at']);
-      if (current) {
-        const changed = diffRowFields(current, raw).map((f) => f.field);
-        if (changed.length > 0 && changed.every((field) => DELETION_FLAGS.has(field))) {
-          passable.push(raw);
-          continue;
+      // تعديل الجهاز بيتطبق على طول (قرار المستخدم): المحامي بيضيف جلسة في
+      // المحكمة فتظهر على شاشة المكتب فورًا. القائمة بقت لمكان واحد بس: حقل
+      // واحد اتغيّر من جهازين بقيمتين مختلفتين — ده اللي بيتوقف ويستنى قرار.
+      const open = openReviewFor(raw.id);
+      const base = editBases[`${collection}:${raw.id}`];
+      const baseRow = (raw as any).__base && typeof (raw as any).__base === 'object'
+        ? ((raw as any).__base as Row)
+        : (base?.row || null);
+      if (baseRow && current) {
+        const outcome = mergeFieldsForDevice({
+          baseRow, incoming: raw, current, at, deviceId: device, uid: authorUid,
+        });
+        if (outcome.conflicted.length > 0) {
+          const item = ensureReview(raw.id, current);
+          addCandidate(item, raw);
+          (item as any).conflictFields = outcome.conflicted;
+          report.underReview.push({ collection, id: raw.id, deviceId: device });
         }
+        if (outcome.merged) passable.push(outcome.merged);
+        if (outcome.applied.length > 0) {
+          report.applied.push({ collection, id: raw.id, change: 'updated' });
+        }
+        continue;
       }
-      // كل تعديل من جهاز بيتحوّل لمرشح مستني قرار المكتب: ما بيتطبقش، وما
-      // بيتغطّاش، وما بيختفيش. حتى الإضافة الجديدة من جهاز بتستنى اعتماد،
-      // عشان المكتب يشوف كل اللي دخل قاعدته. الوقت مش الحكم.
-      const item = ensureReview(raw.id, current);
-      addCandidate(item, raw);
-      const ownCandidate = item.candidates.find((c) => c.deviceId === device);
-      const fieldSet = new Set<string>(Array.isArray((item as any).conflictFields) ? (item as any).conflictFields : []);
-      for (const field of ownCandidate?.fields || []) fieldSet.add(field.field);
-      (item as any).conflictFields = [...fieldSet];
-      report.underReview.push({ collection, id: raw.id, deviceId: device });
+      // من غير أساس مفيش مقارنة حقل بحقل. لو فيه بند مفتوح لنفس الصف، التعديل
+      // بيتحسب مرشح تاني في نفس البند بدل ما يتطبق فوقه.
+      if (open) {
+        const item = ensureReview(raw.id, current);
+        addCandidate(item, raw);
+        report.underReview.push({ collection, id: raw.id, deviceId: device });
+        continue;
+      }
+      passable.push(raw);
     }
 
     const merged = mergeCollection(collection, prevRows, passable, report);
@@ -507,53 +520,29 @@ export function mergeStore(
       return { ...row, is_deleted: true, isDeleted: true, deletedAt: at };
     });
 
-    // تعديل المكتب بيتطبق فورًا (المكتب هو اللي بيعتمد)، وبيتسجّل في القائمة
-    // كبند «اتعتمد» باسم صاحبه ووقته — عشان السجل يبقى كامل زي ما المستخدم طلب.
-    if (!fromDevice) {
-      const appliedHere = new Set(report.applied.filter((entry) => entry.collection === collection).map((entry) => entry.id));
-      for (const raw of incomingRows) {
-        if (!raw || typeof raw.id !== 'string' || !appliedHere.has(raw.id)) continue;
-        const before = prevRows.find((r) => r.id === raw.id) || null;
-        const after = (store[collection] as Row[]).find((r) => r.id === raw.id) || null;
-        if (!after) continue;
-        const fields = diffRowFields(before, after);
-        if (fields.length === 0) continue;
-        // سجل التغييرات على الصف نفسه: مين عدّل، من أي جهاز، وامتى.
-        const stamped = appendHistory(after, {
-          at,
-          uid: authorUid || 'office',
-          deviceId: 'office',
-          action: before ? 'updated' : 'created',
-          version: versionOf(after),
-        });
-        const rowsNow = store[collection] as Row[];
-        const rowIndex = rowsNow.findIndex((r) => r.id === raw.id);
-        if (rowIndex >= 0) {
-          const copy = [...rowsNow];
-          copy[rowIndex] = stamped;
-          store[collection] = copy;
-        }
-        reviews.push({
-          collection,
-          id: raw.id,
-          baseVersion: versionOf(before || {}) || 1,
-          baseRow: before,
-          candidates: [{
-            deviceId: 'office',
-            channel: 'المكتب',
-            authorUid,
-            authorName: authorName || 'المكتب',
-            submittedAt: at,
-            row: after,
-            fields,
-          }],
-          status: 'approved',
-          openedAt: at,
-          changeKind: before ? 'update' : 'add',
-          decidedAt: at,
-          decidedByUid: authorUid || 'office',
-          decidedDeviceId: 'office',
-        });
+    // سجل التغييرات على الصف: مين عدّل، من أي جهاز، وامتى، وأي نسخة.
+    // ده اللي بيفضل مسجّل لكل تعديل — سواء اتعمل على المكتب أو على جهاز.
+    const appliedHere = new Set(report.applied.filter((entry) => entry.collection === collection).map((entry) => entry.id));
+    for (const raw of incomingRows) {
+      if (!raw || typeof raw.id !== 'string' || !appliedHere.has(raw.id)) continue;
+      const before = prevRows.find((r) => r.id === raw.id) || null;
+      const after = (store[collection] as Row[]).find((r) => r.id === raw.id) || null;
+      if (!after) continue;
+      const fields = diffRowFields(before, after);
+      if (fields.length === 0) continue;
+      const stamped = appendHistory(after, {
+        at,
+        uid: authorUid || 'office',
+        deviceId: fromDevice ? device : 'office',
+        action: before ? 'updated' : 'created',
+        version: versionOf(after),
+      });
+      const rowsNow = store[collection] as Row[];
+      const rowIndex = rowsNow.findIndex((r) => r.id === raw.id);
+      if (rowIndex >= 0) {
+        const copy = [...rowsNow];
+        copy[rowIndex] = stamped;
+        store[collection] = copy;
       }
     }
 
