@@ -23,6 +23,7 @@ const seed = makeSeed({
     // قضية بخصمين مكرّرة في مجلدين — الترحيل بيقترح نقلها للمشترك
     { id: 'k_1400', no: '1400', client: 'شركة النيل للتجارة', opponents: [{ name: 'محمد فتحي' }, { name: 'ورثة علي حسين' }], court: 'محكمة أسيوط', caseType: 'مدني', status: 'متداولة', version: 1 },
     // قضية بخصم واحد مكرّرة بنفس المحتوى — نسخة واحدة تفضل
+    { id: 'k_1700', no: '1700', client: 'شركة النيل للتجارة', opponents: [{ name: 'محمد فتحى' }], court: 'محكمة أسيوط', caseType: 'مدني', status: 'متداولة', version: 1 },
     { id: 'k_1600', no: '1600', client: 'شركة النيل للتجارة', opponents: [{ name: 'محمد فتحي' }], court: 'محكمة أسيوط', caseType: 'مدني', status: 'متداولة', version: 1 },
   ],
 });
@@ -72,6 +73,13 @@ for (let i = 0; i < 40; i += 1) {
   if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; }
   await sleep(250);
 }
+
+// مزامنة واحدة عشان سجلات الخصوم تتكوّن (اسمين متشابهين لمحمد فتحي/فتحى)
+await fetch(`${base}/api/sync`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...(secret ? { 'x-legalai-office-ui': secret } : {}) },
+  body: JSON.stringify({ deviceId: 'pc_local', data: { notes: [] } }),
+}).catch(() => null);
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
@@ -132,6 +140,19 @@ console.log('MIGRATION_SHOWS_TARGET=' + /هتتنقل لـ/.test(migText));
 console.log('MIGRATION_SHOWS_KEEP=' + /نسخة واحدة تفضل/.test(migText));
 console.log('MIGRATION_SHOWS_DECISION=' + /محتاج قرارك/.test(migText));
 await page.screenshot({ path: '/downloads/folder-tree-migration.png' });
+
+// أسماء الخصوم المتشابهة
+const oppBtn = page.getByRole('button', { name: 'أسماء الخصوم المتشابهة', exact: false }).first();
+if (await oppBtn.count().catch(() => 0)) { await oppBtn.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(2500); }
+const oppText = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
+console.log('OPPONENT_GROUP_SHOWN=' + /نفس الاسم مكتوب بشكل مختلف/.test(oppText));
+console.log('OPPONENT_MERGE_BUTTON=' + /ادمج المجموعة/.test(oppText));
+await page.evaluate(() => {
+  const el = Array.from(document.querySelectorAll('h3')).find((h) => /أسماء الخصوم المتشابهة/.test(h.textContent || ''));
+  el?.scrollIntoView({ block: 'center' });
+});
+await page.waitForTimeout(800);
+await page.screenshot({ path: '/downloads/opponents-merge-report.png' });
 
 // تقرير الانحراف
 const dr = page.getByRole('button', { name: 'تقرير الانحراف', exact: false }).first();
