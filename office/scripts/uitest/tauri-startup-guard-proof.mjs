@@ -71,7 +71,8 @@ async function stop(app, browser) {
   }
 }
 
-// ٢) منفذ مشغول وقت الإعداد: الإعداد يرفض برسالة مفيش منفذ فاضي، وما يتعملش مكتب.
+// ٢) منفذ مشغول وقت الإعداد: البرنامج بياخد أول منفذ فاضي بعده،
+//    المكتب بيقوم على منفذ تاني — مش بيقف ومش بياخد منفذ حد.
 {
   const appData = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'tauri-guard-port-'));
   const listener = net.createServer((socket) => socket.destroy());
@@ -80,14 +81,18 @@ async function stop(app, browser) {
   try {
     await page.locator('#office-name').fill('مكتب المنفذ');
     await page.getByRole('button', { name: 'حفظ وفتح المكتب' }).click();
-    await page.getByText(/مفيش منفذ فاضي/).waitFor({ timeout: 15000 });
     const offices = path.join(appData, 'LegalAIPro-Offices');
-    const made = fs.existsSync(offices)
-      ? fs.readdirSync(offices).filter((name) => name.startsWith('office-'))
-      : [];
-    assert.equal(made.length, 0, 'اتعمل مكتب بالرغم إن مفيش منفذ فاضي');
-    await page.screenshot({ path: path.join(process.env.RUNNER_TEMP, 'tauri-startup-blocked-port.png') });
-    console.log('TAURI_STARTUP_GUARD_OK reason=no-free-port office_not_created=yes');
+    let dir = null;
+    for (let attempt = 0; attempt < 60 && !dir; attempt += 1) {
+      const made = fs.existsSync(offices) ? fs.readdirSync(offices).filter((n) => n.startsWith('office-')) : [];
+      if (made.length) dir = path.join(offices, made[0]);
+      else await page.waitForTimeout(500);
+    }
+    assert.ok(dir, 'المكتب ما اتعملش والمنفذ 3000 كان مشغول');
+    const record = JSON.parse(fs.readFileSync(path.join(dir, '.office_setup.json'), 'utf8'));
+    assert.notEqual(Number(record.hubPort), 3000, 'المكتب خد منفذ مشغول');
+    console.log(`TAURI_PORT_FALLBACK_OK busy_port=3000 chosen_port=${record.hubPort}`);
+    await page.screenshot({ path: path.join(process.env.RUNNER_TEMP, 'tauri-port-fallback.png') });
   } finally {
     await stop(app, browser);
     await new Promise((resolve) => listener.close(resolve));
