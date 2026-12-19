@@ -66,6 +66,7 @@ const pull = async (token, deviceId) => {
   return res.json().catch(() => ({}));
 };
 
+let failures = 0;
 try {
   const bm = await pull(tokens.ph_branch2, 'ph_branch2');
   const bmClients = (bm.clients || []).map(c => c.id);
@@ -75,9 +76,24 @@ try {
   console.log('BRANCH_MANAGER_SEES_MAIN_OFFICE=' + (seesMain ? 'yes' : 'no'));
 
   const gm = await pull(tokens.pc_local, 'pc_local');
-  console.log('GENERAL_MANAGER clients=' + JSON.stringify((gm.clients || []).map(c => c.id)) + ' cases=' + JSON.stringify((gm.cases || []).map(c => c.id)));
+  const gmClients = (gm.clients || []).map(c => c.id);
+  const gmCases = (gm.cases || []).map(c => c.id);
+  console.log('GENERAL_MANAGER clients=' + JSON.stringify(gmClients) + ' cases=' + JSON.stringify(gmCases));
+
+  // الشرط اللي عنوان القاعدة بيقوله: مدير الفرع شايف كل الموكلين والقضايا،
+  // والمدير العام شايفهم برضه. القاعدة كانت بتطبع الأرقام وتقع على متغير
+  // مش معرّف، يعني ما كانتش بتفشل ولا بتنجح — بتكسر.
+  if (!seesMain) {
+    console.log('BRANCH_MANAGER_MAIN_OFFICE_HIDDEN');
+    failures += 1;
+  }
+  if (!gmClients.includes('c_main') || !gmCases.includes('k_main')) {
+    console.log('GENERAL_MANAGER_MAIN_OFFICE_HIDDEN');
+    failures += 1;
+  }
 } finally {
   try { child.kill('SIGKILL'); } catch {}
 }
 // دليل إن القاعدة عدّت بنفسها، مش مجرد خروج بكود صفر.
 console.log(failures === 0 ? 'BRANCH_SCOPE_OK' : `BRANCH_SCOPE_FAILED ${failures}`);
+process.exit(failures === 0 ? 0 : 1);

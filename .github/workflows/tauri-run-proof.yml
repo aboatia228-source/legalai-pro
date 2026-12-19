@@ -132,11 +132,23 @@ jobs:
           # لازم يكون مقفول من غير أي تدخّل. الفحص ده قبل أي خطوة بذر، عشان
           # الاختبارات اللي بتكتب مخزن نص مباشرةً ما تلخبطش النتيجة.
           $ErrorActionPreference = 'Stop'
+          # الإعداد بيعمل مجلد المكتب، لكن المخزن بيتكتب أول ما البرنامج يفتح
+          # المكتب فعلًا. فبنفتح البرنامج زي المستخدم أول مرة وبعدها بنفحص.
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          Start-Process -FilePath $env:TAURI_EXE | Out-Null
+          Start-Sleep -Seconds 35
+          Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
           $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
           if (-not (Test-Path $root)) { Write-Error 'مفيش مجلد مكاتب بعد الإعداد'; exit 1 }
           $store = Get-ChildItem $root -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          if (-not $store) { Write-Error 'مفيش مخزن بعد أول تشغيل'; exit 1 }
+          if (-not $store) {
+            Get-ChildItem $root -Recurse -Force | ForEach-Object { Write-Host ("  {0}" -f $_.FullName) }
+            Write-Error 'مفيش مخزن بعد أول تشغيل — البرنامج ما كتبش مخزن خالص'
+            exit 1
+          }
           $raw = Get-Content $store.FullName -Raw
           Write-Host ("FIRST_RUN_STORE: {0} ({1} بايت)" -f $store.FullName, $store.Length)
           Write-Host ("FIRST_RUN_STORE_HEAD: " + $raw.Substring(0, [Math]::Min(80, $raw.Length)).Replace("`n", " "))
