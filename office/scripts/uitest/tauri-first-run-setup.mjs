@@ -70,6 +70,10 @@ try {
     if (!setupPage) await sleep(200);
   }
   if (!setupPage) {
+    // الستderr على سطر لوحده وقصير، عشان يبان في السجل قبل ما رسالة الخطأ تتدوّر.
+    const tail = appErr.replace(/\s+/g, ' ').slice(-500);
+    console.log('SHELL_STDERR: ' + (tail || '(فاضي)'));
+    try { fs.writeFileSync(path.join(process.env.RUNNER_TEMP || '.', 'setup-stderr.txt'), appErr); } catch {}
     const seen = browser.contexts().flatMap((c) => c.pages()).map((p) => p.url()).slice(0, 6);
     const text = browser.contexts().flatMap((c) => c.pages())[0];
     const body = text ? String(await text.locator('body').innerText().catch(() => '')).slice(0, 200) : '';
