@@ -225,6 +225,35 @@ fn open_gov_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// فتح رابط في البرنامج الافتراضي للجهاز (واتساب، بريد، صفحة).
+/// الأوامر المسموحة بس — مفيش تمرير نص خام للـshell.
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err("مفيش رابط".to_string());
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let allowed = ["http://", "https://", "whatsapp:", "tel:", "mailto:"];
+    if !allowed.iter().any(|prefix| lower.starts_with(prefix)) {
+        return Err("الرابط ده مش مسموح".to_string());
+    }
+    if lower.contains('"') || lower.contains('\n') || lower.contains('\r') {
+        return Err("الرابط فيه حروف مش مسموحة".to_string());
+    }
+    let mut command = std::process::Command::new("cmd");
+    command.args(["/C", "start", "", trimmed]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    command
+        .spawn()
+        .map_err(|err| format!("الرابط ما اتفتحش: {err}"))?;
+    Ok(())
+}
+
 #[tauri::command]
 fn ui_ready(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -326,16 +355,6 @@ fn free_port() -> Option<u16> {
 
 /// مكتب قديم في المسار المشترك القديم (نسخة اتعملت قبل التوزيع).
 /// لو موجود، التنصيب الجديد ما يفتحش مكتب جديد جنبه من غير ما حد يقرر.
-fn legacy_install_present() -> bool {
-    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
-    let old = PathBuf::from(base).join("LegalAIPro-Main");
-    old.join(".office_sync_db.json").exists()
-        || old
-            .join("LegalAIPro_MasterStorage")
-            .join("legal_office_database.json")
-            .exists()
-}
-
 /// عدد المكاتب المسجّلة على الجهاز.
 fn office_count(root: &Path) -> usize {
     let Ok(entries) = std::fs::read_dir(root) else {
@@ -473,7 +492,7 @@ fn finish_distribution_setup(
         return Err("SETUP_ALREADY_DONE".into());
     }
     // مخزن قديم في مسار مش بتاعنا: ما نفتحوش وما نكتبش فيه.
-    if foreign_store_present(&root) || legacy_install_present() {
+    if foreign_store_present(&root) {
         append_hub_log(&root, "setup refused: a store already exists without a setup record");
         return Err("FOREIGN_STORE".into());
     }
@@ -574,6 +593,11 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     backupSnapshot: async (job) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
       return invoke('backup_snapshot', {{ job: typeof job === 'string' ? job : JSON.stringify(job) }});
+    }},
+    // فتح رابط/واتساب في البرنامج الافتراضي: أمر في الغلاف.
+    openExternal: async (target) => {{
+      if (!invoke) throw new Error('الغلاف مش جاهز');
+      return invoke('open_external', {{ url: String(target || '') }});
     }},
     // البوابة في نافذة مستقلة: أمر في الغلاف، ومفيش بديل في المتصفح.
     openGovWindow: async (target) => {{
@@ -794,7 +818,7 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot])
+        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
@@ -802,7 +826,7 @@ fn main() {
             let Some(office) = load_office() else {
                 // أول تشغيل على الجهاز ده: مفيش مكتب مسجّل. لو لقينا مخزن موجود
                 // بالفعل — هنا أو في المسار القديم — يبقى مش بتاعنا، وما نفتحوش.
-                if foreign_store_present(&root) || legacy_install_present() {
+                if foreign_store_present(&root) {
                     append_hub_log(&root, "startup blocked: a store exists but this install has no setup record");
                     return open_startup_problem(&handle, "foreign-store");
                 }
