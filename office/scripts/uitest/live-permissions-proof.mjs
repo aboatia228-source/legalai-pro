@@ -5,7 +5,7 @@
  * ترجع والبيانات ترجع من غير إعادة تشغيل.
  */
 import fs from 'node:fs';
-import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from './harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();

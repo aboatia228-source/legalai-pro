@@ -1,4 +1,4 @@
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText } from './harness.mjs';
 const now=Date.now(), stamp=new Date(now).toISOString();
 const office=await startOffice({role:'general_manager',port:4161,cases:[{id:'k1',no:'قضية 66666',client:'موكل',status:'متداولة',branchId:'main',created_at:stamp,updatedAt:now}],clients:[{id:'c1',name:'موكل',status:'active',branchId:'main',created_at:stamp,updatedAt:now}],extraUsers:[{uid:'u_as1',email:'as1@x.example',username:'as1',displayName:'مساعد',role:'assistant_lawyer',branchId:'main',disabled:false,deviceIds:[]}]});
 const pr=await fetch(office.base+'/api/access/pairing-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'as1',role:'assistant_lawyer',hubUrl:office.lanBase})});

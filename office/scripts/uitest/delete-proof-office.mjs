@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText } from './harness.mjs';
 const clients=[{id:'c1',name:'موكل للحذف 77777',phone:'01000000001',national:'29001010000001',poa:'1/2026',address:'أسيوط',status:'active',folder_path:'C:\\x',created_at:new Date().toISOString()}];
 const office=await startOffice({role:'general_manager',port:4120,clients,extraUsers:[{uid:'u_gm',email:'gm@x.example',username:'pgm',displayName:'مدير',role:'general_manager',branchId:'main',disabled:false,deviceIds:[]}]});
 const pr=await fetch(office.base+'/api/access/pairing-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'general_manager',username:'pgm',displayName:'مدير'})});

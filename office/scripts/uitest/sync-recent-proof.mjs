@@ -2,7 +2,7 @@
  * R-6: شاشة المزامنة على تليفون المحامي المساعد بتعرض آخر 8 سجلات حقيقية من مخزن المكتب.
  * بنفتح واجهة التليفون في المتصفح (?phone=1) بهوية جهاز مربوط فعلاً، وبنقرا اللي على الشاشة.
  */
-import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from './harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();

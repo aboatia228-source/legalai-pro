@@ -125,6 +125,28 @@ jobs:
           node scripts/uitest/tauri-first-run-setup.mjs --exe="$env:TAURI_EXE" --port=9252
           if ($LASTEXITCODE -ne 0) { throw 'شاشة الإعداد ما كملتش' }
 
+      - name: إثبات القفل بعد أول تشغيل — قبل أي بذر
+        shell: pwsh
+        run: |
+          # أول تشغيل حقيقي: البرنامج عمل مجلد المكتب بنفسه، والمخزن اللي جوّه
+          # لازم يكون مقفول من غير أي تدخّل. الفحص ده قبل أي خطوة بذر، عشان
+          # الاختبارات اللي بتكتب مخزن نص مباشرةً ما تلخبطش النتيجة.
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          if (-not (Test-Path $root)) { Write-Error 'مفيش مجلد مكاتب بعد الإعداد'; exit 1 }
+          $store = Get-ChildItem $root -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $store) { Write-Error 'مفيش مخزن بعد أول تشغيل'; exit 1 }
+          $raw = Get-Content $store.FullName -Raw
+          Write-Host ("FIRST_RUN_STORE: {0} ({1} بايت)" -f $store.FullName, $store.Length)
+          Write-Host ("FIRST_RUN_STORE_HEAD: " + $raw.Substring(0, [Math]::Min(80, $raw.Length)).Replace("`n", " "))
+          $hubLog = Join-Path $store.Directory.FullName 'hub.log'
+          if (Test-Path $hubLog) {
+            Get-Content $hubLog | Where-Object { $_ -match '\[store\]|sealed|store key' } | Select-Object -Last 5 | ForEach-Object { Write-Host $_ }
+          } else { Write-Host 'FIRST_RUN_HUB_LOG_MISSING' }
+          if (-not $raw.TrimStart().StartsWith('{"sealed"')) { Write-Error 'مخزن أول تشغيل مكشوف على القرص'; exit 1 }
+          Write-Host 'FIRST_RUN_STORE_SEALED: yes'
+
       - name: قياس Tauri على مخزن فيه سجلات
         working-directory: office
         shell: pwsh
@@ -159,6 +181,15 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          # الاختبارات بتكتب مخزن نص مباشرةً في مجلد المكتب. ده مش أول تشغيل،
+          # ده حالة «مخزن مكشوف موجود على الجهاز»: البرنامج لما يفتحه لازم
+          # يقفله في مكانه. فبنفتح البرنامج مرة على المكتب المسجّل وبعدها بنفحص.
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          $app = Start-Process -FilePath $env:TAURI_EXE -PassThru
+          Start-Sleep -Seconds 30
+          Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
           # المثبّت نفسه شغّل البرنامج فوق: الملف اللي على القرص لازم يكون مشفّر،
           # ومفتاحه مقفول بمفتاح ويندوز جنبه — مش سجلات مقروءة ولا مفتاح مكشوف.
           # المخزن بتاع نسخة Tauri هو اللي جوّه مجلد مكاتب البرنامج، مش مخزن
@@ -183,6 +214,15 @@ jobs:
           # سطر القفل من الهب نفسه (مش استنتاج): آخر سطور hub.log جنب المخزن،
           # وأول 80 حرف من الملف عشان يبان مقفول ولا نص.
           Write-Host ("STORE_HEAD: " + $raw.Substring(0, [Math]::Min(80, $raw.Length)).Replace("`n", " "))
+          # كل ملفات مجلد المكتب وسجل الإعداد ومؤشر المكتب النشط: بيقولوا هل
+          # الهب فتح المكتب ده أصلًا، ولا المجلد اتملى من بره البرنامج.
+          Write-Host '--- office dir ---'
+          Get-ChildItem $store.Directory.FullName -Force | ForEach-Object { Write-Host ("  {0}  {1} بايت" -f $_.Name, $_.Length) }
+          $rootDir = Split-Path $store.Directory.FullName -Parent
+          $active = Join-Path $rootDir 'active-office'
+          if (Test-Path $active) { Write-Host ("ACTIVE_OFFICE: " + (Get-Content $active -Raw).Trim()) } else { Write-Host 'ACTIVE_OFFICE: (مفيش)' }
+          $rec = Join-Path $store.Directory.FullName '.office_setup.json'
+          if (Test-Path $rec) { Write-Host ("SETUP_RECORD: " + (Get-Content $rec -Raw).Replace("`n"," ").Substring(0, [Math]::Min(200, (Get-Content $rec -Raw).Length))) } else { Write-Host 'SETUP_RECORD: (مفيش)' }
           $hubLog = Join-Path $store.Directory.FullName 'hub.log'
           if (Test-Path $hubLog) {
             Write-Host '--- hub.log (آخر 25 سطر) ---'

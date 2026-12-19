@@ -6,7 +6,7 @@
  * (scripts/uitest/e2e-final.mjs فيه نفس الإثبات من جدول المكتب وكارت الموكل.)
  */
 import fs from 'node:fs';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText } from './harness.mjs';
 const clients=[{id:'c1',name:'موكل مكتب 1',phone:'01000000001',national:'29001010000001',poa:'1/2026',address:'أسيوط',status:'active',folder_path:'C:\\x',created_at:new Date().toISOString()}];
 const office=await startOffice({role:'general_manager',port:4070,clients,extraUsers:[
   {uid:'u_gm',email:'gm@office.example',username:'pgm',displayName:'مدير التليفون',role:'general_manager',branchId:'main',disabled:false,deviceIds:[]},

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { officeRoot } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { officeRoot } from './harness.mjs';
 
 const dataDir = `/tmp/officeSecretRace-${Date.now()}`;
 fs.mkdirSync(dataDir, { recursive: true });

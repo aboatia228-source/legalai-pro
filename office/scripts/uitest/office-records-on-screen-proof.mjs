@@ -1,7 +1,7 @@
 // إثبات إن الشاشة بتعرض السجلات اللي على القرص لما الواجهة تحمل هوية المكتب،
 // وإن نفس الشاشة من غير هوية بتبان فاضية (وده اللي بيتقري غلط كأنه مسح بيانات).
 import { chromium } from 'playwright';
-import { startOffice, officeSecretHeader, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, officeSecretHeader, screenText } from './harness.mjs';
 
 const clients = [
   { id: 'c_a', clientId: 'c_a', fullName: 'أحمد سيد الطيب', name: 'أحمد سيد الطيب', branchId: 'main', phone: '01000000001', createdAt: new Date().toISOString() },

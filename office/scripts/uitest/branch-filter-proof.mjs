@@ -3,7 +3,7 @@
  * لازم يشوف سجلات فرعه بس — على التليفون وعلى شاشة المكتب — والمدير العام
  * على الفرع الرئيسي لازم يشوف كل الفروع.
  */
-import { startOffice, openApp, screenText , officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText , officeSecretHeader } from './harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();

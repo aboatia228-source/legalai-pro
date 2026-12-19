@@ -6,7 +6,7 @@
  * 4) متصفح من غير كوكي على نفس الجهاز → مش مدير عام.
  */
 import { chromium } from 'playwright';
-import { startOffice, openApp, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, openApp, screenText } from './harness.mjs';
 
 const office = await startOffice({ role: 'general_manager', port: 4251 });
 let failures = 0;

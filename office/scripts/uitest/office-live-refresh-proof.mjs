@@ -1,6 +1,6 @@
 // شاشة المكتب لازم تعرض اللي التليفون رفعه وهي فاتحة — من غير إعادة فتح.
 import { chromium } from 'playwright';
-import { startOffice, officeSecretHeader, screenText } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, officeSecretHeader, screenText } from './harness.mjs';
 const now = new Date().toISOString();
 const clients = [{ id: 'c1', clientId: 'c1', fullName: 'أحمد سيد الطيب', name: 'أحمد سيد الطيب', branchId: 'main', status: 'active', createdAt: now, updatedAt: now }];
 const cases = [{ id: 'k1', caseId: 'k1', caseNumber: '2024/1', title: 'قضية', clientId: 'c1', branchId: 'main', status: 'active', createdAt: now, updatedAt: now }];

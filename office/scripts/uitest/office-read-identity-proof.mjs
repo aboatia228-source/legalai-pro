@@ -1,6 +1,6 @@
 // الشاشة الفاضية والمخزن مليان: واجهة المكتب كانت بتاخد نطاق جهاز قديم مسجّل
 // باسمها، فبترجع صفر سجلات. السر المحلي بقى يغلب معرّف الجهاز.
-import { startOffice, officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, officeSecretHeader } from './harness.mjs';
 
 const clients = Array.from({ length: 53 }, (_, i) => ({ id: `c${i}`, clientId: `c${i}`, fullName: `موكل ${i}`, name: `موكل ${i}`, branchId: 'main', status: 'active', createdAt: new Date().toISOString() }));
 const cases = Array.from({ length: 24 }, (_, i) => ({ id: `k${i}`, caseId: `k${i}`, caseNumber: `2024/${i}`, title: `قضية ${i}`, clientId: `c${i}`, branchId: 'main', status: 'active', createdAt: new Date().toISOString() }));

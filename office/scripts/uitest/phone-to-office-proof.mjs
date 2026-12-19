@@ -1,6 +1,6 @@
 // إثبات مسار التليفون → المكتب للعمليتين اللي المستخدم قال عليهم:
 // (١) جلسة اتضافت على التليفون، (٢) موكل اتحذف على التليفون.
-import { startOffice, officeSecretHeader } from '/downloads/legalai-local-reminders/office/scripts/uitest/harness.mjs';
+import { startOffice, officeSecretHeader } from './harness.mjs';
 
 const now = new Date().toISOString();
 const clients = [{ id: 'c_del', clientId: 'c_del', fullName: 'موكل هيتمسح', name: 'موكل هيتمسح', branchId: 'main', status: 'active', createdAt: now, updatedAt: now }];
