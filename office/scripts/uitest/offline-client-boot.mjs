@@ -25,6 +25,7 @@ const cases = [
   { key: 'no_profile', profile: null },
 ];
 
+const results = [];
 for (const c of cases) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
   await ctx.addInitScript(({ c }) => {
@@ -64,7 +65,17 @@ for (const c of cases) {
   const bannerText = bannerVisible ? (await banner.innerText()).replace(/\s+/g, ' ') : '';
   console.log(`CASE=${c.key} REACHED_SHELL=${reachedShell} LOCAL_DATA=${localDataVisible} OFFLINE_BANNER=${bannerVisible} MS=${elapsed}`);
   console.log(`BANNER_TEXT=${bannerText.slice(0, 220)}`);
+  results.push({ key: c.key, reachedShell, localDataVisible, bannerVisible });
   await page.screenshot({ path: `/downloads/offline-boot-${c.key}.png` });
   await ctx.close();
 }
 await browser.close(); child.kill('SIGKILL');
+
+// القاعدة: جهاز عليه بروفايل بيفتح محلياً ويقولها؛ الجهاز الجديد بيروح للربط.
+const profiled = results.filter((r) => r.key !== 'no_profile');
+const fresh = results.find((r) => r.key === 'no_profile');
+const ok = profiled.length === 2
+  && profiled.every((r) => r.reachedShell && r.localDataVisible && r.bannerVisible === 1)
+  && Boolean(fresh) && fresh.reachedShell === false && fresh.bannerVisible === 0;
+console.log(ok ? 'OFFLINE_CLIENT_BOOT_OK' : 'OFFLINE_CLIENT_BOOT_FAILED');
+process.exit(ok ? 0 : 1);

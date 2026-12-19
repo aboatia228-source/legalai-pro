@@ -22,6 +22,8 @@ const rules = [
   ['بانر الاستعادة: مكتب قام من .bak بيقولها على الشاشة', 'scripts/uitest/recovered-store-banner.mjs'],
   ['هجرة التخزين: إعداد بالبادئة القديمة بينتقل للمفتاح المجرّد', 'scripts/tests/storage-migration.test.ts'],
   ['قراءة تفضيل فاشلة: مفيش كتابة افتراضي فوق قيمة موجودة', 'scripts/tests/storage-failure.test.ts'],
+  ['جهاز عليه بروفايل بيفتح بالبيانات المحلية لو المكتب مش واصل، وبيقوله', 'scripts/uitest/offline-client-boot.mjs'],
+  ['الإسناد قرار إداري: المحامي ما يغيّرش إسناد قضية، والمدير بيمرّ', 'scripts/uitest/assignment-role-guard.mjs'],
 ];
 
 let failed = 0;
