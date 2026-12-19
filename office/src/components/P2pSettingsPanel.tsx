@@ -93,6 +93,7 @@ import { hubCreatePairingToken, describePairingTokenFailure, hubOfficeIdentitySt
 import { ROLE_LABELS, type UserRole } from '../auth/roles';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
+import { SyncHealthPanel } from './SyncHealthPanel';
 import { LegacyDataNotice } from './LegacyDataNotice';
 import { HubConnectionCard } from './HubConnectionCard';
 
@@ -1409,6 +1410,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         />
         <HubConnectionCard onNotify={onNotify} />
         <LegacyDataNotice />
+        <SyncHealthPanel onNotify={onNotify} />
         <SyncDiagnosticCard refreshToken={phonePairing?.lastSyncLabel} />
       </div>
     );
@@ -1427,6 +1429,9 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-3 text-right" dir="rtl">
+      {/* حالة الأجهزة والمزامنة: آخر فحص، آخر مزامنة، والزمن المقاس — فوق كل حاجة. */}
+      <SyncHealthPanel onNotify={onNotify} />
+
       {/* Top Status Strip */}
       <div className="shrink-0 liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
