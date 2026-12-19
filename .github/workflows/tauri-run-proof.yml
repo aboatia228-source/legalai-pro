@@ -180,6 +180,18 @@ jobs:
           if (-not $store) { Write-Error 'مفيش مخزن على القرص بعد تشغيل المثبّت'; exit 1 }
           $raw = Get-Content $store.FullName -Raw
           Write-Host ("STORE_FILE: {0} ({1} بايت)" -f $store.FullName, $store.Length)
+          # سطر القفل من الهب نفسه (مش استنتاج): آخر سطور hub.log جنب المخزن،
+          # وأول 80 حرف من الملف عشان يبان مقفول ولا نص.
+          Write-Host ("STORE_HEAD: " + $raw.Substring(0, [Math]::Min(80, $raw.Length)).Replace("`n", " "))
+          $hubLog = Join-Path $store.Directory.FullName 'hub.log'
+          if (Test-Path $hubLog) {
+            Write-Host '--- hub.log (آخر 25 سطر) ---'
+            Get-Content $hubLog -Tail 25 | ForEach-Object { Write-Host $_ }
+            Write-Host '--- آخر سطر قفل ---'
+            Get-Content $hubLog | Where-Object { $_ -match '\[store\]|store key|مقفول|sealed' } | Select-Object -Last 5 | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host 'HUB_LOG_MISSING'
+          }
           if (-not $raw.TrimStart().StartsWith('{"sealed"')) { Write-Error 'المخزن في المثبّت مكشوف على القرص'; exit 1 }
           if ($raw -match '"clients"\s*:') { Write-Error 'سجلات مقروءة جوه ملف المخزن'; exit 1 }
           Write-Host 'STORE_SEALED_IN_INSTALL: yes'
@@ -228,6 +240,21 @@ jobs:
             }
           }
 
+      - name: جمع سجلات الهب لكل مكتب
+        if: always()
+        shell: pwsh
+        run: |
+          $dst = Join-Path $env:RUNNER_TEMP 'hub-logs'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          if (Test-Path $root) {
+            Get-ChildItem $root -Recurse -Filter 'hub.log' -ErrorAction SilentlyContinue | ForEach-Object {
+              $name = ($_.FullName -replace [regex]::Escape($root), '').Trim('\') -replace '[\\/]', '_'
+              Copy-Item $_.FullName (Join-Path $dst $name) -Force
+              Write-Host ("HUB_LOG: {0} ({1} بايت)" -f $_.FullName, $_.Length)
+            }
+          }
+
       - name: رفع اللقطات والسجل
         if: always()
         uses: actions/upload-artifact@v4
@@ -247,5 +274,6 @@ jobs:
             ${{ runner.temp }}/taurirestore-screen-webview.png
             ${{ runner.temp }}/tauri-screen-boot-*.png
             ${{ runner.temp }}/tauri.log
+            ${{ runner.temp }}/hub-logs/**
           if-no-files-found: warn
           retention-days: 14
