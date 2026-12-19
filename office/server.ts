@@ -3937,6 +3937,7 @@ async function startServer() {
         ? nextStore.sessions.map((row: any) => normalizeSessionRecord(row, nextStore.cases || [], 'desktop'))
         : [];
       ensureClientFileNumbers(nextStore);
+      ensureOpponentRecords(nextStore);
       officeDbStore = nextStore;
       // دفعة اترفضت بالكامل بقاعدة دور: مفيش أي سجل دخل، فمفيش كتابة على المخزن.
       const nothingApplied = report.applied.length === 0 && rejectedRecords.length > 0;
@@ -6271,6 +6272,154 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
     if (changed || Number(counters.clientFileNo) !== next) {
       target.counters = { ...counters, clientFileNo: next };
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * تطبيع اسم الخصم للمقارنة: التشكيل والتطويل و«أ/إ/آ» و«ى/ي» و«ة/ه»
+   * والمسافات الزيادة ما بيفرقوش. الاسم المعروض ما بيتغيّرش — ده مفتاح
+   * مطابقة بس، عشان «محمد فتحي» و«محمد فتحى» يبقوا خصم واحد.
+   */
+  function normalizeOpponentName(raw: unknown): string {
+    return String(raw || '')
+      .replace(/[\u0617-\u061A\u064B-\u0652\u0670\u06D6-\u06ED]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ئ/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      .replace(/ة/g, 'ه')
+      .replace(/[\u0640\u200f\u200e]/g, '')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      // المسافات نفسها ما بتفرقش: «عبد الرحيم» و«عبدالرحيم» اسم واحد.
+      .replace(/\s+/g, '')
+      .toLowerCase();
+  }
+
+  /**
+   * الخصوم سجلات حقيقية: لكل خصم سجل باسمه ورقم ملف ثابت، والقضية بتشير
+   * لسجلات الخصوم بأرقامها (opponentIds) مش بنص الاسم.
+   *
+   * - الاسم المطبَّع هو مفتاح التكرار: سجلين بنفس الاسم المطبَّع بيتحوّلوا
+   *   لسجل واحد، والتاني بيتحفظ كاسم بديل (aliases) ومعلَّم إنه ادمج — مش
+   *   بيتمسح، عشان أي قضية قديمة كانت بتشيره تفضل مفهومة.
+   * - رقم الملف بيتاخد مرة واحدة وما بيتعاد استخدامه، زي أرقام الموكلين.
+   */
+  function ensureOpponentRecords(target: any): boolean {
+    if (!target || typeof target !== 'object') return false;
+    const cases = Array.isArray(target.cases) ? target.cases : [];
+    const records: any[] = Array.isArray(target.opponents) ? target.opponents.filter((r: any) => r && typeof r === 'object') : [];
+    const counters = target.counters && typeof target.counters === 'object' ? { ...target.counters } : {};
+    let changed = false;
+
+    // أسماء الخصوم من القضايا (الشكل الجديد opponents[] والشكل القديم opp نص واحد)
+    const namesFromCases: { name: string; caseRow: any }[] = [];
+    for (const caseRow of cases) {
+      if (!caseRow || caseRow.isDeleted || caseRow.is_deleted) continue;
+      const collected: string[] = [];
+      if (Array.isArray(caseRow.opponents)) {
+        for (const o of caseRow.opponents) {
+          const name = typeof o === 'string' ? o : String(o?.name || '').trim();
+          if (name) collected.push(name);
+        }
+      }
+      if (collected.length === 0) {
+        const legacy = String(caseRow.opp || caseRow.opponent || '').trim();
+        if (legacy) {
+          legacy
+            .split(/[،,]/)
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .forEach((name) => collected.push(name));
+        }
+      }
+      for (const name of collected) namesFromCases.push({ name, caseRow });
+    }
+
+    if (records.length === 0 && namesFromCases.length === 0) return false;
+
+    // توحيد السجلات الموجودة: الأصل هو الأقل رقم ملف، ولو مفيش أرقام الأقدم إنشاءً.
+    const byNormalized = new Map<string, any>();
+    const ordered = [...records].sort((a, b) => {
+      const fa = Number(a?.fileNo) > 0 ? Number(a.fileNo) : Number.MAX_SAFE_INTEGER;
+      const fb = Number(b?.fileNo) > 0 ? Number(b.fileNo) : Number.MAX_SAFE_INTEGER;
+      if (fa !== fb) return fa - fb;
+      return String(a?.createdAt || '').localeCompare(String(b?.createdAt || ''));
+    });
+    for (const rec of ordered) {
+      if (rec.isMerged) continue;
+      const key = normalizeOpponentName(rec.name);
+      if (!key) continue;
+      const keeper = byNormalized.get(key);
+      if (!keeper) {
+        byNormalized.set(key, rec);
+        continue;
+      }
+      // سجل مكرّر: اسمه بيتحفظ كاسم بديل عند الأصل، والسجل بيتعلّم مدمج.
+      const aliases: string[] = Array.isArray(keeper.aliases) ? keeper.aliases : [];
+      const displayName = String(rec.name || '').trim();
+      if (displayName && displayName !== keeper.name && !aliases.includes(displayName)) {
+        keeper.aliases = [...aliases, displayName];
+      }
+      rec.isMerged = true;
+      rec.mergedInto = keeper.id || '';
+      rec.mergedAt = new Date().toISOString();
+      changed = true;
+    }
+
+    // سجل جديد لكل اسم مش موجود
+    let next = Number(counters.opponentFileNo) > 0 ? Number(counters.opponentFileNo) : 100;
+    const used = new Set<number>();
+    for (const rec of records) {
+      const value = Number(rec?.fileNo);
+      if (Number.isFinite(value) && value > 0) used.add(value);
+    }
+    const seenNames = new Set<string>();
+    for (const { name } of namesFromCases) {
+      const key = normalizeOpponentName(name);
+      if (!key || seenNames.has(key)) continue;
+      seenNames.add(key);
+      if (byNormalized.has(key)) continue;
+      next += 1;
+      while (used.has(next)) next += 1;
+      used.add(next);
+      const rec = {
+        id: `opp_${next}`,
+        name: String(name).trim(),
+        fileNo: next,
+        createdAt: new Date().toISOString(),
+        aliases: [],
+        source: 'case',
+      };
+      records.push(rec);
+      byNormalized.set(key, rec);
+      changed = true;
+    }
+
+    // ربط كل قضية بسجلات خصومها
+    for (const { name, caseRow } of namesFromCases) {
+      const key = normalizeOpponentName(name);
+      const rec = key ? byNormalized.get(key) : null;
+      if (!rec?.id) continue;
+      const ids: string[] = Array.isArray(caseRow.opponentIds) ? caseRow.opponentIds.filter(Boolean) : [];
+      if (!ids.includes(rec.id)) {
+        caseRow.opponentIds = [...ids, rec.id];
+        changed = true;
+      }
+      // الاسم اللي اتكتب في القضية بشكل مختلف بيتحفظ كاسم بديل عند السجل،
+      // عشان المكتب يشوف كل الصيغ اللي استخدمها فعلًا.
+      const written = String(name).trim();
+      const aliasesNow: string[] = Array.isArray(rec.aliases) ? rec.aliases : [];
+      if (written && written !== String(rec.name || '').trim() && !aliasesNow.includes(written)) {
+        rec.aliases = [...aliasesNow, written];
+        changed = true;
+      }
+    }
+
+    if (changed || Number(counters.opponentFileNo) !== next) {
+      target.opponents = records;
+      target.counters = { ...counters, opponentFileNo: next };
       return true;
     }
     return false;
