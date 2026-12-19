@@ -82,8 +82,14 @@ for (const [name, script] of selected) {
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const ok = res.status === 0;
   if (!ok) failed += 1;
-  const tail = out.trim().split('\n').filter(Boolean).slice(-2).join(' | ');
+  const lines = out.trim().split('\n').filter(Boolean);
+  const tail = lines.slice(-2).join(' | ');
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${Date.now() - started}ms)${ok ? '' : '  → ' + tail.slice(0, 300)}`);
+  // سطر واحد مش كفاية لما القاعدة تفشل: بنطبع آخر 15 سطر من مخرجات الاختبار
+  // نفسه، عشان السبب يبقى في اللوج مش في التخمين.
+  if (!ok) {
+    for (const line of lines.slice(-15)) console.log('      | ' + line.slice(0, 400));
+  }
 }
 console.log(failed === 0 ? `RULES_MATRIX_OK ${selected.length}/${rules.length}` : `RULES_MATRIX_FAILED ${failed}/${selected.length} (from ${fromIndex + 1})`);
 process.exit(failed === 0 ? 0 : 1);
