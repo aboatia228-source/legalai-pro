@@ -14,7 +14,10 @@ use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 const HUB_PORT_FIRST: u16 = 3000;
 const HUB_PORT_LAST: u16 = 3099;
-const DISPLAY_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "T");
+/// هوية إصدار واحدة: نفس الرقم في الحزمة والشاشة واسم المثبّت والإصدار.
+/// قبل كده كان الغلاف بيقول 1.0.2T والشجرة بتقول 1.2.56 — رقمان مختلفان
+/// لنفس النسخة، وده أول حاجة المستخدم بيشوفها.
+const DISPLAY_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// سجل إعداد المكتب: بيتكتب مرة واحدة على الجهاز ده، وبيحمل اسم المكتب
 /// وبياناته. وجوده معناه إن التنصيب ده اتظبط ومبقى مكتب مستقل.
 const SETUP_FILE: &str = ".office_setup.json";
