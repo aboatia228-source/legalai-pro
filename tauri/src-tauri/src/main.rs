@@ -648,6 +648,72 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     )
 }
 
+/// مفتاح قفل المخزن: بيتعمل مرة واحدة على الجهاز، ومقفول بمفتاح ويندوز
+/// (DPAPI) مربوط بحساب المستخدم — فنسخة المجلد على جهاز تاني مش بتفتح.
+/// المفتاح بيتفك وقت التشغيل وبيروح للهب في الذاكرة بس، مش على القرص.
+#[cfg(target_os = "windows")]
+fn store_seal_key(dir: &Path) -> Result<String, String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::LocalFree;
+    use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPTOAPI_BLOB};
+
+    let key_path = dir.join("store.key.dpapi");
+    if key_path.exists() {
+        let sealed = std::fs::read(&key_path).map_err(|e| format!("قراءة مفتاح المخزن: {e}"))?;
+        let mut input = CRYPTOAPI_BLOB {
+            cbData: sealed.len() as u32,
+            pbData: sealed.as_ptr() as *mut u8,
+        };
+        let mut output = CRYPTOAPI_BLOB::default();
+        unsafe {
+            CryptUnprotectData(&mut input, None, None, None, None, 0, &mut output)
+                .map_err(|e| format!("فك قفل مفتاح المخزن: {e}"))?;
+            let slice = std::slice::from_raw_parts(output.pbData, output.cbData as usize);
+            let plain = slice.to_vec();
+            let _ = LocalFree(output.pbData as *mut _);
+            return Ok(hex_encode(&plain));
+        }
+    }
+    let mut raw = [0u8; 32];
+    {
+        use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+        unsafe {
+            BCryptGenRandom(None, &mut raw, BCRYPT_USE_SYSTEM_PREFERRED_RNG)
+                .map_err(|e| format!("توليد مفتاح المخزن: {e}"))?;
+        }
+    }
+    let mut input = CRYPTOAPI_BLOB {
+        cbData: raw.len() as u32,
+        pbData: raw.as_mut_ptr(),
+    };
+    let mut output = CRYPTOAPI_BLOB::default();
+    unsafe {
+        CryptProtectData(&mut input, PCWSTR::null(), None, None, None, 0, &mut output)
+            .map_err(|e| format!("قفل مفتاح المخزن: {e}"))?;
+        let slice = std::slice::from_raw_parts(output.pbData, output.cbData as usize);
+        let sealed = slice.to_vec();
+        let _ = LocalFree(output.pbData as *mut _);
+        if let Some(parent) = key_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        std::fs::write(&key_path, &sealed).map_err(|e| format!("حفظ مفتاح المخزن: {e}"))?;
+    }
+    Ok(hex_encode(&raw))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn store_seal_key(_dir: &Path) -> Result<String, String> {
+    Err("قفل المخزن مبني على ويندوز".to_string())
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push_str(&format!("{:02x}", b));
+    }
+    out
+}
+
 fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Receiver<()>)> {
     let server = resolve_server(app)?;
     let node = resolve_node(app);
@@ -667,6 +733,17 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     // اسم المكتب والمنفذ من إعداد صاحب المكتب، مش قيم متحوّلة في البناء.
     cmd.env("LEGALAI_OFFICE_NAME", &office.name);
     cmd.env("LEGALAI_OFFICE_KEY", &office.key);
+    // المخزن مقفول على القرص بمفتاح ويندوز: الهب ما يفتحش مخزن مكشوف.
+    match store_seal_key(&dir) {
+        Ok(key) => {
+            cmd.env("LEGALAI_STORE_KEY", key);
+            cmd.env("LEGALAI_REQUIRE_SEALED_STORE", "1");
+        }
+        Err(err) => {
+            append_hub_log(&dir, &format!("store key unavailable: {err}"));
+            return None;
+        }
+    }
     cmd.env("PORT", office.port.to_string())
         .env("NODE_ENV", "production")
         .env("LEGALAI_DATA_DIR", &dir)
