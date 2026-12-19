@@ -72,6 +72,7 @@ const MODULE_LABELS: Record<string, string> = {
   clients: 'الموكلون',
   'calendar-sessions': 'التقويم والرول',
   cases: 'القضايا',
+  'folder-tree': 'شجرة ملفات القضايا',
   'case-document-scanner': 'ماسح مستندات القضية',
   'review-cases': 'مراجعة القضايا',
   approvals: 'قائمة الاعتماد',

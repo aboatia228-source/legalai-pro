@@ -37,6 +37,7 @@ export type ModuleKey =
   | 'clients'
   | 'calendar-sessions'
   | 'cases'
+  | 'folder-tree'
   | 'finance'
   | 'field-expenses'
   | 'notes'
@@ -59,6 +60,7 @@ export const ALL_MODULES: ModuleKey[] = [
   'clients',
   'calendar-sessions',
   'cases',
+  'folder-tree',
   'finance',
   'field-expenses',
   'notes',
@@ -87,6 +89,9 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   clients: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'calendar-sessions': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   cases: ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  // شجرة الملفات: عرض اللي على القرص وتقارير الترحيل والانحراف — أداة عمل
+  // على القضايا زي الماسح، فبتفتح لنفس الأدوار.
+  'folder-tree': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   notes: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   // المصروفات الميدانية: المحامي المساعد زي ما كان، وكمان المدير العام ومدير
   // الفرع — لأنهم بيسجلوا مصروفاتهم الميدانية من الكمبيوتر زي ما كانوا بيعملوا

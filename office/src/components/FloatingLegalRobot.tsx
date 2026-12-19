@@ -100,6 +100,7 @@ const TAB_LABELS: Record<string, string> = {
   clients: 'الموكلون',
   'calendar-sessions': 'رول الجلسات',
   cases: 'القضايا',
+  'folder-tree': 'شجرة ملفات القضايا',
   'case-document-scanner': 'الماسح الضوئي للمستندات',
   'review-cases': 'مراجعة القضايا',
   finance: 'المالية',

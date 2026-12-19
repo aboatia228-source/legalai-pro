@@ -16,6 +16,7 @@ import { DashboardTab } from './components/DashboardTab';
 import { ClientsTab } from './components/ClientsTab';
 import { CalendarSessionsTab } from './components/CalendarSessionsTab';
 import { CasesTab } from './components/CasesTab';
+import { CaseFolderTreeTab } from './components/CaseFolderTreeTab';
 import { ReviewCasesTab } from './components/ReviewCasesTab';
 import { ExecutionNoticesTab } from './components/ExecutionNoticesTab';
 import { BorrowingTab } from './components/BorrowingTab';
@@ -446,6 +447,7 @@ export default function App() {
     'clients',
     'calendar-sessions',
     'cases',
+    'folder-tree',
     'case-document-scanner',
     'review-cases',
     'execution-notices',
@@ -785,6 +787,14 @@ export default function App() {
                 onOpenCaseDetails={modals.handleOpenCaseDetails}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `قضية: ${title}`)}
                 onOpenNoteForCase={modals.handleOpenAddNoteForCase}
+              />
+            )}
+
+            {activeTab === 'folder-tree' && canAccess('folder-tree') && (
+              <CaseFolderTreeTab
+                clients={visibleClients}
+                clientsBasePath={settings.clientsBasePath}
+                onNotify={showToast}
               />
             )}
 

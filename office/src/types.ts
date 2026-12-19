@@ -428,6 +428,7 @@ export type TabId =
   | 'clients'
   | 'calendar-sessions'
   | 'cases'
+  | 'folder-tree'
   | 'case-document-scanner'
   | 'review-cases'
   | 'approvals'
