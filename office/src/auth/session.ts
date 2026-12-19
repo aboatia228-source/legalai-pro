@@ -15,6 +15,7 @@ import { isDemoMode, demoProfile } from '../demo/demoMode';
 import { STORAGE_KEYS } from '../lib/storageKeys';
 // موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
 import { roleEntry } from 'virtual:legalai-test-role-entry';
+import { isOfficeHostEdition } from '../lib/hubEndpoint';
 
 export type SessionStatus =
   | 'loading'
@@ -95,7 +96,9 @@ function buildLocalProfile(): RoleProfile {
     uid: `local_${deviceId || 'device'}`,
     email: '',
     displayName: 'جهاز محلي',
-    role: 'general_manager',
+    // الدور الافتراضي أقل صلاحية، مش مدير عام: جهاز لسه المكتب ما قالش هو مين
+    // مايشوفش أزرار الإدارة. المكتب نفسه هو الوحيد اللي بيبدأ مدير عام.
+    role: isOfficeHostEdition() ? 'general_manager' : 'assistant_lawyer',
     branchId: DEFAULT_BRANCH_ID,
   };
 }

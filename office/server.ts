@@ -3479,7 +3479,15 @@ async function startServer() {
       const deviceRow = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find(
         (d: any) => d && String(d.deviceId || '') === String(deviceId || '')
       );
-      const deviceRole = String(callerAuth?.device?.role || deviceRow?.role || 'assistant_lawyer');
+      // الدور من سجلات المكتب لصاحب الجهاز: صف الجهاز، وإلا صف المستخدم، وإلا
+      // التوكن (وهو برضه صادر من المكتب). اللي الجهاز بيقوله عن نفسه مابيتسمعش.
+      const officeUserRole = (() => {
+        const users: any[] = Array.isArray((store as any)?.users) ? (store as any).users : [];
+        const owner = users.find((u: any) => u && (String(u.uid || '') === String(deviceRow?.uid || '')
+          || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceId || '')))));
+        return String(owner?.role || '');
+      })();
+      const deviceRole = String(deviceRow?.role || officeUserRole || callerAuth?.device?.role || 'assistant_lawyer');
       const deviceIsManager = deviceRole === 'general_manager' || deviceRole === 'branch_manager';
 
       // ── قاعدة الصلاحيات على الخادم، مش إخفاء زرار في الشاشة ──
@@ -5377,6 +5385,26 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   });
 
   // API Route: List Devices for Office
+  // حالة المكتب من الجهاز نفسه: واجهة الشبكة + Tailscale. قراءة محلية بحتة —
+  // مفيش أي طلب خارجي، ومفيش أي انتظار. الضوء ده حالة، مش وصلة.
+  app.get('/api/office/self-status', (req, res) => {
+    let tailscale = false;
+    let interfacesUp = 0;
+    try {
+      const all = os.networkInterfaces();
+      for (const name of Object.keys(all)) {
+        for (const info of all[name] || []) {
+          if (!info || info.internal) continue;
+          interfacesUp += 1;
+          if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(String(info.address || ''))) tailscale = true;
+        }
+      }
+    } catch {
+      /* لو القراءة فشلت، بنقول الحقيقة: مش قادرين نتأكد */
+    }
+    res.json({ success: true, tailscale, interfacesUp, at: new Date().toISOString() });
+  });
+
   app.get('/api/office/devices', requireLocalAdmin, async (req, res) => {
     try {
       // الجهاز اللي بيسأل مش لازم يعرف رقم المكتب: بنستخدم مكتب المخزن نفسه.
@@ -6212,42 +6240,11 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
     }
     const rowRole = String(deviceRow?.role || '');
-    // التوكن اللي المكتب نفسه وقّعه لنفس الجهاز هو الحقيقة: لو الصف قديم ودوره
-    // اتغيّر (أو الجهاز اتربط من جديد بدور تاني)، بنوفّق الصف مع التوكن بدل ما
-    // نرفض كل رفع. الرفض هنا كان بيخلي السحب شغال والرفع واقف — بالظبط اللي
-    // المستخدم شافه: بيانات بتنزل من المكتب ومفيش حاجة بتطلع.
-    const tokenDeviceMatchesRow = Boolean(claims.d) && Boolean(deviceRow) && String(claims.d) === String(deviceRow.deviceId || '');
-    if (rowRole && String(claims.r || '') !== rowRole && tokenDeviceMatchesRow) {
-      try {
-        (deviceRow as any).role = String(claims.r || rowRole);
-        (deviceRow as any).roleReconciledAt = new Date().toISOString();
-        // المستخدم صف تاني غير صف الجهاز، وممكن يختلف معاه. بنوفّق الاتنين:
-        // شاشة «المستخدمون والأجهزة» بتقرا من صف الجهاز، والصلاحيات بتتقرا من
-        // صف المستخدم — فاختلافهم بيعمل «الدور مدير» و«الرفع مرفوض» في نفس الوقت.
-        let userFrom = '';
-        try {
-          const users: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
-          const owner = users.find((u) => u && (String(u.uid || '') === String(deviceRow?.uid || '') || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceRow?.deviceId || '')))));
-          if (owner && String(owner.role || '') !== String(claims.r || '')) {
-            userFrom = String(owner.role || '');
-            owner.role = String(claims.r || '');
-            owner.roleReconciledAt = new Date().toISOString();
-          }
-        } catch {
-          /* صف المستخدم اختياري */
-        }
-        persistOfficeDbStoreSync();
-        console.log('[sync] role-reconciled', JSON.stringify({ deviceId: deviceRow?.deviceId, from: rowRole, to: claims.r, userFrom, userTo: userFrom ? claims.r : '' }));
-      } catch {
-        /* التوفيق مايكسرش الطلب */
-      }
-    } else if (rowRole && String(claims.r || '') !== rowRole) {
-      return {
-        error: 'TOKEN_ROLE_MISMATCH',
-        message: 'التوكن بيقول دور غير الدور المسجل للجهاز عند المكتب. الطلب ما اتنفذش.',
-        expected: channelNumberForRole(rowRole),
-        declared: number,
-      };
+    // الدور من سجلات المكتب، مش من التوكن: التوكن مابيغيّرش صف الجهاز ولا صف
+    // المستخدم. جهاز بيقول عن نفسه «مدير عام» وهو مسجّل محامي مساعد، المكتب
+    // بيعتبره محامي مساعد — والفرق بيتسجل، مش بيتنفّذ.
+    if (rowRole && String(claims.r || '') !== rowRole) {
+      console.log('[sync] role-claim-ignored', JSON.stringify({ deviceId: deviceRow?.deviceId, officeRole: rowRole, tokenClaim: String(claims.r || '') }));
     }
     const effectiveRole = String((deviceRow as any)?.role || rowRole);
     if (effectiveRole && number !== channelNumberForRole(effectiveRole)) {

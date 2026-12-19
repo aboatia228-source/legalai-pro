@@ -28,6 +28,7 @@ import { SettingsTab } from './components/SettingsTab';
 import { BackupScreen } from './components/BackupScreen';
 import { BackupBanner, useBackupState } from './components/FullBackupPanel';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
+import { useOfficeSelfStatus } from './lib/officeSelfStatus';
 import { ApprovalListTab } from './components/ApprovalListTab';
 import { RecoveredStoreBanner } from './components/RecoveredStoreBanner';
 import { ClientModal } from './components/Modals/ClientModal';
@@ -96,6 +97,7 @@ export default function App() {
   // على جهاز المكتب نفسه: عدد الأجهزة المربوطة فعلاً، عشان الشريط يقول
   // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.
   const [officePairedDevices, setOfficePairedDevices] = useState<number | null>(null);
+  const officeStatus = useOfficeSelfStatus(isOfficeHostEdition());
   // جهاز المكتب بيدخل بهوية «جهاز المكتب» (uid=office). لما يسجّل مصروف
   // ميداني من الكمبيوتر، لازم يتنسب للمستخدم اللي على الجهاز نفسه — مش لكيان
   // «المكتب» — عشان يتحسب في مصروفاته هو وفي إجمالي المحامي الصح.
@@ -1264,11 +1266,11 @@ export default function App() {
               return (
                 <div
                   data-office-store-state="1"
-                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
-                  title={sync.lastSyncTime ? `آخر حفظ على ملف البيانات: ${sync.lastSyncTime}` : 'البيانات بتتحفظ على ملف على الجهاز ده.'}
+                  className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 ${officeStatus === 'active' ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-rose-500/10 border-rose-500/25 text-rose-300'}`}
+                  title={officeStatus === 'active' ? 'الإنترنت وشبكة المكتب شغالين.' : 'الإنترنت أو شبكة المكتب واقفة. البرنامج شغال عادي على الجهاز ده.'}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                  <span className="truncate">{sync.lastSyncTime ? `البيانات على الجهاز ده — آخر حفظ: ${sync.lastSyncTime}` : 'البيانات على الجهاز ده'}</span>
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${officeStatus === 'active' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                  <span className="truncate">{officeStatus === 'active' ? 'متصل' : 'غير متصل'}</span>
                 </div>
               );
             }

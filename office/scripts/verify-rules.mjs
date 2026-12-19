@@ -31,6 +31,7 @@ const rules = [
   ['المحامي المساعد ممنوع من الربط والمزامنة والنسخ الاحتياطي (قرار محمد)', 'scripts/tests/role-access-rules.test.ts'],
   ['مسارات الربط والنسخ الاحتياطي بترفض المحامي على السيرفر', 'scripts/uitest/mesh-admin-guard.mjs'],
   ['نسخة المكتب: مسار الاتصال مش موجود — صفر فحص، مفيش سطر/بانر/لوحة اتصال', 'scripts/uitest/office-edition-no-connection.mjs'],
+  ['ضوء المكتب: «متصل» مع إنترنت وTailscale، و«غير متصل» في أقل من ثانيتين لما أي واحد يقف — بلا فحص خارجي', 'scripts/uitest/office-self-status.mjs'],
 ];
 
 // --from N / --to M: نطاق قواعد (للتحقق على دفعتين لما المصفوفة تطول).
