@@ -24,7 +24,7 @@ const rules = [
   ['قضايا قيد الاطلاع: المحامي بياخد المخصص له بس — من رد السيرفر', 'scripts/uitest/review-assignment-scope.mjs'],
   ['اختيار اللوحة بينزل فعلًا: كلاس html ولون الأكسنت مطابقين للإعدادات', 'scripts/tests/palette-selection.test.ts'],
   ['بانر الاستعادة: مكتب قام من .bak بيقولها على الشاشة', 'scripts/uitest/recovered-store-banner.mjs'],
-  ['هجرة التخزين: إعداد بالبادئة القديمة بينتقل للمفتاح المجرّد', 'scripts/tests/storage-migration.test.ts'],
+  ['مفيش هجرة مفاتيح قديمة: البادئة القديمة ما بتتقراش ولا بتتنقل، والقديم ما بيتمسحش', 'scripts/tests/storage-no-legacy-keys.test.ts'],
   ['قراءة تفضيل فاشلة: مفيش كتابة افتراضي فوق قيمة موجودة', 'scripts/tests/storage-failure.test.ts'],
   ['جهاز عليه بروفايل بيفتح بالبيانات المحلية لو المكتب مش واصل، وبيقوله', 'scripts/uitest/offline-client-boot.mjs'],
   ['الإسناد قرار إداري: المحامي ما يغيّرش إسناد قضية، والمدير بيمرّ', 'scripts/uitest/assignment-role-guard.mjs'],

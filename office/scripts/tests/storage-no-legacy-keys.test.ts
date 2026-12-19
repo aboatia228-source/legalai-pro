@@ -1,7 +1,7 @@
 /**
- * الهجرة مرة واحدة: جهاز كان شغال بالبادئة القديمة (legalai-main::) لازم
- * إعداداته تفضل شغالة بعد ما بقى فيه مساحة مفاتيح واحدة، والقيمة تتنقل
- * للمفتاح المجرّد من غير ما تتمسح القديمة.
+ * مفيش هجرة مفاتيح قديمة: البرنامج ما بيقراش المفتاح بالبادئة القديمة
+ * (legalai-main::) وما بينسخش للمفتاح المجرّد. ولا بيمسح القديم —
+ * إحنا ما بنمسحش حاجة تخص المستخدم، بس ما بنقراهاش.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,8 +24,8 @@ const run = async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
   const page = await ctx.newPage();
   await page.addInitScript(() => {
-    // جهاز قديم: القيمة موجودة بالبادئة بس، والمفتاح المجرّد مش موجود.
-    localStorage.setItem('legalai-main::app_system_palette', 'rburgundy');
+    // مفتاح قديم بالبادئة بس، والمفتاح المجرّد مش موجود.
+    localStorage.setItem('legalai-main::app_system_palette', 'legacy-only-palette');
     localStorage.setItem('legalai-main::app_active_theme', 'light');
   });
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
@@ -36,9 +36,10 @@ const run = async () => {
     plain: localStorage.getItem('app_system_palette'),
     legacy: localStorage.getItem('legalai-main::app_system_palette'),
   }));
-  const ok = seen.cls.includes('palette-rburgundy') && String(seen.plain || '').toLowerCase() === 'rburgundy' && seen.legacy === 'rburgundy';
+  // المطلوب: المفتاح المجرّد ما اتكتبش (مفيش هجرة)، والقديم زي ما هو (مفيش مسح).
+  const ok = seen.plain !== 'legacy-only-palette' && seen.legacy === 'legacy-only-palette';
   console.log(`cls=${seen.cls} accent=${seen.accent} plain=${seen.plain} legacy=${seen.legacy}`);
-  console.log(ok ? 'STORAGE_MIGRATION_OK' : 'STORAGE_MIGRATION_FAILED');
+  console.log(ok ? 'STORAGE_NO_LEGACY_KEYS_OK' : 'STORAGE_NO_LEGACY_KEYS_FAILED');
   await browser.close();
   child.kill('SIGKILL');
   process.exit(ok ? 0 : 1);
