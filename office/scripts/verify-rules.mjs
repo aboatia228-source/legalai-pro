@@ -43,10 +43,11 @@ for (const [name, script] of selected) {
   const started = Date.now();
   // على ويندوز مفيش npx كملف تنفيذي مباشر (npx.cmd) — النداء العادي كان
   // بيرجع فوراً ويفشل قواعد .ts كلها من غير سبب ظاهر. بنستخدم tsx من node_modules.
+  // tsx بيتشغل بـnode نفسه (مش .cmd) — ده بيشتغل على ويندوز ولينكس بنفس الشكل.
   const isTs = script.endsWith('.ts');
-  const tsxBin = process.platform === 'win32' ? 'tsx.cmd' : 'tsx';
-  const runner = isTs ? path.join(officeRoot, 'node_modules', '.bin', tsxBin) : process.execPath;
-  const args = isTs ? [script] : [script];
+  const tsxCli = path.join(officeRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  const runner = process.execPath;
+  const args = isTs ? [tsxCli, script] : [script];
   const res = spawnSync(runner, args, { encoding: 'utf8', timeout: 240000 });
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const ok = res.status === 0;

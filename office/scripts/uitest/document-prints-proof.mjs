@@ -5,14 +5,20 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 
 const bundle = '/tmp/printpdf.mjs';
-// على ويندوز npx بيبقى npx.cmd، والنداء المباشر بيرجع فوراً من غير ما يبني.
-const esbuildBin = process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild';
-const esbuildPath = path.join(process.cwd(), 'node_modules', '.bin', esbuildBin);
-execFileSync(esbuildPath, ['src/lib/printPdfUtils.ts', '--bundle', '--format=esm', '--platform=neutral', '--outfile=' + bundle, '--log-level=error'], { cwd: process.cwd() });
+// البناء بـesbuild من الـAPI مباشرة — مش عن طريق npx (اللي بيبقى .cmd على ويندوز
+// والنداء المباشر عليه بيرجع فوراً من غير ما يبني).
+const esbuild = (await import('esbuild')).default ?? (await import('esbuild'));
+esbuild.buildSync({
+  entryPoints: ['src/lib/printPdfUtils.ts'],
+  bundle: true,
+  format: 'esm',
+  platform: 'neutral',
+  outfile: bundle,
+  logLevel: 'error',
+});
 
 const captured = {};
 globalThis.window = {
