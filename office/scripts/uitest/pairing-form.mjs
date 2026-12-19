@@ -31,6 +31,13 @@ for (let i = 0; i < 120; i += 1) {
   await sleep(250);
 }
 
+let secret = '';
+for (let i = 0; i < 40; i += 1) {
+  const f = path.join(dir, '.office_ui_secret');
+  if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; }
+  await sleep(250);
+}
+
 const browser = await chromium.launch();
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -60,9 +67,30 @@ try {
   console.log('DESKTOP_GATE_TEXT=' + deskText.slice(0, 220));
 
   check('١ الكمبيوتر ما بيدخلش الشغل قبل الربط', !/الموكلون والملفات الشاملة/.test(deskText), '');
-  check('٢ مفيش خانات ربط على شاشة الكمبيوتر', !(await hasField(desk, 'عنوان جهاز المكتب')) && !/عنوان جهاز المكتب/.test(deskText), '');
+  check('٢ البوابة نفسها فيها خانات الربط على الكمبيوتر', /عنوان جهاز المكتب/.test(deskText) && /كود الربط/.test(deskText) && /اربط الجهاز بالمكتب/.test(deskText), '');
   check('٣ مفيش زرار كاميرا على الكمبيوتر', !/امسح كود الربط/.test(deskText) && !/الكاميرا/.test(deskText), '');
-  check('٤ الشاشة بتقول السبب مش بتسكت', /تعذر الوصول|مفيش شاشة ربط|إعادة المحاولة/.test(deskText), '');
+  check('٤ الشاشة بتقول السبب مش بتسكت', /تعذر الوصول|إعادة المحاولة/.test(deskText), '');
+
+  // المسار الكامل: كود ربط صحيح من المكتب → البرنامج بيفتح
+  const tokenRes = await fetch(`${base}/api/access/pairing-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(secret ? { 'x-legalai-office-ui': secret } : {}) },
+    body: JSON.stringify({ role: 'assistant_lawyer', displayName: 'جهاز اختبار الربط' }),
+  });
+  const tokenBody = await tokenRes.json().catch(() => ({}));
+  const code = String(tokenBody?.pairing?.code || tokenBody?.token?.code || tokenBody?.code || '');
+  check('٥ المكتب طلّع كود ربط', tokenRes.ok && Boolean(code), `status=${tokenRes.status} code=${code} body=${JSON.stringify(tokenBody).slice(0, 120)}`);
+
+  const addressInput = desk.locator('input').first();
+  await addressInput.fill(`127.0.0.1:${PORT}`);
+  const codeInput = desk.locator('input').nth(1);
+  await codeInput.fill(code);
+  const connectBtn = desk.getByRole('button', { name: 'اربط الجهاز بالمكتب', exact: false }).first();
+  await connectBtn.click({ timeout: 5000 }).catch(() => {});
+  await desk.waitForTimeout(12000);
+  const afterPair = await bodyText(desk);
+  check('٦ بعد الربط البوابة بتختفي والبرنامج بيفتح', !/دخول الأجهزة/.test(afterPair), afterPair.slice(0, 160));
+  check('٧ البرنامج بيعرض قوايمه بعد الربط', /الموكلون|الرئيسية|الملفات/.test(afterPair), '');
   await deskCtx.close();
 
   // ٢) تليفون: واجهة الهاتف + بلجن كاميرا أصلي
@@ -82,7 +110,7 @@ try {
   const phoneText = await bodyText(phone);
   console.log('PHONE_GATE_TEXT=' + phoneText.slice(0, 220));
 
-  check('٥ التليفون بيعرض خانات الربط وزرار الربط', /عنوان جهاز المكتب/.test(phoneText) && /كود الربط/.test(phoneText) && /اربط الجهاز بالمكتب/.test(phoneText), '');
+  check('٨ التليفون بيعرض خانات الربط وزرار الربط', /عنوان جهاز المكتب/.test(phoneText) && /كود الربط/.test(phoneText) && /اربط الجهاز بالمكتب/.test(phoneText), '');
   // ٦ مش مقيسة هنا: زرار الكاميرا بيظهر بس مع بلجن كاميرا أصلي (تليفون أندرويد).
   await phoneCtx.close();
 } finally {

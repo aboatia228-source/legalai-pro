@@ -5,6 +5,7 @@ import { ensureDeviceId } from '../auth/hubClient';
 import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';
 import { APP_VERSION } from '../lib/appVersion';
 import { DevicePairingScreen } from './DevicePairingScreen';
+import { PairingForm } from './PairingForm';
 
 interface Props {
   session: SessionController;
@@ -209,14 +210,20 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     return card(<DevicePairingScreen onLinked={() => void run(session.refresh)} />);
   }
 
-  // المكتب: مفيش شاشة ربط. لو الحالة مش جاهزة، بنقول السبب وبنعيد المحاولة.
+  // جهاز كمبيوتر مش مربوط: البوابة نفسها لازم تحمل نموذج الربط. قبل كده كان
+  // النموذج موجود في الإعدادات بس، والإعدادات جوه البرنامج، والبرنامج مقفول
+  // بالبوابة — حلقة مقفولة مالهاش مخرج. دلوقتي العنوان والكود والربط هنا،
+  // والسبب وإعادة المحاولة معاهم. زرار الكاميرا مش هنا (ده تليفون بس).
   return card(
     <div className="space-y-4">
       {state.error && <p className="text-[11px] text-amber-200 leading-relaxed">{state.error}</p>}
-      <p className="text-xs text-slate-400">جهاز المكتب بيجهّز نفسه مديراً عاماً. لو الشاشة دي فضلت، اضغط إعادة المحاولة.</p>
+      <PairingForm onPaired={() => void run(session.refresh)} />
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        لو المكتب شغّال والاتصال سليم، الربط بيفتح البرنامج على طول. لو لسه مش واصل، جرّب «إعادة المحاولة» بعد ما تتأكد من العنوان.
+      </p>
       <button
         onClick={() => run(session.refresh)}
-        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500"
+        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200/70 dark:border-white/10 text-slate-300 text-xs font-bold hover:bg-white/5"
       >
         <RefreshCw className="w-4 h-4" />
         <span>إعادة المحاولة</span>
