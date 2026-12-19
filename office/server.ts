@@ -6444,6 +6444,22 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     };
   }
 
+  // الربط والمزامنة والنسخ الاحتياطي: قرارات إدارية. المكتب نفسه (loopback) أو مدير.
+  // إخفاء الشاشة مش كفاية — أي دور تاني بيترفض هنا بالاسم.
+  const requireManagerOrOffice = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (isLoopbackRequest(req)) return next();
+    const actor = hubActorOf(req);
+    const role = String((actor && actor.profile && actor.profile.role) || callerRoleOf(req) || '');
+    if (['general_manager', 'branch_manager'].includes(role)) return next();
+    return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'الربط والمزامنة والنسخ الاحتياطي للمديرين فقط' });
+  };
+  app.use('/api/mesh', (req, res, next) => {
+    // القراءة العادية مسموحة (حالة الشبكة)؛ القرارات والنسخ والتشخيص الحسّاس لأ.
+    const plainRead = req.method === 'GET' && !/^\/(audit-log|wipe-command|backups)/.test(req.path);
+    if (plainRead) return next();
+    return requireManagerOrOffice(req, res, next);
+  });
+
   app.get('/api/p2p/status', (_req, res) => {
     try {
       return res.json(buildWebP2pStatus());

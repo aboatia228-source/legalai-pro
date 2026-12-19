@@ -24,6 +24,8 @@ const rules = [
   ['قراءة تفضيل فاشلة: مفيش كتابة افتراضي فوق قيمة موجودة', 'scripts/tests/storage-failure.test.ts'],
   ['جهاز عليه بروفايل بيفتح بالبيانات المحلية لو المكتب مش واصل، وبيقوله', 'scripts/uitest/offline-client-boot.mjs'],
   ['الإسناد قرار إداري: المحامي ما يغيّرش إسناد قضية، والمدير بيمرّ', 'scripts/uitest/assignment-role-guard.mjs'],
+  ['المحامي المساعد ممنوع من الربط والمزامنة والنسخ الاحتياطي (قرار محمد)', 'scripts/tests/role-access-rules.test.ts'],
+  ['مسارات الربط والنسخ الاحتياطي بترفض المحامي على السيرفر', 'scripts/uitest/mesh-admin-guard.mjs'],
 ];
 
 // --from N: ابدأ من القاعدة رقم N (للتحقق من قواعد معيّنة بدون إعادة تشغيل الكل).

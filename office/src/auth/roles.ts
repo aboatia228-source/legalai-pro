@@ -104,16 +104,16 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   encyclopedia: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   // الشاشة تظهر للجميع، لكن عمليات الإدارة داخلها للمدير العام فقط:
   // مدير الفرع يربط أجهزة فرعه، والمساعد يشوف الحالة ويختبر الاتصال.
-  'mesh-sync': ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  'mesh-sync': ['general_manager', 'branch_manager'],
   // قائمة الاعتماد: قرار المكتب، فمش بتتفتح للمحامي المساعد.
   'approvals': ['general_manager', 'branch_manager'],
   settings: ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'users-permissions': ['general_manager'],
   // «المستخدمون والمزامنة»: عنصر واحد بشاشتين. تبويب المستخدمين جواه لسه
   // للمدير العام فقط، وتبويب المزامنة للجميع زي ما كان.
-  'users-sync': ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  'users-sync': ['general_manager', 'branch_manager'],
   // النسخ الاحتياطي: زي الإعدادات، متاح لكل من يستخدم البرنامج.
-  backup: ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  backup: ['general_manager', 'branch_manager'],
   // أدوات عمل على القضايا: متاحة للمحامي المساعد أيضاً
   'case-document-scanner': ['general_manager', 'branch_manager', 'assistant_lawyer'],
   'review-cases': ['general_manager', 'branch_manager', 'assistant_lawyer'],
