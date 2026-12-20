@@ -1,4 +1,5 @@
 import { UI } from '../lib/uiText';
+import { ENTITY_LABELS } from '../lib/entityLabels';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { formatTime } from '../lib/format';
 import { readPreference } from '../renderer/core/officeCache';
@@ -15,18 +16,6 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { Session, PendingApprovalItem } from '../types';
-
-const ENTITY_LABELS: Record<string, string> = {
-  client: 'موكل',
-  case: 'قضية',
-  session: 'جلسة',
-  document: 'مستند',
-  archive: 'أرشيف',
-  execution: UI.t05,
-  borrow: 'إعارة مستند',
-  note: 'ملاحظة',
-  audio_note: 'تسجيل صوتي',
-};
 
 export interface ApproachingSessionInfo {
   session: Session;

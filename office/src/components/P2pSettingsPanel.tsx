@@ -1,4 +1,5 @@
 import { isFullAccessRole } from '../auth/roles';
+import { ENTITY_LABELS } from '../lib/entityLabels';
 import SHARED from '../../shared/ui-strings.json';
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -112,19 +113,6 @@ interface Props {
     onUnpair: () => void;
   };
 }
-
-const ENTITY_LABELS: Record<string, string> = {
-  client: 'موكل',
-  case: 'قضية',
-  session: 'جلسة',
-  document: 'مستند',
-  archive: 'أرشيف',
-  execution: UI.t05,
-  borrow: 'إعارة مستند',
-  note: 'ملاحظة',
-  audio_note: 'تسجيل صوتي',
-  field_expense: 'مصروف ميداني',
-};
 
 
 /**

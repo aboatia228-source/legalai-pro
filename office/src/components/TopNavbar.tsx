@@ -1,4 +1,5 @@
 import { ROLE_LABELS } from '../auth/roles';
+import { ENTITY_LABELS } from '../lib/entityLabels';
 import { UI } from '../lib/uiText';
 import { AndroidNoticeDrawer } from './AndroidNoticeDrawer';
 import type { OfficeNoticesUI } from '../lib/officeNotices';
@@ -22,18 +23,6 @@ import { ApproachingSessionInfo } from './PushNotificationSystem';
 import { SyncStatusMenu } from './SyncStatusMenu';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
-
-const ENTITY_LABELS: Record<string, string> = {
-  client: 'موكل',
-  case: 'قضية',
-  session: 'جلسة',
-  document: 'مستند',
-  archive: 'أرشيف',
-  execution: UI.t05,
-  borrow: 'إعارة مستند',
-  note: 'ملاحظة',
-  audio_note: 'تسجيل صوتي',
-};
 
 interface Props {
   clients: Client[];
