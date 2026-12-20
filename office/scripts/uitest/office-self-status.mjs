@@ -4,24 +4,15 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/officestatus-${Date.now()}`;
-fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4717;
-const child = spawn('node', ['dist/server.cjs'], {
-  cwd: officeRoot,
-  env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
-  stdio: 'ignore',
-});
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) { try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch {} await sleep(250); }
-let secret = '';
-for (let i = 0; i < 40; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
@@ -97,7 +88,7 @@ const fetchLog = await page.evaluate(() => window.__fetchLog || []);
 const outbound = fetchLog.filter((f) => f.outbound).length;
 await page.screenshot({ path: '/downloads/office-self-status.png' });
 console.log(JSON.stringify({ exactChip, usableMs, activeText, offlineAfterMs, offlineText, usableWhileOffline, offlineAfterNetwork, backMs, outbound }, null, 2));
-await ctx.close(); await browser.close(); child.kill('SIGKILL');
+await ctx.close(); await browser.close(); office.stop();
 const ok = exactChip && activeText.includes('متصل') && offlineAfterMs >= 0 && offlineAfterMs <= 2500 && usableWhileOffline.ok && offlineAfterNetwork && outbound === 0;
 console.log(ok ? 'OFFICE_SELF_STATUS_OK' : 'OFFICE_SELF_STATUS_FAILED');
 process.exit(ok ? 0 : 1);
