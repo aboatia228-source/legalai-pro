@@ -261,10 +261,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'تنزيل متصفح المعرض فشل' }
           node scripts/uitest/visual-gallery.mjs --attach="http://127.0.0.1:$uiPort" --secret="$secret"
           if ($LASTEXITCODE -ne 0) { throw 'تصوير المعرض فشل' }
+          # المعرض بيكتب في /downloads/gallery، وعلى ويندوز المسار ده بيتحلّ
+          # على قرص المشروع (D:) مش على C:. فبندوّر في الاتنين بدل ما نفترض.
           $dst = Join-Path $env:RUNNER_TEMP 'gallery'
           New-Item -ItemType Directory -Force -Path $dst | Out-Null
-          Copy-Item 'C:\downloads\gallery\*' $dst -Force
+          $sources = @('C:\downloads\gallery', 'D:\downloads\gallery') | Where-Object { Test-Path $_ }
+          if (-not $sources) { Write-Error 'مفيش مجلد صور للمعرض على أي قرص'; exit 1 }
+          foreach ($src in $sources) { Copy-Item (Join-Path $src '*') $dst -Force }
           $count = (Get-ChildItem $dst -Filter '*.png').Count
+          if ($count -lt 10) { Write-Error ("صور المعرض قليلة: " + $count); exit 1 }
           Write-Host "GALLERY_SHOTS=$count"
           Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
 
