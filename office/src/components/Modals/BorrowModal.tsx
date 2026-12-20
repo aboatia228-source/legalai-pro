@@ -1,5 +1,5 @@
 import { UI } from '../../lib/uiText';
-import { ModalHeader, ModalError } from './ModalShell';
+import { ModalHeader, ModalError, ModalFrame } from './ModalShell';
 import React, { useState, useEffect } from 'react';
 import { X, HandHelping, Edit3, FolderOpen } from 'lucide-react';
 import { BORROW_AT_COURT, BorrowItem, CaseItem, Client } from '../../types';
@@ -126,12 +126,7 @@ export const BorrowModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop-clean animate-in fade-in duration-150" onClick={onClose}>
-      <div 
-        className="w-full max-w-lg modal-surface-clean rounded-2xl p-6 shadow-2xl space-y-4 fast-gpu max-h-[92vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-        dir="rtl"
-      >
+    <ModalFrame onClose={onClose} dir="rtl">
         <ModalHeader
           icon={isEditing ? <Edit3 className="w-5 h-5" /> : <HandHelping className="w-5 h-5" />}
           title={isEditing ? `تعديل إعارة مستند: ${borrowToEdit?.doc}` : 'تسجيل إعارة مستند / توكيل رسمي'}
@@ -343,7 +338,6 @@ export const BorrowModal: React.FC<Props> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalFrame>
   );
 };

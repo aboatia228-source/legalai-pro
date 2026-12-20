@@ -1,5 +1,5 @@
 import { UI } from '../../lib/uiText';
-import { ModalHeader, ModalError } from './ModalShell';
+import { ModalHeader, ModalError, ModalFrame } from './ModalShell';
 import React, { useState, useEffect, useRef } from 'react';
 import { isNativeShell } from '../../lib/hubEndpoint';
 import { X, UserPlus, FolderOpen, RefreshCw, FolderSearch, Edit3 } from 'lucide-react';
@@ -136,11 +136,7 @@ export const ClientModal: React.FC<Props> = ({
   const isEditing = Boolean(clientToEdit);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop-clean animate-in fade-in duration-150" onClick={onClose}>
-      <div 
-        className="w-full max-w-lg modal-surface-clean rounded-2xl p-6 shadow-2xl space-y-4 fast-gpu"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <ModalFrame onClose={onClose} scroll={false}>
         {/* Hidden directory input */}
         <input 
           type="file" 
@@ -315,7 +311,6 @@ export const ClientModal: React.FC<Props> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalFrame>
   );
 };

@@ -40,3 +40,27 @@ export function ModalError({ message }: { message?: string | null }) {
     </div>
   );
 }
+
+/**
+ * إطار النافذة المنبثقة: الخلفية المعتمة والسطح. نفس الشكل كان مكرّر في كل
+ * نافذة؛ اللي بيتغيّر هو العرض وهل السطح بيتحرّك مع المحتوى الطويل.
+ */
+export function ModalFrame({ onClose, children, width = 'max-w-lg', scroll = true, dir }: {
+  onClose: () => void;
+  children: ReactNode;
+  width?: string;
+  scroll?: boolean;
+  dir?: 'rtl';
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop-clean animate-in fade-in duration-150" onClick={onClose}>
+      <div
+        className={`w-full ${width} modal-surface-clean rounded-2xl p-6 shadow-2xl space-y-4 fast-gpu${scroll ? ' max-h-[92vh] overflow-y-auto' : ''}`}
+        onClick={(e) => e.stopPropagation()}
+        dir={dir}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
