@@ -50,10 +50,22 @@ export interface AiGenerateResult {
 }
 
 /**
- * الموديل الافتراضي: qwen3-4b المدمج في نسخة المكتب. التطبيق بيشغّله بنفسه
- * (محرك llama.cpp جوّا الحزمة)، فالمستخدم ما بيظبطش أي إعداد.
+ * الموديل الافتراضي: Jais-3-3.7B بترميز Q4_K_M، عربي أولاً و3.2 جيجا، وهو
+ * الوحيد اللي بيدخل في 8 جيجا رام مع باقي البرنامج. بيتسجّل في Ollama من
+ * ملف `ai/jais3/Modelfile` بالاسم `jais3-3.7b`.
  */
-export const DEFAULT_MODEL = 'qwen3-4b';
+export const DEFAULT_MODEL = 'jais3-3.7b';
+
+/**
+ * نافذة السياق ثابتة على 4096 توكن، مش الحد الأقصى للموديل (512 ألف): كل ما
+ * السياق يكبر كاش المفاتيح والقيم يكبر معاه، وجهاز المكتب 8 جيجا بس.
+ */
+export const MODEL_NUM_CTX = 4096;
+
+/**
+ * الموديل يتشال من الرام بعد دقيقتين سكون، مش يقعد محمّل اليوم كله.
+ */
+export const MODEL_KEEP_ALIVE = '2m';
 
 /** النسخة المدمجة بتحكم إعداداتها من متغيرات البيئة اللي بتحطها نافذة Electron. */
 export function isManagedRuntime(): boolean {
@@ -238,7 +250,8 @@ export async function generateText(
         model,
         messages,
         stream: false,
-        options: { temperature, num_predict: maxTokens },
+        keep_alive: MODEL_KEEP_ALIVE,
+        options: { temperature, num_predict: maxTokens, num_ctx: MODEL_NUM_CTX },
       },
       config.timeoutMs
     );

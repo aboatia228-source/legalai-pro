@@ -865,7 +865,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           </div>
           <p className="mt-1 text-[10.5px] leading-relaxed text-amber-200/80">
             المكتب الرئيسي فوق كل الحسابات: بيحذف أي حساب مرتبط بيه، ويغيّر صلاحياته، ويوقفه ويرجّعه، من غير إذن حد.
-            الترتيب: المكتب الرئيسي ← المدير العام ← مدير الفرع ← المحامي المساعد.
+            الترتيب: المكتب الرئيسي ← المدير العام ← المحامي المساعد.
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs font-bold text-slate-200">

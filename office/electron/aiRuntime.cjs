@@ -4,8 +4,10 @@
  *
  * الفكرة: المستخدم ما يظبطش أي إعداد. النسخة بتشيل محرك تشغيل صغير
  * (llama.cpp's llama-server.exe، رخصة MIT، ~70 ميجا) جوّاها، وأول مرة
- * التطبيق يفتح بينزّل أوزان موديل qwen3-4b (Q4_K_M، ~2.5 جيجا) مرة واحدة
- * في مجلد بيانات النسخة، وبعدها بيشتغل أوفلاين للأبد.
+ * التطبيق يفتح بينزّل أوزان موديل Jais-3-3.7B (Q4_K_M، ~3.2 جيجا) مرة واحدة
+ * في مجلد بيانات النسخة، وبعدها بيشتغل أوفلاين للأبد. الموديل ده عربي أولاً
+ * ورخصته Apache 2.0، ومعماره k2-horizon ومحتاج llama.cpp من b11454 وطالع —
+ * والمحرك المدمج b13269، يعني بيحمّله.
  *
  * المحرك بيسمع على 127.0.0.1:11435 (مش 11434 بتاع Ollama، عشان لو
  * اتنصّب Ollama بعدين ما يحصلش تعارض)، وبيتكلم OpenAI-compatible،
@@ -32,11 +34,11 @@ const SERVER_PORT = 11435;
 const SERVER_BASE = `http://${SERVER_HOST}:${SERVER_PORT}`;
 
 const MODEL = {
-  id: 'qwen3-4b',
-  fileName: 'Qwen3-4B-Q4_K_M.gguf',
-  url: 'https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf',
-  sizeBytes: 2497280256,
-  sha256: '7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5',
+  id: 'jais3-3.7b',
+  fileName: 'Jais-3-3.7B-Q4_K_M.gguf',
+  url: 'https://huggingface.co/IFM/Jais-3-3.7B-GGUF/resolve/main/Jais-3-3.7B-Q4_K_M.gguf',
+  sizeBytes: 3156606176,
+  sha256: 'd2039e169049f0646f79bc27aec82ffc0842ff9af1bf75bfc16628929636e09a',
 };
 
 const SETTINGS = {

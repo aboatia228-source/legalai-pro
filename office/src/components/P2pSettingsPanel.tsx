@@ -318,7 +318,7 @@ const MeshLimitedView: React.FC<{
 
         {!canPair && (
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            ربط الأجهزة يتم من مدير الفرع أو المدير العام. لو محتاج جهازك يزامن، اطلب منهم كود ربط.
+            ربط الأجهزة يتم من المدير العام. لو محتاج جهازك يزامن، اطلب منه كود ربط.
           </p>
         )}
       </div>

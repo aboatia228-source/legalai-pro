@@ -1789,7 +1789,7 @@ async function startServer() {
     const { profile } = hubActorOf(req);
     const canPair = Boolean(profile && isFullAccessRole(profile.role));
     if (!canPair) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'رموز الربط للمدير العام أو مدير الفرع.' });
+      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'رموز الربط للمدير العام أو المكتب الرئيسي.' });
     }
     const store = ensureStoreInitialized();
     const code = String(req.params.code || '').toUpperCase();
@@ -1976,7 +1976,7 @@ async function startServer() {
     const isSelfUnpair =
       Boolean(profile) && reqDeviceId(req) === String(req.params.deviceId || '').trim();
     if (!canPair && !isSelfUnpair) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إلغاء ربط الأجهزة للمدير العام أو مدير الفرع.' });
+      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إلغاء ربط الأجهزة للمدير العام أو المكتب الرئيسي.' });
     }
     const store = ensureStoreInitialized();
     const deviceId = String(req.params.deviceId || '').trim();
@@ -3966,7 +3966,7 @@ async function startServer() {
         return res.status(403).json({
           success: false,
           error: 'CHANNELS_REQUIRE_MANAGER',
-          message: 'قنوات الفرز للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.',
+          message: 'قنوات الفرز للمدير العام أو المكتب الرئيسي فقط.',
         });
       }
       const store = ensureStoreInitialized();
@@ -7923,7 +7923,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   const approvalPrelude = (req: express.Request, res: express.Response) => {
     const role = callerRoleOf(req);
     if (!isLoopbackRequest(req) && !isFullAccessRole(role)) {
-      res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
+      res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو المكتب الرئيسي فقط.' });
       return null;
     }
     const store = ensureStoreInitialized();
