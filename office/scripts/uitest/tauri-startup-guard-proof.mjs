@@ -59,13 +59,26 @@ async function stop(app, browser) {
     // إشعار واحد: بنستنى السطر يظهر في سجل المكتب (الإعداد بيفتح نافذة ويقوم
     // الهب، فالثانية أو التانية اللي بعد الضغط مش كفاية).
     const logPath = path.join(appData, 'LegalAIPro-Offices', 'hub.log');
+    // الغلاف بقى بيستنى المخزن يبقى جاهز قبل ما يفتح المكتب، فأول تشغيل على
+    // مخزن جديد بياخد وقت أطول من الأول — الانتظار هنا بيغطي ٧٥ ثانية.
     let log = '';
-    for (let attempt = 0; attempt < 60; attempt += 1) {
+    for (let attempt = 0; attempt < 150; attempt += 1) {
       log = fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '';
       if (log.includes('legacy store present: notice shown')) break;
       await page.waitForTimeout(500);
     }
-    assert.ok(log.includes('legacy store present: notice shown'), `مفيش إشعار بالبيانات القديمة — سجل: ${log.slice(-200)}`);
+    if (!log.includes('legacy store present: notice shown')) {
+      // سجل المكتب نفسه بيقول الهب وصل لفين: ready ولا startup blocked.
+      let officeLog = '';
+      try {
+        const dirs = fs.readdirSync(path.join(appData, 'LegalAIPro-Offices')).filter((n) => n.startsWith('office-'));
+        for (const d of dirs) {
+          const f = path.join(appData, 'LegalAIPro-Offices', d, 'hub.log');
+          if (fs.existsSync(f)) officeLog += fs.readFileSync(f, 'utf8');
+        }
+      } catch { /* مفيش */ }
+      assert.fail(`مفيش إشعار بالبيانات القديمة — سجل الجذر: ${log.slice(-300)} — سجل المكتب: ${officeLog.slice(-600)}`);
+    }
     const offices = fs.readdirSync(path.join(appData, 'LegalAIPro-Offices')).filter((n) => n.startsWith('office-'));
     assert.equal(offices.length, 1, 'المكتب الجديد ما اتعملش');
     console.log('TAURI_LEGACY_NOTICE_OK old_store_untouched=yes new_office_created=yes app_started=yes');
