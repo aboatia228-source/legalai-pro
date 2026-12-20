@@ -106,6 +106,9 @@ jobs:
           Write-Host ("INSTALLER_META: {0} | رقم رقمي {1}" -f $exe.VersionInfo.ProductVersion, $numeric)
 
       - name: نشر الإصدار على GitHub
+        # النشر فعل مقصود، مش نتيجة دفع. الدفع بيكمپايل ويرفع الملف بس،
+        # والإصدار بيتنشر لما حد يشغّل الوركفلو بنفسه.
+        if: github.event_name == 'workflow_dispatch'
         working-directory: office
         shell: pwsh
         env:
