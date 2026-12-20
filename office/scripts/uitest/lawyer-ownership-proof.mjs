@@ -36,7 +36,7 @@ const extraUsers = [
   { uid: 'u_law2', username: 'law2', displayName: 'محامي تاني', role: 'assistant_lawyer', branchId: 'main', isActive: true },
 ];
 const branches = [{ id: 'main', name: 'المكتب الرئيسي' }];
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 function mintToken(store, device) {
   const payload = { v: 1, d: device.deviceId, u: device.uid, r: device.role, b: device.branchId, c: channelOfRole[device.role], iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

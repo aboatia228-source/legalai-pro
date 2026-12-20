@@ -4,7 +4,7 @@
  * كل خلية بتتقاس على رد الهب نفسه (/api/sync) بهوية الجهاز — مش على الشاشة.
  * الخلايا المتوقعة من قواعد صاحب المكتب:
  *   - الجهازين اللي بنفس الدور بيشوفوا نفس الحاجة.
- *   - مدير الفرع بيعمل كل حاجة زي المكتب الرئيسي: موكلين وقضايا كل الفروع؛
+ *   - المكتب بيعمل كل حاجة زي المكتب الرئيسي: موكلين وقضايا كل الفروع؛
  *     المالية بس هي اللي على فرعه (قاعدة صاحب المكتب، 18 ديسمبر).
  *   - المحامي المساعد: بيشوف القضايا المكلف بيها بس، والموكلين اللي ليهم قضية
  *     مكلف بيها بس، وبدون مالية.
@@ -124,11 +124,11 @@ const channelOf = (uid) => {
   try { return JSON.parse(Buffer.from(claims, 'base64url').toString('utf8')).c; } catch { return null; }
 };
 const badRolePair = await (async () => {
-  const r = await fetch(`${office.base}/api/access/pairing-token`, { method: 'POST', headers: officeHeaders, body: JSON.stringify({ role: 'branch_manager', branchId: 'br2', displayName: 'مدير فرع' }) });
+  const r = await fetch(`${office.base}/api/access/pairing-token`, { method: 'POST', headers: officeHeaders, body: JSON.stringify({ role: 'office', branchId: 'br2', displayName: 'المكتب' }) });
   const b = await r.json().catch(() => ({}));
   return { status: r.status, error: b.error || '' };
 })();
-cell('الأدوار', 'مدير الفرع اتشال: إصدار رمز له مرفوض', true, badRolePair.status === 400 && badRolePair.error === 'BAD_ROLE');
+cell('الأدوار', 'المكتب اتشال: إصدار رمز له مرفوض', true, badRolePair.status === 400 && badRolePair.error === 'BAD_ROLE');
 cell('الأدوار', 'المكتب بياخد رمز ربط زي الرئيس', true, Boolean(fleet.off1.token) && Boolean(fleet.gm1.token));
 cell('الأدوار', 'كل جهاز مربوط بيسحب بنجاح', true, ['off1', 'gm1', 'gm2', 'al1', 'al2'].every((u) => seen[u].status === 200));
 cell('القنوات', 'قناة المكتب ٤', 4, channelOf('off1'));

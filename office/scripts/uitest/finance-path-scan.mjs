@@ -20,15 +20,15 @@ const financeTransactions = [
 ];
 const devices = [
   { deviceId: 'pc_local', uid: 'u_gm', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm', lawyerName: 'المدير العام', isActive: true, status: 'active' },
-  { deviceId: 'ph_branch', uid: 'u_bm', role: 'branch_manager', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'مدير الفرع', isActive: true, status: 'active' },
+  { deviceId: 'ph_branch', uid: 'u_bm', role: 'office', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'المكتب', isActive: true, status: 'active' },
   { deviceId: 'ph_lawyer', uid: 'u_law', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law', lawyerName: 'محامي مساعد', isActive: true, status: 'active' },
 ];
 const extraUsers = [
   { uid: 'u_gm', username: 'gm', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', isActive: true },
-  { uid: 'u_bm', username: 'bm', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', isActive: true },
+  { uid: 'u_bm', username: 'bm', displayName: 'المكتب', role: 'office', branchId: 'main', isActive: true },
   { uid: 'u_law', username: 'law', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', isActive: true },
 ];
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 function mintToken(store, device) {
   const payload = { v: 1, d: device.deviceId, u: device.uid, r: device.role, b: device.branchId, c: channelOfRole[device.role], iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

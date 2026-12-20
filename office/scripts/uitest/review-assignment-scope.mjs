@@ -23,7 +23,7 @@ const devices = [
   { deviceId: 'ph_other', uid: 'u_other', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_other', lawyerName: 'زميل تاني', deviceName: 'تليفون الزميل', isActive: true, status: 'active' },
 ];
 const extraUsers = devices.map(d => ({ uid: d.uid, username: d.uid, displayName: d.lawyerName, role: d.role, branchId: 'main', isActive: true }));
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 function mintToken(store, device) {
   const key = String(store.deviceTokenKey || '');
   const payload = { v: 1, d: device.deviceId, u: device.uid, r: device.role, b: device.branchId, c: channelOfRole[device.role], iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };

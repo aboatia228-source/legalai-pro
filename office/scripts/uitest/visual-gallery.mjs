@@ -22,15 +22,15 @@ const clients = [
 ];
 const cases = [
   { id: 'k1', caseNo: '1245', case_number: '1245', no: '1245', clientId: 'c1', client_id: 'c1', subject: 'تعويض عن حادث', caseType: 'مدني', court: 'محكمة أسيوط الابتدائية', branchId: 'main', lawyerId: 'u_gm', lawyerName: 'المحامي محمد عطية', assigned_to: 'u_gm', updatedAt: now, updated_at: iso(now), created_at: iso(now - 7e7), version: 1 },
-  { id: 'k2', caseNo: '1246', case_number: '1246', no: '1246', clientId: 'c2', client_id: 'c2', subject: 'نزاع عقاري', caseType: 'عقاري', court: 'محكمة أسيوط الابتدائية', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'مدير الفرع', assigned_to: 'u_bm', updatedAt: now, updated_at: iso(now), created_at: iso(now - 6e7), version: 1 },
+  { id: 'k2', caseNo: '1246', case_number: '1246', no: '1246', clientId: 'c2', client_id: 'c2', subject: 'نزاع عقاري', caseType: 'عقاري', court: 'محكمة أسيوط الابتدائية', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'المكتب', assigned_to: 'u_bm', updatedAt: now, updated_at: iso(now), created_at: iso(now - 6e7), version: 1 },
 ];
 const sessions = [
   { id: 's1', caseId: 'k1', case_id: 'k1', subject: 'تعويض عن حادث', date: '2026-12-20', session_date: '2026-12-20', court: 'محكمة أسيوط الابتدائية', branchId: 'main', lawyerId: 'u_gm', lawyerName: 'المحامي محمد عطية', updatedAt: now, updated_at: iso(now), created_at: iso(now - 5e7), version: 1 },
-  { id: 's2', caseId: 'k2', case_id: 'k2', subject: 'نزاع عقاري', date: '2026-12-22', session_date: '2026-12-22', court: 'محكمة أسيوط الابتدائية', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'مدير الفرع', updatedAt: now, updated_at: iso(now), created_at: iso(now - 4e7), version: 1 },
+  { id: 's2', caseId: 'k2', case_id: 'k2', subject: 'نزاع عقاري', date: '2026-12-22', session_date: '2026-12-22', court: 'محكمة أسيوط الابتدائية', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'المكتب', updatedAt: now, updated_at: iso(now), created_at: iso(now - 4e7), version: 1 },
 ];
 const extraUsers = [
   { uid: 'u_gm', email: 'gm@office.example', username: 'gm', displayName: 'المحامي محمد عطية', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: [] },
-  { uid: 'u_bm', email: 'bm@office.example', username: 'bm', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', disabled: false, deviceIds: [] },
+  { uid: 'u_bm', email: 'bm@office.example', username: 'bm', displayName: 'المكتب', role: 'office', branchId: 'main', disabled: false, deviceIds: [] },
   { uid: 'u_law', email: 'law@office.example', username: 'law', displayName: 'المحامي المساعد', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: [] },
 ];
 const seed = makeSeed({ role: 'general_manager', extraUsers, clients, cases, sessions });
@@ -48,7 +48,7 @@ seed.reviews = [{
   collection: 'cases', id: 'k1', baseVersion: 1, baseRow: cases[0], status: 'open', openedAt: iso(now - 12e5), changeKind: 'update',
   conflictFields: ['caseType'],
   candidates: [
-    { deviceId: 'phone_bm', uid: 'u_bm', authorName: 'مدير الفرع', channel: 'قناة مدير الفرع', submittedAt: iso(now - 12e5), row: { ...cases[0], caseType: 'تجاري' }, fields: [{ field: 'caseType', oldValue: 'مدني', newValue: 'تجاري' }] },
+    { deviceId: 'phone_bm', uid: 'u_bm', authorName: 'المكتب', channel: 'قناة المكتب', submittedAt: iso(now - 12e5), row: { ...cases[0], caseType: 'تجاري' }, fields: [{ field: 'caseType', oldValue: 'مدني', newValue: 'تجاري' }] },
     { deviceId: 'phone_law', uid: 'u_law', authorName: 'المحامي المساعد', channel: 'قناة المحامي المساعد', submittedAt: iso(now - 9e5), row: { ...cases[0], caseType: 'إداري' }, fields: [{ field: 'caseType', oldValue: 'مدني', newValue: 'إداري' }] },
   ],
 }];
@@ -135,7 +135,7 @@ await capture(offlinePage, 'office', 'حالة غير متصل', 'ضوء الح�
 await offlineCtx.close();
 
 // ── الأدوار على التليفون ──────────────────────────────────────────
-for (const [role, label] of [['general_manager', 'المدير العام'], ['branch_manager', 'مدير الفرع'], ['assistant_lawyer', 'المحامي المساعد']]) {
+for (const [role, label] of [['general_manager', 'المدير العام'], ['office', 'المكتب'], ['assistant_lawyer', 'المحامي المساعد']]) {
   const code = (await (await fetch(`${base}/api/access/pairing-token`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdr }, body: JSON.stringify({ role, username: `phone_${role}`, displayName: label }) })).json()).pairing?.code;
   const deviceId = `phone_${role}`;
   const paired = await (await fetch(`${lanBase}/api/access/pair-device`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId, ...hdr }, body: JSON.stringify({ deviceId, code, deviceName: `تليفون ${label}` }) })).json();

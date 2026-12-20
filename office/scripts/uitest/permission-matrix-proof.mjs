@@ -1,7 +1,7 @@
 /**
  * مصفوفة الصلاحيات من جهاز كل دور — البنود 4 و5 من قائمة القبول:
  *   4) العملاء: إضافة وتعديل وحذف للمدير العام بس.
- *   5) القضايا: المدير العام ومدير الفرع بيعدّلوا بيانات القضية الأساسية،
+ *   5) القضايا: المدير العام والمكتب بيعدّلوا بيانات القضية الأساسية،
  *      والمحامي يضيف جلسة أو قرار بس، وما يغيّرش البيانات الأساسية.
  *
  * كل فحص بيتعمل من توكن موقّع للدور ده (lai1) على الهب مباشرة، والنتيجة
@@ -32,17 +32,17 @@ const sessions = [
 
 const devices = [
   { deviceId: 'pc_local', uid: 'u_gm', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm', lawyerName: 'المدير العام', deviceName: 'كمبيوتر المكتب', authToken: 'PCTOKEN', isActive: true, status: 'active' },
-  { deviceId: 'ph_branch', uid: 'u_bm', role: 'branch_manager', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'مدير الفرع', deviceName: 'تليفون مدير الفرع', isActive: true, status: 'active' },
+  { deviceId: 'ph_branch', uid: 'u_bm', role: 'office', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'المكتب', deviceName: 'تليفون المكتب', isActive: true, status: 'active' },
   { deviceId: 'ph_lawyer', uid: 'u_law', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law', lawyerName: 'محامي مساعد', deviceName: 'تليفون محامي', isActive: true, status: 'active' },
 ];
 
 const extraUsers = [
   { uid: 'u_gm', username: 'gm', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', isActive: true },
-  { uid: 'u_bm', username: 'bm', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', isActive: true },
+  { uid: 'u_bm', username: 'bm', displayName: 'المكتب', role: 'office', branchId: 'main', isActive: true },
   { uid: 'u_law', username: 'law', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', isActive: true },
 ];
 
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 
 function mintToken(store, device) {
   const key = String(store.deviceTokenKey || '');
@@ -148,16 +148,16 @@ try {
     check('٥ المحامي: تعديل بيانات القضية الأساسية مرفوض', !coreChanged && codes.includes('CASE_CORE_OFFICE_ONLY'), `status=${r.status} court=${changed.court} no=${changed.no} codes=${codes.join(',')} persisted=${r.json.persisted}`);
   }
 
-  // ── بند 5: مدير الفرع يعدّل بيانات القضية الأساسية (مسموح) ──
+  // ── بند 5: المكتب يعدّل بيانات القضية الأساسية (مسموح) ──
   {
     const before = readStore(dir);
     const target = (before.cases || []).find(c => c.id === 'k_perm') || {};
-    const r = await push(office.base, tokens.branch_manager, 'ph_branch', {
+    const r = await push(office.base, tokens.office, 'ph_branch', {
       cases: [stamp({ ...target, court: 'محكمة المنصورة' })],
     });
     const after = readStore(dir);
     const changed = (after.cases || []).find(c => c.id === 'k_perm') || {};
-    check('٥ مدير الفرع: تعديل بيانات القضية الأساسية', String(changed.court) === 'محكمة المنصورة', `status=${r.status} court=${changed.court} رد=${JSON.stringify(r.json).slice(0, 120)}`);
+    check('٥ المكتب: تعديل بيانات القضية الأساسية', String(changed.court) === 'محكمة المنصورة', `status=${r.status} court=${changed.court} رد=${JSON.stringify(r.json).slice(0, 120)}`);
   }
 
   // ── المرجع: المدير العام يضيف قضية وقضية قيد الاطلاع ويعدّل بيانات قضية ──
@@ -193,15 +193,15 @@ try {
     check('٤ المحامي: إضافة عميل مرفوضة', !added && codes.includes('CLIENT_MANAGER_ONLY'), `status=${r.status} added=${added} codes=${codes.join(',')} persisted=${r.json.persisted}`);
   }
 
-  // ── بند 4: مدير الفرع يضيف عميل (مفروض يترفض — العملاء للمدير العام بس) ──
+  // ── بند 4: المكتب يضيف عميل (مفروض يترفض — العملاء للمدير العام بس) ──
   {
-    const r = await push(office.base, tokens.branch_manager, 'ph_branch', {
-      clients: [{ id: 'c_bm_new', name: 'عميل من مدير فرع 70004', phone: '01000007004', status: 'active', branchId: 'main' }],
+    const r = await push(office.base, tokens.office, 'ph_branch', {
+      clients: [{ id: 'c_bm_new', name: 'عميل من المكتب 70004', phone: '01000007004', status: 'active', branchId: 'main' }],
     });
     const after = readStore(dir);
     const added = (after.clients || []).some(c => c.id === 'c_bm_new');
     const codes = (r.json.rejectedReasons || []).map(x => x && x.error).filter(Boolean);
-    check('٤ مدير الفرع: إضافة عميل مرفوضة', !added && codes.includes('CLIENT_MANAGER_ONLY'), `status=${r.status} added=${added} codes=${codes.join(',')} persisted=${r.json.persisted}`);
+    check('٤ المكتب: إضافة عميل مرفوضة', !added && codes.includes('CLIENT_MANAGER_ONLY'), `status=${r.status} added=${added} codes=${codes.join(',')} persisted=${r.json.persisted}`);
   }
 
   // ── بند 4: المدير العام يضيف ويعدّل ويحذف عميل (مسموح) ──

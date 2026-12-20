@@ -30,7 +30,7 @@ check('two owners, no guess', dir(users2, [{ deviceId: 'd4', lawyerId: 'lawyer-1
 // 5) دور مخزّن على الجهاز
 check('device role assistant', dir(users1, [{ deviceId: 'd5', role: 'assistant_lawyer' }]).getProfileByDeviceId('d5')?.role, 'assistant_lawyer');
 // 6) فلتر الفرع: سجل مفيش فيه فرع يتحسب على الفرع الرئيسي مش يترمي
-const bm = { uid: 'u2', role: 'branch_manager', branchId: 'main', disabled: false };
+const bm = { uid: 'u2', role: 'office', branchId: 'main', disabled: false };
 const payload: any = {
   financeTransactions: [
     { id: 'f1', amount: 100 },                       // بدون فرع

@@ -1,7 +1,7 @@
 /**
  * قائمة الاعتماد: قرار المكتب.
  *
- * المستخدم حدد: القائمة للمدير العام على جهاز المكتب. مدير الفرع طرف في
+ * المستخدم حدد: القائمة للمدير العام على جهاز المكتب. المكتب طرف في
  * الخلاف اللي بيتحسم، مش القاضي — فبيترفض من المسار نفسه مش من الشاشة بس.
  * والجهاز بيسأل عن تعديلاته هو بس (`/api/sync/my-reviews`) عشان يعرف
  * يمسح نسخته لما المكتب يحسم.
@@ -15,12 +15,12 @@ import { officeRoot, makeSeed, sleep } from './harness.mjs';
 
 const devices = [
   { deviceId: 'pc_gm3', uid: 'u_gm3', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm3', lawyerName: 'المدير', deviceName: 'كمبيوتر', authToken: 'T', isActive: true, status: 'active' },
-  { deviceId: 'pc_bm3', uid: 'u_bm3', role: 'branch_manager', branchId: 'main', lawyerId: 'u_bm3', lawyerName: 'مدير فرع', deviceName: 'كمبيوتر فرع', authToken: 'T', isActive: true, status: 'active' },
+  { deviceId: 'pc_off3', uid: 'u_bm3', role: 'office', branchId: 'main', lawyerId: 'u_bm3', lawyerName: 'المكتب', deviceName: 'كمبيوتر فرع', authToken: 'T', isActive: true, status: 'active' },
   { deviceId: 'ph_law3', uid: 'u_law3', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law3', lawyerName: 'محامي', deviceName: 'تليفون', authToken: 'T', isActive: true, status: 'active' },
 ];
 const extraUsers = [
   { uid: 'u_gm3', email: 'gm3@o.example', displayName: 'المدير', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['pc_gm3'] },
-  { uid: 'u_bm3', email: 'bm3@o.example', displayName: 'مدير فرع', role: 'branch_manager', branchId: 'main', disabled: false, deviceIds: ['pc_bm3'] },
+  { uid: 'u_bm3', email: 'bm3@o.example', displayName: 'المكتب', role: 'office', branchId: 'main', disabled: false, deviceIds: ['pc_off3'] },
   { uid: 'u_law3', email: 'law3@o.example', displayName: 'محامي', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: ['ph_law3'] },
 ];
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
@@ -37,7 +37,7 @@ seed.reviews = [{
   openedAt: new Date().toISOString(),
   changeKind: 'update',
 }];
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 const mint = (d) => {
   const payload = { v: 1, d: d.deviceId, u: d.uid, r: d.role, b: d.branchId, c: channelOfRole[d.role] || 3, iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -79,11 +79,11 @@ const check = (name, ok, detail = '') => {
 };
 
 try {
-  const bmRead = await call(tokens.branch_manager, 'pc_bm3', 'GET', '/api/sync/reviews');
-  check('مدير الفرع: قراءة قائمة الاعتماد مرفوضة', bmRead.status === 403, `status=${bmRead.status} error=${bmRead.json.error || ''}`);
+  const bmRead = await call(tokens.office, 'pc_off3', 'GET', '/api/sync/reviews');
+  check('المكتب: قراءة قائمة الاعتماد مرفوضة', bmRead.status === 403, `status=${bmRead.status} error=${bmRead.json.error || ''}`);
 
-  const bmDecide = await call(tokens.branch_manager, 'pc_bm3', 'POST', '/api/sync/reviews/decide', { collection: 'cases', id: 'case_rev_1', approveDeviceId: 'ph_law3' });
-  check('مدير الفرع: الاعتماد مرفوض', bmDecide.status === 403, `status=${bmDecide.status} error=${bmDecide.json.error || ''}`);
+  const bmDecide = await call(tokens.office, 'pc_off3', 'POST', '/api/sync/reviews/decide', { collection: 'cases', id: 'case_rev_1', approveDeviceId: 'ph_law3' });
+  check('المكتب: الاعتماد مرفوض', bmDecide.status === 403, `status=${bmDecide.status} error=${bmDecide.json.error || ''}`);
 
   const lawyerRead = await call(tokens.assistant_lawyer, 'ph_law3', 'GET', '/api/sync/reviews');
   check('المحامي: قراءة القائمة مرفوضة', lawyerRead.status === 403, `status=${lawyerRead.status}`);
@@ -105,4 +105,4 @@ if (failures > 0) {
   console.log(`APPROVALS_ROLE_GUARD_FAIL failures=${failures}`);
   process.exit(1);
 }
-console.log('APPROVALS_ROLE_GUARD_OK branch_manager=403 lawyer=403 gm=200 device_learns_decision=yes');
+console.log('APPROVALS_ROLE_GUARD_OK office=403 lawyer=403 gm=200 device_learns_decision=yes');

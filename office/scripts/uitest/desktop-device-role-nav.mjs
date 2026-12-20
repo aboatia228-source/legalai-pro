@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 const seed = makeSeed({
   role: 'general_manager',
   extraUsers: [
-    { uid: 'u_bm', email: 'bm@office.example', username: 'bm', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', disabled: false, deviceIds: [] },
+    { uid: 'u_bm', email: 'bm@office.example', username: 'bm', displayName: 'المكتب', role: 'office', branchId: 'main', disabled: false, deviceIds: [] },
     { uid: 'u_law', email: 'law@office.example', username: 'law', displayName: 'المحامي المساعد', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: [] },
   ],
   clients: [{ id: 'c1', name: 'موكل', client_name: 'موكل', branchId: 'main', updatedAt: Date.now(), updated_at: new Date().toISOString(), version: 1 }],
@@ -28,7 +28,7 @@ for (let i = 0; i < 60; i += 1) { const f = path.join(dir, '.office_ui_secret');
 const hdr = secret ? { 'x-legalai-office-ui': secret } : {};
 const out = {};
 const browser = await chromium.launch();
-for (const [role, uid] of [['branch_manager', 'u_bm'], ['assistant_lawyer', 'u_law']]) {
+for (const [role, uid] of [['office', 'u_bm'], ['assistant_lawyer', 'u_law']]) {
   const code = (await (await fetch(`${base}/api/access/pairing-token`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdr }, body: JSON.stringify({ uid }) })).json())?.pairing?.code;
   const deviceId = `pc_${role}`;
   const token = (await (await fetch(`${lan}/api/access/pair-device`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId, ...hdr }, body: JSON.stringify({ deviceId, code, deviceName: `كمبيوتر ${role}` }) })).json())?.deviceToken || '';

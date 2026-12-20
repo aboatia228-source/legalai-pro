@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { startOffice, openApp, officeSecretHeader } from './harness.mjs';
 
-const roles = ['assistant_lawyer', 'branch_manager', 'general_manager'];
+const roles = ['office', 'assistant_lawyer', 'general_manager'];
 const users = roles.map((role, i) => ({ uid: `u_role_${i}`, username: `role${i}`, email: `role${i}@example.test`, displayName: `محامي الاختبار ${i + 1}`, role, branchId: 'main', disabled: false, deviceIds: [] }));
 const office = await startOffice({ role: 'general_manager', port: 4468, extraUsers: users });
 let browser;

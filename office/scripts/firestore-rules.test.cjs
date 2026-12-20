@@ -43,9 +43,9 @@ async function check(name, fn) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'users', GM.uid), { uid: GM.uid, email: GM.email, role: 'general_manager', branchId: 'main', disabled: false });
-    await setDoc(doc(db, 'users', BM.uid), { uid: BM.uid, email: BM.email, role: 'branch_manager', branchId: 'br1', disabled: false });
+    await setDoc(doc(db, 'users', BM.uid), { uid: BM.uid, email: BM.email, role: 'office', branchId: 'br1', disabled: false });
     await setDoc(doc(db, 'users', ASSIST.uid), { uid: ASSIST.uid, email: ASSIST.email, role: 'assistant_lawyer', branchId: 'br1', disabled: false });
-    await setDoc(doc(db, 'users', DISABLED.uid), { uid: DISABLED.uid, email: DISABLED.email, role: 'branch_manager', branchId: 'br1', disabled: true });
+    await setDoc(doc(db, 'users', DISABLED.uid), { uid: DISABLED.uid, email: DISABLED.email, role: 'office', branchId: 'br1', disabled: true });
 
     await setDoc(doc(db, 'clients', 'c-main'), { name: 'A', branchId: 'main' });
     await setDoc(doc(db, 'clients', 'c-br1'), { name: 'B', branchId: 'br1' });
@@ -150,7 +150,7 @@ async function check(name, fn) {
 
   await check('GM changes another user role', async () => {
     const db = auth(GM).firestore();
-    await assertSucceeds(updateDoc(doc(db, 'users', ASSIST.uid), { role: 'branch_manager', branchId: 'br1', disabled: false }));
+    await assertSucceeds(updateDoc(doc(db, 'users', ASSIST.uid), { role: 'office', branchId: 'br1', disabled: false }));
   });
 
   await check('GM cannot change their own role', async () => {
@@ -214,13 +214,13 @@ async function check(name, fn) {
   await check('invite claim works with mixed-case email', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'invites', 'mixed@office.test'), {
-        email: 'mixed@office.test', role: 'branch_manager', branchId: 'br2',
+        email: 'mixed@office.test', role: 'office', branchId: 'br2',
       });
     });
     const db = testEnv.authenticatedContext('mix1', { email: 'Mixed@Office.Test', email_verified: true }).firestore();
     const batch = writeBatch(db);
     batch.set(doc(db, 'users', 'mix1'), {
-      uid: 'mix1', email: 'mixed@office.test', role: 'branch_manager', branchId: 'br2', disabled: false,
+      uid: 'mix1', email: 'mixed@office.test', role: 'office', branchId: 'br2', disabled: false,
     });
     batch.delete(doc(db, 'invites', 'mixed@office.test'));
     await assertSucceeds(batch.commit());

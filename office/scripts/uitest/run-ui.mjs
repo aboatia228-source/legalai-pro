@@ -273,7 +273,7 @@ async function runPhone(role, port) {
 }
 
 let failed = 0;
-const PHONE_ROLES = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+const PHONE_ROLES = ['general_manager', 'office', 'assistant_lawyer'];
 for (let round = 1; round <= ROUNDS; round += 1) {
   console.log(`\n=== واجهة المكتب — دورة ${round}/${ROUNDS} ===`);
   await runRole('general_manager', PORT_BASE + round);

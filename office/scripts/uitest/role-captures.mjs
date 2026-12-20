@@ -1,6 +1,6 @@
 /**
  * لقطات شاشة لكل دور، على نفس المخزن اللي اتعملت عليه المصفوفة:
- * المحامي ومدير الفرع من متصفح بحجم تليفون بهوية جهازهم الموقّعة (من غير سر
+ * المحامي والمكتب من متصفح بحجم تليفون بهوية جهازهم الموقّعة (من غير سر
  * المكتب)، والمكتب من متصفح بحجم المكتب بهوية المكتب.
  * اللقطات بتتحفظ في /downloads.
  */
@@ -22,16 +22,16 @@ const clients = [
 const cases = [{ id: 'k_cap', no: 'قضية لقطة 90003', client: 'موكل لقطة 90001', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }];
 const devices = [
   { deviceId: 'pc_local', uid: 'u_gm', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm', lawyerName: 'المدير العام', deviceName: 'كمبيوتر المكتب', isActive: true, status: 'active' },
-  { deviceId: 'ph_branch', uid: 'u_bm', role: 'branch_manager', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'مدير الفرع', deviceName: 'تليفون مدير الفرع', isActive: true, status: 'active' },
+  { deviceId: 'ph_branch', uid: 'u_bm', role: 'office', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'المكتب', deviceName: 'تليفون المكتب', isActive: true, status: 'active' },
   { deviceId: 'ph_lawyer', uid: 'u_law', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law', lawyerName: 'محامي مساعد', deviceName: 'تليفون محامي', isActive: true, status: 'active' },
 ];
 const extraUsers = [
   { uid: 'u_gm', username: 'gm', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', isActive: true },
-  { uid: 'u_bm', username: 'bm', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', isActive: true },
+  { uid: 'u_bm', username: 'bm', displayName: 'المكتب', role: 'office', branchId: 'main', isActive: true },
   { uid: 'u_law', username: 'law', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', isActive: true },
 ];
 
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 function mintToken(store, device) {
   const payload = { v: 1, d: device.deviceId, u: device.uid, r: device.role, b: device.branchId, c: channelOfRole[device.role], iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

@@ -26,7 +26,7 @@ seed.reviewCases = [
   { id: 'rev_guard', caseId: 'k_guard', caseNo: '3001', clientName: 'موكل', requiredAction: 'مذكرة', decision: '', assigned_to: [{ uid: 'u_law', name: 'محامي', assignedAt: nowIso }], updated_at: nowIso, updatedAt: Date.now(), version: 1 },
 ];
 
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 const mintToken = (device) => {
   const payload = { v: 1, d: device.deviceId, u: device.uid, r: device.role, b: device.branchId, c: channelOfRole[device.role] || 3, iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

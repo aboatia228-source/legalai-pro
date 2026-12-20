@@ -22,7 +22,7 @@ import { chromium } from 'playwright';
 const TEST_ROLE_MODE = process.argv.includes('--test-role');
 const ALL_ROLES = [
   { role: 'general_manager', uid: 'u_gm', name: 'المدير العام', deviceId: 'pc_gm' },
-  { role: 'branch_manager', uid: 'u_bm', name: 'مدير الفرع', deviceId: 'pc_bm' },
+  { role: 'office', uid: 'u_bm', name: 'المكتب', deviceId: 'pc_bm' },
   { role: 'assistant_lawyer', uid: 'u_law', name: 'محامي مساعد', deviceId: 'pc_law' },
 ];
 const onlyRole = process.argv.includes('--role') ? process.argv[process.argv.indexOf('--role') + 1] : '';
@@ -85,7 +85,7 @@ const collectControls = (page) => page.evaluate(() => {
 // توكن موقّع لكل دور: من غير توكن البرنامج بيفتح شاشة «دخول الأجهزة».
 const storeNow = JSON.parse(fs.readFileSync(path.join(dir, '.office_sync_db.json'), 'utf8'));
 const tokenKey = String(storeNow.deviceTokenKey || '');
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 const mintToken = (r) => {
   const payload = { v: 1, d: r.deviceId, u: r.uid, r: r.role, b: 'main', c: channelOfRole[r.role] || 3, iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

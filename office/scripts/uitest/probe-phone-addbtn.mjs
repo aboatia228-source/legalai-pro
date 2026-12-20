@@ -1,5 +1,5 @@
 import { startOffice, makeSeed, officeSecretHeader, openApp } from './harness.mjs';
-const role = process.argv[2] || 'branch_manager';
+const role = process.argv[2] || 'office';
 const seedClients = [{ id: 'c1', name: 'موكل مكتب 1', client_name: 'موكل مكتب 1', phone: '01000000000', branchId: 'main', updatedAt: Date.now(), updated_at: new Date().toISOString(), created_at: new Date().toISOString(), version: 1 }];
 const office = await startOffice({ role: 'general_manager', port: 4761, extraUsers: [{ uid: `u_${role}`, email: `${role}@office.example`, username: `phone_${role}`, displayName: `حساب ${role}`, role, branchId: 'main', disabled: false, deviceIds: [] }], clients: seedClients });
 const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) }, body: JSON.stringify({ role, username: `phone_${role}`, displayName: `حساب ${role}` }) });

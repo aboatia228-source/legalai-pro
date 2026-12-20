@@ -33,20 +33,20 @@ const financeTransactions = [
 
 const devices = [
   { deviceId: 'pc_local', uid: 'u_gm', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm', lawyerName: 'المدير العام', deviceName: 'كمبيوتر المكتب', isActive: true, status: 'active' },
-  { deviceId: 'ph_branch', uid: 'u_bm', role: 'branch_manager', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'مدير الفرع', deviceName: 'تليفون مدير الفرع', isActive: true, status: 'active' },
+  { deviceId: 'ph_branch', uid: 'u_bm', role: 'office', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'المكتب', deviceName: 'تليفون المكتب', isActive: true, status: 'active' },
   { deviceId: 'ph_lawyer', uid: 'u_law', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law', lawyerName: 'محامي مساعد', deviceName: 'تليفون محامي', isActive: true, status: 'active' },
   { deviceId: 'ph_unknown', uid: 'u_ghost', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_ghost', lawyerName: 'جهاز من غير حساب', deviceName: 'تليفون مش معروف', isActive: true, status: 'active' },
-  { deviceId: 'ph_branch2', uid: 'u_bm2', role: 'branch_manager', branchId: 'f2', lawyerId: 'u_bm2', lawyerName: 'مدير فرع المنصورة', deviceName: 'تليفون مدير فرع المنصورة', isActive: true, status: 'active' },
+  { deviceId: 'ph_branch2', uid: 'u_bm2', role: 'office', branchId: 'f2', lawyerId: 'u_bm2', lawyerName: 'المكتب المنصورة', deviceName: 'تليفون المكتب المنصورة', isActive: true, status: 'active' },
 ];
 const extraUsers = [
   { uid: 'u_gm', username: 'gm', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', isActive: true },
-  { uid: 'u_bm', username: 'bm', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', isActive: true },
+  { uid: 'u_bm', username: 'bm', displayName: 'المكتب', role: 'office', branchId: 'main', isActive: true },
   { uid: 'u_law', username: 'law', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', isActive: true },
   { uid: 'u_law2', username: 'law2', displayName: 'محامي تاني', role: 'assistant_lawyer', branchId: 'main', isActive: true },
-  { uid: 'u_bm2', username: 'bm2', displayName: 'مدير فرع المنصورة', role: 'branch_manager', branchId: 'f2', isActive: true },
+  { uid: 'u_bm2', username: 'bm2', displayName: 'المكتب المنصورة', role: 'office', branchId: 'f2', isActive: true },
 ];
 
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 function mintToken(store, device) {
   const payload = { v: 1, d: device.deviceId, u: device.uid, r: device.role, b: device.branchId, c: channelOfRole[device.role], iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -110,13 +110,13 @@ try {
     check('٢ المحامي: مفيش مصاريف ميدانية', fieldRows.length === 0, `field=${fieldRows.length}`);
   }
 
-  // ── بند 1: مدير فرع تاني: مالية فرعه بس، ومفيش حاجة من المكتب الرئيسي ──
+  // ── بند 1: المكتب تاني: مالية فرعه بس، ومفيش حاجة من المكتب الرئيسي ──
   {
     const r = await pull(lanBase, tokens.ph_branch2, 'ph_branch2');
     const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
     const ids = fin.map(row => row.id).sort();
     const fromMain = fin.filter(row => String(row.branchId || 'main') === 'main');
-    check('١ مدير فرع تاني: صفوف فرعه بس، وصفر من المكتب الرئيسي',
+    check('١ المكتب تاني: صفوف فرعه بس، وصفر من المكتب الرئيسي',
       ids.includes('f_f2_expense') && ids.includes('f_f2_income') && fromMain.length === 0,
       `status=${r.status} ids=${ids.join(',')} from_main=${fromMain.length} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
   }

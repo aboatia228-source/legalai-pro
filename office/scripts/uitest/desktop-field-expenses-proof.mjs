@@ -1,5 +1,5 @@
 /**
- * المصروفات الميدانية من الكمبيوتر: المدير العام ومدير الفرع يسجّلوا مصروف
+ * المصروفات الميدانية من الكمبيوتر: المدير العام والمكتب يسجّلوا مصروف
  * ميداني من نفس الشاشة اللي على التليفون، ويتخصم من الخزينة فورًا، وبيوصل
  * للمخزن نفسه. والقفل زي ما هو: المحامي المساعد لسه مقفول عليه مالية المكتب.
  */
@@ -64,7 +64,7 @@ async function desktopEntry({ role, port, label, withCase }) {
     const all = store(office.dataDir).financeTransactions || [];
     check(`${label}: الخزينة اتخصمت فورًا (صافي -٧٥)`, net(all) === -75, `الصافي=${net(all)}`);
 
-    // المالية عند المدير/مدير الفرع لازم تشوفه
+    // المالية عند المدير/المكتب لازم تشوفه
     if (role !== 'assistant_lawyer') {
       const financeNav = page.getByText('المالية وحسابات الموكلين', { exact: true }).first();
       if (await financeNav.count()) { await financeNav.click().catch(() => {}); await page.waitForTimeout(3000); }
@@ -83,7 +83,7 @@ async function desktopEntry({ role, port, label, withCase }) {
 }
 
 await desktopEntry({ role: 'general_manager', port: 4411, label: 'المدير العام', withCase: true });
-await desktopEntry({ role: 'branch_manager', port: 4412, label: 'مدير الفرع', withCase: false });
+await desktopEntry({ role: 'office', port: 4412, label: 'المكتب', withCase: false });
 
 // القفل: المحامي المساعد ما يشوفش المالية، ويشوف المصروفات الميدانية.
 {

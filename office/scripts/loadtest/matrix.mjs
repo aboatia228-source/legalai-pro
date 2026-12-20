@@ -62,7 +62,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const users = [
   { uid: 'u_gm', email: 'gm@office.example', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['pc_local'] },
-  ...[1, 2, 3].map((n) => ({ uid: `u_bm${n}`, email: `bm${n}@office.example`, displayName: `مدير فرع ${n}`, role: 'branch_manager', branchId: `br${n}`, disabled: false, deviceIds: [] })),
+  ...[1, 2, 3].map((n) => ({ uid: `u_bm${n}`, email: `bm${n}@office.example`, displayName: `المكتب ${n}`, role: 'office', branchId: `br${n}`, disabled: false, deviceIds: [] })),
   ...[1, 2, 3].flatMap((n) => [1, 2].map((m) => ({ uid: `u_as${n}${m}`, email: `as${n}${m}@office.example`, displayName: `محامي مساعد ${n}${m}`, role: 'assistant_lawyer', branchId: `br${n}`, disabled: false, deviceIds: [] }))),
 ];
 const seed = {
@@ -159,7 +159,7 @@ try {
   const devices = [];
   const plan = [
     { uid: 'u_gm', role: 'general_manager', branchId: 'main' },
-    ...[1, 2, 3].map((n) => ({ uid: `u_bm${n}`, role: 'branch_manager', branchId: `br${n}` })),
+    ...[1, 2, 3].map((n) => ({ uid: `u_bm${n}`, role: 'office', branchId: `br${n}` })),
     ...[1, 2, 3].flatMap((n) => [1, 2].map((m) => ({ uid: `u_as${n}${m}`, role: 'assistant_lawyer', branchId: `br${n}` }))),
   ].slice(0, DEVICES);
   for (const [i, p] of plan.entries()) {
@@ -177,14 +177,14 @@ try {
 
   // ── 3) سحب أولي لكل جهاز ──────────────────────────────────────────────
   await Promise.all(devices.map((d) => d.pull()));
-  // القاعدة المتفق عليها: مدير الفرع بيشوف كل قضايا وموكلين المكتب، والمحامي
-  // بيشوف فرعه بس. الفحص القديم كان بيتوقع إن مدير الفرع ما يشوفش غير فرعه.
+  // القاعدة المتفق عليها: المكتب بيشوف كل قضايا وموكلين المكتب، والمحامي
+  // بيشوف فرعه بس. الفحص القديم كان بيتوقع إن المكتب ما يشوفش غير فرعه.
   check('السحب الأولي: المدير ومديرو الفروع شافوا كل القضايا، والمحامي فرعه بس', () => {
     const gm = devices[0];
     assert((gm.cache.cases?.size || 0) >= CASES, `المدير العام شاف ${gm.cache.cases?.size} قضية من ${CASES}`);
-    for (const d of devices.filter((x) => x.role === 'branch_manager')) {
+    for (const d of devices.filter((x) => x.role === 'office')) {
       const seen = d.cache.cases?.size || 0;
-      assert(seen >= CASES, `${d.deviceId} (مدير فرع ${d.branchId}) شاف ${seen} من ${CASES} — المفروض يشوف كل قضايا المكتب`);
+      assert(seen >= CASES, `${d.deviceId} (المكتب ${d.branchId}) شاف ${seen} من ${CASES} — المفروض يشوف كل قضايا المكتب`);
     }
     for (const d of devices.filter((x) => x.role === 'assistant_lawyer')) {
       const seen = d.cache.cases?.size || 0;
@@ -284,7 +284,7 @@ try {
 
   // ── 8) حدود الأدوار ───────────────────────────────────────────────────
   const assistant = devices.find((d) => d.role === 'assistant_lawyer');
-  const branchMgr = devices.find((d) => d.role === 'branch_manager');
+  const branchMgr = devices.find((d) => d.role === 'office');
   const gm = devices[0];
   assistant.upsert('financeTransactions', { id: 'fin_assistant', type: 'expense', amount: 500, date: '2026-12-02', branchId: assistant.branchId, updatedAt: Date.now(), updated_at: iso(Date.now()), version: 1 });
   const finPush = await assistant.push();
@@ -305,7 +305,7 @@ try {
     return `status ${gmDelete.status}`;
   });
   const branchCase = (await officeReq('GET', '/api/sync')).body.cases.find((c) => c.branchId === 'br2');
-  // الفحص على جهاز محامي (بيشوف فرعه بس). مدير الفرع بيشوف كل المكتب بالقاعدة.
+  // الفحص على جهاز محامي (بيشوف فرعه بس). المكتب بيشوف كل المكتب بالقاعدة.
   const br1Dev = devices.find((d) => d.role === 'assistant_lawyer' && d.branchId === 'br1') || devices.find((d) => d.branchId === 'br1');
   if (branchCase) {
     await br1Dev.pull();

@@ -10,7 +10,7 @@ import { officeRoot, makeSeed, sleep, officeSecretHeader } from './harness.mjs';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 
-const ROLES = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+const ROLES = ['general_manager', 'office', 'assistant_lawyer'];
 const CLIENT_TEXT = 'موكل مكتب 1';
 const PORT_BASE = 4740;
 let failed = 0;
