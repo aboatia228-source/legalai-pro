@@ -1,4 +1,5 @@
 import { UI } from '../lib/uiText';
+import type { JudicialSourcesProps } from '../types';
 import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
@@ -72,19 +73,13 @@ export type JudicialCategory =
   | 'order'
   | 'contract';
 
-export interface JudicialAIStudioProps {
+export interface JudicialAIStudioProps extends JudicialSourcesProps {
   mode?: 'tab' | 'modal';
   onClose?: () => void;
   initialCategory?: JudicialCategory;
   initialType?: string;
   profile?: LawyerProfile;
   onSaveProfile?: (profile: LawyerProfile) => void;
-  cases?: CaseItem[];
-  clients?: Client[];
-  sessions?: Session[];
-  executions?: ExecutionItem[];
-  notes?: NoteItem[];
-  documents?: DocumentItem[];
   draftSeed?: JudicialDraftSeed | null;
   onAddCase?: (newCase: Partial<CaseItem>) => void;
   onAddNotice?: (newNotice: Partial<ExecutionItem>) => void;

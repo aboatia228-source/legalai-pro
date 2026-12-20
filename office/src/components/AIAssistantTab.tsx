@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type { JudicialSourcesProps } from '../types';
 import { BookOpen, CalendarClock, FileSearch, FolderTree, Scale, Stamp } from 'lucide-react';
 import {
   CaseItem,
@@ -17,7 +18,7 @@ import { LegalDeadlinesResearcher } from './LegalDeadlinesResearcher';
 
 type JudicialWorkspaceMode = 'studio' | 'analyzer' | 'deadlines';
 
-interface Props {
+interface Props extends JudicialSourcesProps {
   onNavigateTab?: (tab: TabId) => void;
   onOpenCaseModal?: () => void;
   onOpenClientModal?: () => void;
@@ -33,12 +34,6 @@ interface Props {
   draftSeed?: JudicialDraftSeed | null;
   profile?: LawyerProfile;
   onSaveProfile?: (profile: LawyerProfile) => void;
-  cases?: CaseItem[];
-  clients?: Client[];
-  sessions?: Session[];
-  executions?: ExecutionItem[];
-  notes?: NoteItem[];
-  documents?: DocumentItem[];
   clientsCount?: number;
   casesCount?: number;
   todaySessionsCount?: number;
