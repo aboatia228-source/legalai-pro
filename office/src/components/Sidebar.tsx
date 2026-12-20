@@ -4,25 +4,7 @@ import { TabId, ThemeMode } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { APP_LOGO_DATA_URI } from '../lib/appLogo';
 import { NAV_ITEMS } from '../config/navigation';
-import { 
-  Home, 
-  Users, 
-  CalendarDays, 
-  FolderTree, 
-  StickyNote,
-  Stamp, 
-  FileSignature, 
-  BrainCircuit, 
-  Landmark, 
-  BookOpen, 
-  Radio,
-  SlidersHorizontal,
-  Coins,
-  Wallet,
-  ShieldCheck,
-  Archive,
-  FileSearch,
-  ScanLine,
+import {
   ChevronRight,
   ChevronLeft,
   PanelRightClose,

@@ -1,7 +1,7 @@
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { formatTime } from '../lib/format';
-import { readOfficeCache, readPreference, writePreference, removePreference, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { readPreference } from '../renderer/core/officeCache';
 import {
   BellRing,
   Clock,

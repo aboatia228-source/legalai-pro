@@ -12,7 +12,6 @@ import {
   Folder,
   Clock,
   Sparkles,
-  Cloud,
   Mic,
   Trash2,
 } from 'lucide-react';

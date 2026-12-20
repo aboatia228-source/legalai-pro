@@ -8,9 +8,7 @@ import {
   RotateCcw,
   Sparkles,
   Layers,
-  Trash2,
-  Check
-} from 'lucide-react';
+  Trash2 } from 'lucide-react';
 
 interface MenuPosition {
   x: number;

@@ -1,7 +1,5 @@
 import React, { useEffect } from 'react';
-import {
-  Wallet, ScanLine, FileSearch, StickyNote, Stamp, FileSignature,
-  BrainCircuit, Landmark, BookOpen, SlidersHorizontal, ShieldCheck, Radio, X,
+import { Radio, X,
 } from 'lucide-react';
 import { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';

@@ -17,9 +17,6 @@ import QRCode from 'qrcode';
 import {
   toEpochMs,
   toIsoTimestamp,
-  recordFingerprint,
-  firstNonEmpty,
-  expandSyncExtraFields,
   normalizeClientRecord,
   normalizeCaseRecord,
   normalizeSessionRecord,
@@ -34,7 +31,6 @@ import {
   toAndroidWire,
   sortByUpdatedDesc,
   sortSessionsByDateDesc,
-  mergeSortedLists,
 } from './src/utils/syncNormalizer';
 import {
   createAccessController,
@@ -44,7 +40,6 @@ import {
 import {
   applyVersionGuard,
   appendAuditLog,
-  appendConflicts,
   recordTime,
   recordVersion,
   resolveConflict,
@@ -60,7 +55,7 @@ import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
-import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
+import { isActiveProfile, roleDefaultModules } from './src/auth/roles';
 import { canReadOfficeFinance } from './src/lib/financeVisibility';
 import { makeNoticeFeed } from './src/server/noticeFeed';
 

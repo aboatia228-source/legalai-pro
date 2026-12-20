@@ -5,25 +5,15 @@ import type { OfficeNoticesUI } from '../lib/officeNotices';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Search,
-  Zap,
-  ChevronDown,
-  UserPlus,
-  FolderPlus,
-  CalendarPlus,
-  Stamp,
-  HandHelping,
   MessageSquare,
   Sun,
   Moon,
-  StickyNote,
-  Coins,
   Bell,
   BellRing,
   Clock,
   PlayCircle,
   Cloud,
   RefreshCw,
-  Smartphone,
   BrainCircuit,
   ClipboardCheck,
 } from 'lucide-react';
@@ -31,7 +21,7 @@ import { Client, CaseItem, Session, ExecutionItem, LawyerProfile, ThemeMode, Pen
 import { ApproachingSessionInfo } from './PushNotificationSystem';
 import { SyncStatusMenu } from './SyncStatusMenu';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
-import { canAccessModule, type RoleProfile } from '../auth/roles';
+import { type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
 
 const ENTITY_LABELS: Record<string, string> = {

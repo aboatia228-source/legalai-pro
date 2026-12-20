@@ -15,7 +15,6 @@ import {
   Plus,
   Edit3,
   Trash2,
-  Share2,
   ArrowUpDown,
   Archive,
   Layers,

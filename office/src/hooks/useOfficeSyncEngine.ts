@@ -47,7 +47,7 @@ import {
   mergeWithOptimisticLocking,
 } from '../renderer/core/syncCore';
 import { STORAGE_KEYS } from '../lib/storageKeys';
-import { westernizeDeep } from '../lib/format';
+
 import {
   toEpochMs,
   normalizeClientRecord,

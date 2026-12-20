@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { formatMoney, formatNumber } from '../lib/format';
+import { formatMoney } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
 import { Bot, Send, X, Trash2, Brain, Scale, BookMarked } from 'lucide-react';
 import { APP_MODULE_GUIDE } from '../lib/appKnowledge';

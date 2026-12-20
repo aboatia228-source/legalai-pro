@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { formatNumber, formatSyncTime } from '../lib/format';
+import { formatSyncTime } from '../lib/format';
 import { Activity, Wifi, WifiOff, RefreshCw, Smartphone, Monitor, FolderOpen, ShieldCheck, Clock } from 'lucide-react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { listLawyerDevices } from '../lib/meshLinkClient';

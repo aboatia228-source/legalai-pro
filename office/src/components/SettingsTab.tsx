@@ -11,8 +11,6 @@ import { APP_VERSION, APP_VERSION_CODE } from '../lib/appVersion';
 import { THIRD_PARTY_NOTICES, THIRD_PARTY_LICENSE_TEXTS } from '../legal/thirdPartyNotices';
 import {
   Palette as PaletteIcon,
-  Sun,
-  Moon,
   UserCheck,
   FolderGit2,
   Save,
@@ -48,7 +46,7 @@ import {
 import { PALETTE_CONFIGS, THEME_ORDER } from '../config/themePalettes';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
-import { FullBackupPanel } from './FullBackupPanel';
+
 
 // نسخة المكتب الرئيسي ما بتحملش شاشات الربط خالص: القسم بيتشال وقت البناء.
 

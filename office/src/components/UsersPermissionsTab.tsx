@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatNumber } from '../lib/format';
 import {
   Users,
   UserPlus,
@@ -14,7 +14,6 @@ import {
   RefreshCw,
   QrCode,
   Trash2,
-  SlidersHorizontal,
   RotateCcw,
   Copy,
   Download,

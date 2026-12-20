@@ -64,9 +64,7 @@ import { useSession } from './auth/session';
 import { filterRowsByOwnership, pruneClosedModuleCaches } from './auth/syncScope';
 import { runFieldExpenseSweep } from './lib/fieldExpenseRetention';
 import {
-  branchStamp,
   canAccessModule,
-  canViewClientAccounts,
   isActiveProfile,
   scopeToBranch,
   type RoleProfile,

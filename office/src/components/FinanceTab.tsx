@@ -19,8 +19,6 @@ import {
   Check,
   X,
   Scale,
-  Maximize2,
-  Minimize2,
 } from 'lucide-react';
 import { CATEGORY_CONSULTATION_FEES, CaseItem, Client, ClientSettlementRecord, FinanceTransaction, LawyerProfile, TransactionType } from '../types';
 import { getCaseClientsList, normalizePartyName } from '../lib/folderUtils';

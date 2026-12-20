@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { ClipboardCheck, Copy, RefreshCw, Stethoscope } from 'lucide-react';
 import { formatSyncDiagnostic, readSyncDiagnostic, type SyncDiagnostic } from '../lib/syncDiagnostics';
 

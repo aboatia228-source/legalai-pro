@@ -1,5 +1,5 @@
 import React from 'react';
-import { Scale, ShieldCheck, LogOut, AlertTriangle, Loader2, Copy, Check, Monitor, RefreshCw, RotateCcw } from 'lucide-react';
+import { Scale, ShieldCheck, AlertTriangle, Loader2, Copy, Check, RefreshCw, RotateCcw } from 'lucide-react';
 import type { SessionController } from '../auth/session';
 import { ensureDeviceId } from '../auth/hubClient';
 import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';

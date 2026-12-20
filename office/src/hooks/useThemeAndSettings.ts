@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { readOfficeCache, readPreference, readPreferenceResult, writePreference, removePreference, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { readOfficeCache, readPreference, readPreferenceResult, writePreference, removePreference, writeOfficeCache } from '../renderer/core/officeCache';
 import {
   LawyerProfile,
   Palette,

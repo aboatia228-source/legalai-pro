@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, Library, Search, Sparkles, AlertTriangle, ExternalLink } from 'lucide-react';
+import { BookOpen, ChevronRight, Library, Search, Sparkles, AlertTriangle } from 'lucide-react';
 import { CaseItem, ExecutionItem, LawyerProfile } from '../types';
 import { JudicialCategory } from './JudicialAIStudio';
 import { getDocument, listDocuments, searchInLibrary, libraryCounts } from '../lib/judicial/libraryCorpus';

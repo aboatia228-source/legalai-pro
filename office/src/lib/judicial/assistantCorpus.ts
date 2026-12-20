@@ -12,7 +12,7 @@
 import { gunzipSync } from 'node:zlib';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { normalise, stem, stripAl, tokenise, STOP } from './normalise';
+import { stripAl, tokenise, STOP } from './normalise';
 import { retrieve } from './retriever';
 import { snippet } from './corpus';
 import { ISSUE_BY_ID } from './lexicon';

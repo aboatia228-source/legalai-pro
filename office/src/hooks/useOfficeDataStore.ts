@@ -2,7 +2,7 @@ import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { formatDate } from '../lib/format';
 import { THEME_ORDER, LEGACY_PALETTE_MAP } from '../config/themePalettes';
-import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { readOfficeCache, writeOfficeCache } from '../renderer/core/officeCache';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import {
   Client,
@@ -37,7 +37,6 @@ import { evaluateSessionApproaching, ApproachingSessionInfo } from '../component
 import {
   formatPartiesSummary,
   getCaseClientsList,
-  getCaseOpponentsList,
 } from '../lib/folderUtils';
 import { getTomorrowDateStr } from '../lib/sessionUtils';
 import { recordLocalDeletion, getLocalTombstones, clearLocalTombstonesForIds } from '../renderer/core/syncCore';
