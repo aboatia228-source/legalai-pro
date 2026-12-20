@@ -187,10 +187,6 @@ export function isActiveProfile(profile: RoleProfile | null | undefined): profil
   return Boolean(profile && !profile.disabled && normalizeRole(profile.role));
 }
 
-export function isGeneralManager(profile: RoleProfile | null | undefined): boolean {
-  return isActiveProfile(profile) && (profile.role === 'general_manager' || profile.role === 'office');
-}
-
 /** General manager or branch manager: the roles that see money and client accounts. */
 export function isManager(profile: RoleProfile | null | undefined): boolean {
   return isActiveProfile(profile) && (profile.role === 'general_manager' || profile.role === 'office');
@@ -233,7 +229,7 @@ export function canViewClientAccounts(profile: RoleProfile | null | undefined): 
 
 /** الحذف للمدير العام فقط (أو للمكتب الرئيسي نفسه). مفيش حذف من أي دور تاني. */
 export function canDeleteRecords(profile: RoleProfile | null | undefined): boolean {
-  return isGeneralManager(profile);
+  return isFullAccessRole(profile?.role);
 }
 
 /** نفس القاعدة لما يكون معانا الدور بس (مش الحساب كامل). */
@@ -245,7 +241,7 @@ export function canRoleDelete(role: UserRole | null | undefined): boolean {
 export const DELETE_REFUSED_MESSAGE = 'الحذف للمدير العام أو المكتب الرئيسي فقط. العملية ما اتعملتش.';
 
 export function canManageUsers(profile: RoleProfile | null | undefined): boolean {
-  return isGeneralManager(profile);
+  return isFullAccessRole(profile?.role);
 }
 
 /**
@@ -254,12 +250,12 @@ export function canManageUsers(profile: RoleProfile | null | undefined): boolean
  * write it until the sync is split per collection / per branch.
  */
 export function canSyncOfficeWorkspace(profile: RoleProfile | null | undefined): boolean {
-  return isGeneralManager(profile);
+  return isFullAccessRole(profile?.role);
 }
 
 /** Only the general manager sees every branch; everyone else is pinned to their own. */
 export function canSeeAllBranches(profile: RoleProfile | null | undefined): boolean {
-  return isGeneralManager(profile);
+  return isFullAccessRole(profile?.role);
 }
 
 /**

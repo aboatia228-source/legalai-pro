@@ -7,17 +7,17 @@ const check = (n: string, ok: boolean, d?: unknown) => { if (!ok) failures++; co
 const p = (role: any, extra: any = {}) => ({ uid: 'u1', email: 'a@b', role, branchId: 'main', ...extra });
 
 const gm = p('general_manager');
-const bm = p('branch_manager');
+const officeRole = p('office');
 const lawyer = p('assistant_lawyer');
 
 check('the general manager sees finance', canAccessModule(gm, 'finance'));
-check('a branch manager does not see finance', !canAccessModule(bm, 'finance'));
+check('a branch manager does not see finance', !canAccessModule(officeRole, 'finance'));
 check('an assistant lawyer does not see finance', !canAccessModule(lawyer, 'finance'));
 check('an assistant lawyer has field expenses', canAccessModule(lawyer, 'field-expenses'));
 // المدير العام مايتقيّدش بمصفوفة الأدوار: بيشوف كل شاشة في المصفوفة.
 check('the general manager is never restricted', canAccessModule(gm, 'field-expenses') && canAccessModule(gm, 'users-permissions'));
-check('a branch manager does not get the lawyer-only screen', !canAccessModule(bm, 'field-expenses'));
-check('only the general manager manages users', canAccessModule(gm, 'users-permissions') && !canAccessModule(bm, 'users-permissions'));
+check('the office opens every screen the head opens', ['field-expenses', 'finance', 'users-permissions', 'mesh-sync'].every((m) => canAccessModule(officeRole, m) === canAccessModule(gm, m)));
+check('the office and the head both manage users, the lawyer does not', canAccessModule(gm, 'users-permissions') && canAccessModule(officeRole, 'users-permissions') && !canAccessModule(lawyer, 'users-permissions'));
 check('a disabled account has nothing', !canAccessModule(p('general_manager', { disabled: true }), 'finance'));
 check('a corrupted role grants nothing', !canAccessModule({ ...p('general_manager'), role: 'root' as any }, 'finance'));
 check('a missing profile grants nothing', !canAccessModule(null, 'clients'));
@@ -29,8 +29,8 @@ check('a per-account override cannot take finance from a lawyer', !canAccessModu
 const gmOverridden = p('general_manager', { modules: [] as any });
 check('the general manager is never restricted by an override', canAccessModule(gmOverridden, 'finance'));
 
-check('isGeneralManager is exact', isGeneralManager(gm) && !isGeneralManager(bm) && !isGeneralManager(lawyer));
-check('isManager covers manager and branch manager only', isManager(gm) && isManager(bm) && !isManager(lawyer));
+check('isFullAccessRole is exactly the office and the head', isFullAccessRole('office') && isFullAccessRole('general_manager') && !isFullAccessRole('assistant_lawyer') && !isFullAccessRole(null));
+check('isManager covers the office and the head only', isManager(gm) && isManager(officeRole) && !isManager(lawyer));
 check('an inactive profile is not a profile', !isActiveProfile(p('general_manager', { disabled: true })));
 check('a role name is only accepted if it is known', normalizeRole('general_manager') === 'general_manager' && normalizeRole('admin') === null);
 

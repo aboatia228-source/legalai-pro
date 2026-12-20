@@ -1,4 +1,4 @@
-import { canAccessModule, isGeneralManager, scopeToBranch, type RoleProfile } from '../auth/roles';
+import { canAccessModule, isFullAccessRole, scopeToBranch, type RoleProfile } from '../auth/roles';
 
 export type NoticeItem =
   | { id: string; kind: 'session'; date: string; sessionId: string; title: string; body: string }
@@ -45,7 +45,7 @@ export function makeNoticeFeed(store: any, profile: RoleProfile, now = new Date(
         title: isToday ? 'عندك جلسة النهارده' : 'عندك جلسة بكرة', body: 'افتح البرنامج لمراجعة تفاصيل الجلسة.' });
     }
   }
-  if (isGeneralManager(profile) && canAccessModule(profile, 'mesh-sync')) {
+  if (isFullAccessRole(profile?.role) && canAccessModule(profile, 'mesh-sync')) {
     const approvals = (Array.isArray(store?.pendingApprovals) ? store.pendingApprovals : [])
       .filter((row: any) => row?.status === 'pending_review' && idOf(row.id));
     if (approvals.length) {
