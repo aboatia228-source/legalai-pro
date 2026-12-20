@@ -35,6 +35,7 @@ import {
   type ModuleKey,
   type RoleProfile,
 } from '../auth/roles';
+import { SYNC_ENTITY_MODULES } from '../auth/syncScope';
 
 export type AccessMode = 'off' | 'warn' | 'enforce';
 
@@ -216,26 +217,10 @@ export function createAccessController(options: AccessControllerOptions): Access
   };
 
 
-/** نوع السجل في الـpayload ← الشاشة اللي صلاحيتها بتحكمه (نفس خريطة العميل). */
-const MODULE_BY_PAYLOAD_KEY: Record<string, ModuleKey> = {
-  clients: 'clients',
-  cases: 'cases',
-  archive: 'cases',
-  sessions: 'calendar-sessions',
-  hearings: 'calendar-sessions',
-  documents: 'case-document-scanner',
-  executions: 'execution-notices',
-  borrowings: 'borrowing',
-  notes: 'notes',
-  audioNotes: 'notes',
-  audio_notes: 'notes',
-  reviewCases: 'review-cases',
-  review_cases: 'review-cases',
-  financeTransactions: 'finance',
-  finance_transactions: 'finance',
-  fieldExpenses: 'field-expenses',
-  field_expenses: 'field-expenses',
-};
+/** نوع السجل في الـpayload ← الشاشة اللي صلاحيتها بتحكمه.
+ * خريطة واحدة مع العميل (src/auth/syncScope.ts): لو اتعدّلت هناك بتمشي هنا،
+ * وما ينفعش الجهاز يقرر حاجة والسيرفر يقرر عكسها. */
+const MODULE_BY_PAYLOAD_KEY: Record<string, ModuleKey> = SYNC_ENTITY_MODULES as Record<string, ModuleKey>;
 
 /**
  * صلاحيات الحساب الحيّة: أي نوع سجل شاشته مقفولة بيتشال من الـpayload
