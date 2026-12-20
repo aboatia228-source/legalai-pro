@@ -2815,7 +2815,12 @@ async function startServer() {
         : STORE_COLLECTION_KEYS.filter((key) =>
             Array.isArray(store[key]) && store[key].some((rec: any) => rec && String(rec.id) === id && !rec.isDeleted && !rec.is_deleted)
           );
-      if (!hintedKeys && targetKeys.length !== 1) continue;
+      // سجل المكتب ما شافهوش خالص، والحذف جاي بنوعه الصريح (من دفتر الحذف
+      // المطبوع): بنسجّل الطمبستون على طول — قرار صاحب المكتب (20 ديسمبر).
+      // الحذف اللي مش حامل نوعه ما بيسجّلش طمبستون لسجل مش موجود، عشان جهاز
+      // ما يقدرش يزوّر حذف على سجل مش بتاعه.
+      const typedHint = inferredType && String(inferredType).toLowerCase() !== 'record';
+      if (!hintedKeys && targetKeys.length !== 1 && !typedHint) continue;
       if (!inferredType || normalizedHint === 'record') inferredType = keyToType[targetKeys[0]] || 'record';
 
       const existingTomb = store.tombstones[id];
@@ -3513,6 +3518,13 @@ async function startServer() {
         }
       }
       const incomingDeletedIds = { ...((data as any)?.deletedIds || (data as any)?.tombstones || {}), ...deleteMap };
+      // الحذف المطبوع (بنوعه) بيدخل بنوعه، مش كوقت فاضي: من غير النوع السيرفر
+      // كان بيرمي حذف أي سجل المكتب ما استلمهوش.
+      for (const [delId, delEntry] of extractTypedDeletionsFromPayload(data)) {
+        const existing = (incomingDeletedIds as any)[delId];
+        const existingHasType = existing && typeof existing === 'object' && (existing as any).type;
+        if (!existingHasType) (incomingDeletedIds as any)[delId] = delEntry;
+      }
 
       // ترتيب السلطة: المكتب الرئيسي أولاً، وبعده المدير العام. السجل اللي
       // المكتب حذفه ما بيرجعش بتعديل من أي جهاز — حتى لو الجهاز مدير عام.
