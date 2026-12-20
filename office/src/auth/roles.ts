@@ -16,7 +16,7 @@ export const USER_ROLES: UserRole[] = ['office', 'general_manager', 'assistant_l
  * المكتب والرئيس صلاحياتهم واحدة بالكامل — مفيش دور فوق التاني ولا واحد
  * بيلغي قرار التاني؛ الفرق هو مين الحساب، مش إيه اللي يقدر يعمله.
  */
-export const ROLE_ORDER: UserRole[] = ['office', 'general_manager', 'assistant_lawyer'];
+export const ROLE_ORDER: UserRole[] = USER_ROLES;
 
 export const OFFICE_AUTHORITY_LABEL = 'المكتب الرئيسي';
 
@@ -24,7 +24,9 @@ export const OFFICE_AUTHORITY_LABEL = 'المكتب الرئيسي';
  * المكتب والرئيس: نفس الصلاحيات بالكامل، ومفيش دور بيلغي قرار التاني.
  * الفرق إن المكتب هو جهاز المكتب الرئيسي، والرئيس حساب شخص.
  */
-export const FULL_ACCESS_ROLES: UserRole[] = ['office', 'general_manager'];
+// مشتق من القائمة الواحدة: المحامي المساعد هو الدور المحدود الوحيد، فأي دور
+// تاني بيبقى صلاحيات كاملة. إضافة دور جديد ما بتحتاجش تعديل هنا.
+export const FULL_ACCESS_ROLES: UserRole[] = USER_ROLES.filter((role) => role !== 'assistant_lawyer');
 
 export function isFullAccessRole(role: string | null | undefined): boolean {
   return (FULL_ACCESS_ROLES as string[]).includes(String(role || ''));
