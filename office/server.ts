@@ -7608,13 +7608,21 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
+  /** حارس مسارات نقل الملفات: رد واحد موحّد لما توكن الجهاز مش صالح، وإلا هوية الجهاز. */
+  const requireMeshAuth = (req: express.Request, res: express.Response): any | null => {
+    const auth = authenticateMeshReq(req);
+    if (!auth.valid) {
+      res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
+      return null;
+    }
+    return auth;
+  };
+
   // Chunked Binary File Transfer Routes (matches Electron p2pServer.cjs & Android companion protocol)
   app.post('/api/mesh/files/start', (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const body = req.body || {};
       const id = safeWebTransferId(body.transfer_id || body.transferId);
       const size = Number(body.size_bytes ?? body.sizeBytes);
@@ -7674,10 +7682,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.get('/api/mesh/files/:transferId/status', (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const id = safeWebTransferId(req.params.transferId);
       const manifest = readWebTransferManifest(id);
       if (!manifest || manifest.device_id !== auth.device.deviceId) {
@@ -7697,10 +7703,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.put('/api/mesh/files/:transferId/:index', express.raw({ type: 'application/octet-stream', limit: '4mb' }), (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const id = safeWebTransferId(req.params.transferId);
       const index = Number(req.params.index);
       const manifest = readWebTransferManifest(id);
@@ -7730,10 +7734,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.post('/api/mesh/files/:transferId/complete', async (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const id = safeWebTransferId(req.params.transferId);
       const manifest = readWebTransferManifest(id);
       if (!manifest || manifest.device_id !== auth.device.deviceId) {
@@ -7801,10 +7803,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.get('/api/mesh/files/:transferId/:index', async (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const id = safeWebTransferId(req.params.transferId);
       const entry = webDownloadTransfers.get(id);
       const index = Number(req.params.index);
