@@ -7,13 +7,11 @@ on:
         description: 'نسخة T — فاضية يعني من tauri.conf.json'
         required: false
         default: ''
-  # أي تعديل في شل Tauri بيتصرّف على طول: الكمپايل نفسه هو الفحص الوحيد
-  # المتاح لملفات Rust، ومفيش طريق تاني يثبت إنها بتتبني.
+  # أي دفع على الفرعين بيتصرّف: الكمپايل نفسه هو الفحص الوحيد المتاح لملفات
+  # Rust. والنشر بيحصل بدفعة تاج (v*) أو بتشغيل يدوي — مش بأي كوميت عادي.
   push:
     branches: ['cleanup/desloppify-1.1.1', 'main']
-    paths:
-      - 'tauri/**'
-      - '.github/workflows/tauri-windows.yml'
+    tags: ['v*']
 
 permissions:
   contents: write
@@ -108,7 +106,7 @@ jobs:
       - name: نشر الإصدار على GitHub
         # النشر فعل مقصود، مش نتيجة دفع. الدفع بيكمپايل ويرفع الملف بس،
         # والإصدار بيتنشر لما حد يشغّل الوركفلو بنفسه.
-        if: github.event_name == 'workflow_dispatch'
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         working-directory: office
         shell: pwsh
         env:
