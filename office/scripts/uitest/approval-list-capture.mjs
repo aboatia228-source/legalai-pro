@@ -4,8 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const officeRow = { id: 'k_appr', no: 'قضية 91002', client: 'موكل المستندات', court: 'محكمة أسيوط', caseType: 'مدني', status: 'متداولة', version: 4 };
@@ -23,13 +22,12 @@ seed.reviews = [{
     { deviceId: 'ph_mohamed', channel: 'موبايل محمد', authorUid: 'u_mohamed', authorName: 'محمد', submittedAt: new Date().toISOString(), row: { ...officeRow, caseType: 'إداري', court: 'محكمة القضاء الإداري' }, fields: [{ field: 'caseType', oldValue: 'مدني', newValue: 'إداري' }, { field: 'court', oldValue: 'محكمة أسيوط', newValue: 'محكمة القضاء الإداري' }] },
   ],
 }];
-const dir = `/tmp/apprcap-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const dir = `/tmp/apprcap-${Date.now()}`;
+fs.mkdirSync(dir, { recursive: true });
 const PORT = 4541;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i++) { try { const r = await fetch(base + '/api/health'); if (r.ok) break; } catch {} await sleep(250); }
-let secret = ''; for (let i = 0; i < 40; i++) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
 const page = await ctx.newPage();
@@ -59,4 +57,4 @@ if (count) {
   console.log('BODY_HEAD=' + body);
   await page.screenshot({ path: '/downloads/approval-list-context.png' });
 }
-await browser.close(); child.kill('SIGKILL');
+await browser.close(); office.stop();

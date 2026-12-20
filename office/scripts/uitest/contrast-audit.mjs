@@ -7,8 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const arg = (name, fallback) => {
@@ -21,13 +20,12 @@ const MODES = arg('mode', 'all') === 'all' ? ['light', 'dark'] : [arg('mode')];
 const SCREENS = ['الرئيسية وبطاقة المحامي', 'الموكلون والملفات الشاملة', 'ملفات القضايا والدعاوى', 'المالية وحسابات الموكلين', 'المفكرة وملاحظات القضايا'];
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
-const dir = `/tmp/contrast-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const dir = `/tmp/contrast-${Date.now()}`;
+fs.mkdirSync(dir, { recursive: true });
 const PORT = 4551;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i++) { try { const r = await fetch(base + '/api/health'); if (r.ok) break; } catch {} await sleep(250); }
-let secret = ''; for (let i = 0; i < 40; i++) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 
 const MEASURE = () => {
   // Tailwind v4 بيطلع الألوان بصيغة oklch، وقراءتها كأنها rgb بيدي أرقام غلط.
@@ -191,6 +189,6 @@ const totalFailing = summary.reduce((sum, s) => sum + s.failing, 0);
 console.log(`CONTRAST_TOTAL checked=${summary.reduce((sum, s) => sum + s.checked, 0)} failing=${totalFailing} combinations=${summary.length}`);
 if (GATE) console.log(totalFailing === 0 ? 'CONTRAST_GATE_OK' : `CONTRAST_GATE_FAILED ${totalFailing}`);
 await browser.close();
-child.kill('SIGKILL');
+office.stop();
 // --gate: أي زوج تحت الحد يفشّل البناء. من غير --gate الأداة بتقرير بس.
 process.exit(GATE && totalFailing > 0 ? 1 : 0);
