@@ -5,8 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
@@ -16,8 +15,8 @@ seed.devices = {
   'legalai_master_office_dev_fresh': { officeId: 'legalai_master_office', deviceId: 'dev_fresh', deviceName: 'كمبيوتر الاستقبال', platform: 'windows', appVersion: '1.2.55', lastSeen: new Date(Date.now() - 60 * 1000).toISOString(), revoked: false },
   'legalai_master_office_dev_stale': { officeId: 'legalai_master_office', deviceId: 'dev_stale', deviceName: 'تابلت المحامي', platform: 'android', appVersion: '1.2.54', lastSeen: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), revoked: false },
 };
-const dir = `/tmp/synchealth-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const dir = `/tmp/synchealth-${Date.now()}`;
+fs.mkdirSync(dir, { recursive: true });
 // الأجهزة بتتقرا من مخزن المكتب المحلي (ملف تاني)، مش من مخزن المزامنة.
 fs.writeFileSync(path.join(dir, 'local_offices_store.json'), JSON.stringify({
   offices: {},
@@ -25,10 +24,9 @@ fs.writeFileSync(path.join(dir, 'local_offices_store.json'), JSON.stringify({
   devices: seed.devices,
 }, null, 2));
 const PORT = 4697;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) { try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ } await sleep(250); }
-let secret = ''; for (let i = 0; i < 40; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 
 const browser = await chromium.launch();
 const openPanel = async (reach, diag, hubUrl = '') => {
@@ -102,5 +100,5 @@ const ok = badDot === 1 && badReport === 1 && badText.includes('فشل')
   && deviceRows === 2 && deviceStates.includes('stale') && deviceStates.includes('fresh')
   && goodDot === 0 && goodOk === 1;
 console.log(ok ? 'SYNC_HEALTH_PANEL_OK' : 'SYNC_HEALTH_PANEL_FAILED');
-await browser.close(); child.kill('SIGKILL');
+await browser.close(); office.stop();
 process.exit(ok ? 0 : 1);
