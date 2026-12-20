@@ -109,11 +109,11 @@ cell('المدير العام', 'بيشوف كل القضايا', ['k_al1', 'k_a
 cell('مدير الفرع', 'التوأم بيشوف نفس الحاجة', true, eq(seen.bm1.clients, seen.bm2.clients) && eq(seen.bm1.cases, seen.bm2.cases));
 cell('مدير الفرع (br2)', 'بيشوف كل الموكلين زي المكتب الرئيسي', ['c_al1', 'c_al2', 'c_bm2'], seen.bm2.clients);
 cell('مدير الفرع (br2)', 'بيشوف كل القضايا زي المكتب الرئيسي', ['k_al1', 'k_al2', 'k_bm2'], seen.bm2.cases);
-// المحامي المساعد مش توأم: كل واحد بيشوف تكليفه هو، فالقائمتين مختلفتين بطبيعتهن.
-cell('المحامي المساعد', 'كل محامي بيشوف تكليفه هو', true, eq(seen.al1.clients, ['c_al1']) && eq(seen.al2.clients, ['c_al2']));
+// القراءة مفتوحة للكل؛ القيد على الكتابة. قيد الاطلاع قائمة لوحدها.
+cell('المحامي المساعد', 'نفس قائمة القضايا زي المدير العام', true, eq(seen.al1.cases, seen.gm1.cases));
 // قاعدة صاحب المكتب: الموكلين مش مقيّدين بأي حد، والمحامي بيشوفهم للعرض بس.
-cell('المحامي المساعد (al1)', 'بيشوف موكلين القضايا المكلف بيها بس', ['c_al1'], seen.al1.clients);
-cell('المحامي المساعد (al1)', 'بيشوف القضايا المكلف بيها بس', ['k_al1'], seen.al1.cases);
+cell('المحامي المساعد (al1)', 'بيشوف كل الموكلين', ['c_al1', 'c_al2', 'c_bm2'], seen.al1.clients);
+cell('المحامي المساعد (al1)', 'بيشوف كل القضايا', ['k_al1', 'k_al2', 'k_bm2'], seen.al1.cases);
 cell('المحامي المساعد', 'بدون مالية', 0, seen.al1.finance);
 
 // الرحلة الكاملة: جهاز بيكتب، المكتب بياخد، وجهاز تاني بيشوف.
@@ -133,6 +133,30 @@ const al2HasSession = await (async () => {
   return (b.sessions || []).some((s) => (s.id || s.sessionId) === 's_from_al1');
 })();
 cell('الرحلة الكاملة', 'جلسة محامي ١ توصل محامي ٢ (نفس الفرع)', true, al2HasSession);
+
+// الكتابة: المحامي بيضيف، ومابيعدّلش بيانات موكّل ولا بيانات قضية أساسية، ومابيحذفش.
+const pushLawyer = async (body) => {
+  const r = await fetch(`${office.base}/api/sync`, { method: 'POST', headers: headersFor('al1'), body: JSON.stringify(body) });
+  const b = await r.json().catch(() => ({}));
+  return { status: r.status, refused: b.refused || {}, body: b };
+};
+const clientPush = await pushLawyer({ clients: [{ ...client('c_al1', 'al1', 'main'), name: 'اسم متغيّر', updatedAt: new Date().toISOString() }] });
+cell('الكتابة', 'المحامي يعدّل موكّل: مرفوض بالاسم', true, (clientPush.refused.clientData || 0) >= 1);
+const afterClientPush = await read('gm1');
+const clientUnchanged = await (async () => {
+  const r = await fetch(`${office.base}/api/sync`, { headers: headersFor('gm1') });
+  const b = await r.json().catch(() => ({}));
+  const row = (b.clients || []).find((c) => (c.id || c.clientId) === 'c_al1');
+  return String(row?.name || '') === 'c_al1';
+})();
+cell('الكتابة', 'اسم الموكل ما اتغيّرش عند المكتب', true, clientUnchanged);
+const corePush = await pushLawyer({ cases: [{ ...kase('k_al1', 'c_al1', 'al1', 'main'), court: 'محكمة تانية' }] });
+cell('الكتابة', 'المحامي يعدّل محكمة القضية: مرفوض بالاسم', true, (corePush.refused.caseCore || 0) >= 1);
+const delPush = await pushLawyer({ cases: [{ id: 'k_al1', isDeleted: true, deletedAt: new Date().toISOString() }] });
+cell('الكتابة', 'المحامي يحذف قضية: مرفوض بالاسم', true, (delPush.refused.delete || 0) >= 1);
+const ownEdit = await pushLawyer({ sessions: [{ id: 's_from_al1', caseId: 'k_al1', clientId: 'c_al1', title: 'جلسة من محامي ١', lawyerId: 'al1', branchId: 'main', date: '2026-12-22', updatedAt: new Date().toISOString() }] });
+const ownRefused = Object.entries(ownEdit.refused).filter(([k, v]) => typeof v === 'number' && v > 0);
+cell('الكتابة', 'المحامي يعدّل جلسته هو: مقبول', true, ownRefused.length === 0 && ownEdit.status === 200);
 
 office.child.kill('SIGKILL');
 const failed = cells.filter((c) => !c.ok);

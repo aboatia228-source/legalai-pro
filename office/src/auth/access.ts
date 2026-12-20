@@ -222,27 +222,6 @@ export function filterPayloadForProfile<T extends OfficePayload>(
     }
   });
 
-  // التكليف: المحامي المساعد بيشوف القضايا المكلف بيها بس، والموكلين اللي
-  // ليهم قضية من دول بس. مفيش حقل تكليف على الموكل، فالعلاقة بتتقرا من القضية.
-  // (قاعدة صاحب المكتب، 20 ديسمبر: «كل واحد يشوف المتخصص ليه».)
-  const readerUid = String((profile as any).uid || '');
-  const assignedToReader = (row: any): boolean => {
-    const assigned = Array.isArray(row?.assigned_to) ? row.assigned_to : [];
-    if (assigned.some((a: any) => String((a && (a.uid || a.id)) || a || '') === readerUid)) return true;
-    // الحقول القديمة اللي لسه ممكن تكون في بيانات المكتب
-    const legacy = [row?.lawyerId, row?.lawyer_id, row?.assignedTo]
-      .filter((v) => v !== undefined && v !== null && v !== '')
-      .map((v) => String(v));
-    return readerUid !== '' && legacy.includes(readerUid);
-  };
-  const assignedCases =
-    profile.role === 'assistant_lawyer' && Array.isArray((payload as any).cases)
-      ? ((payload as any).cases as any[]).filter(assignedToReader)
-      : [];
-  const assignedClientIds = new Set(
-    assignedCases.map((c: any) => String(c?.clientId || c?.client || '')).filter(Boolean)
-  );
-
   LIST_KEYS.forEach((key) => {
     // A module the account does not have takes its whole collection with it.
     const module = MODULE_OF_COLLECTION[key];
@@ -259,13 +238,11 @@ export function filterPayloadForProfile<T extends OfficePayload>(
         scoped[key] = list;
         return;
       }
-      // المحامي المساعد: القضايا المكلف بيها، والموكلين اللي ليهم قضية من دول.
-      if (profile.role === 'assistant_lawyer' && key === 'cases') {
-        scoped[key] = assignedCases;
-        return;
-      }
-      if (profile.role === 'assistant_lawyer' && key === 'clients') {
-        scoped[key] = list.filter((row: any) => assignedClientIds.has(String(row?.id || row?.clientId || '')));
+      // الموكلين والقضايا مفتوحين لكل الأدوار — القراءة مفتوحة، والقيد على
+      // الكتابة (قاعدة صاحب المكتب، 20 ديسمبر: «بيشوف كل القضايا»). القيد
+      // الوحيد على القراءة هو قائمة قيد الاطلاع (assigned_to) وهي مش هنا.
+      if (key === 'clients' || key === 'cases') {
+        scoped[key] = list;
         return;
       }
       scoped[key] = list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));

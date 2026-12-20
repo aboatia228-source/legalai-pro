@@ -3380,6 +3380,84 @@ async function startServer() {
   // LEGALAI_CORE=new: كل كتابة على المكتب بتمر من mergeStore في src/core/authority/merge.ts
   // — مكان واحد يقرر مين بيكسب، وإيه اتجاه السجل، وإيه معنى الحذف، وإيه معنى التكرار.
   // القديم بيفضل متاح لحد ما الاختبار المزدوج (القديم مقابل الجديد على نفس المدخلات) يخلص.
+  /**
+   * سياسة كتابة المحامي المساعد: القراءة مفتوحة لكل الأدوار، والقيد على الكتابة.
+   * صاحب المكتب (20 ديسمبر): المحامي بيضيف جلسات وقرارات، وبيعدّل اللي هو دخلّه
+   * بس، وما بيحذفش، وما بيلمسش بيانات الموكلين ولا بيانات القضية الأساسية.
+   * كل رفض بيتعدّ باسمه وبيرجع للجهاز في نفس الرد.
+   */
+  function enforceLawyerWriteRules(
+    req: express.Request,
+    callerAuth: any,
+    pushed: { data: any; dropped: number; refused?: any },
+    store: any
+  ): { clientData: number; caseCore: number; notOwner: number; delete: number } {
+    const counts = { clientData: 0, caseCore: 0, notOwner: 0, delete: 0 };
+    const role = String(callerAuth?.device?.role || '');
+    if (role !== 'assistant_lawyer') return counts;
+    const uid = String(callerAuth?.device?.uid || callerUidOf(req) || '');
+    const data = pushed.data || {};
+
+    // 1) بيانات الموكلين: ممنوعة على المحامي بالكامل.
+    if (Array.isArray(data.clients) && data.clients.length > 0) {
+      counts.clientData += data.clients.length;
+      delete data.clients;
+    }
+
+    // 2) السجلات: لا حذف، ولا تعديل على سجل مش بتاعه، ولا لمس لبيانات القضية.
+    const CORE_FIELDS = ['no', 'court', 'caseType', 'type', 'opponent', 'clientId', 'client', 'year'];
+    const listKeys = ['cases', 'sessions', 'hearings', 'documents', 'notes', 'archive', 'reviewCases', 'executions', 'borrowings', 'notebook_notes', 'legal_actions', 'document_loans'];
+    for (const key of listKeys) {
+      if (!Array.isArray(data[key])) continue;
+      data[key] = data[key].filter((row: any) => {
+        if (row && (row.isDeleted === true || row.is_deleted === true)) {
+          counts.delete += 1;
+          return false;
+        }
+        const id = String(row?.id || '');
+        if (!id) return true;
+        const prevList = key === 'hearings' ? (store.sessions || []) : (store[key] || []);
+        const prev = Array.isArray(prevList) ? prevList.find((r: any) => String(r?.id || '') === id) : null;
+        if (!prev) return true; // سجل جديد: الإضافة مسموحة
+        // الملكية من اللي المكتب ختمه وقت الإنشاء (created_by_uid)، مش من اسم
+        // مكتوب في السجل — الاسم مش معرّف.
+        const owner = String(prev.created_by_uid || prev.createdByUid || prev.uploaded_by_uid || prev.ownerUid || '');
+        if (owner && uid && owner !== uid) {
+          counts.notOwner += 1;
+          return false;
+        }
+        if (key === 'cases' && CORE_FIELDS.some((f) => String(prev[f] ?? '') !== String(row[f] ?? ''))) {
+          counts.caseCore += 1;
+          return false;
+        }
+        return true;
+      });
+    }
+
+    // 3) الحذف ممكن يوصل كخريطة معرّفات لوحده.
+    for (const key of ['deletedIds', 'deleted_ids', 'tombstones']) {
+      const map = (data as any)[key];
+      if (map && typeof map === 'object') {
+        const n = Object.keys(map).length;
+        if (n > 0) {
+          counts.delete += n;
+          delete (data as any)[key];
+        }
+      }
+    }
+
+    const total = counts.clientData + counts.caseCore + counts.notOwner + counts.delete;
+    if (total > 0) {
+      pushed.dropped = (pushed.dropped || 0) + total;
+      pushed.refused = {
+        ...(pushed.refused || { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [] }),
+        ...counts,
+      };
+      console.warn('[sync] lawyer-write-refused', JSON.stringify(counts));
+    }
+    return counts;
+  }
+
   const handleSyncViaAuthorityCore = (req: express.Request, res: express.Response) => {
     try {
       let rawBody = req.body;
@@ -3416,6 +3494,8 @@ async function startServer() {
         || String(req.headers['x-legalai-device-id'] || req.headers['x-device-id'] || '');
       let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
       const pushed = accessControl.sanitizePush(req, data);
+      // القراءة مفتوحة للكل؛ القيد على الكتابة — سياسة المحامي المساعد.
+      enforceLawyerWriteRules(req, callerAuth, pushed, ensureStoreInitialized());
       if (pushed.dropped > 0) {
         // كل سبب باسمه: الفرع، الوحدة المقفولة، سجلات المدير، والمالية.
         console.warn('[core] dropped', JSON.stringify({ dropped: pushed.dropped, ...(pushed.refused || {}) }));

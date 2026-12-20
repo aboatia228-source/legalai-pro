@@ -75,6 +75,14 @@ export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
 /** أسباب رفض السجلات عند المصدر — كل سبب بعدّده ومسمّى. */
 export interface PushRefusals {
   module: number;
+  /** المحامي المساعد ما بيكتبش على بيانات الموكلين خالص. */
+  clientData?: number;
+  /** تغيير في بيانات القضية الأساسية (رقم، محكمة، نوع، خصم). */
+  caseCore?: number;
+  /** تعديل سجل مش هو اللي دخلّه. */
+  notOwner?: number;
+  /** المحامي ما بيحذفش. */
+  delete?: number;
   /** مصروف ميداني مصدره جهاز المكتب: الإدخال من التليفون بس. */
   fieldFromOffice?: number;
   fieldFromOfficeIds?: string[];
