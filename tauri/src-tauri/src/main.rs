@@ -1035,13 +1035,7 @@ fn store_seal_key(_dir: &Path) -> Result<String, String> {
 /// ويشغّل llama-server. الفشل هنا مش بيوقف الهب — البرنامج بيفتح، والشريط في
 /// الواجهة بيقول الحالة من ai-runtime-state.json.
 fn start_ai_runtime(app: &tauri::AppHandle, data_dir: &Path) {
-    let node = match resolve_node(app) {
-        Some(path) => path,
-        None => {
-            append_hub_log(data_dir, "ai runtime not started: node sidecar missing");
-            return;
-        }
-    };
+    let node = resolve_node(app);
     let script = match app
         .path()
         .resource_dir()
