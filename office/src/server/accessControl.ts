@@ -68,7 +68,7 @@ export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
   uid: 'office',
   email: '',
   displayName: 'جهاز المكتب',
-  role: 'general_manager',
+  role: 'office',
   branchId: 'main',
 };
 
@@ -256,7 +256,7 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
     const actor: ResolvedActor | undefined = (req as any).legalaiActor;
     const profile = actor?.profile;
     if (!isActiveProfile(profile)) return body;
-    if (profile.role === 'general_manager') return body;
+    if (profile.role === 'general_manager' || profile.role === 'office') return body;
 
     let filtered: any = filterPayloadForProfile(body as OfficePayload, profile);
     if (body && typeof body === 'object') {
@@ -304,7 +304,7 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
       if (droppedOffice === 0) return { data, dropped: 0 };
       return { data: out, dropped: droppedOffice, refused: refusedOffice };
     }
-    if (profile.role === 'general_manager') return { data, dropped: 0 };
+    if (profile.role === 'general_manager' || profile.role === 'office') return { data, dropped: 0 };
 
     let dropped = 0;
     // كل سبب لوحده: الرقم العام مش بيقول للمستخدم ليه سجله مرفوض.
@@ -437,12 +437,12 @@ export function createStoreRoleDirectory(getStore: () => any): RoleDirectory {
     const row = users.find(predicate);
     if (!row) return null;
     const role = row.role;
-    if (!['general_manager', 'assistant_lawyer'].includes(role)) return null;
+    if (!['office', 'general_manager', 'assistant_lawyer'].includes(role)) return null;
     // Per-account override stored on the hub: a list of modules replaces the
     // role defaults for this account only. The general manager is never limited.
     const override = Array.isArray(row.modules) ? row.modules.map(String) : null;
     const modules =
-      role === 'general_manager'
+      role === 'general_manager' || role === 'office'
         ? roleDefaultModules(role)
         : override && override.length >= 0 && row.modulesCustom
         ? (override as any)
@@ -486,11 +486,11 @@ export function createStoreRoleDirectory(getStore: () => any): RoleDirectory {
       if (profile) return profile;
       // A device with a role but no linked account still maps to that role.
       const role = device.role;
-      if (!['general_manager', 'assistant_lawyer'].includes(role)) {
+      if (!['office', 'general_manager', 'assistant_lawyer'].includes(role)) {
         // جهاز مربوط من غير حساب ولا دور (زي ربط قديم): في مكتب فيه مدير عام
         // واحد بس، الجهاز ده بتاعه. ده بيمنع إن المالية تتقطع عن تليفون صاحب المكتب.
         const users: any[] = Array.isArray(store.users) ? store.users : [];
-        const owners = users.filter((row) => row && row.role === 'general_manager' && !row.disabled);
+        const owners = users.filter((row) => row && (row.role === 'general_manager' || row.role === 'office') && !row.disabled);
         if (owners.length === 1) {
           const owner = findUser((row) => row === owners[0]);
           if (owner) return owner;

@@ -1,3 +1,4 @@
+import { isFullAccessRole } from '../auth/roles';
 import SHARED from '../../shared/ui-strings.json';
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -975,7 +976,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         />
         <PhoneApprovalsCard
           items={phoneApprovals || []}
-          canDecide={viewerRole === 'general_manager'}
+          canDecide={isFullAccessRole(viewerRole)}
           onApprove={(item) => onQuickApprove?.(item)}
           onReject={(item) => onQuickReject?.(item)}
         />
@@ -986,7 +987,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     );
   }
 
-  if (viewerRole !== 'general_manager') {
+  if (!isFullAccessRole(viewerRole)) {
     return (
       <MeshLimitedView
         role={viewerRole}

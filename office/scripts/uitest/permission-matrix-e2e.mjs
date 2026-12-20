@@ -36,6 +36,7 @@ const office = await startOffice({
     kase('k_bm2', 'c_bm2', 'bm2', 'br2'),
   ],
   extraUsers: [
+    { uid: 'off1', email: 'off1@x', displayName: 'المكتب', role: 'office', branchId: 'main', disabled: false, deviceIds: ['dev_off1'] },
     { uid: 'gm1', email: 'gm1@x', displayName: 'مدير عام ١', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['dev_gm1'] },
     { uid: 'gm2', email: 'gm2@x', displayName: 'مدير عام ٢', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['dev_gm2'] },
     { uid: 'al1', email: 'al1@x', displayName: 'محامي ١', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: ['dev_al1'] },
@@ -56,10 +57,13 @@ const issue = async (uid, name, role, branchId) => {
     body: JSON.stringify({ uid, role, branchId, displayName: name }),
   });
   const tb = await t.json().catch(() => ({}));
+  const deviceId = `mob_${uid}_${Math.random().toString(16).slice(2, 8)}`;
   const code = String((tb.pairing && tb.pairing.code) || tb.code || '').trim();
   const qrToken = String((tb.payload && tb.payload.token) || (tb.pairing && tb.pairing.token) || '').trim();
-  if (!code) throw new Error(`pairing-token refused for ${uid}: ${t.status} ${JSON.stringify(tb).slice(0, 200)}` + '\n--- office log ---\n' + office.log().split('\n').slice(-14).join('\n'));
-  const deviceId = `mob_${uid}_${Math.random().toString(16).slice(2, 8)}`;
+  if (!code) {
+    // الدور مرفوض من المكتب: بيتسجل كخلية حمرا، مش استثناء بيوقف الاختبار.
+    return { uid, role, branchId, deviceId, token: '', pairStatus: t.status, pairError: String(tb.error || '') };
+  }
   const p = await fetch(`${office.base}/api/access/pair-device`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -70,7 +74,8 @@ const issue = async (uid, name, role, branchId) => {
 };
 const fleet = {};
 for (const [uid, name, role, branchId] of [
-  ['gm1', 'مدير عام ١', 'general_manager', 'main'],
+  ['off1', 'المكتب', 'office', 'main'],
+  ['gm1', 'الرئيس', 'general_manager', 'main'],
   ['gm2', 'مدير عام ٢', 'general_manager', 'main'],
   ['al1', 'محامي ١', 'assistant_lawyer', 'main'],
   ['al2', 'محامي ٢', 'assistant_lawyer', 'main'],
@@ -85,6 +90,7 @@ const headersFor = (uid) => ({
   Authorization: `Bearer ${fleet[uid].token}`,
 });
 const read = async (uid) => {
+  if (!fleet[uid].token) return { status: 0, clients: [], cases: [], finance: 0 };
   const h = headersFor(uid);
   const r = await fetch(`${office.base}/api/sync`, { headers: h });
   const b = await r.json().catch(() => ({}));
@@ -93,17 +99,19 @@ const read = async (uid) => {
 };
 
 const seen = {};
-for (const u of ['gm1', 'gm2', 'al1', 'al2']) seen[u] = await read(u);
+for (const u of ['off1', 'gm1', 'gm2', 'al1', 'al2']) seen[u] = await read(u);
 
 const cells = [];
 const cell = (role, what, expected, actual) => cells.push({ role, what, expected, actual, ok: JSON.stringify(expected) === JSON.stringify(actual) });
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-cell('المدير العام', 'التوأم بيشوف نفس الحاجة', true, eq(seen.gm1.clients, seen.gm2.clients) && eq(seen.gm1.cases, seen.gm2.cases));
-cell('المدير العام', 'بيشوف كل الموكلين', ['c_al1', 'c_al2', 'c_bm2'], seen.gm1.clients);
-cell('المدير العام', 'بيشوف كل القضايا', ['k_al1', 'k_al2', 'k_bm2'], seen.gm1.cases);
+cell('المكتب', 'بيشوف كل الموكلين', ['c_al1', 'c_al2', 'c_bm2'], seen.off1.clients);
+cell('المكتب', 'بيشوف كل القضايا', ['k_al1', 'k_al2', 'k_bm2'], seen.off1.cases);
+cell('الرئيس', 'بيشوف كل الموكلين', ['c_al1', 'c_al2', 'c_bm2'], seen.gm1.clients);
+cell('الرئيس', 'بيشوف كل القضايا', ['k_al1', 'k_al2', 'k_bm2'], seen.gm1.cases);
+cell('المكتب والرئيس', 'نفس الصلاحيات بالكامل: نفس القوائم', true, eq(seen.off1.clients, seen.gm1.clients) && eq(seen.off1.cases, seen.gm1.cases) && eq(seen.off1.finance, seen.gm1.finance));
 // القراءة مفتوحة للكل؛ القيد على الكتابة. قيد الاطلاع قائمة لوحدها.
-cell('المحامي المساعد', 'نفس قائمة القضايا زي المدير العام', true, eq(seen.al1.cases, seen.gm1.cases));
+cell('المحامي المساعد', 'نفس قائمة القضايا زي الرئيس', true, eq(seen.al1.cases, seen.gm1.cases));
 // قاعدة صاحب المكتب: الموكلين مش مقيّدين بأي حد، والمحامي بيشوفهم للعرض بس.
 cell('المحامي المساعد (al1)', 'بيشوف كل الموكلين', ['c_al1', 'c_al2', 'c_bm2'], seen.al1.clients);
 cell('المحامي المساعد (al1)', 'بيشوف كل القضايا', ['k_al1', 'k_al2', 'k_bm2'], seen.al1.cases);
@@ -111,6 +119,7 @@ cell('المحامي المساعد', 'بدون مالية', 0, seen.al1.finance
 
 // قائمة الأدوار وقناة كل دور: من التوكن نفسه، مش من كلام الجهاز.
 const channelOf = (uid) => {
+  if (!fleet[uid].token) return null;
   const claims = String(fleet[uid].token).split('.')[1] || '';
   try { return JSON.parse(Buffer.from(claims, 'base64url').toString('utf8')).c; } catch { return null; }
 };
@@ -120,9 +129,12 @@ const badRolePair = await (async () => {
   return { status: r.status, error: b.error || '' };
 })();
 cell('الأدوار', 'مدير الفرع اتشال: إصدار رمز له مرفوض', true, badRolePair.status === 400 && badRolePair.error === 'BAD_ROLE');
-cell('القنوات', 'قناة المدير العام ١', 1, channelOf('gm1'));
+cell('الأدوار', 'المكتب بياخد رمز ربط زي الرئيس', true, Boolean(fleet.off1.token) && Boolean(fleet.gm1.token));
+cell('الأدوار', 'كل جهاز مربوط بيسحب بنجاح', true, ['off1', 'gm1', 'gm2', 'al1', 'al2'].every((u) => seen[u].status === 200));
+cell('القنوات', 'قناة المكتب ٤', 4, channelOf('off1'));
+cell('القنوات', 'قناة الرئيس ١', 1, channelOf('gm1'));
 cell('القنوات', 'قناة المحامي ٣', 3, channelOf('al1'));
-cell('القنوات', 'مفيش قناة ٢ في أي توكن', true, [channelOf('gm1'), channelOf('gm2'), channelOf('al1'), channelOf('al2')].every((c) => c !== 2));
+cell('القنوات', 'مفيش قناة ٢ في أي توكن', true, ['off1', 'gm1', 'gm2', 'al1', 'al2'].every((u) => channelOf(u) !== 2));
 
 // الرحلة الكاملة: جهاز بيكتب، المكتب بياخد، وجهاز تاني بيشوف.
 const pushHeaders = headersFor('al1');

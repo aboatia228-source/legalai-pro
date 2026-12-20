@@ -97,7 +97,7 @@ function buildLocalProfile(): RoleProfile {
     displayName: 'جهاز محلي',
     // الدور الافتراضي أقل صلاحية، مش مدير عام: جهاز لسه المكتب ما قالش هو مين
     // مايشوفش أزرار الإدارة. المكتب نفسه هو الوحيد اللي بيبدأ مدير عام.
-    role: isOfficeHostEdition() ? 'general_manager' : 'assistant_lawyer',
+    role: isOfficeHostEdition() ? 'office' : 'assistant_lawyer',
     branchId: DEFAULT_BRANCH_ID,
   };
 }

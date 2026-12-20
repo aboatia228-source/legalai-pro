@@ -297,7 +297,7 @@ async function startServer() {
     }
     // عمليات الإدارة (المفاتيح، النسخ الاحتياطية، السجل، الاعتمادات، المستمع،
     // كتابة الإعدادات) للمدير العام فقط. مدير الفرع له مسار الربط وحده أدناه.
-    if (profile.role === 'general_manager') return next();
+    if (isFullAccessRole(profile.role)) return next();
     return res.status(403).json({
       success: false,
       error: 'FORBIDDEN',
@@ -420,7 +420,7 @@ async function startServer() {
 
   app.post('/api/ai/config', (req, res) => {
     const actor: any = (req as any).legalaiActor?.profile;
-    if (actor && actor.role !== 'general_manager') {
+    if (actor && !isFullAccessRole(actor.role)) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN' });
     }
     const body = (req.body || {}) as any;
@@ -438,7 +438,9 @@ async function startServer() {
   });
 
   // ---------- المستخدمون: يُعرَّفون هنا فقط، وتُدفع أدوارهم للأجهزة ----------
-  const HUB_ROLES = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+  const HUB_ROLES = ['office', 'general_manager', 'assistant_lawyer'];
+  // المكتب والرئيس: نفس الصلاحيات بالكامل.
+  const isFullAccessRole = (role: any) => ['office', 'general_manager'].includes(String(role || ''));
   const HUB_MODULES = [
     'dashboard',
     'clients',
@@ -598,7 +600,7 @@ async function startServer() {
   app.get('/api/access/users', (req, res) => {
     const { profile } = hubActorOf(req);
     const users = hubUsersStore().map(publicUser).filter(Boolean);
-    if (profile?.role === 'general_manager') return res.json({ success: true, users, mode: accessControl.mode });
+    if (isFullAccessRole(profile?.role)) return res.json({ success: true, users, mode: accessControl.mode });
     const deviceId = reqDeviceId(req);
     const own = users.filter(
       (u: any) => u.uid === profile?.uid || (deviceId && Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId))
@@ -628,7 +630,7 @@ async function startServer() {
 
   app.post('/api/access/users', (req, res) => {
     const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') {
+    if (!isFullAccessRole(profile?.role)) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إدارة المستخدمين للمدير العام فقط' });
     }
     const body = (req.body || {}) as any;
@@ -737,14 +739,14 @@ async function startServer() {
   // body: { modules: string[] | null }  — null يعني الرجوع لافتراضيات الدور.
   app.patch('/api/access/users/:uid/modules', (req, res) => {
     const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') {
+    if (!isFullAccessRole(profile?.role)) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'تعديل الصلاحيات للمدير العام فقط' });
     }
     const uid = String(req.params.uid || '').trim();
     const users = hubUsersStore();
     const target = users.find((u: any) => u.uid === uid);
     if (!target) return res.status(404).json({ success: false, error: 'USER_NOT_FOUND', message: 'الحساب غير موجود.' });
-    if (target.role === 'general_manager') {
+    if (isFullAccessRole(target.role)) {
       return res.status(409).json({
         success: false,
         error: 'GENERAL_MANAGER_UNRESTRICTED',
@@ -812,7 +814,7 @@ async function startServer() {
   // الحذف يفكّ أجهزة المستخدم ويوقف توكناتها فوراً، ويسجّل في سجل التدقيق من حذف من ومتى.
   app.delete('/api/access/users/:uid', (req, res) => {
     const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') {
+    if (!isFullAccessRole(profile?.role)) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'حذف الحسابات للمدير العام فقط' });
     }
     const uid = String(req.params.uid || '').trim();
@@ -884,7 +886,7 @@ async function startServer() {
 
   app.post('/api/access/branches', (req, res) => {
     const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!isFullAccessRole(profile?.role)) return res.status(403).json({ success: false, error: 'FORBIDDEN' });
     const name = String((req.body && req.body.name) || '').trim();
     if (name.length < 2) return res.status(400).json({ success: false, error: 'BAD_NAME' });
     const store = ensureStoreInitialized();
@@ -972,7 +974,7 @@ async function startServer() {
     if (!deviceId) return res.status(400).json({ success: false, error: 'DEVICE_ID_REQUIRED' });
     const users = hubUsersStore();
     const nowIso = new Date().toISOString();
-    let gm = users.find((u: any) => u.role === 'general_manager');
+    let gm = users.find((u: any) => isFullAccessRole(u.role));
     if (!gm) {
       gm = {
         uid: `user_${crypto.randomBytes(4).toString('hex')}`,
@@ -1003,7 +1005,7 @@ async function startServer() {
   app.post('/api/access/bind-device', (req, res) => {
     try {
       const { profile } = hubActorOf(req);
-      if (!profile || !['general_manager', 'branch_manager'].includes(String(profile.role || ''))) {
+      if (!profile || !isFullAccessRole(profile.role)) {
         return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'ربط الأجهزة بالحسابات من المدير العام أو مدير الفرع.' });
       }
       const uid = String(req.body?.uid || '').trim();
@@ -1039,7 +1041,7 @@ async function startServer() {
   app.post('/api/access/pairing-token', async (req, res) => {
     try {
       const { profile } = hubActorOf(req);
-      const isBranchPairingAllowed = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+      const isBranchPairingAllowed = Boolean(profile && isFullAccessRole(profile.role));
       if (!isBranchPairingAllowed) {
         return res.status(403).json({
           success: false,
@@ -1047,7 +1049,6 @@ async function startServer() {
           message: 'إصدار رموز الربط للمدير العام أو مدير الفرع.',
         });
       }
-      const isBranchScoped = profile?.role === 'branch_manager';
       const body = (req.body || {}) as any;
       const store = ensureStoreInitialized();
       const users = hubUsersStore();
@@ -1072,29 +1073,13 @@ async function startServer() {
       const role = String((account && account.role) || body.role || 'assistant_lawyer');
       if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
       // مدير الفرع يربط أجهزة فرعه فقط، ولا يصدر رموزاً لمدير عام.
-      if (isBranchScoped) {
-        if (account && String(account.branchId || 'main') !== String(profile?.branchId || 'main')) {
-          return res.status(403).json({
-            success: false,
-            error: 'FOREIGN_BRANCH',
-            message: 'هذا الحساب في فرع آخر. تربط أجهزة فرعك فقط.',
-          });
-        }
-        if (!account && !['assistant_lawyer', 'branch_manager'].includes(role)) {
-          return res.status(403).json({
-            success: false,
-            error: 'ROLE_NOT_ALLOWED',
-            message: 'مدير الفرع يصدر رموزاً للمحامين المساعدين أو مديري الفروع فقط.',
-          });
-        }
-      }
       const list = hubPairingTokens();
       const hubUrl = String(body.hubUrl || '').trim() || hubPublicUrl();
       const entry = {
         token: crypto.randomBytes(24).toString('hex'),
         code: makePairCode(list),
         role,
-        branchId: String((account && account.branchId) || (isBranchScoped ? profile?.branchId : body.branchId) || 'main'),
+        branchId: String((account && account.branchId) || body.branchId || 'main'),
         displayName: String((account && account.displayName) || body.displayName || '').trim(),
         username: String((account && account.username) || wantedUsername || '').trim().toLowerCase(),
         email: String((account && account.email) || wantedEmail || '').trim().toLowerCase(),
@@ -1159,14 +1144,12 @@ async function startServer() {
 
   app.get('/api/access/pairing-tokens', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+    const canPair = Boolean(profile && isFullAccessRole(profile.role));
     if (!canPair) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'رموز الربط للمدير العام أو مدير الفرع.' });
     }
-    const branchFilter = profile?.role === 'branch_manager' ? String(profile.branchId || 'main') : '';
     const active = hubPairingTokens()
       .filter((t: any) => t && !t.usedAt && Date.parse(t.expiresAt) > Date.now())
-      .filter((t: any) => !branchFilter || String(t.branchId || 'main') === branchFilter)
       .map((t: any) => ({
         code: t.code,
         role: t.role,
@@ -1182,18 +1165,12 @@ async function startServer() {
 
   app.delete('/api/access/pairing-tokens/:code', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+    const canPair = Boolean(profile && isFullAccessRole(profile.role));
     if (!canPair) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'رموز الربط للمدير العام أو مدير الفرع.' });
     }
     const store = ensureStoreInitialized();
     const code = String(req.params.code || '').toUpperCase();
-    if (profile?.role === 'branch_manager') {
-      const own = hubPairingTokens().find((t: any) => String(t.code || '').toUpperCase() === code);
-      if (own && String(own.branchId || 'main') !== String(profile.branchId || 'main')) {
-        return res.status(403).json({ success: false, error: 'FOREIGN_BRANCH', message: 'هذا الرمز لفرع آخر.' });
-      }
-    }
     const before = hubPairingTokens().length;
     store.pairingTokens = hubPairingTokens().filter((t: any) => String(t.code || '').toUpperCase() !== code);
     persistOfficeDbStoreSync();
@@ -1351,7 +1328,7 @@ async function startServer() {
   // إلغاء ربط جهاز: يفكّ الارتباط بالحساب ويوقف توكنه.
   app.delete('/api/access/devices/:deviceId', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+    const canPair = Boolean(profile && isFullAccessRole(profile.role));
     // الجهاز نفسه يقدر يفصل ربطه (المستخدم بيضغط «فصل الربط» على التليفون)،
     // مش بس المدير العام ومدير الفرع.
     const isSelfUnpair =
@@ -1362,14 +1339,6 @@ async function startServer() {
     const store = ensureStoreInitialized();
     const deviceId = String(req.params.deviceId || '').trim();
     if (!deviceId) return res.status(400).json({ success: false, error: 'DEVICE_ID_REQUIRED' });
-    if (profile?.role === 'branch_manager') {
-      const owner = hubUsersStore().find(
-        (u: any) => Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId)
-      );
-      if (owner && String(owner.branchId || 'main') !== String(profile.branchId || 'main')) {
-        return res.status(403).json({ success: false, error: 'FOREIGN_BRANCH', message: 'هذا الجهاز في فرع آخر.' });
-      }
-    }
     const users = hubUsersStore();
     users.forEach((u: any) => {
       if (Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId)) {
@@ -1560,14 +1529,14 @@ async function startServer() {
 
   app.get('/api/access/branch-migration', (req, res) => {
     const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!isFullAccessRole(profile?.role)) return res.status(403).json({ success: false, error: 'FORBIDDEN' });
     const store = ensureStoreInitialized();
     return res.json({ success: true, report: (store as any)[BRANCH_MIGRATION_FLAG] || null });
   });
 
   app.post('/api/access/migrate-branches', (req, res) => {
     const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!isFullAccessRole(profile?.role)) return res.status(403).json({ success: false, error: 'FORBIDDEN' });
     const targetBranch = String((req.body && req.body.branchId) || 'main');
     return res.json({ success: true, report: migrateUntaggedBranches(targetBranch) });
   });
@@ -1575,7 +1544,7 @@ async function startServer() {
   // ---------- قائمة التعارضات: المدير العام هو من يحسم ----------
   app.get('/api/access/conflicts', (req, res) => {
     const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!isFullAccessRole(profile?.role)) return res.status(403).json({ success: false, error: 'FORBIDDEN' });
     const store = ensureStoreInitialized();
     const conflicts = Array.isArray(store.pendingConflicts) ? store.pendingConflicts : [];
     return res.json({ success: true, conflicts });
@@ -1583,7 +1552,7 @@ async function startServer() {
 
   app.post('/api/access/conflicts/resolve', (req, res) => {
     const { profile, deviceId } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!isFullAccessRole(profile?.role)) return res.status(403).json({ success: false, error: 'FORBIDDEN' });
     const body = (req.body || {}) as any;
     const id = String(body.id || '').trim();
     const decision = body.decision === 'incoming' ? 'incoming' : body.decision === 'existing' ? 'existing' : null;
@@ -4394,7 +4363,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   const OFFICE_RESET_SNAPSHOT_DIR = path.join(path.dirname(DATA_DIR), 'LegalAIPro-reset-snapshots');
   app.post('/api/office/reset-all', (req, res) => {
     const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') {
+    if (!isFullAccessRole(profile?.role)) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN' });
     }
     const body = (req.body || {}) as any;
@@ -4610,7 +4579,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     try {
       if (Array.isArray(officeDbStore.users) && officeDbStore.users.length > 0) {
         const owner =
-          officeDbStore.users.find((u: any) => u && u.role === 'general_manager' && !u.disabled) ||
+          officeDbStore.users.find((u: any) => u && isFullAccessRole(u.role) && !u.disabled) ||
           officeDbStore.users.find((u: any) => u && !u.disabled);
         if (owner) {
           officeDbStore.lawyerDevices = officeDbStore.lawyerDevices.map((d: any) => {
@@ -5224,7 +5193,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.post('/api/mesh/hub-port', (req, res) => {
     try {
       const { profile } = hubActorOf(req);
-      if (profile?.role !== 'general_manager') {
+      if (!isFullAccessRole(profile?.role)) {
         return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'منفذ المكتب للمدير العام فقط.' });
       }
       const requested = Number((req.body || {}).port);
@@ -5455,7 +5424,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // المدير العام بيشوف المكتب كله. أي حساب تاني بيشوف صفّه هو، وبيتعرف
     // عليه من التوكن أو من معرّف الجهاز اللي في الطلب.
     const actorProfile = (req as any).legalaiActor?.profile || null;
-    const isOfficeManager = !actorProfile || actorProfile.role === 'general_manager';
+    const isOfficeManager = !actorProfile || isFullAccessRole(actorProfile.role);
     if (isOfficeManager) return res.json({ success: true, devices, scope: 'office' });
     const ownId = String((req as any).legalaiActor?.deviceId || reqDeviceId(req) || '').trim();
     // التوكن ما بيرجعش في الرد: الجهاز عنده توكنه بالفعل، ومش محتاج حد يبعتهوله.

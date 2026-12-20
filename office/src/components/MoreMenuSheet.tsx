@@ -1,3 +1,4 @@
+import { isFullAccessRole } from '../auth/roles';
 import React, { useEffect } from 'react';
 import { Radio, X,
 } from 'lucide-react';
@@ -53,7 +54,7 @@ export const MoreMenuSheet: React.FC<Props> = ({
   const items = SECTIONS.filter((item) => {
     if (!canAccessModule(profile, item.id)) return false;
     if (hidePcOnly && PC_ONLY_MODULES.includes(item.id)) {
-      return String(profile?.role || '') === 'general_manager';
+      return isFullAccessRole(profile?.role);
     }
     return true;
   });

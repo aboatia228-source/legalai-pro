@@ -1,3 +1,4 @@
+import { isFullAccessRole } from './auth/roles';
 import SHARED from '../shared/ui-strings.json';
 import { UI } from './lib/uiText';
 import { getOfficeCacheReadFailure } from './renderer/core/officeCache';
@@ -251,7 +252,7 @@ export default function App() {
   const androidNotices = useOfficeNotices(isActiveProfile(roleProfile), (target) => {
     if (target.kind === 'session' && canAccessModule(roleProfile, 'calendar-sessions')) {
       modals.handleNavigateToSession(target.date, target.sessionId);
-    } else if (target.kind === 'approvals' && roleProfile?.role === 'general_manager' && canAccessModule(roleProfile, 'mesh-sync')) {
+    } else if (target.kind === 'approvals' && isFullAccessRole(roleProfile?.role) && canAccessModule(roleProfile, 'mesh-sync')) {
       sync.handleNavigateToApprovals();
     }
   });
@@ -733,7 +734,7 @@ export default function App() {
                 onOpenDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `موكل: ${title}`)}
                 onDeleteClient={store.handleDeleteClient}
-                canManageRecords={roleProfile?.role === 'general_manager'}
+                canManageRecords={isFullAccessRole(roleProfile?.role)}
               />
             )}
 
@@ -786,7 +787,7 @@ export default function App() {
                   modals.setIsCaseModalOpen(true);
                 }}
                 onDeleteCase={store.handleDeleteCase}
-                canManageRecords={roleProfile?.role === 'general_manager'}
+                canManageRecords={isFullAccessRole(roleProfile?.role)}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenCaseDetails={modals.handleOpenCaseDetails}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `قضية: ${title}`)}
@@ -836,8 +837,8 @@ export default function App() {
                 onOpenCaseDetails={modals.handleOpenCaseDetails}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onNotify={showToast}
-                canDelete={roleProfile?.role === 'general_manager' || !roleProfile}
-                canAssign={!roleProfile || roleProfile.role === 'general_manager'}
+                canDelete={isFullAccessRole(roleProfile?.role) || !roleProfile}
+                canAssign={!roleProfile || isFullAccessRole(roleProfile.role)}
               />
             )}
 
@@ -855,7 +856,7 @@ export default function App() {
                   modals.setIsExecutionModalOpen(true);
                 }}
                 onDeleteExecution={store.handleDeleteExecution}
-                canManageRecords={roleProfile?.role === 'general_manager'}
+                canManageRecords={isFullAccessRole(roleProfile?.role)}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `إجراء: ${title}`)}
                 noticesBasePath={settings.clientsBasePath || undefined}
@@ -931,7 +932,7 @@ export default function App() {
                   modals.setTransactionInitialClientId(clientId);
                   modals.setIsTransactionModalOpen(true);
                 }}
-                canManageRecords={roleProfile?.role === 'general_manager'}
+                canManageRecords={isFullAccessRole(roleProfile?.role)}
                 onEditTransaction={(tx) => {
                   modals.setEditingTransaction(tx);
                   modals.setTransactionInitialType(tx.type);

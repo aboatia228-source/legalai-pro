@@ -12,6 +12,7 @@
  * rewriting the rules. To move enforcement to another backend, implement the
  * two adapters described in PERMISSIONS.md and keep calling `decideAccess`.
  */
+import { isFullAccessRole } from './roles';
 import {
   ALL_MODULES,
   canAccessModule,
@@ -206,7 +207,7 @@ export function filterPayloadForProfile<T extends OfficePayload>(
   if (!isActiveProfile(profile)) {
     return { ...payload } as T;
   }
-  if (profile.role === 'general_manager') {
+  if (isFullAccessRole(profile.role)) {
     return payload;
   }
 

@@ -1,3 +1,4 @@
+import { isFullAccessRole } from '../../auth/roles';
 import { CATEGORY_EXPERT_FEES } from '../../types';
 /**
  * The one merge. Pure functions, no I/O, no clock, no store knowledge.
@@ -428,7 +429,7 @@ export function mergeStore(
     // اعتماد مفتوح، والمكتب بيفضل بيخدم نسخته الحالية لحد ما المدير يقرر.
     // الوقت مش هو الحكم: حتى لو تعديل الجهاز أقدم، بيفضل ظاهر ومستني قرار.
     const device = String(options.deviceId || '');
-    const fromDevice = Boolean(device) && !options.isOffice && String(options.authorRole || '') !== 'general_manager';
+    const fromDevice = Boolean(device) && !options.isOffice && !isFullAccessRole(options.authorRole);
     const deviceName = String(options.deviceName || '');
     const authorUid = String(options.authorUid || '');
     const authorName = String(options.authorName || '');

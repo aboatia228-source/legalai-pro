@@ -1,3 +1,4 @@
+import { isFullAccessRole } from '../auth/roles';
 import { UI } from '../lib/uiText';
 import React from 'react';
 import { TabId, ThemeMode } from '../types';
@@ -68,7 +69,7 @@ export const Sidebar: React.FC<Props> = ({
   const navItems: NavItem[] = allNavItems.filter((item) => {
     if (!canAccessModule(profile, item.id)) return false;
     if (hidePcOnly && PC_ONLY_MODULES.includes(item.id)) {
-      return String(profile?.role || '') === 'general_manager';
+      return isFullAccessRole(profile?.role);
     }
     return true;
   });

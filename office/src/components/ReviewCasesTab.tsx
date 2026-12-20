@@ -1,3 +1,4 @@
+import { isFullAccessRole } from '../auth/roles';
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -76,7 +77,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
   const canAssign =
     canAssignProp !== undefined
       ? canAssignProp
-      : !profile || profile.role === 'general_manager';
+      : !profile || isFullAccessRole(profile.role);
   const [assignUsers, setAssignUsers] = useState<Array<{ uid: string; name: string; role?: string }>>([]);
   const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
   const [bulkAssignee, setBulkAssignee] = useState('');

@@ -1,3 +1,4 @@
+import { isFullAccessRole } from '../auth/roles';
 /**
  * إيه اللي بيطلع من الجهاز في المالية.
  *
@@ -65,7 +66,7 @@ export function resolveFinanceForPush(params: {
     };
   }
 
-  if (role === 'general_manager') return { mode: 'all', rows };
+  if (isFullAccessRole(role)) return { mode: 'all', rows };
 
   return {
     mode: 'field-only',
