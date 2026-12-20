@@ -1235,7 +1235,6 @@ export default function App() {
                 onOpenUsersPermissions={() => { setUsersSyncTab('users'); setActiveTab('users-sync'); }}
                 onOpenBackupScreen={() => setActiveTab('backup')}
                 onApprovalsListChange={sync.syncPendingApprovalsState}
-                onBeforeCreateBackup={sync.syncFullSnapshotToDesktopDb}
                 onTriggerSync={sync.handleManualSync}
                 syncStatus={sync.syncStatus}
                 lastSyncTime={sync.lastSyncTime}
