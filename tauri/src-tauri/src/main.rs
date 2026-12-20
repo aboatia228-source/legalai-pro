@@ -210,6 +210,63 @@ fn poke_hub(port: u16) {
     }
 }
 
+/// جسم /api/health كنص، بقراءة واحدة على الاتصال المحلي — مفيش عميل HTTP جديد.
+fn hub_health_body(port: u16, read_timeout_secs: u64) -> Option<String> {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(read_timeout_secs)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    stream
+        .write_all(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .ok()?;
+    stream.flush().ok()?;
+    let mut raw = Vec::new();
+    let mut buf = [0u8; 4096];
+    loop {
+        match stream.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                raw.extend_from_slice(&buf[..n]);
+                if raw.len() > 1_000_000 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&raw).to_string();
+    let body = text.split("\r\n\r\n").nth(1)?.to_string();
+    Some(body)
+}
+
+/// المخزن جاهز = الهب ردّ على /api/health وفي ردّه مسار مخزن ومصدره مش فشل.
+fn hub_store_ready(port: u16) -> bool {
+    let Some(body) = hub_health_body(port, 12) else {
+        return false;
+    };
+    match serde_json::from_str::<serde_json::Value>(&body) {
+        Ok(json) => {
+            let store = json.get("store");
+            let path = store.and_then(|s| s.get("path")).and_then(|v| v.as_str()).unwrap_or("");
+            let source = store.and_then(|s| s.get("source")).and_then(|v| v.as_str()).unwrap_or("");
+            !path.is_empty() && source != "failed"
+        }
+        // لو الجسم اتقطّع (chunked أو قراءة ناقصة) بنعتبره مش جاهز ونعيد،
+        // مش بنفتح النافذة على شك.
+        Err(_) => false,
+    }
+}
+
+fn wait_hub_store_ready(port: u16, secs: u64) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(secs) {
+        if hub_store_ready(port) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    false
+}
+
 fn is_secret(value: &str) -> bool {
     value.len() == 48 && value.chars().all(|c| c.is_ascii_hexdigit())
 }
@@ -342,10 +399,11 @@ fn ui_ready(app: tauri::AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
-    // المكتب رسم: نافذة الإعداد خلصت شغلها.
+    // المكتب رسم: نافذة الإعداد ونافذة «جاري التشغيل» خلصوا شغلهم.
     if let Some(setup) = app.get_webview_window("setup") {
         let _ = setup.close();
     }
+    close_starting(&app);
 }
 
 // ---------- المكتب على الجهاز: مجلد لكل مكتب، ومنفذ بيتحدد وقت الإعداد ----------
@@ -495,6 +553,38 @@ fn foreign_store_present(dir: &Path) -> bool {
     candidates.iter().any(|p| p.exists())
 }
 
+/// نافذة «جاري تشغيل سيرفر المكتب»: بتظهر على طول قبل ما الهب يقوم، عشان
+/// المستخدم ما يشوفش شاشة «مش واصل» ولا يحتاج يفتح البرنامج مرتين.
+fn open_starting(app: &tauri::AppHandle) {
+    if app.get_webview_window("starting").is_some() {
+        return;
+    }
+    // نفس قاعدة open_office: بناء نافذة من خيط أمر مش الخيط الرئيسي بيفشل،
+    // فالبناء بيتطلب على الخيط الرئيسي.
+    let handle = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        let mut builder = WebviewWindowBuilder::new(&handle, "starting", WebviewUrl::App("starting.html".into()))
+            .title("جاري تشغيل سيرفر المكتب")
+            .inner_size(560.0, 260.0)
+            .resizable(false);
+        if let Some(args) = proof_browser_args() {
+            builder = builder.additional_browser_args(&args);
+        }
+        if let Err(err) = builder.build() {
+            append_hub_log(&offices_root(), &format!("starting window failed: {err}"));
+        }
+    });
+    if let Err(err) = queued {
+        append_hub_log(&offices_root(), &format!("starting window could not be queued: {err}"));
+    }
+}
+
+fn close_starting(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("starting") {
+        let _ = window.close();
+    }
+}
+
 fn open_setup(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = WebviewWindowBuilder::new(
         app,
@@ -555,12 +645,17 @@ fn mint_office_identity(port: u16, dir: &Path) {
 
 /// يبدأ الهب ويفتح نافذة المكتب. بيرجّع سبب الفشل بدل ما يفتح مكتب نصّ نص.
 fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -> Result<(), String> {
+    open_starting(app);
+    // مكتب واحد لكل حساب ويندوز ومنفذ واحد محفوظ في سجله: الهب التاني ما يقدرش
+    // يسمع على نفس المنفذ، والغلاف بيرفض يفتح بدل ما يفتح مكتب نصّه شغال.
     if port_open(office.port) {
         append_hub_log(&office.dir, "startup blocked: office port already in use");
+        close_starting(app);
         return Err("port".into());
     }
     let Some((mut child, ready_signal)) = start_hub(app, office) else {
         append_hub_log(&office.dir, "startup blocked: hub could not start");
+        close_starting(app);
         return Err("hub".into());
     };
     let ready = ready_signal.recv_timeout(Duration::from_secs(30)).is_ok();
@@ -577,8 +672,21 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
         let _ = child.kill();
         let _ = child.wait();
         append_hub_log(&office.dir, "startup blocked: own hub or office identity not ready");
+        close_starting(app);
         return Err("hub".into());
     }
+    // الهب بيطبع سطر الجاهزية أول ما يسمع، قبل أي شغل على المخزن. النافذة كانت
+    // بتتفتح على مخزن لسه بيتفتح، فأول طلبات الواجهة ترجع فاضية والشاشة تقعد
+    // «مش واصل» لحد ما المستخدم يقفل البرنامج ويفتحه تاني. بنستنى المخزن يقول
+    // إنه جاهز قبل ما نفتح النافذة خالص.
+    if !wait_hub_store_ready(office.port, 60) {
+        let _ = child.kill();
+        let _ = child.wait();
+        append_hub_log(&office.dir, "startup blocked: hub is listening but the store never reported ready");
+        close_starting(app);
+        return Err("store".into());
+    }
+    append_hub_log(&office.dir, "hub store ready");
     if let Some(state) = app.try_state::<HubProcess>() {
         if let Ok(mut slot) = state.0.lock() {
             *slot = Some(child);
@@ -1178,7 +1286,7 @@ fn main() {
                     let _ = window.hide();
                     return;
                 }
-                if window.label() == "setup" {
+                if window.label() == "setup" || window.label() == "starting" {
                     // إلغاء الإعداد: مفيش مكتب اتفتح، فما ينفعش البرنامج يفضل شغال
                     // من غير نافذة. اللي اتصرف كله بيضيع، والمرة الجاية تبدأ من الأول.
                     let app = window.app_handle();

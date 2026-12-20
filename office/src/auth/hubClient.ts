@@ -224,8 +224,30 @@ function isHttpRuntime(): boolean {
   return typeof window !== 'undefined' && window.location.protocol.startsWith('http');
 }
 
+/**
+ * الهب البارد: أول طلب بعد تشغيل المكتب بيصطدم بمخزن لسه بيتفتح، فالمهللة
+ * بتخلص والشبكة بترجع فاضية — مش لأن المكتب مش شغال. محاولة واحدة كانت بتسيب
+ * الشاشة على «مش واصل» لآخر الجلسة، والحل عند المستخدم كان يقفل البرنامج
+ * ويفتحه تاني. بنعيد على القراءات بس (مش على أي طلب بيكتب) بفواصل قصيرة.
+ */
+const RETRY_BACKOFF_MS = [400, 1600];
+const NET_FAIL = Symbol('hub-network-failure');
+
 async function request(path: string, init?: RequestInit, timeoutMs = 2500): Promise<any | null> {
   if (!isHttpRuntime()) return null;
+  const method = String(init?.method || 'GET').toUpperCase();
+  const attempts = method === 'GET' ? RETRY_BACKOFF_MS.length + 1 : 1;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const result = await requestOnce(path, init, timeoutMs);
+    if (result !== NET_FAIL) return result;
+    if (attempt < attempts - 1) {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS[attempt]));
+    }
+  }
+  return null;
+}
+
+async function requestOnce(path: string, init: RequestInit | undefined, timeoutMs: number): Promise<any | null | typeof NET_FAIL> {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
@@ -250,7 +272,7 @@ async function request(path: string, init?: RequestInit, timeoutMs = 2500): Prom
     }
     return await res.json();
   } catch {
-    return null;
+    return NET_FAIL;
   } finally {
     if (timer) clearTimeout(timer);
   }
