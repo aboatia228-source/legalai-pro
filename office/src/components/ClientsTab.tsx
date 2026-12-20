@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { RowDeleteConfirm } from './RowDeleteConfirm';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { Users, UserPlus, FolderOpen, MessageSquare, Edit3, Smartphone } from 'lucide-react';
 import { Client, CaseItem, DEFAULT_CLIENTS_BASE_PATH } from '../types';
@@ -180,33 +181,16 @@ export const ClientsTab: React.FC<Props> = ({
                       تعديل
                     </button>
                   )}
-                  {canManageRecords && (confirmDeleteId === client.id ? (
-                    <span className="flex items-center gap-1 bg-rose-500/15 border border-rose-500/40 rounded-lg px-1.5 py-0.5">
-                      <span className="text-[10px] text-rose-600 dark:text-rose-300 font-bold">حذف؟</span>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); onDeleteClient(client.id); setConfirmDeleteId(null); }}
-                        className="px-1.5 py-0.5 bg-rose-600 text-white rounded text-[10px] font-bold"
-                        title="تأكيد حذف الموكل نهائياً"
-                      >
-                        نعم
-                      </button>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
-                        className="px-1 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded text-[10px]"
-                        title="إلغاء الحذف"
-                      >
-                        لا
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(client.id); }}
-                      className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-[10.5px] font-bold"
-                      title="حذف الموكل نهائياً"
-                    >
-                      حذف
-                    </button>
-                  ))}
+                  {canManageRecords && (
+                    <RowDeleteConfirm
+                      confirming={confirmDeleteId === client.id}
+                      onAsk={() => setConfirmDeleteId(client.id)}
+                      onConfirm={() => { onDeleteClient(client.id); setConfirmDeleteId(null); }}
+                      onCancel={() => setConfirmDeleteId(null)}
+                      confirmTitle="تأكيد حذف الموكل نهائياً"
+                      triggerTitle="حذف الموكل نهائياً"
+                    />
+                  )}
                   {client.device_type === 'mobile' && (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-400/30 text-[9.5px] font-semibold">
                       <Smartphone className="w-2.5 h-2.5" /> هاتف

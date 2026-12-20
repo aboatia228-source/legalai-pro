@@ -1,4 +1,5 @@
 import { UI } from '../lib/uiText';
+import { RowDeleteConfirm } from './RowDeleteConfirm';
 import React, { useState, useMemo } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
@@ -226,33 +227,16 @@ export const CasesTab: React.FC<Props> = ({
                       تعديل
                     </button>
                   )}
-                  {canManageRecords && (confirmDeleteId === cs.id ? (
-                    <span className="flex items-center gap-1 bg-rose-500/15 border border-rose-500/40 rounded-lg px-1.5 py-0.5">
-                      <span className="text-[10px] text-rose-600 dark:text-rose-300 font-bold">حذف؟</span>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); onDeleteCase(cs.id); setConfirmDeleteId(null); }}
-                        className="px-1.5 py-0.5 bg-rose-600 text-white rounded text-[10px] font-bold"
-                        title="تأكيد حذف ملف القضية نهائياً"
-                      >
-                        نعم
-                      </button>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
-                        className="px-1 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded text-[10px]"
-                        title="إلغاء الحذف"
-                      >
-                        لا
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(cs.id); }}
-                      className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-[10.5px] font-bold"
-                      title="حذف القضية نهائياً"
-                    >
-                      حذف
-                    </button>
-                  ))}
+                  {canManageRecords && (
+                    <RowDeleteConfirm
+                      confirming={confirmDeleteId === cs.id}
+                      onAsk={() => setConfirmDeleteId(cs.id)}
+                      onConfirm={() => { onDeleteCase(cs.id); setConfirmDeleteId(null); }}
+                      onCancel={() => setConfirmDeleteId(null)}
+                      confirmTitle="تأكيد حذف ملف القضية نهائياً"
+                      triggerTitle="حذف القضية نهائياً"
+                    />
+                  )}
                 </div>
               </div>
             );
