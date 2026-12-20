@@ -72,15 +72,17 @@ async function post(base, headers = {}, payload = {}) {
 }
 // 6) كتابة بتوكن الجهاز المربوط (التليفون لسه بيزامن)
 {
-  const r = await post(lan, { Authorization: `Bearer ${device.token}`, 'x-legalai-device-id': device.deviceId, 'x-device-id': device.deviceId, 'x-device-type': 'mobile' }, { clients: [{ id: 'c2', clientId: 'c2', fullName: 'عميل من التليفون', name: 'عميل من التليفون', branchId: 'main', createdAt: new Date().toISOString() }] });
+  // ملاحظة مش موكّل: تعديل بيانات الموكل من التليفون مرفوض بالاسم (قاعدة المكتب)،
+  // فالكتابة اللي بتختبر المسار لازم تكون حاجة المحامي مسموح يكتبها.
+  const r = await post(lan, { Authorization: `Bearer ${device.token}`, 'x-legalai-device-id': device.deviceId, 'x-device-id': device.deviceId, 'x-device-type': 'mobile' }, { notes: [{ id: 'n2', text: 'ملاحظة من التليفون', branchId: 'main', updatedAt: new Date().toISOString() }] });
   rec('6 كتابة بتوكن جهاز مربوط', r.status === 200 && r.body?.success !== false, `HTTP ${r.status} ${r.body?.error || 'ok'}`);
 }
 // 7) التأكد إن الكتابة وصلت للمخزن (التليفون مش مكسور)
 {
   const r = await get(office.base, officeSecretHeader(office));
-  const clients = r.body?.data?.clients || r.body?.clients || [];
-  const found = clients.some((c) => c && (c.id === 'c2' || c.clientId === 'c2'));
-  rec('7 كتابة التليفون وصلت للمكتب', found, `عملاء=${clients.length} لقينا c2=${found}`);
+  const notes = r.body?.data?.notes || r.body?.notes || [];
+  const found = notes.some((n) => n && (n.id === 'n2' || n.noteId === 'n2'));
+  rec('7 كتابة التليفون وصلت للمكتب', found, `ملاحظات=${notes.length} لقينا n2=${found}`);
 }
 
 office.child.kill('SIGKILL');
