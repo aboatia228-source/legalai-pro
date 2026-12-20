@@ -1,10 +1,4 @@
 /**
- * ⚠️ الاختبار ده بيفشل دلوقتي، وهو مسجّل كدليل على النقص مش كضمان:
- *   - السيرفر مابيسجلش اقتراح متنافس على تعارض، فمفيش مراجعة بتتفتح.
- *   - كمان تعديل حقل غير أساسي من المحامي بيترد بـcaseCore، لأن المقارنة
- *     بين الصف الجاي والصف المطبَّع في المخزن، وده بيخلي حقول مش متطابقة
- *     شكلاً تفعّل الرفض. الاتنين متسجلين في DEFECT-REGISTER.
- *
  * سلسلة الاعتماد من الآخر: جهازين بيعدّلوا نفس السجل، الاتنين بيتسجلوا كمقترحين،
  * القائمة بتفتح مراجعة واحدة بالنسختين مع اسم صاحبها وجهازها، المكتب بيعتمد
  * واحدة، والجهاز التاني بيعرف القرار من my-reviews وبياخد نسخة المكتب.
@@ -45,6 +39,11 @@ const pushConflict = async (d, title) => {
   console.log('PUSH', JSON.stringify({ status: r.status, refused: b.refused, rejected: b.rejected, reasons: b.rejectedReasons, applied: b.applied, underReview: b.underReview, conflicts: b.conflicts }));
   return { status: r.status, rejected: b.rejected || 0, conflicts: (b.rejectedReasons || []).filter((x) => x.error === 'OFFICE_IS_MASTER').length };
 };
+// المكتب بيثبّت نسخته الأول (بدون هوية جهاز) عشان النسختين الجايين من
+// الجهازين يبقوا أقدم منها، والاتنين يتعارضوا مع المكتب.
+const officeHeaders = { 'Content-Type': 'application/json', 'x-legalai-office-ui': office.officeUiSecret };
+await fetch(`${office.base}/api/sync`, { method: 'POST', headers: officeHeaders, body: JSON.stringify({ cases: [{ ...kase, title: 'نسخة المكتب', updatedAt: new Date().toISOString() }] }) });
+
 const p1 = await pushConflict(al1, 'عنوان من جهاز ١');
 const p2 = await pushConflict(al2, 'عنوان من جهاز ٢');
 

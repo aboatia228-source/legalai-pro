@@ -3847,7 +3847,9 @@ async function startServer() {
       );
       // المكتب هو الأساس: أي تعارض بين تعديل جهاز ونسخة المكتب بيترفض بالاسم،
       // وبيرجع للجهاز في نفس الرد عشان يعرف ليه تعديله ما اتنفذش.
-      if (!isOffice && Array.isArray(report?.conflicts)) {
+      // الهوية هي اللي بتحدد: جهاز مربوط بيدفع، حتى لو الطلب جاي من نفس جهاز
+      // المكتب (لوب‑باك). isOffice لوحده كان بيخلط الاتنين.
+      if (callerAuth?.device && Array.isArray(report?.conflicts)) {
         for (const conflict of report.conflicts) {
           rejectedRecords.push({
             collection: String((conflict as any)?.collection || ''),
@@ -3855,6 +3857,45 @@ async function startServer() {
             error: 'OFFICE_IS_MASTER',
             role: deviceRole,
           });
+        }
+      }
+      // تعارض جهاز مع نسخة المكتب بيتسجل كاقتراح معلّق، وبعدها بيترفع لقائمة
+      // المراجعة. فشل التسجيل مايوقفش الدفع: التعديل اتحفظ فوق، والخطأ بيتسجل.
+      // ونفس الجهاز ما بيفتحش مراجعة تانية بنفس التعديل — مفتاح واحد لكل
+      // (جهاز، سجل) — فإعادة الإرسال مش بتعمل ضجيج.
+      if (callerAuth?.device && Array.isArray(report?.conflicts) && report.conflicts.length > 0) {
+        try {
+          if (!Array.isArray(nextStore.pendingApprovals)) nextStore.pendingApprovals = [];
+          const entityTypeByCollection: Record<string, string> = {
+            clients: 'client', cases: 'case', sessions: 'session', hearings: 'session',
+            documents: 'document', notes: 'note', executions: 'execution',
+            borrowings: 'borrow', archive: 'archive', reviewCases: 'review_case',
+            audio_notes: 'audio_note', financeTransactions: 'expense',
+          };
+          for (const conflict of report.conflicts) {
+            const collection = String((conflict as any)?.collection || '');
+            const recordId = String((conflict as any)?.id || '');
+            const entityType = entityTypeByCollection[collection] || '';
+            if (!entityType || !recordId || !deviceId) continue;
+            const already = nextStore.pendingApprovals.some(
+              (p: any) => p && p.status === 'pending_review' && p.entityType === entityType &&
+                String(p.recordId) === recordId && String(p.deviceId) === String(deviceId)
+            );
+            if (already) continue;
+            nextStore.pendingApprovals.push({
+              entityType,
+              recordId,
+              deviceId: String(deviceId),
+              channel: String(SYNC_CHANNEL_BY_ROLE[deviceRole] || ''),
+              operation: 'upsert',
+              record: (conflict as any)?.rejected,
+              status: 'pending_review',
+              at: new Date().toISOString(),
+            });
+          }
+          promoteCompetingProposalsToReview(nextStore);
+        } catch (err) {
+          console.warn('[approvals] conflict record failed', String(err));
         }
       }
       // الجهاز مابيغيّرش حسابات المكتب ولا أجهزته؛ ده قرار المكتب لوحده.
