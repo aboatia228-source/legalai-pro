@@ -106,12 +106,12 @@ jobs:
           APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
           NAME="LegalAI-Pro-Main-$VN-vc$VC-TEST-debug.apk"
           cp "$APK" "$NAME"
-          TAG="android-$VN-test"
+          TAG="android-$VN-test2"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "التاج $TAG موجود — مش هنكتب فوقه."
             exit 1
           fi
           gh release create "$TAG" "$NAME" --prerelease \
-            --title "اختبار — Legal AI Pro للتليفون $VN (debug)" \
+            --title "اختبار ٢ — Legal AI Pro للتليفون $VN (debug)" \
             --notes "نسخة اختبار مش موقّعة بمفتاح الإصدار. لازم تفكّ النسخة القديمة من التليفون الأول، لأن أندرويد مش بينزّل نسخة بمفتاح تاني فوقها. الغرض: تجربة إصلاحات $VN على التليفون (تبويب الربط اللي كان فاضي، ومحاولة كل عناوين المكتب وقت الربط). مش نسخة إصدار."
           echo "TEST_APK_PUBLISHED"
