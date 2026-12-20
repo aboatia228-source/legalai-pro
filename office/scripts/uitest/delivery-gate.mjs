@@ -17,6 +17,7 @@ const SUITES = [
   { name: 'مصروف ميداني بالاسم البديل', file: 'scripts/uitest/field-expense-alias-roundtrip.mjs', ok: /FIELD_EXPENSE_ALIAS_ROUNDTRIP_OK/ },
   { name: 'مصفوفة الصلاحيات', file: 'scripts/uitest/permission-matrix-proof.mjs', ok: /PERMISSION_MATRIX_OK/ },
   { name: 'أول تشغيل للذكاء المحلي', file: 'scripts/uitest/ai-first-run.mjs', ok: /AI_FIRST_RUN_OK/ },
+  { name: 'صدى المزامنة', file: 'scripts/uitest/sync-echo-proof.mjs', ok: /SYNC_ECHO_OK/ },
 ];
 
 const rows = [];
