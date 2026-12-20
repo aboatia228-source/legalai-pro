@@ -28,7 +28,10 @@ async function launch(appData, debugPort) {
     if (!browser) await sleep(200);
   }
   assert.ok(browser, 'startup window did not appear');
-  return { app, browser, page: browser.contexts()[0].pages()[0] };
+  // نافذة «جاري تشغيل سيرفر المكتب» بتتفتح قبل نافذة المشكلة، فبنقيس صفحة
+  // المشكلة نفسها مش أول صفحة ظهرت.
+  const pages = browser.contexts()[0].pages().filter((p) => !/starting\.html/.test(p.url()));
+  return { app, browser, page: pages[0] || browser.contexts()[0].pages()[0] };
 }
 
 async function stop(app, browser) {
