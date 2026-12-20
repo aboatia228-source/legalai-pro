@@ -250,7 +250,10 @@ for (let i = 0; i < 300 && !browser; i += 1) {
     if (pages.length) {
       browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
       const ctx = browser.contexts()[0];
-      page = ctx.pages().find((p) => !p.url().startsWith('devtools://')) || ctx.pages()[0] || null;
+      // الغلاف بيفتح نافذة «جاري تشغيل سيرفر المكتب» قبل نافذة المكتب، فلازم
+      // نقيس صفحة المكتب نفسها (اللي الهب بيخدمها على localhost) مش أول صفحة.
+      const pagesNow = ctx.pages().filter((p) => !p.url().startsWith('devtools://'));
+      page = pagesNow.find((p) => /^https?:\/\/localhost:\d+/.test(p.url())) || pagesNow[0] || null;
     }
   } catch {}
   if (!browser) await sleep(120);
