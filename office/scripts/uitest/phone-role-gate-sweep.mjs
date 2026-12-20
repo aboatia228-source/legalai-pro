@@ -63,8 +63,21 @@ for (const [i, role] of ROLES.entries()) {
   });
   const nav = await page.evaluate(() => document.body.innerText);
   await page.screenshot({ path: `/downloads/phone-${role}.png` });
-  const expectAdd = role === 'general_manager';
-  const addOk = expectAdd ? counts.addClient > 0 : counts.addClient === 0;
+  // قاعدة صاحب المكتب: المكتب والرئيس صلاحياتهم واحدة — الزرار بيظهر للاتنين.
+  // المحامي المساعد هو الوحيد اللي ما بيشوفهوش. الاختبار كان بيعتبر ظهوره
+  // للمكتب فشل، وده كان غلط في التوقع مش في الشاشة.
+  const expectAdd = role === 'general_manager' || role === 'office';
+  let addOk = expectAdd ? counts.addClient > 0 : counts.addClient === 0;
+  if (addOk && expectAdd) {
+    // الزرار اللي بيظهر لازم يفتح حاجة: ضغطة واحدة ونتأكد إن فيه نافذة.
+    await clickText('إضافة موكل');
+    await page.waitForTimeout(1200);
+    const opened = await page.evaluate(() => {
+      const dlg = document.querySelector('[role="dialog"], .fixed.inset-0, input[placeholder*="اسم"]');
+      return Boolean(dlg && dlg.getClientRects().length);
+    });
+    addOk = opened;
+  }
   const moneyOk = role === 'assistant_lawyer' ? !nav.includes('المالية') : true;
   results.push({ role, addClient: counts.addClient, addOk, moneyOk, tokenSigned: token.startsWith('lai1.') });
   if (!addOk || !moneyOk || !token.startsWith('lai1.')) failed += 1;
