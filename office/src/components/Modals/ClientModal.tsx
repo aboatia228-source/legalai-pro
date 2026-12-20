@@ -1,4 +1,5 @@
 import { UI } from '../../lib/uiText';
+import { ModalHeader, ModalError } from './ModalShell';
 import React, { useState, useEffect, useRef } from 'react';
 import { isNativeShell } from '../../lib/hubEndpoint';
 import { X, UserPlus, FolderOpen, RefreshCw, FolderSearch, Edit3 } from 'lucide-react';
@@ -150,21 +151,13 @@ export const ClientModal: React.FC<Props> = ({
           multiple
         />
 
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
-          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-base">
-            {isEditing ? <Edit3 className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
-            <span>{isEditing ? `تعديل بيانات الموكل: ${clientToEdit?.name}` : 'تسجيل موكل جديد وإنشاء ملفه الخاص'}</span>
-          </div>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        <ModalHeader
+          icon={isEditing ? <Edit3 className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
+          title={isEditing ? `تعديل بيانات الموكل: ${clientToEdit?.name}` : 'تسجيل موكل جديد وإنشاء ملفه الخاص'}
+          onClose={onClose}
+        />
 
-        {formError && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-400 font-medium">
-            ⚠️ {formError}
-          </div>
-        )}
+        <ModalError message={formError} />
 
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-xs">
           <div>
@@ -181,7 +174,7 @@ export const ClientModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">رقم الهاتف / واتساب *</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">رقم الهاتف / واتساب *</label>
               <input
                 type="text"
                 required
@@ -192,7 +185,7 @@ export const ClientModal: React.FC<Props> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">الرقم القومي (14 رقم)</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">الرقم القومي (14 رقم)</label>
               <input
                 type="text"
                 value={national}
@@ -204,7 +197,7 @@ export const ClientModal: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">رقم وسنة ومكتب التوثيق للتوكيل</label>
+            <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">رقم وسنة ومكتب التوثيق للتوكيل</label>
             <input
               type="text"
               value={poa}
@@ -216,7 +209,7 @@ export const ClientModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">العنوان</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">العنوان</label>
               <input
                 type="text"
                 value={address}
@@ -226,7 +219,7 @@ export const ClientModal: React.FC<Props> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">البريد الإلكتروني</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">البريد الإلكتروني</label>
               <input
                 type="email"
                 value={email}
@@ -239,7 +232,7 @@ export const ClientModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">حالة الموكل</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">حالة الموكل</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
@@ -250,7 +243,7 @@ export const ClientModal: React.FC<Props> = ({
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-slate-300 font-medium mb-1.5">ملاحظات ملف الموكل</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">ملاحظات ملف الموكل</label>
               <input
                 type="text"
                 value={notes}

@@ -1,4 +1,5 @@
 import { UI } from '../../lib/uiText';
+import { ModalHeader, ModalError } from './ModalShell';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, StickyNote, Edit3, FolderOpen, Pin, Tag } from 'lucide-react';
 import { NoteItem, CaseItem, Client } from '../../types';
@@ -172,30 +173,19 @@ export const NoteModal: React.FC<Props> = ({
         dir="rtl"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
-          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-base">
-            {isEditing ? <Edit3 className="w-5 h-5" /> : <StickyNote className="w-5 h-5" />}
-            <span>{isEditing ? `تعديل الملاحظة: ${noteToEdit?.title}` : 'تسجيل ملاحظة قانونية جديدة'}</span>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        <ModalHeader
+          icon={isEditing ? <Edit3 className="w-5 h-5" /> : <StickyNote className="w-5 h-5" />}
+          title={isEditing ? `تعديل الملاحظة: ${noteToEdit?.title}` : 'تسجيل ملاحظة قانونية جديدة'}
+          onClose={onClose}
+        />
 
-        {formError && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-400 font-medium">
-            ⚠️ {formError}
-          </div>
-        )}
+        <ModalError message={formError} />
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
           {/* Note Title & Pin */}
           <div className="flex items-start gap-3">
             <div className="flex-1">
-              <label className="block text-slate-300 font-medium mb-1.5">عنوان أو موضوع الملاحظة *</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">عنوان أو موضوع الملاحظة *</label>
               <input
                 type="text"
                 required
@@ -226,7 +216,7 @@ export const NoteModal: React.FC<Props> = ({
           {/* Category & Color Tag */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5 flex items-center gap-1.5">
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5 flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-amber-400" />
                 تصنيف الملاحظة
               </label>
@@ -244,7 +234,7 @@ export const NoteModal: React.FC<Props> = ({
             </div>
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">لون البطاقة المميز</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">لون البطاقة المميز</label>
               <div className="flex items-center gap-1.5 pt-1">
                 {COLORS.map((c) => (
                   <button
@@ -291,7 +281,7 @@ export const NoteModal: React.FC<Props> = ({
                 {/* Choose from registered cases */}
                 {cases.length > 0 ? (
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1 flex items-center justify-between">
+                    <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1 flex items-center justify-between">
                       <span>اختر من القضايا المسجلة بالمكتب:</span>
                       <span className="text-[10px] text-amber-300 font-normal">يتم ملء رقم القضية والموكل والمحكمة تلقائياً</span>
                     </label>
@@ -360,7 +350,7 @@ export const NoteModal: React.FC<Props> = ({
           {/* Source section & Notebook routing */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/10">
             <div>
-              <label className="block text-slate-300 font-medium mb-1">القسم المرتبط / المصدر</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">القسم المرتبط / المصدر</label>
               <select
                 value={sourceSection}
                 onChange={(e) => setSourceSection(e.target.value)}
@@ -390,7 +380,7 @@ export const NoteModal: React.FC<Props> = ({
 
           {/* Note Content */}
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">نص وتفاصيل الملاحظة القانونية *</label>
+            <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">نص وتفاصيل الملاحظة القانونية *</label>
             <textarea
               required
               rows={6}
