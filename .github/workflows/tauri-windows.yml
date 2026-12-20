@@ -7,6 +7,13 @@ on:
         description: 'نسخة T — فاضية يعني من tauri.conf.json'
         required: false
         default: ''
+  # أي تعديل في شل Tauri بيتصرّف على طول: الكمپايل نفسه هو الفحص الوحيد
+  # المتاح لملفات Rust، ومفيش طريق تاني يثبت إنها بتتبني.
+  push:
+    branches: ['cleanup/desloppify-1.1.1', 'main']
+    paths:
+      - 'tauri/**'
+      - '.github/workflows/tauri-windows.yml'
 
 permissions:
   contents: write
