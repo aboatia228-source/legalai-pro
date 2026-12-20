@@ -9,7 +9,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
 import { clearHubIdentityToken, hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
-import { wipeDeviceStorage } from './syncScope';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
 import { STORAGE_KEYS } from '../lib/storageKeys';
@@ -340,13 +339,15 @@ export function useSession(): SessionController {
     }
 
     if (who.revoked) {
-      // الحساب اتحذف من المكتب؟ يبقى التليفون يتمسح بالكامل ويرجع للربط، مش يقف ومخزنه مليان.
+      // الحساب اتشال من المكتب؟ بنوقف المزامنة ونقول الحقيقة — والمسح قرار اللي
+      // ماسك الجهاز، مش نتيجة 401. قبل كده كان بيتمسح كل حاجة تلقائيًا، فضاع
+      // شغل اتسجل على التليفون (جلسات ومذكرات) لمجرد إن المكتب حذف الحساب.
       if (who.deleted) {
         try {
-          wipeDeviceStorage();
           localStorage.setItem('legalai_account_deleted', '1');
+          // علامة للواجهة إن فيه بيانات محلية ممكن تتمسح بطلب صريح من صاحب الجهاز.
+          localStorage.setItem('legalai_wipe_offered', '1');
         } catch { /* التخزين مش متاح */ }
-        try { clearHubIdentityToken(); } catch { /* ignore */ }
       }
       writeCachedProfile(null);
       setState({
@@ -354,7 +355,9 @@ export function useSession(): SessionController {
         status: 'revoked',
         hubAvailable: true,
         hubClaimed: who.claimed,
-        error: 'أُلغي ربط هذا الجهاز من شاشة المستخدمين على جهاز المكتب. امسح رمز ربط جديد للدخول.',
+        error: who.deleted
+          ? 'الحساب ده اتشال من المكتب، فالمزامنة وقفت. بياناتك اللي على الجهاز ده لسه موجودة زي ما هي — امسحها من الإعدادات لو مش محتاجها، أو اربط الجهاز بحساب تاني.'
+          : 'أُلغي ربط هذا الجهاز من شاشة المستخدمين على جهاز المكتب. امسح رمز ربط جديد للدخول.',
       });
       return;
     }
