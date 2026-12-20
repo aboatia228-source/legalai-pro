@@ -9,8 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 
 const lanIp = Object.values(os.networkInterfaces())
   .flat()
@@ -72,25 +71,11 @@ seed.reviewCases = reviewCases;
 const dir = `/tmp/finOffice-${Date.now()}`;
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4481;
-const child = spawn('node', ['dist/server.cjs'], {
-  cwd: officeRoot,
-  env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
 const lanBase = lanIp ? `http://${lanIp}:${PORT}` : `http://127.0.0.1:${PORT}`;
-const loopBase = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i++) {
-  try { const r = await fetch(loopBase + '/api/health'); if (r.ok) break; } catch {}
-  await sleep(250);
-}
-let officeSecret = '';
-for (let i = 0; i < 40; i++) {
-  const f = path.join(dir, '.office_ui_secret');
-  if (fs.existsSync(f)) { officeSecret = fs.readFileSync(f, 'utf8').trim(); break; }
-  await sleep(250);
-}
+const loopBase = office.base;
+const officeSecret = office.officeUiSecret;
 
 const pull = async (base, token, deviceId, headers = {}) => {
   const res = await fetch(base + '/api/sync', {
@@ -201,7 +186,7 @@ try {
     check('٦ قرار من التليفون طلع للمكتب', stored, `status=${res.status} applied=${json.applied} stored=${stored}`);
   }
 } finally {
-  try { child.kill('SIGKILL'); } catch {}
+  office.stop();
 }
 
 console.log(failures === 0 ? 'FINANCE_REVIEW_MATRIX_OK' : `FINANCE_REVIEW_MATRIX_FAILURES=${failures}`);
