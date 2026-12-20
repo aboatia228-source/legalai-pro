@@ -47,7 +47,13 @@ await mod.printCaseSummaryPdf({ caseItem, sessions, notes: [], documents: [], pr
 const friday = (() => { const d = new Date(today); const delta = (5 - d.getDay() + 7) % 7; d.setDate(d.getDate() + delta); return d.toISOString().slice(0, 10); })();
 sessions.push({ id: 's_fri', caseId: 'k_doc', no: 'قضية مستندات 91002', client: 'موكل المستندات', court: 'محكمة أسيوط الابتدائية', date: friday, action: 'مرافعة (جمعة)', decision: '', status: 'متداولة', branchId: 'main' });
 await mod.printSessionsRollPdf({ title: 'رول الجلسات', targetDateLabel: 'الشهر', sessions, cases: [caseItem], profile, fileName: 'رول', onNotify: (m) => console.log('notify:', m) });
-await mod.printClientInfoPdf({ client, cases: [caseItem], sessions, executions: [], borrowings: [], profile, onNotify: (m) => console.log('notify:', m) });
+// كشف الموكل بمصروفات وإيرادات حقيقية: الجدول لازم يطلع بالصفوف مش فاضي.
+const financeTransactions = [
+  { id: 'f1', clientId: client.id, clientName: client.name, type: 'income', category: 'أتعاب', caseNo: caseItem.no, description: 'دفعة أولى', amount: 8000, date: '2026-11-01' },
+  { id: 'f2', clientId: client.id, clientName: client.name, type: 'expense', category: 'رسوم', caseNo: caseItem.no, description: 'رسوم محكمة', amount: 1200, date: '2026-11-10' },
+  { id: 'f3', clientId: client.id, clientName: client.name, type: 'income', category: 'أتعاب', caseNo: '', description: 'دفعة عامة', amount: 2500, date: '2026-12-01' },
+];
+await mod.printClientInfoPdf({ client, cases: [caseItem], sessions, executions: [], borrowings: [], financeTransactions, clientAgreedFee: 20000, profile, onNotify: (m) => console.log('notify:', m) });
 
 await mod.printReviewCasesReportPdf({
   items: [
