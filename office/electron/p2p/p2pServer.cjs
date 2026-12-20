@@ -824,81 +824,11 @@ class P2pServer {
     }
 
     // SECURITY: a bare X-Device-Id header or a source IP is NOT a credential (both are trivially
-    // spoofable on a LAN). A valid Bearer token is mandatory unless the operator explicitly opts in
-    // to the legacy behaviour for a transition period (LEGALAI_ALLOW_TOKENLESS_SYNC=1).
-    if (process.env.LEGALAI_ALLOW_TOKENLESS_SYNC !== '1') {
-      throw {
-        status: 401,
-        error: 'MISSING_AUTH_TOKEN',
-        message: 'رمز التحقق (Authorization: Bearer) مطلوب. أعد اقتران الجهاز إن لزم.',
-      };
-    }
-
-    // 3. LEGACY (opt-in only) - `/api/p2p/*` or `/api/sync` without Bearer token: verify by X-Device-Id or IP (NEVER fall back to devices[0]!)
-    if (rawDeviceId && this.db && typeof this.db.authenticateLawyerRequest === 'function') {
-      const check = this.db.authenticateLawyerRequest({
-        token: '',
-        lawyerId: lawyerId || undefined,
-        deviceId: rawDeviceId,
-        requireToken: false,
-      });
-      if (!check.valid) {
-        throw {
-          status: check.statusCode || 401,
-          error: check.error,
-          message: check.message,
-          accessStatus: check.accessStatus,
-          blockedUntil: check.blockedUntil || null,
-          blockReason: check.blockReason || null,
-        };
-      }
-      return {
-        device: check.device,
-        deviceId: check.device.deviceId,
-        lawyerId: check.device.lawyerId || lawyerId,
-        lawyerName: check.device.lawyerName || check.device.deviceName,
-        sessionKey: this._deriveOptionalSessionKey(check.device),
-      };
-    }
-
-    const clientIp = (req.socket.remoteAddress || '').replace(/^.*:/, '');
-    const deviceByIp = clientIp ? allDevices.find((d) => d && (d.ipAddress === clientIp || d.meshIp === clientIp)) : null;
-
-    if (!deviceByIp) {
-      throw {
-        status: 401,
-        error: 'DEVICE_UNAUTHORIZED',
-        accessStatus: 'unauthorized',
-        message: 'الجهاز غير مصرح له أو تم إيقاف صلاحيته.',
-      };
-    }
-
-    if (deviceByIp.isActive === false || deviceByIp.status === 'revoked') {
-      throw {
-        status: 401,
-        error: 'DEVICE_REVOKED',
-        accessStatus: 'revoked',
-        message: S.t02,
-      };
-    }
-
-    if (deviceByIp.status === 'blocked' && deviceByIp.blockedUntil) {
-      throw {
-        status: 403,
-        error: 'DEVICE_TEMPORARILY_BLOCKED',
-        accessStatus: 'blocked',
-        blockedUntil: deviceByIp.blockedUntil,
-        blockReason: deviceByIp.blockReason || null,
-        message: `هذا الجهاز محظور مؤقتاً حتى ${new Date(deviceByIp.blockedUntil).toLocaleString('ar-EG')}.`,
-      };
-    }
-
-    return {
-      device: deviceByIp,
-      deviceId: deviceByIp.deviceId,
-      lawyerId: deviceByIp.lawyerId || lawyerId,
-      lawyerName: deviceByIp.lawyerName || deviceByIp.deviceName,
-      sessionKey: this._deriveOptionalSessionKey(deviceByIp),
+    // spoofable on a LAN). A valid Bearer token is mandatory — مفيش أي استثناء ومفيش متغير بيقفله.
+    throw {
+      status: 401,
+      error: 'MISSING_AUTH_TOKEN',
+      message: 'رمز التحقق (Authorization: Bearer) مطلوب. أعد اقتران الجهاز إن لزم.',
     };
   }
 
