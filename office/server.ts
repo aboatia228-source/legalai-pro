@@ -2689,7 +2689,19 @@ async function startServer() {
     const scopedTombstones: Record<string, any> = {};
     const deletions = Object.entries(deletedMap).flatMap(([id, ts]) => {
       const tomb = tombstones[id];
-      const desktopType = tomb && typeof tomb === 'object' ? tomb.type : '';
+      let desktopType = tomb && typeof tomb === 'object' ? String(tomb.type || '') : '';
+      // طمبستون قديم بلا نوع (أو نوعه 'record'): بنعرف نوعه من مكانه في المخزن،
+      // وإلا الحذف بيتشال قبل ما يوصل الجهاز — والتليفون يفضل معاه السجل.
+      if (!desktopType || desktopType === 'record') {
+        const where = ([
+          ['clients', 'client'], ['cases', 'case'], ['sessions', 'session'], ['hearings', 'session'],
+          ['documents', 'document'], ['notes', 'note'], ['archive', 'archive'],
+          ['executions', 'execution'], ['borrowings', 'borrow'],
+        ] as Array<[string, string]>).find(
+          ([collection]) => Array.isArray(store?.[collection]) && store[collection].some((r: any) => String(r?.id) === String(id))
+        );
+        if (where) desktopType = where[1];
+      }
       const androidType = TOMBSTONE_TYPE_TO_ANDROID[desktopType];
       // Financial records are one-way Android -> office; unknown tombstones
       // must not be treated as broad delete commands on the receiving device.
