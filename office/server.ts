@@ -684,6 +684,14 @@ async function startServer() {
     return null;
   }
 
+  /**
+   * رد الخطأ الموحّد للمسارات: نفس الحالة (500) ونفس الشكل اللي كان مكتوب
+   * في كل مسار على حدة، وبنفس قراءة err.message — مش بنبلع رسالة ولا بنغيّرها.
+   */
+  function sendServerError(res: express.Response, err: any): void {
+    res.status(500).json({ success: false, error: err.message });
+  }
+
   function hubActorOf(req: express.Request): { profile: any; deviceId: string } {
     const actor: any = (req as any).legalaiActor || {};
     return { profile: actor.profile || null, deviceId: actor.deviceId || '' };
@@ -1714,7 +1722,7 @@ async function startServer() {
         payload,
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -1917,7 +1925,7 @@ async function startServer() {
         profile: publicUser(user),
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7024,7 +7032,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         serverStatus: { isRunning: true, host: '0.0.0.0', port: store.meshConfig.port || 5050, webProxyPort: PORT },
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7039,7 +7047,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         serverStatus: { isRunning: true, host: '0.0.0.0', port: store.meshConfig.port || 5050, webProxyPort: PORT },
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7074,7 +7082,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       persistOfficeDbStoreSync();
       return res.json({ success: true, allowNewPairing: allowed, status: buildWebP2pStatus() });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7093,7 +7101,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         regeneratedAt: new Date().toISOString(),
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7107,7 +7115,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         entries: (Array.isArray(store.auditLog) ? store.auditLog : []).slice(0, safeLimit),
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7346,7 +7354,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
       return res.json({ success: true, device, qrDataUrl, payload });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7383,7 +7391,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       });
       return res.json({ success: true, device, qrDataUrl, payload });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8065,7 +8073,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       return res.json({ success: true, backups });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8077,7 +8085,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       persistOfficeDbStoreSync();
       return res.json(created);
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8095,7 +8103,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       pruneWebBackups(2);
       return res.json({ success: true, restoredFrom: cleanName });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8120,7 +8128,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       persistOfficeDbStoreSync();
       return res.json({ success: true, deletedFileName: cleanName });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8142,7 +8150,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       persistOfficeDbStoreSync();
       return res.json({ success: true, deletedCount });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8375,7 +8383,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         paired_device: pairedRecord,
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
