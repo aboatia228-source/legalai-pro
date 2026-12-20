@@ -4,7 +4,7 @@ import { isNativeShell } from '../lib/hubEndpoint';
 import { Users, UserPlus, FolderOpen, MessageSquare, Edit3, Smartphone } from 'lucide-react';
 import { Client, CaseItem, DEFAULT_CLIENTS_BASE_PATH } from '../types';
 import { ActionMenu } from './ActionMenu';
-import { getCaseClientsList, normalizePartyName } from '../lib/folderUtils';
+import { normalizePartyName, countCasesPerClientName } from '../lib/folderUtils';
 import { openWhatsApp } from '../lib/whatsappUtils';
 import { PaginationControls } from './PaginationControls';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
@@ -66,17 +66,7 @@ export const ClientsTab: React.FC<Props> = ({
   }, [clients, trimmed]);
 
   const caseCountsByClient = useMemo(() => {
-    const counts = new Map<string, number>();
-    (cases || [])
-      .filter((item) => !item.isDeleted)
-      .forEach((caseItem) => {
-        const names = new Set(
-          getCaseClientsList(caseItem)
-            .map((party) => normalizePartyName(party.name))
-            .filter(Boolean)
-        );
-        names.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
-      });
+    const counts = countCasesPerClientName(cases);
     return counts;
   }, [cases]);
 

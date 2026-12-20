@@ -438,3 +438,19 @@ export async function organizeClientCasesOnDisk(options: {
     message: 'تم تجهيز المسارات ومحاكاة الترتيب التلقائي',
   };
 }
+
+/**
+ * عدد القضايا اللي بيظهر فيها كل اسم موكل.
+ * نفس الحساب كان مكتوب في تبويب الموكلين وتبويب المالية، والمفتاح هو اسم
+ * الطرف بعد التطبيع عشان «محمد فتحي» و«محمد فتحى» يتحسبوا واحد.
+ */
+export function countCasesPerClientName(cases: Array<Partial<CaseItem> | null | undefined>): Map<string, number> {
+  const counts = new Map<string, number>();
+  (cases || [])
+    .filter((item) => item && !item.isDeleted)
+    .forEach((caseItem) => {
+      const names = new Set(getCaseClientsList(caseItem).map((party) => normalizePartyName(party.name)).filter(Boolean));
+      names.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
+    });
+  return counts;
+}

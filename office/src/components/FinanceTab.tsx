@@ -21,7 +21,7 @@ import {
   Scale,
 } from 'lucide-react';
 import { CATEGORY_CONSULTATION_FEES, CaseItem, Client, ClientSettlementRecord, FinanceTransaction, TransactionType } from '../types';
-import { getCaseClientsList, normalizePartyName } from '../lib/folderUtils';
+import { normalizePartyName, countCasesPerClientName } from '../lib/folderUtils';
 import { PaginationControls } from './PaginationControls';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
@@ -144,11 +144,7 @@ export const FinanceTab: React.FC<Props> = ({
       addToMap(transactionsByClientName, normalizePartyName(tx.clientName));
     });
 
-    const caseCountsByClient = new Map<string, number>();
-    cases.filter((caseItem) => !caseItem.isDeleted).forEach((caseItem) => {
-      const names = new Set(getCaseClientsList(caseItem).map((party) => normalizePartyName(party.name)).filter(Boolean));
-      names.forEach((name) => caseCountsByClient.set(name, (caseCountsByClient.get(name) || 0) + 1));
-    });
+    const caseCountsByClient = countCasesPerClientName(cases);
 
     return clients.filter((client) => !client.isDeleted).map((c) => {
       const clientTx = new Map([
