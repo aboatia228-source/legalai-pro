@@ -706,6 +706,18 @@ async function startServer() {
     });
   }
 
+  /**
+   * طمبستون الحذف: ترتيب واحد في كل المسارات —
+   * deletedAt → deleted_at → updatedAt → updated_at. الترتيب ده هو اللي
+   * التطبيق بيكتبه (camelCase)، والمسار اللي كان بيقرا updated_at بس كان
+   * بيحط وقت المزامنة بدل وقت السجل نفسه.
+   */
+  function deletionStamp(row: any): any {
+    if (row == null) return undefined;
+    if (typeof row === 'string') return row;
+    return row.deletedAt || row.deleted_at || row.updatedAt || row.updated_at;
+  }
+
   function isRevokedDevice(device: any): boolean {
     return device.status === 'revoked' ||
       device.isActive === false ||
@@ -2652,7 +2664,7 @@ async function startServer() {
           {
             id: targetId,
             type: typeMap[rawEntity] || fallbackType || 'record',
-            deletedAt: item.deleted_at || item.deletedAt || item.updated_at || now,
+            deletedAt: deletionStamp(item) || now,
             updatedAt: item.updatedAt ?? item.updated_at ?? item.deleted_at ?? now,
           },
         ]);
@@ -2780,7 +2792,7 @@ async function startServer() {
         const ts =
           typeof rawVal === 'string'
             ? rawVal
-            : ((rawVal as any).deletedAt || (rawVal as any).deleted_at || (rawVal as any).updatedAt || (rawVal as any).updated_at);
+            : deletionStamp(rawVal);
         recordTs(id, ts);
       }
     }
@@ -2792,7 +2804,7 @@ async function startServer() {
         const ts =
           typeof rawVal === 'string'
             ? rawVal
-            : ((rawVal as any).deletedAt || (rawVal as any).deleted_at || (rawVal as any).updatedAt || (rawVal as any).updated_at);
+            : deletionStamp(rawVal);
         recordTs(id, ts);
       }
     }
@@ -2802,7 +2814,7 @@ async function startServer() {
       if (!Array.isArray(list)) continue;
       for (const rec of list) {
         if (rec && rec.id && (rec.isDeleted === true || rec.is_deleted === true)) {
-          recordTs(String(rec.id), rec.deletedAt || rec.deleted_at || rec.updatedAt || rec.updated_at || Date.now());
+          recordTs(String(rec.id), deletionStamp(rec) || Date.now());
         }
       }
     }
@@ -2846,7 +2858,7 @@ async function startServer() {
       if (!id) continue;
       const rawTs =
         typeof rawVal === 'object' && rawVal !== null
-          ? (rawVal.deletedAt || rawVal.deleted_at || rawVal.updatedAt || rawVal.updated_at)
+          ? deletionStamp(rawVal)
           : rawVal;
       let inferredType = typeof rawVal === 'object' && rawVal !== null ? String(rawVal.type || rawVal.entityType || '') : '';
       const delMs = toEpochMs(rawTs, Date.now());
@@ -3465,7 +3477,7 @@ async function startServer() {
         if (!Array.isArray(list)) continue;
         for (const row of list) {
           if (row && row.id && (row.isDeleted === true || row.is_deleted === true)) {
-            deleteMap[String(row.id)] = String(row.deletedAt || row.deleted_at || row.updated_at || row.updatedAt || new Date().toISOString());
+            deleteMap[String(row.id)] = String(deletionStamp(row) || new Date().toISOString());
           }
         }
       }
