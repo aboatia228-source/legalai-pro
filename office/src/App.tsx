@@ -29,6 +29,7 @@ import { EncyclopediaTab } from './components/EncyclopediaTab';
 import { SettingsTab } from './components/SettingsTab';
 import { BackupScreen } from './components/BackupScreen';
 import { BackupBanner, useBackupState } from './components/FullBackupPanel';
+import { AiRuntimeBanner } from './components/AiRuntimeBanner';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
 import { useOfficeSelfStatus } from './lib/officeSelfStatus';
 import { ApprovalListTab } from './components/ApprovalListTab';
@@ -650,6 +651,7 @@ export default function App() {
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
           {!isNativeShell() && <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />}
+          <AiRuntimeBanner />
 
           {/* Tab Views Container */}
           <main

@@ -16,6 +16,7 @@ const SUITES = [
   { name: 'دورة الحذف', file: 'scripts/uitest/delete-roundtrip-e2e.mjs', ok: /DELETE_ROUNDTRIP_OK/ },
   { name: 'مصروف ميداني بالاسم البديل', file: 'scripts/uitest/field-expense-alias-roundtrip.mjs', ok: /FIELD_EXPENSE_ALIAS_ROUNDTRIP_OK/ },
   { name: 'مصفوفة الصلاحيات', file: 'scripts/uitest/permission-matrix-proof.mjs', ok: /PERMISSION_MATRIX_OK/ },
+  { name: 'أول تشغيل للذكاء المحلي', file: 'scripts/uitest/ai-first-run.mjs', ok: /AI_FIRST_RUN_OK/ },
 ];
 
 const rows = [];

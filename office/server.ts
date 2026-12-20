@@ -601,7 +601,7 @@ async function startServer() {
       return res.status(502).json({
         success: false,
         error: err?.message || 'تعذر توليد الرد من النموذج المحلي',
-        hint: 'الموديل المدمج qwen3-4b لسه بيجهز أو وقف — بص على حالة الذكاء الصناعي في البرنامج.',
+        hint: 'موديل الذكاء المدمج لسه بينزّل أو بيجهز أو وقف — الحالة ظاهرة في شريط الذكاء المحلي فوق.',
       });
     }
   });
@@ -610,6 +610,18 @@ async function startServer() {
     const config = currentAiConfig();
     const health = await checkAiHealth(config);
     return res.json({ success: true, config: aiConfigSummary(config), health, runtime: readAiRuntimeState() });
+  });
+
+  // زرار «حاول تاني» في شريط الذكاء: بيسيب طلب في مجلد البيانات، ومحرك النسخة
+  // بيشوفه ويحاول فورًا بدل ما يستنى المهلة. مفيش IPC، الملف هو القناة.
+  app.post('/api/ai/retry', async (_req, res) => {
+    try {
+      const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
+      fs.writeFileSync(path.join(dir, 'ai-retry-request'), new Date().toISOString(), 'utf-8');
+      return res.json({ success: true });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'RETRY_REQUEST_FAILED' });
+    }
   });
 
   app.post('/api/ai/config', (req, res) => {
