@@ -1055,7 +1055,9 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'users-sync' && (
+            {/* التبويب التاني (الربط والمزامنة) مش موجود على نسخة المكتب: اللوحة وراه
+                مش بتركّب هناك أصلاً، فتبويب ظاهر بيفتح على مساحة بيضا أسوأ من غيابه. */}
+            {activeTab === 'users-sync' && !isOfficeHostEdition() && canAccess('mesh-sync') && (
               <div role="tablist" dir="rtl" className="mx-1 mb-1 flex items-end gap-1 border-b border-slate-200/70 dark:border-white/10">
                 <button
                   type="button" role="tab" aria-selected={usersSyncTab === 'users'}
@@ -1132,7 +1134,9 @@ export default function App() {
               <ApprovalListTab onNotify={showToast} />
             )}
 
-            {activeTab === 'users-sync' && usersSyncTab === 'users' && canAccess('users-permissions') && (
+            {/* لو التبويب التاني مش متاح (نسخة المكتب أو من غير صلاحية الربط) والقيمة
+                القديمة لسه 'sync'، بنرجع لشاشة المستخدمين بدل ما نسيب المكان فاضي. */}
+            {activeTab === 'users-sync' && (usersSyncTab === 'users' || isOfficeHostEdition() || !canAccess('mesh-sync')) && canAccess('users-permissions') && (
               <UsersPermissionsTab actor={roleProfile} onNotify={showToast} />
             )}
 
