@@ -69,7 +69,11 @@ await mod.printReviewCasesReportPdf({
 const browser = await chromium.launch();
 for (const [name, html] of Object.entries(captured)) {
   const safe = name.replace(/[^\w\u0600-\u06FF-]/g, '_');
-  const out = `/downloads/doc-${safe}.pdf`;
+  // مكان الإخراج: /downloads على جهاز التطوير، ومجلد مؤقت في التكامل المستمر
+  // (اللي مش فيه /downloads ولا صلاحية إنشاءه).
+  const outDir = process.env.PRINT_PROOF_DIR || '/downloads';
+  await fs.promises.mkdir(outDir, { recursive: true });
+  const out = `${outDir}/doc-${safe}.pdf`;
   const page = await browser.newPage();
   await page.setContent(html, { waitUntil: 'load' });
   await page.pdf({ path: out, format: 'A4', printBackground: true, preferCSSPageSize: true });

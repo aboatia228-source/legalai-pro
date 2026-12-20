@@ -39,6 +39,8 @@ jobs:
         run: npm run verify:tests
 
       - name: مصفوفة القبول — المكتب وثمانية أجهزة
+        env:
+          PRINT_PROOF_DIR: ${{ runner.temp }}/prints
         run: node scripts/uitest/eight-device-acceptance.mjs
 
       - name: مصفوفة الصلاحيات
