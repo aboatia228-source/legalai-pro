@@ -263,7 +263,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
   };
 
   // Command: Copy (نسخ)
-  const handleCopy = async () => {
+  const handleCopySelection = async () => {
     if (!targetElement) return;
     const original = targetElement.value || '';
     if (!original) {
@@ -517,7 +517,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
         <button
           id="btn-ctx-copy"
           type="button"
-          onClick={handleCopy}
+          onClick={handleCopySelection}
           disabled={!hasContent}
           className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition-all text-right ${
             !hasContent

@@ -167,7 +167,7 @@ export const SettingsTab: React.FC<Props> = ({
   const basePathPickerRef = useRef<HTMLInputElement>(null);
   const clientsPathPickerRef = useRef<HTMLInputElement>(null);
 
-  const handleCopy = (text: string, keyName: string) => {
+  const handleCopySettingText = (text: string, keyName: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(keyName);
     setTimeout(() => setCopiedKey(null), 1500);
@@ -579,7 +579,7 @@ export const SettingsTab: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleCopy(bPath, 'basePath')}
+                onClick={() => handleCopySettingText(bPath, 'basePath')}
                 className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-300 rounded-lg text-xs font-medium border border-slate-200/70 dark:border-white/10 transition-all cursor-pointer"
                 title="نسخ المسار"
               >
@@ -640,7 +640,7 @@ export const SettingsTab: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleCopy(cPath, 'clientsPath')}
+                onClick={() => handleCopySettingText(cPath, 'clientsPath')}
                 className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-300 rounded-lg text-xs font-medium border border-slate-200/70 dark:border-white/10 transition-all cursor-pointer"
                 title="نسخ المسار"
               >

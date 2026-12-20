@@ -92,7 +92,7 @@ export const ActionMenu: React.FC<Props> = ({
     };
   }, [isOpen]);
 
-  const handleCopy = (text: string, keyName: string) => {
+  const handleCopyActionText = (text: string, keyName: string) => {
     navigator.clipboard.writeText(text).catch(() => {});
     try {
       (window as any).__appClipboard = text;
@@ -221,7 +221,7 @@ export const ActionMenu: React.FC<Props> = ({
           {onCopyText && (
             <button
               type="button"
-              onClick={() => handleCopy(onCopyText.text, 'text')}
+              onClick={() => handleCopyActionText(onCopyText.text, 'text')}
               className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">
@@ -235,7 +235,7 @@ export const ActionMenu: React.FC<Props> = ({
           {onCopyFull && (
             <button
               type="button"
-              onClick={() => handleCopy(onCopyFull.text, 'full')}
+              onClick={() => handleCopyActionText(onCopyFull.text, 'full')}
               className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">

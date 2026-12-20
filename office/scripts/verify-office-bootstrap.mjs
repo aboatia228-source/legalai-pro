@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const testFile = path.join(root, 'scripts/tests/officeBootstrap.test.ts');
+const testFile = path.join(root, 'scripts/tests/office-bootstrap.test.ts');
 // ويندوز ما بيلاقيش `npx` من غير .cmd — كان ده بيخلي البوابة تفشل على الـrunner
 // وهي شغالة على الجهاز. بنختار الاسم الصح حسب النظام.
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';

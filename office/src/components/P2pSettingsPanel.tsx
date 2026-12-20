@@ -662,7 +662,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     };
   }, [loadAll, loadApprovalsByFilter, approvalFilter]);
 
-  const handleCopy = (text: string, id: string) => {
+  const handleCopyP2pValue = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1600);
@@ -1269,7 +1269,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               </code>
               <button
                 type="button"
-                onClick={() => handleCopy(firewallCommand, 'fw')}
+                onClick={() => handleCopyP2pValue(firewallCommand, 'fw')}
                 className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] shrink-0 cursor-pointer flex items-center gap-1"
               >
                 {copiedId === 'fw' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}

@@ -116,11 +116,11 @@ export const CasesTab: React.FC<Props> = ({
   }, [cases, trimmed]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const visibleCases = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  // الصفحة بتتقص عند الرسم بدل ما تتظبط في effect: نفس السلوك من غير
+  // إعادة رسم زيادة، والصفحة ما بتعديش آخر صفحة لما القايمة تقصر.
+  const safePage = Math.min(page, pageCount - 1);
+  const visibleCases = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
-  useEffect(() => {
-    setPage((current) => Math.min(current, pageCount - 1));
-  }, [pageCount]);
 
   const handleCopyPath = (id: string, path: string) => {
     navigator.clipboard.writeText(path);
@@ -176,7 +176,7 @@ export const CasesTab: React.FC<Props> = ({
         pagination={
           <PaginationControls
             total={filtered.length}
-            page={page}
+            page={safePage}
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
           />

@@ -1240,7 +1240,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     });
   };
 
-  const handleCopy = () => {
+  const handleCopyPrompt = () => {
     if (!generatedDoc) return;
     navigator.clipboard.writeText(buildCourtDocumentPlainText(generatedDoc));
     setCopied(true);
@@ -2298,7 +2298,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleCopy}
+                  onClick={handleCopyPrompt}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}

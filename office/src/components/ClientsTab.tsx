@@ -80,11 +80,10 @@ export const ClientsTab: React.FC<Props> = ({
   }, [cases]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const visibleClients = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  // الصفحة بتتقص عند الرسم بدل ما تتظبط في effect.
+  const safePage = Math.min(page, pageCount - 1);
+  const visibleClients = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
-  useEffect(() => {
-    setPage((current) => Math.min(current, pageCount - 1));
-  }, [pageCount]);
 
   return (
     <WorkspaceCardShell
@@ -132,7 +131,7 @@ export const ClientsTab: React.FC<Props> = ({
         pagination={
           <PaginationControls
             total={filtered.length}
-            page={page}
+            page={safePage}
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
           />
