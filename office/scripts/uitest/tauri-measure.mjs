@@ -256,21 +256,16 @@ for (let i = 0; i < 300 && !browser; i += 1) {
 // الغلاف بيفتح نافذة «جاري تشغيل سيرفر المكتب» الأول، ونافذة المكتب بتيجي بعدها.
 // لازم نستنى صفحة المكتب نفسها (اللي الهب بيخدمها على localhost:PORT) بدل ما
 // نقيس أول صفحة ظهرت — وإلا أول رسم وصفوف الشاشة يطلعوا NOT_SEEN و0.
-for (let i = 0; i < 480 && browser && !page; i += 1) {
+let officePage = null;
+for (let i = 0; i < 480 && browser && !officePage; i += 1) {
   try {
     const ctx = browser.contexts()[0];
-    const pagesNow = ctx.pages().filter((p) => !p.url().startsWith('devtools://'));
-    const officePage = pagesNow.find((p) => /^https?:\/\/localhost:\d+/.test(p.url()));
-    if (officePage) page = officePage;
-    else if (pagesNow.length) page = pagesNow[0];
+    officePage = ctx.pages().find((p) => !p.url().startsWith('devtools://') && /^https?:\/\/localhost:\d+/.test(p.url())) || null;
   } catch {}
-  if (!page) await sleep(250);
+  if (!officePage) await sleep(250);
 }
-if (browser && page) {
-  const ctx = browser.contexts()[0];
-  const officePage = ctx.pages().find((p) => /^https?:\/\/localhost:\d+/.test(p.url()));
-  if (officePage) page = officePage;
-}
+// البديل الأخير بس بعد ما نستنفد الانتظار — مش أول لفّة، وإلا بنرجع لنفس الغلط.
+page = officePage || (browser ? (browser.contexts()[0].pages()[0] || null) : null);
 log('CDP_PAGE', page ? page.url() : 'none');
 log('CDP_CONNECTED', browser ? 'yes' : 'no');
 
