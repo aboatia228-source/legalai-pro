@@ -1,4 +1,5 @@
 import { UI } from '../lib/uiText';
+import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -96,17 +97,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
     setSelectedDocIds(caseDocuments.slice(0, 3).map((d) => d.id));
   }, [selectedCaseId]);
 
-  const caseContext = useMemo(() => {
-    if (!selectedCase) return null;
-    return buildJudicialCaseContext({
-      caseItem: selectedCase,
-      clients,
-      sessions,
-      executions,
-      notes,
-      documents,
-    });
-  }, [selectedCase, clients, sessions, executions, notes, documents]);
+  const caseContext = useJudicialCaseContext(selectedCase, { clients, sessions, executions, notes, documents });
 
   const cacheKey = selectedCase ? selectedCase.id : '__manual__';
   const currentReport = reportByKey[cacheKey] || null;

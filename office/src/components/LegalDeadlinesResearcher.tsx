@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
 import {
   AlertCircle,
   BookMarked,
@@ -71,17 +72,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
     [activeCases, selectedCaseId]
   );
 
-  const caseContext = useMemo(() => {
-    if (!selectedCase) return null;
-    return buildJudicialCaseContext({
-      caseItem: selectedCase,
-      clients,
-      sessions,
-      executions,
-      notes,
-      documents,
-    });
-  }, [selectedCase, clients, sessions, executions, notes, documents]);
+  const caseContext = useJudicialCaseContext(selectedCase, { clients, sessions, executions, notes, documents });
 
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();

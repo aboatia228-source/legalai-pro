@@ -1,4 +1,5 @@
 import { UI } from '../lib/uiText';
+import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
@@ -303,17 +304,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     [cases, selectedCaseId]
   );
 
-  const selectedCaseContext = useMemo(() => {
-    if (!selectedCaseObj) return null;
-    return buildJudicialCaseContext({
-      caseItem: selectedCaseObj,
-      clients,
-      sessions,
-      executions,
-      notes,
-      documents,
-    });
-  }, [selectedCaseObj, clients, sessions, executions, notes, documents]);
+  const selectedCaseContext = useJudicialCaseContext(selectedCaseObj, { clients, sessions, executions, notes, documents });
 
   const paperDeskRef = useRef<HTMLDivElement>(null);
   const paperSheetRef = useRef<HTMLDivElement>(null);
