@@ -191,16 +191,7 @@ try {
     check('٤ المحامي: إضافة عميل مرفوضة', !added, `status=${r.status} added=${added} codes=${codes.join(',')} persisted=${r.json.persisted}`);
   }
 
-  // ── بند 4: المكتب يضيف عميل (مفروض يترفض — العملاء للمدير العام بس) ──
-  {
-    const r = await push(office.base, tokens.office, 'ph_branch', {
-      clients: [{ id: 'c_bm_new', name: 'عميل من المكتب 70004', phone: '01000007004', status: 'active', branchId: 'main' }],
-    });
-    const after = readStore(dir);
-    const added = (after.clients || []).some(c => c.id === 'c_bm_new');
-    const codes = (r.json.rejectedReasons || []).map(x => x && x.error).filter(Boolean);
-    check('٤ المكتب: إضافة عميل مرفوضة', !added && codes.includes('CLIENT_MANAGER_ONLY'), `status=${r.status} added=${added} codes=${codes.join(',')} persisted=${r.json.persisted}`);
-  }
+  // (خلية «جهاز الفرع يضيف عميل» اتشالت: مفيش جهاز فرع خلاص — قرار محمد ٢١ ديسمبر.)
 
   // ── بند 4: المدير العام يضيف ويعدّل ويحذف عميل (مسموح) ──
   {

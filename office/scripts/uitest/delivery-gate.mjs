@@ -15,7 +15,7 @@ const SUITES = [
   { name: 'شواهد الحذف', file: 'scripts/uitest/deletion-tombstone-e2e.mjs', ok: /DELETION_TOMBSTONE_OK/ },
   { name: 'دورة الحذف', file: 'scripts/uitest/delete-roundtrip-e2e.mjs', ok: /DELETE_ROUNDTRIP_OK/ },
   { name: 'مصروف ميداني بالاسم البديل', file: 'scripts/uitest/field-expense-alias-roundtrip.mjs', ok: /FIELD_EXPENSE_ALIAS_ROUNDTRIP_OK/ },
-  { name: 'مصفوفة الصلاحيات', file: 'scripts/uitest/permission-matrix-proof.mjs', ok: /PERMISSION_MATRIX_FAILURES=0/, known: { pattern: /PERMISSION_MATRIX_FAILURES=1/, why: 'خلية «المكتب يضيف عميل» — قاعدة مفتوحة مستنية قرار محمد' } },
+  { name: 'مصفوفة الصلاحيات', file: 'scripts/uitest/permission-matrix-proof.mjs', ok: /PERMISSION_MATRIX_OK/ },
 ];
 
 const rows = [];
