@@ -5,7 +5,10 @@
   "convention_outlier": 78.0,
   "error_consistency": 73.0,
   "abstraction_fitness": 76.0,
-  "low_level_elegance": 82.0
+  "low_level_elegance": 82.0,
+  "cross_module_architecture": 78.0,
+  "high_level_elegance": 80.0,
+  "package_organization": 77.0
  },
  "findings": [
   {
@@ -111,6 +114,38 @@
     "Every mesh screen imports this one module, so the blast radius of any change is all of them."
    ],
    "suggestion": "Split by domain along the existing types (devices, backups, approvals, network), keeping the shared header helper. The screens then depend on the part they use.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "cross_module_architecture",
+   "identifier": "readme_documents_removed_role",
+   "summary": "README lists a branch-manager role that no longer exists in code and is now refused by the hub",
+   "related_files": [
+    "README.md",
+    "office/src/auth/roles.ts",
+    "office/server.ts"
+   ],
+   "evidence": [
+    "README.md: \"الصلاحيات: مدير عام / مدير فرع / محامي مساعد\".",
+    "roles.ts declares exactly three roles: 'office', 'general_manager', 'assistant_lawyer' (USER_ROLES, line 12).",
+    "POST /api/access/pairing-token refuses 'branch_manager' with BAD_ROLE, and the permission matrix test asserts that refusal."
+   ],
+   "suggestion": "Update the README line to the three roles that exist (المكتب / الرئيس / المحامي المساعد), and state that المكتب and الرئيس have identical permissions.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "package_organization",
+   "identifier": "role_list_declared_twice",
+   "summary": "USER_ROLES and ROLE_ORDER hold the same three roles in the same order",
+   "related_files": [
+    "office/src/auth/roles.ts"
+   ],
+   "evidence": [
+    "USER_ROLES = ['office','general_manager','assistant_lawyer'] (line 12).",
+    "ROLE_ORDER = ['office','general_manager','assistant_lawyer'] (line 19), identical.",
+    "FULL_ACCESS_ROLES is a third subset list derived by hand rather than filtered from one source."
+   ],
+   "suggestion": "Keep one ordered list and derive the rest (FULL_ACCESS_ROLES as a filter), so adding or removing a role cannot leave two lists disagreeing.",
    "confidence": "medium"
   }
  ]
