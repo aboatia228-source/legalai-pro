@@ -106,6 +106,18 @@ check('شريط حالة الذكاء مركّب في التطبيق', /<AiRunti
 check('الهب بيعرض حالة المحرك', /app\.get\('\/api\/ai\/status'/.test(serverSrc));
 check('فيه مسار لإعادة المحاولة', /app\.post\('\/api\/ai\/retry'/.test(serverSrc));
 
+// ٦) نسخة Tauri: المحرك جوّا الحزمة، التثبيت للمستخدم الحالي، والسكربت موجود.
+const tauriConf = JSON.parse(fs.readFileSync(path.join(process.cwd(), '..', 'tauri', 'src-tauri', 'tauri.conf.json'), 'utf-8'));
+check('التثبيت للمستخدم الحالي (من غير صلاحيات مدير)', tauriConf?.bundle?.windows?.nsis?.installMode === 'currentUser');
+const cliSrc = fs.readFileSync(path.join(process.cwd(), 'electron', 'aiRuntimeCli.cjs'), 'utf-8');
+check('سكربت تشغيل المحرك لنسخة Tauri موجود', /ensureModel/.test(cliSrc) && /llama-server\.exe/.test(cliSrc));
+check('السكربت بيتأكد من المساحة قبل التنزيل', /statfsSync/.test(cliSrc));
+const rustSrc = fs.readFileSync(path.join(process.cwd(), '..', 'tauri', 'src-tauri', 'src', 'main.rs'), 'utf-8');
+check('غلاف Tauri بيشغّل المحرك', /start_ai_runtime\(app, &dir\)/.test(rustSrc));
+check('الهب بيعرف إن المحرك مُدار', /LEGALAI_AI_MANAGED", "1"/.test(rustSrc));
+const wf = fs.readFileSync(path.join(process.cwd(), '..', '.github', 'workflows', 'tauri-windows.yml'), 'utf-8');
+check('الوركفلو بيحزم المحرك في المثبّت', /AI_RUNTIME_BUNDLED/.test(wf));
+
 server.close();
 fs.rmSync(dir, { recursive: true, force: true });
 if (failures > 0) {

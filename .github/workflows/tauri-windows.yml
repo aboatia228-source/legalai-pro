@@ -72,6 +72,23 @@ jobs:
           if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
           Write-Host 'RESOURCES_READY'
 
+      - name: تحزيم محرك الذكاء المحلي (llama-server)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # المحرك بيتشحن جوّا المثبّت، فما فيش أي ملف تنفيذي بيتنزّل وقت
+          # التثبيت. السكربت بيثبت بصمة الأرشيف ويفشل البناء لو مش مطابقة.
+          Push-Location office
+          node scripts/prepare-ai-runtime.cjs
+          Pop-Location
+          $src = 'office/build/ai-runtime'
+          if (-not (Test-Path (Join-Path $src 'llama-server.exe'))) { Write-Error 'llama-server.exe مش موجود بعد التجهيز'; exit 1 }
+          $dst = 'tauri/src-tauri/resources/ai-runtime'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          Copy-Item (Join-Path $src '*') $dst -Recurse -Force
+          $size = (Get-ChildItem $dst -Recurse | Measure-Object -Property Length -Sum).Sum
+          Write-Host ("AI_RUNTIME_BUNDLED: {0} بايت" -f $size)
+
       - name: بناء Tauri بالحزمة
         working-directory: tauri/src-tauri
         shell: pwsh

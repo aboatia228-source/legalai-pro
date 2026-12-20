@@ -13,6 +13,10 @@ const { spawnSync } = require('child_process');
 
 const RUNTIME_URL =
   'https://github.com/ggml-org/llama.cpp/releases/download/b13269/llama-b13269-bin-win-cpu-x64.zip';
+// بصمة الأرشيف المثبت: البناء بيفشل لو الملف اللي نزل مش هو نفسه. من غيرها أي
+// حد في نص الطريق يقدر يبدّل المحرك اللي بيتشحن جوّا النسخة.
+const RUNTIME_ZIP_SHA256 = 'a3e2427a5b3ad338328836e5a1567b3b93a0ac03a80551a3dc129255c45e5a8a';
+const RUNTIME_ZIP_BYTES = 27236400;
 const OUT_DIR = path.join(__dirname, '..', 'build', 'ai-runtime');
 const SERVER_EXE = path.join(OUT_DIR, 'llama-server.exe');
 
@@ -95,8 +99,16 @@ module.exports = async function prepareAiRuntime() {
   await download(RUNTIME_URL, zipFile, 6);
   const zipSize = fs.statSync(zipFile).size;
   console.log(`[ai-runtime] downloaded ${Math.round(zipSize / 1048576)} MB, extracting into ${OUT_DIR}`);
-  if (zipSize < 20000000) {
-    throw new Error(`download looks truncated (${zipSize} bytes)`);
+  if (zipSize !== RUNTIME_ZIP_BYTES) {
+    throw new Error(`حجم أرشيف المحرك مش متوقع: ${zipSize} بايت بدل ${RUNTIME_ZIP_BYTES}`);
+  }
+  const { sha256File } = require('../electron/fileDigest.cjs');
+  const zipHash = await sha256File(zipFile);
+  if (zipHash !== RUNTIME_ZIP_SHA256) {
+    try {
+      fs.unlinkSync(zipFile);
+    } catch {}
+    throw new Error(`بصمة أرشيف المحرك مش مطابقة: ${zipHash}`);
   }
   extract(zipFile, OUT_DIR);
   if (!fs.existsSync(SERVER_EXE)) {

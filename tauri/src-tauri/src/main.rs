@@ -1031,6 +1031,50 @@ fn store_seal_key(_dir: &Path) -> Result<String, String> {
     Err("قفل المخزن مبني على ويندوز".to_string())
 }
 
+/// محرك الذكاء المحلي في نسخة Tauri: بيشغّل سكربت node اللي بينزّل الموديل
+/// ويشغّل llama-server. الفشل هنا مش بيوقف الهب — البرنامج بيفتح، والشريط في
+/// الواجهة بيقول الحالة من ai-runtime-state.json.
+fn start_ai_runtime(app: &tauri::AppHandle, data_dir: &Path) {
+    let node = match resolve_node(app) {
+        Some(path) => path,
+        None => {
+            append_hub_log(data_dir, "ai runtime not started: node sidecar missing");
+            return;
+        }
+    };
+    let script = match app
+        .path()
+        .resource_dir()
+        .map(|d| d.join("resources").join("electron").join("aiRuntimeCli.cjs"))
+        .ok()
+        .filter(|p| p.exists())
+    {
+        Some(path) => path,
+        None => {
+            append_hub_log(data_dir, "ai runtime not started: aiRuntimeCli.cjs missing from the package");
+            return;
+        }
+    };
+    let engine = app
+        .path()
+        .resource_dir()
+        .map(|d| d.join("resources").join("ai-runtime"))
+        .ok();
+    let mut cmd = Command::new(node);
+    cmd.arg(script)
+        .env("LEGALAI_DATA_DIR", data_dir)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(engine) = engine {
+        cmd.env("LEGALAI_AI_RUNTIME_DIR", engine);
+    }
+    hidden(&mut cmd);
+    match cmd.spawn() {
+        Ok(_) => append_hub_log(data_dir, "ai runtime started (model download/launch in background)"),
+        Err(err) => append_hub_log(data_dir, &format!("ai runtime failed to start: {err}")),
+    }
+}
+
 fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Receiver<()>)> {
     // الفشل هنا كان بيطلع «خدمة المكتب ما بدأتش» من غير سطر يقول السبب:
     // ملفات الهب بتتدوّر، ولو واحدة مش موجودة بنقول أي واحدة بالاسم.
@@ -1087,6 +1131,10 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
         .env("LEGALAI_APP_VERSION", NUMERIC_VERSION)
         .env("LEGALAI_APP_DISPLAY_VERSION", DISPLAY_VERSION)
         .env("LEGALAI_WEB_DIR", web_dir)
+        .env("LEGALAI_AI_PROVIDER", "openai")
+        .env("LEGALAI_AI_BASE_URL", "http://127.0.0.1:11435")
+        .env("LEGALAI_AI_MODEL", "jais3-3.7b")
+        .env("LEGALAI_AI_MANAGED", "1")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let corpus = app
@@ -1103,6 +1151,9 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
         cmd.env("LEGALAI_ASSISTANT_CORPUS", corpus);
     }
     hidden(&mut cmd);
+    // المحرك بيتشغّل قبل الهب: بيبدأ التنزيل في الخلفية، والهب بيعرض حالته
+    // من الملف زي ما غلاف إلكترون بيعمل.
+    start_ai_runtime(app, &dir);
     let mut child = cmd.spawn().ok()?;
     let (ready_tx, ready_rx) = mpsc::channel();
     // نفس اللي إلكترون بيعمله: كل اللي الهب بيقوله بيتكتب في hub.log،
