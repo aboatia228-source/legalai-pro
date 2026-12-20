@@ -3,6 +3,7 @@ import { UI } from '../lib/uiText';
 import React from 'react';
 import { TabId, ThemeMode } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
+import { visibleNavItems } from '../lib/navFilter';
 import { APP_LOGO_DATA_URI } from '../lib/appLogo';
 import { NAV_ITEMS } from '../config/navigation';
 import {
@@ -66,13 +67,7 @@ export const Sidebar: React.FC<Props> = ({
   // module it cannot use. The hub enforces the same matrix server-side.
   // «المستخدمون والمزامنة» عنصر واحد؛ جوّاه تبويب المستخدمين للمدير العام فقط.
   const PC_ONLY_MODULES: string[] = [];
-  const navItems: NavItem[] = allNavItems.filter((item) => {
-    if (!canAccessModule(profile, item.id)) return false;
-    if (hidePcOnly && PC_ONLY_MODULES.includes(item.id)) {
-      return isFullAccessRole(profile?.role);
-    }
-    return true;
-  });
+  const navItems: NavItem[] = visibleNavItems(allNavItems, profile, { hidePcOnly, pcOnlyModules: PC_ONLY_MODULES });
 
 
   return (

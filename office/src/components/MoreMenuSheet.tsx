@@ -4,6 +4,7 @@ import { Radio, X,
 } from 'lucide-react';
 import { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
+import { visibleNavItems } from '../lib/navFilter';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { NAV_ITEMS, MORE_SHEET_IDS, PHONE_HIDDEN_TABS } from '../config/navigation';
 import { isNativeShell } from '../lib/hubEndpoint';
@@ -51,13 +52,7 @@ export const MoreMenuSheet: React.FC<Props> = ({
 
   if (!open) return null;
 
-  const items = SECTIONS.filter((item) => {
-    if (!canAccessModule(profile, item.id)) return false;
-    if (hidePcOnly && PC_ONLY_MODULES.includes(item.id)) {
-      return isFullAccessRole(profile?.role);
-    }
-    return true;
-  });
+  const items = visibleNavItems(SECTIONS, profile, { hidePcOnly, pcOnlyModules: PC_ONLY_MODULES });
 
   return (
     <div className="md:hidden fixed inset-x-0 top-0 bottom-14 z-[80]" dir="rtl">
