@@ -24,7 +24,8 @@ esbuild.buildSync({
 
 const captured = {};
 globalThis.window = {
-  electronAPI: {
+  // الغلاف بيعرّف الجسر بالاسمين (hostApi وelectronAPI) — الاختبار لازم يعمل زيه.
+  hostApi: {
     openPdf: async ({ html, fileName }) => { captured[fileName || 'doc'] = html; return { success: true }; },
   },
 };
