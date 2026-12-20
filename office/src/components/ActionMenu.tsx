@@ -28,6 +28,9 @@ interface Props {
   // Quick convenient props
   onEdit?: () => void;
   onOpenFolder?: () => void;
+  /** الموكل المربوط بالسجل: لو اتبعت مع onOpenClientFolder، الزر بيفتح مجلده. */
+  linkedClient?: { folder_path?: string | null; name?: string | null } | null;
+  onOpenClientFolder?: (folderPath: string, clientName: string) => void;
   folderLabel?: string;
   onOpenDossier?: () => void;
   onWhatsApp?: () => void;
@@ -46,6 +49,8 @@ export const ActionMenu: React.FC<Props> = ({
   items,
   onEdit,
   onOpenFolder,
+  linkedClient,
+  onOpenClientFolder,
   folderLabel = UI.t21,
   onOpenDossier,
   onWhatsApp,
@@ -63,7 +68,12 @@ export const ActionMenu: React.FC<Props> = ({
   const phoneMode = isNativeShell();
   const DESKTOP_ONLY_LABELS = /مجلد|طباعة|تصدير إلى الجهاز|نسخ المسار|ملء الشاشة|فتح على الجهاز/;
   const visibleItems = (items || []).filter((it) => !(phoneMode && DESKTOP_ONLY_LABELS.test(it.label || '')));
-  const showOpenFolder = Boolean(onOpenFolder) && !phoneMode;
+  // نفس الحساب كان مكتوب في كل تبويب: مجلد الموكل المربوط، أو مفيش زر.
+  const openFolder = onOpenFolder
+    || (linkedClient && onOpenClientFolder
+      ? () => onOpenClientFolder(linkedClient.folder_path || '', linkedClient.name || '')
+      : undefined);
+  const showOpenFolder = Boolean(openFolder) && !phoneMode;
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -179,7 +189,7 @@ export const ActionMenu: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => {
-                onOpenFolder();
+                openFolder?.();
                 setIsOpen(false);
               }}
               className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"

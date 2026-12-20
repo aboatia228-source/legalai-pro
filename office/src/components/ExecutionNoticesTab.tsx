@@ -317,11 +317,8 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                         onCopyText={{ label: 'نسخ رقم القضية', text: e.caseNo }}
                         onCopyFull={{ label: 'نسخ تفاصيل الإجراء كاملة', text: fullExecText }}
                         onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
-                        onOpenFolder={
-                          linkedClient && onOpenFolder
-                            ? () => onOpenFolder(linkedClient.folder_path || '', linkedClient.name)
-                            : undefined
-                        }
+                        linkedClient={linkedClient}
+                        onOpenClientFolder={onOpenFolder}
                         folderLabel="فتح مجلد الموكل"
                         isSelected={isSelected}
                         onToggleSelect={() => setSelectedExecId(isSelected ? null : e.id)}

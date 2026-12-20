@@ -624,11 +624,8 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                             onCopyText={{ label: 'نسخ رقم القضية', text: s.no }}
                             onCopyFull={{ label: 'نسخ تفاصيل الجلسة كاملة', text: sessionFullText }}
                             onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
-                            onOpenFolder={
-                              linkedClient && onOpenFolder
-                                ? () => onOpenFolder(linkedClient.folder_path || '', linkedClient.name)
-                                : undefined
-                            }
+                        linkedClient={linkedClient}
+                        onOpenClientFolder={onOpenFolder}
                             folderLabel="فتح مجلد الموكل"
                             onDelete={() => onDeleteSession(s.id)}
                             deleteLabel="حذف الجلسة"
@@ -1344,11 +1341,8 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                             onCopyText={{ label: 'نسخ رقم القضية', text: s.no }}
                             onCopyFull={{ label: 'نسخ بيانات الجلسة كاملة', text: sessionFullText }}
                             onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
-                            onOpenFolder={
-                              linkedClient && onOpenFolder
-                                ? () => onOpenFolder(linkedClient.folder_path || '', linkedClient.name)
-                                : undefined
-                            }
+                        linkedClient={linkedClient}
+                        onOpenClientFolder={onOpenFolder}
                             folderLabel="فتح مجلد الموكل"
                             isSelected={isSelected}
                             onToggleSelect={() => setSelectedSessionId(isSelected ? null : s.id)}

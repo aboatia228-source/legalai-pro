@@ -201,11 +201,8 @@ export const BorrowingTab: React.FC<Props> = ({
                         onCopyText={b.phone ? { label: 'نسخ رقم المستعير', text: b.phone } : undefined}
                         onCopyFull={{ label: 'نسخ بيانات الإعارة كاملة', text: borrowFullText }}
                         onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
-                        onOpenFolder={
-                          linkedClient && onOpenFolder
-                            ? () => onOpenFolder(linkedClient.folder_path || '', linkedClient.name)
-                            : undefined
-                        }
+                        linkedClient={linkedClient}
+                        onOpenClientFolder={onOpenFolder}
                         folderLabel="فتح مجلد الموكل"
                         isSelected={isSelected}
                         onToggleSelect={() => setSelectedBorrowId(isSelected ? null : b.id)}
