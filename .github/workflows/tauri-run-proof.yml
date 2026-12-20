@@ -245,7 +245,9 @@ jobs:
                 # واجهة المكتب بتطلب سر المكتب في الهيدر — من غيره الرد 401 مش 200.
                 $r = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $candidate + "/") -UseBasicParsing -TimeoutSec 2 -Headers @{ 'x-legalai-office-ui' = $secret }
                 Write-Host ("PROBE " + $candidate + " -> " + $r.StatusCode)
-                if ($r.StatusCode -eq 200 -and $r.Content -match 'الرئيسية') { $uiPort = $candidate; break }
+                # 200 كفاية للجاهزية: الواجهة spa والكلام بيترسم بالجافاسكريبت،
+                # فالنص مش موجود في الرد الخام. المعرض نفسه بيستنى الشاشة.
+                if ($r.StatusCode -eq 200) { $uiPort = $candidate; break }
               } catch { Write-Host ("PROBE " + $candidate + " -> " + $_.Exception.Message) }
             }
             if (-not $uiPort) { Start-Sleep -Milliseconds 500 }
