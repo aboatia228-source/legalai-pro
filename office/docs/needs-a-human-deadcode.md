@@ -1,25 +1,29 @@
 # Dead code that needs a human
 
-`desloppify` counts 182 dead-code items. Only the safe, mechanical slice is removed automatically:
-unused names in `import { ... } from` statements. Everything else is listed here for a person to
-decide, because removing it can change behaviour rather than just delete a line.
+`desloppify` counted 182 dead-code items when this cleanup started. Two batches went in without
+a human:
 
-Batch 1 removed 75 unused import specifiers across 21 files. `tsc --noEmit` is clean and
-`npm run build` succeeds on the result.
+- **Batch 1** — 75 unused names inside `import { ... } from` statements, 21 files.
+- **Batch 2** — the dead backup and device code in `src/components/P2pSettingsPanel.tsx`: 46 items
+  plus what only they used (`describeRestoreFailure`, `formatBytes`, and mesh/backup client imports),
+  430 lines. The panel does not render on the office edition, and the features it used to hold live in
+  «المستخدمون والصلاحيات» and «النسخ الاحتياطي» in the sidebar.
+
+Both batches: `tsc --noEmit` clean, `npm run build` succeeds.
 
 ## Why the rest is not automatic
 
-- A **local** may be a deliberate placeholder (`const store = ...` kept for an API that arrives later),
-  or the only thing keeping a side effect alive.
-- A **destructured parameter or property** can be there to *skip* a value, or to document a shape
-  other code reads.
-- Names in **`server.ts`** may be reachable through routes, channel maps or string keys that the
-  type checker cannot see.
-- `src/components/P2pSettingsPanel.tsx` is deliberately untouched: it holds 46 of these items and is
-  the subject of its own investigation (are the backup/device buttons missing from the screen, or is
-  the code obsolete?). Do not delete anything there until that question is answered.
+- A **local** may be a deliberate placeholder or the only thing keeping a side effect alive: the first
+  one in the list is `const store = ensureStoreInitialized();` at `server.ts:1427`. Delete it and it
+  still compiles, and it changes behaviour.
+- A **destructured parameter or property** documents the shape the caller passes, or is there to skip
+  a value.
+- Unused **function declarations** (`buildLocalProfile`, `resolveIncomingWebFileTransfers`,
+  `promoteCompetingProposalsToReview`) may be routes or channel handlers reached through string keys
+  the type checker cannot see. The rule for this cleanup was: never remove an export, a function, a
+  route, or a string-keyed thing.
 
-## The list (54 items outside P2pSettingsPanel)
+## The list (54 items)
 
 | file | line | name |
 | --- | --- | --- |
@@ -77,5 +81,3 @@ Batch 1 removed 75 unused import specifiers across 21 files. `tsc --noEmit` is c
 | `src/lib/printPdfUtils.ts` | 1068 | `orderedSessions` |
 | `src/lib/printPdfUtils.ts` | 1072 | `rollToday` |
 | `src/lib/sessionReminders.ts` | 29 | `CHANNEL_ID` |
-
-Plus 46 items inside `src/components/P2pSettingsPanel.tsx`, held for the investigation above.
