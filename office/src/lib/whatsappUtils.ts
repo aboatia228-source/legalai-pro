@@ -77,9 +77,9 @@ export async function openWhatsApp({
   const url = longMessage ? buildWhatsAppUrl(phone) : fullMessageUrl;
   const waPhone = normalizeWhatsAppPhone(phone);
 
-  if (typeof window !== 'undefined' && window.electronAPI?.openExternal) {
+  if (typeof window !== 'undefined' && window.hostApi?.openExternal) {
     try {
-      const res = await window.electronAPI.openExternal(url);
+      const res = await window.hostApi.openExternal(url);
       if (res?.success) {
         onNotify?.(longMessage
           ? (copied ? 'تم فتح واتساب ونسخ التقرير الكامل. الصقه في المحادثة لإرساله.' : 'التقرير طويل على رابط واتساب. افتح المحادثة وانسخ التقرير من التطبيق يدوياً.')

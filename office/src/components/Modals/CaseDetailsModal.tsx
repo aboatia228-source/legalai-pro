@@ -256,7 +256,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
   const [resolvedAudioUrls, setResolvedAudioUrls] = useState<Record<string, string>>({});
 
   React.useEffect(() => {
-    const readMedia = window.electronAPI?.readMediaDataUrl;
+    const readMedia = window.hostApi?.readMediaDataUrl;
     if (!readMedia || linkedAudioNotes.length === 0) return;
     linkedAudioNotes.forEach((audio) => {
       if (resolvedAudioUrls[audio.id]) return;

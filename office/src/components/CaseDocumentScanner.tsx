@@ -126,12 +126,12 @@ export function CaseDocumentScanner({
     categoryId: string
   ) => {
     if (!selectedCase && !initialClient) throw new Error('اختر القضية أو ملف الموكل أولاً.');
-    if (window.electronAPI?.isElectron && selectedCase && !selectedCase.dir) {
+    if (window.hostApi?.isElectron && selectedCase && !selectedCase.dir) {
       throw new Error('لا يوجد مسار مجلد محفوظ لهذه القضية. افتح بيانات القضية واحفظ مسار مجلدها أولاً.');
     }
 
     const documentId = `scan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const desktop = window.electronAPI;
+    const desktop = window.hostApi;
     let filePath = '';
 
     // 1. Store binary PDF locally in browser IndexedDB

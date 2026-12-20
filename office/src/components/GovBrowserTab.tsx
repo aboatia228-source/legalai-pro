@@ -157,7 +157,7 @@ export const GovBrowserTab: React.FC<{
   ];
 
   // Environment check
-  const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron || (window as any).nativeAPI?.isElectron);
+  const isElectron = typeof window !== 'undefined' && Boolean(window.hostApi?.isElectron || (window as any).nativeAPI?.isElectron);
   // على التليفون مفيش iframe: بنفتح الموقع في نافذة تصفح حقيقية جوه التطبيق
   // (GovBrowserPlugin). مواقع الحكومة بترفض الإطارات، لكن بيفتحوا عادي كصفحة كاملة.
   const isNativeShell =
@@ -542,8 +542,8 @@ export const GovBrowserTab: React.FC<{
   };
 
   const handleOpenElectronWindow = (targetUrl = currentUrl) => {
-    if (window.electronAPI?.openGovWindow) {
-      window.electronAPI.openGovWindow(targetUrl);
+    if (window.hostApi?.openGovWindow) {
+      window.hostApi.openGovWindow(targetUrl);
       if (onNotify) {
         onNotify('تم فتح البوابة في نافذة رسمية مستقلة مع بقاء جلسة تسجيل الدخول وكلمات المرور محفوظة');
       }

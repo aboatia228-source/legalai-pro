@@ -317,9 +317,9 @@ export async function ensureClientCaseFolderOnDisk(options: {
   };
 
   // 1. In Desktop Electron mode, create real OS folders directly via IPC
-  if (typeof window !== 'undefined' && window.electronAPI?.ensureCaseFolders) {
+  if (typeof window !== 'undefined' && window.hostApi?.ensureCaseFolders) {
     try {
-      const ipcRes = await window.electronAPI.ensureCaseFolders(ipcPayload);
+      const ipcRes = await window.hostApi.ensureCaseFolders(ipcPayload);
       if (ipcRes?.success) {
         return {
           success: true,
@@ -377,14 +377,14 @@ export async function organizeClientCasesOnDisk(options: {
   message?: string;
 }> {
   // 1. Electron desktop direct disk creation for every case
-  if (typeof window !== 'undefined' && window.electronAPI?.ensureCaseFolders) {
+  if (typeof window !== 'undefined' && window.hostApi?.ensureCaseFolders) {
     const createdOpps = new Set<string>();
     for (const cs of options.cases || []) {
       const opps = getCaseOpponentsList(cs);
       const primaryOpp = opps[0]?.name || cs.opp || 'خصم غير محدد';
       createdOpps.add(sanitizeFolderName(primaryOpp) || 'خصم_غير_محدد');
       try {
-        await window.electronAPI.ensureCaseFolders({
+        await window.hostApi.ensureCaseFolders({
           clientsBasePath: options.clientsBasePath,
           clientName: options.clientName,
           clients: getCaseClientsList(cs),

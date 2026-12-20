@@ -437,7 +437,7 @@ export function useOfficeDataStore({
         setAudioNotes(next);
         writeOfficeCache('pro_audio_notes', next);
         const edited = next.find((a) => a.id === editId);
-        if (edited && typeof window !== 'undefined' && (window as any).electronAPI?.saveAudioNote) {
+        if (edited && typeof window !== 'undefined' && (window as any).hostApi?.saveAudioNote) {
         }
         void onSnapshotPushRef.current?.({ audioNotes: next });
         showToast('✅ تم تعديل الملاحظة الصوتية بنجاح');
@@ -462,7 +462,7 @@ export function useOfficeDataStore({
         audioNotesRef.current = next;
         setAudioNotes(next);
         writeOfficeCache('pro_audio_notes', next);
-        if (typeof window !== 'undefined' && (window as any).electronAPI?.saveAudioNote) {
+        if (typeof window !== 'undefined' && (window as any).hostApi?.saveAudioNote) {
         }
         void onSnapshotPushRef.current?.({ audioNotes: next });
         showToast('🎙️ تم حفظ الملاحظة الصوتية بنجاح');
@@ -495,7 +495,7 @@ export function useOfficeDataStore({
       setClients(next);
       writeOfficeCache('pro_clients', next);
       void onSnapshotPushRef.current?.({ clients: next });
-      if (typeof window !== 'undefined' && (window as any).electronAPI?.updateClient) {
+      if (typeof window !== 'undefined' && (window as any).hostApi?.updateClient) {
       }
       showToast('✅ تم تعديل بيانات الموكل وحفظها في قاعدة البيانات');
     } else {
@@ -516,7 +516,7 @@ export function useOfficeDataStore({
       setClients(next);
       writeOfficeCache('pro_clients', next);
       void onSnapshotPushRef.current?.({ clients: next });
-      if (typeof window !== 'undefined' && (window as any).electronAPI?.saveClient) {
+      if (typeof window !== 'undefined' && (window as any).hostApi?.saveClient) {
       }
       showToast('✅ تم إنشاء ملف الموكل وتخصيص مجلده وحفظه في قاعدة البيانات');
     }
@@ -562,8 +562,8 @@ export function useOfficeDataStore({
           ? { ...s, ...sessionData, isDeleted: false, updatedAt: nowMs, updated_at: now }
           : s
       );
-      if (typeof window !== 'undefined' && (window as any).electronAPI?.updateSession) {
-        (window as any).electronAPI
+      if (typeof window !== 'undefined' && (window as any).hostApi?.updateSession) {
+        (window as any).hostApi
           .updateSession({
             id: editId,
             updates: { ...sessionData, isDeleted: false, updatedAt: nowMs, updated_at: now },
@@ -582,7 +582,7 @@ export function useOfficeDataStore({
         updated_at: now,
       };
       updatedList = [newSession, ...sessionsRef.current];
-      if (typeof window !== 'undefined' && (window as any).electronAPI?.saveSession) {
+      if (typeof window !== 'undefined' && (window as any).hostApi?.saveSession) {
       }
     }
 
@@ -632,7 +632,7 @@ export function useOfficeDataStore({
         };
         updatedList = [nextSession, ...updatedList];
         createdRolloverDates.push(cleanNextDate);
-        if (typeof window !== 'undefined' && (window as any).electronAPI?.saveSession) {
+        if (typeof window !== 'undefined' && (window as any).hostApi?.saveSession) {
         }
       }
     });
@@ -686,7 +686,7 @@ export function useOfficeDataStore({
       }
       writeOfficeCache('pro_cases', next);
       void onSnapshotPushRef.current?.({ cases: next });
-      if (typeof window !== 'undefined' && (window as any).electronAPI?.updateCase) {
+      if (typeof window !== 'undefined' && (window as any).hostApi?.updateCase) {
       }
       showToast('✅ تم تعديل وحفظ بيانات القضية في قاعدة البيانات');
     } else {
@@ -705,7 +705,7 @@ export function useOfficeDataStore({
       setCases(next);
       writeOfficeCache('pro_cases', next);
       void onSnapshotPushRef.current?.({ cases: next });
-      if (typeof window !== 'undefined' && (window as any).electronAPI?.saveCase) {
+      if (typeof window !== 'undefined' && (window as any).hostApi?.saveCase) {
       }
       showToast('✅ تم فتح وحفظ ملف القضية في قاعدة البيانات');
     }
@@ -1063,7 +1063,7 @@ export function useOfficeDataStore({
     writeOfficeCache('pro_finance_transactions', next);
     void onSnapshotPushRef.current?.({ financeTransactions: next });
 
-    if (typeof window !== 'undefined' && (window as any).electronAPI?.deleteExpense) {
+    if (typeof window !== 'undefined' && (window as any).hostApi?.deleteExpense) {
     }
 
     showToast('تم حذف السند المالي من قاعدة البيانات');
@@ -1153,7 +1153,7 @@ export function useOfficeDataStore({
         if (data.basePath !== undefined && typeof data.basePath !== 'string') throw new Error('INVALID_BACKUP_PATH');
         if (data.clientsBasePath !== undefined && typeof data.clientsBasePath !== 'string') throw new Error('INVALID_BACKUP_PATH');
 
-        const desktopApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+        const desktopApi = typeof window !== 'undefined' ? (window as any).hostApi : null;
 
         // Create a non-pruning safety snapshot in desktop mode before replacing live data
         if (desktopApi?.mesh?.createBackup) {
@@ -1367,7 +1367,7 @@ export function useOfficeDataStore({
     void clearAllLocalPdfBlobs();
     let desktopReport: any = null;
     try {
-      const desktopApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+      const desktopApi = typeof window !== 'undefined' ? (window as any).hostApi : null;
       if (desktopApi?.clearAllData) {
         // saveAllData دمج مش استبدال: تمرير قوائم فاضية كان بيعدي من غير ما
         // يمسح أي سجل، فأول تشغيل تاني كان بيرجّع كل حاجة من قاعدة بيانات

@@ -246,7 +246,7 @@ function syncAuthHeaders(): Record<string, string> {
  */
 function isUnpairedNativeDevice(): boolean {
   if (typeof window === 'undefined') return false;
-  const isElectronDesktop = Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+  const isElectronDesktop = Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
   if (isElectronDesktop) return false;
   if (!isNativeShell()) return false;
   return !readHubIdentity()?.token;
@@ -1161,7 +1161,7 @@ export function useOfficeSyncEngine({
     }) => {
       if (!payload) return;
       const changed = ingestIncomingOfficeData(payload, { notifyOnNew: !payload.restored, sourceHint: 'mobile' });
-      const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+      const api = typeof window !== 'undefined' ? (window as any).hostApi : null;
       if (api?.saveAllData && desktopStorageHydratedRef.current && changed > 0 && !payload.restored) {
         api.saveAllData({
           cases: casesRef.current,
@@ -1246,7 +1246,7 @@ export function useOfficeSyncEngine({
       const nextAudioNotesForPush = pushable('audioNotes', nextAudioNotes as any[]) as any[];
       const nextReviewCasesForPush = pushable('reviewCases', nextReviewCases as any[]) as any[];
 
-      const electronApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+      const electronApi = typeof window !== 'undefined' ? (window as any).hostApi : null;
       if (electronApi?.saveAllData && desktopStorageHydratedRef.current) {
         try {
           const result = await electronApi.saveAllData({
@@ -1273,7 +1273,7 @@ export function useOfficeSyncEngine({
       markSyncStage('فحص بيئة التشغيل');
       const isElectronDesktop =
         typeof window !== 'undefined' &&
-        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+        Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
       if (typeof window === 'undefined' || !window.location.protocol.startsWith('http')) {
         return;
       }
@@ -1550,7 +1550,7 @@ export function useOfficeSyncEngine({
   onSnapshotPushRef.current = pushSnapshotToLocalApi;
 
   const syncFullSnapshotToDesktopDb = useCallback(async () => {
-    const electronApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    const electronApi = typeof window !== 'undefined' ? (window as any).hostApi : null;
     if (!electronApi?.saveAllData) return;
     let latestPushSound = rendererSettingsRef.current.pushSoundEnabled;
     try {
@@ -1643,7 +1643,7 @@ export function useOfficeSyncEngine({
 
       const isElectronDesktop =
         typeof window !== 'undefined' &&
-        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+        Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
 
       // المكتب هو المخزن نفسه: مفيش سحب من نفسه ولا دفع لنفسه في الدورة
       // الدورية. السحب الذاتي ده كان بيعمل حلقة: بيسحب سجله، بيعدّه «وارد»،
@@ -1653,8 +1653,8 @@ export function useOfficeSyncEngine({
       const officeHost = isOfficeHostEdition();
       try {
         if (isElectronDesktop) {
-          if ((window as any).electronAPI?.getAllData) {
-            const localRes = await (window as any).electronAPI.getAllData();
+          if ((window as any).hostApi?.getAllData) {
+            const localRes = await (window as any).hostApi.getAllData();
             if (localRes?.success && localRes.data) {
               totalReceived += ingestIncomingOfficeData(localRes.data, { notifyOnNew: !isManual && !officeHost });
             } else {
@@ -2158,7 +2158,7 @@ export function useOfficeSyncEngine({
 
   useEffect(() => {
     const unsubs: Array<() => void> = [];
-    const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    const api = typeof window !== 'undefined' ? (window as any).hostApi : null;
 
     // الإقلاع على جهاز المكتب: مخزن المكتب هو المصدر الوحيد.
     // مفيش قراءة لمخزن محلي ومفيش ترحيل — لو المخزن فاضي البرنامج بيبدأ فاضي.
@@ -2224,7 +2224,7 @@ export function useOfficeSyncEngine({
     const pullFastPeriodic = async (notifyOnNew: boolean) => {
       const isElectronDesktop =
         typeof window !== 'undefined' &&
-        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+        Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
       if (!isElectronDesktop && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
         if (isUnpairedNativeDevice()) return;
         try {

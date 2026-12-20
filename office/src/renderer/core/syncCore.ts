@@ -184,8 +184,8 @@ export function recordLocalDeletion(
   }
 
   // Also notify desktop IPC if in Electron environment
-  if (typeof window !== 'undefined' && (window as any).electronAPI) {
-    const api = (window as any).electronAPI;
+  if (typeof window !== 'undefined' && (window as any).hostApi) {
+    const api = (window as any).hostApi;
     if (type === 'case' && api.deleteCase) {
       api.deleteCase(id).catch(() => {});
     } else if (type === 'session') {

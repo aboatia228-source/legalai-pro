@@ -15,7 +15,7 @@ export function BackupScreen({ onNotify, jsonBackup }: {
     onImport?: (event: ChangeEvent<HTMLInputElement>) => void;
   };
 }) {
-  const backupApi = window.electronAPI?.platform === 'win32' ? window.electronAPI.backup : undefined;
+  const backupApi = window.hostApi?.platform === 'win32' ? window.hostApi.backup : undefined;
   return <section id="backup-screen" className="p-4 liquid-glass liquid-glass-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
     <h3 className="text-sm font-bold text-slate-100">النسخ الاحتياطي: نسخة سريعة ونسخة كاملة مشفرة</h3>
     <p className="text-xs text-slate-500 dark:text-slate-300">مكان واحد للاتنين: تعمل نسخة، تشوف آخر نسخة راحت فين وامتى وحجمها، وتستعيد من أي واحدة فيهم.</p>

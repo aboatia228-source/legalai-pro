@@ -58,15 +58,15 @@ async function readJsonSafe(resp: Response, path?: string): Promise<any> {
 }
 
 function getElectronMesh() {
-  if (typeof window !== 'undefined' && window.electronAPI?.mesh) {
-    return window.electronAPI.mesh;
+  if (typeof window !== 'undefined' && window.hostApi?.mesh) {
+    return window.hostApi.mesh;
   }
   return null;
 }
 
 function getElectronP2p() {
-  if (typeof window !== 'undefined' && window.electronAPI?.p2p) {
-    return window.electronAPI.p2p;
+  if (typeof window !== 'undefined' && window.hostApi?.p2p) {
+    return window.hostApi.p2p;
   }
   return null;
 }

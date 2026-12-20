@@ -177,8 +177,8 @@ export function useAppModals({
       navigator.clipboard.writeText(cleanDir);
     } catch {}
 
-    if ((window as any).electronAPI?.openFolder) {
-      (window as any).electronAPI.openFolder(cleanDir);
+    if ((window as any).hostApi?.openFolder) {
+      (window as any).hostApi.openFolder(cleanDir);
       return;
     }
     if ((window as any).nativeAPI?.openFolder) {

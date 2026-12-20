@@ -19,7 +19,7 @@ const PREFIXES: Record<string, string> = {
 function editionPrefix(): string {
   let edition = 'main';
   try {
-    const api = (window as any).electronAPI;
+    const api = (window as any).hostApi;
     if (api?.isElectron && api.edition) edition = String(api.edition);
   } catch {
     /* مش في إلكترون: النسخة الافتراضية */

@@ -801,6 +801,8 @@ export interface ElectronAPI {
 declare global {
   interface Window {
     electronAPI?: ElectronAPI;
+    /** نفس جسر الغلاف باسمه الحقيقي (Tauri). electronAPI اسم قديم بيفضل للتوافق. */
+    hostApi?: ElectronAPI;
     nativeAPI?: { isElectron: boolean; openFolder: (path: string) => Promise<any> };
   }
 }

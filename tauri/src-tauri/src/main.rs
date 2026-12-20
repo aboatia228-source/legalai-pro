@@ -815,7 +815,9 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     }} catch (e) {{}}
   }};
   reportReady();
-  window.electronAPI = {{
+  // الاسم الحقيقي للجسر: hostApi. الاسم القديم electronAPI بيفضل موجود كاسم
+  // تاني لنفس الكائن لحد ما كل الواجهة تتحوّل، عشان مفيش حاجة تتكسر.
+  window.hostApi = window.electronAPI = {{
     isElectron: true,
     platform: 'win32',
     edition: 'main',

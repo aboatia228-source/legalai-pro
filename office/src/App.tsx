@@ -93,7 +93,7 @@ export default function App() {
     return 'dashboard';
   });
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
+  const { state: desktopBackup } = useBackupState(window.hostApi?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.hostApi.backup : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // على جهاز المكتب نفسه: عدد الأجهزة المربوطة فعلاً، عشان الشريط يقول
   // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.
@@ -269,7 +269,7 @@ export default function App() {
   const [currentTimeStr, setCurrentTimeStr] = useState('');
   useEffect(() => {
     if (!isOfficeHostEdition()) return;
-    const api = (window as any).electronAPI;
+    const api = (window as any).hostApi;
     if (!api?.p2p?.getDevices) return;
     let cancelled = false;
     const read = () => {

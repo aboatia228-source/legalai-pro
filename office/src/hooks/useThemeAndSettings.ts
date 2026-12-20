@@ -330,7 +330,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   useEffect(() => {
     const clamped = clampUiZoom(uiZoom);
     const root = document.documentElement;
-    const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    const api = typeof window !== 'undefined' ? window.hostApi : undefined;
     if (api?.setZoomFactor) {
       root.style.setProperty('--ui-zoom', '1');
       void api.setZoomFactor(clamped).catch(() => {});
@@ -360,7 +360,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     };
     rendererSettingsRef.current = next;
     if (!desktopStorageHydratedRef.current) return;
-    const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    const api = typeof window !== 'undefined' ? (window as any).hostApi : null;
     if (api?.saveAllData) void api.saveAllData({ applicationSettings: next }).catch(() => {});
   }, [profile, clientAgreedFees, clientSettlements, basePath, clientsBasePath, themeMode, palette, opacity, uiZoom, isSidebarCollapsed, welcomeUser, welcomeRole, pushSoundEnabled]);
 

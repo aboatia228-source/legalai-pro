@@ -35,7 +35,7 @@ let officeHostEditionFact: boolean | null = null;
 export function isOfficeHostEdition(): boolean {
   if (typeof window === 'undefined') return false;
   if (officeHostEditionFact !== null) return officeHostEditionFact;
-  const api = (window as any).electronAPI;
+  const api = (window as any).hostApi;
   // أي علامة من قشرة سطح المكتب معناها «أنا النسخة اللي بتشغّل المخزن».
   officeHostEditionFact = Boolean(api && (api.isElectron === true || api.getAllData || api.openPdf));
   return officeHostEditionFact;
@@ -159,7 +159,7 @@ export async function loadOfficeUiSecret(): Promise<void> {
   // لأن جلسة من غير سر = كل قراءة 401 = شاشات فاضية وبياناتها موجودة على القرص.
   for (let attempt = 0; attempt < 20; attempt++) {
     try {
-      const api = (window as any).electronAPI;
+      const api = (window as any).hostApi;
       if (typeof api?.getOfficeUiSecret === 'function') {
         const value = String((await api.getOfficeUiSecret()) || '');
         if (value) {

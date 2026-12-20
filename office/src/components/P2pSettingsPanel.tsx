@@ -627,7 +627,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
   useEffect(() => {
     loadAll();
-    const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    const api = typeof window !== 'undefined' ? window.hostApi : undefined;
     const unsubs: Array<() => void> = [];
     const syncApprovalsOnly = () => {
       loadApprovalsByFilter(approvalFilter).catch(() => {});

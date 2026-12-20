@@ -407,9 +407,9 @@ export async function printHtmlDocument({
 }): Promise<boolean> {
   if (typeof window === 'undefined') return false;
 
-  if (window.electronAPI?.openPdf) {
+  if (window.hostApi?.openPdf) {
     try {
-      const res = await window.electronAPI.openPdf({
+      const res = await window.hostApi.openPdf({
         html,
         title: title || 'تقرير LegalAI Pro',
         fileName: fileName || title || 'تقرير',
