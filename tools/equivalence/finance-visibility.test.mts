@@ -9,7 +9,7 @@ check('even when an override tries to close it', canReadOfficeFinance({ ...gm, m
 const assistant = { uid: 'u2', email: '', role: 'assistant_lawyer' as const, branchId: 'main' };
 check('an assistant does not see it by default', !canReadOfficeFinance(assistant));
 check('but an explicit grant on the account does', canReadOfficeFinance({ ...assistant, modules: ['clients', 'finance'] as any }));
-check('a branch manager does not see it', !canReadOfficeFinance({ uid: 'u3', email: '', role: 'branch_manager' as const, branchId: 'main' }));
+check('a branch manager does not see it', !canReadOfficeFinance({ uid: 'u3', email: '', role: 'office' as const, branchId: 'main' }));
 check('an unknown device sees nothing', !canReadOfficeFinance(null));
 check('a disabled account sees nothing', !canReadOfficeFinance({ ...gm, disabled: true }));
 

@@ -6,7 +6,7 @@
 const roles = require('../../src/auth/roles');
 const profiles = [
   { role: 'general_manager', label: 'المدير العام' },
-  { role: 'branch_manager', label: 'مدير الفرع' },
+  { role: 'office', label: 'المكتب' },
   { role: 'assistant_lawyer', label: 'محامي مساعد' },
 ].map((r) => ({ ...r, profile: { uid: 'u_' + r.role, role: r.role, branchId: 'main', displayName: r.label, active: true } }));
 

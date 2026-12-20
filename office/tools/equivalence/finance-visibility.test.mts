@@ -11,7 +11,7 @@ const assistant = { uid: 'u2', email: '', role: 'assistant_lawyer' as const, bra
 check('an assistant does not see it by default', !canReadOfficeFinance(assistant));
 check('وحتى لو المكتب فتحله صلاحية المالية على حسابه: ما يوصلش لحسابات المكتب', !canReadOfficeFinance({ ...assistant, modules: ['clients', 'finance'] as any }));
 check('والمصروفات الميدانية مفتوحة له', canAccessModule({ ...assistant, modules: ['clients', 'finance', 'field-expenses'] as any }, 'field-expenses'));
-check('a branch manager sees it (المدير الفرعي بيضيف ويعدّل المالية لما المكتب يفتحها)', canReadOfficeFinance({ uid: 'u3', email: '', role: 'branch_manager' as const, branchId: 'main' }));
+check('a branch manager sees it (المكتب بيضيف ويعدّل المالية)', canReadOfficeFinance({ uid: 'u3', email: '', role: 'office' as const, branchId: 'main' }));
 check('an unknown device sees nothing', !canReadOfficeFinance(null));
 check('a disabled account sees nothing', !canReadOfficeFinance({ ...gm, disabled: true }));
 
