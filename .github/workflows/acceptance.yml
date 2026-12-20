@@ -32,6 +32,9 @@ jobs:
       - name: بناء الهب والواجهة
         run: npm run build
 
+      - name: تجهيز متصفح الفحص (لإثبات الطباعة)
+        run: npx playwright install --with-deps chromium
+
       - name: فحوص الأنواع والوحدات
         run: npm run verify:tests
 
