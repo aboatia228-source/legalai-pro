@@ -11,7 +11,6 @@ import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } fro
 import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
-import { STORAGE_KEYS } from '../lib/storageKeys';
 // موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
 import { roleEntry } from 'virtual:legalai-test-role-entry';
 

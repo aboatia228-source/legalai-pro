@@ -36,7 +36,6 @@ interface Props {
   welcomeUser: string;
   welcomeRole: string;
   financeIncome?: number;
-  financeRemaining?: number;
   onNavigateTab: (tabId: any) => void;
   onOpenSessionModal: () => void;
   onOpenClientDossier: (client: Client) => void;

@@ -97,7 +97,6 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // على جهاز المكتب نفسه: عدد الأجهزة المربوطة فعلاً، عشان الشريط يقول
   // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.
-  const [officePairedDevices, setOfficePairedDevices] = useState<number | null>(null);
   const officeStatus = useOfficeSelfStatus(isOfficeHostEdition());
   // جهاز المكتب بيدخل بهوية «جهاز المكتب» (uid=office). لما يسجّل مصروف
   // ميداني من الكمبيوتر، لازم يتنسب للمستخدم اللي على الجهاز نفسه — مش لكيان
@@ -280,7 +279,6 @@ export default function App() {
           const list = Array.isArray(res) ? res : res?.devices || res?.data?.devices || res?.data || null;
           if (!Array.isArray(list)) return;
           const active = list.filter((d: any) => d && d.isActive !== false && d.status !== 'revoked' && d.revokedAt == null);
-          setOfficePairedDevices(active.length);
         })
         .catch(() => {});
     };
