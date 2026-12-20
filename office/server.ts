@@ -6,7 +6,6 @@ import dns from 'dns';
 import net from 'net';
 import path from 'path';
 import os from 'os';
-import { spawnSync } from 'node:child_process';
 import fs from 'fs';
 import crypto from 'crypto';
 import dgram from 'dgram';
@@ -6247,19 +6246,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * التختيم مرة واحدة عند التحميل، والأجهزة اللي بتبعت نسخة من غير رقم
    * بتتحفظ للمراجعة بدل ما تتطبق.
    */
-  const VERSIONED_COLLECTIONS = [
-    'clients',
-    'cases',
-    'sessions',
-    'hearings',
-    'documents',
-    'notes',
-    'executions',
-    'borrowings',
-    'archive',
-    'financeTransactions',
-    'reviewCases',
-  ];
 
 
   function appendAuditEntry(entityType: string, action: string, recordId: string, source = 'web') {
@@ -6777,11 +6763,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     general_manager: 1,
     assistant_lawyer: 3,
     office: 4,
-  };
-  const ROLE_BY_CHANNEL_NUMBER: Record<number, string> = {
-    1: 'general_manager',
-    3: 'assistant_lawyer',
-    4: 'office',
   };
   const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
     1: 'general_manager',

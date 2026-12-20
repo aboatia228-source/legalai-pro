@@ -21,7 +21,6 @@ import { Client, CaseItem, Session, ExecutionItem, LawyerProfile, ThemeMode, Pen
 import { ApproachingSessionInfo } from './PushNotificationSystem';
 import { SyncStatusMenu } from './SyncStatusMenu';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
-import { type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -47,15 +46,8 @@ interface Props {
   signedIn?: { displayName?: string; role?: string } | null;
   themeMode: ThemeMode;
   onToggleTheme: () => void;
-  onOpenClientModal: () => void;
-  onOpenCaseModal: () => void;
-  onOpenSessionModal: () => void;
-  onOpenExecutionModal: () => void;
-  onOpenBorrowModal: () => void;
-  onOpenNoteModal?: () => void;
   onOpenClientDossier: (client: Client) => void;
   onSendWhatsAppSummary: () => void;
-  onOpenTransactionModal?: () => void;
   approachingSessions?: ApproachingSessionInfo[];
   onSimulatePushNotification?: () => void;
   onNavigateToSession?: (date: string, sessionId?: string) => void;
@@ -69,7 +61,6 @@ interface Props {
   onTriggerSync?: () => void;
   onOpenPhoneFiles?: () => void;
   onOpenAIAssistant?: () => void;
-  roleProfile?: RoleProfile | null;
   pendingApprovals?: PendingApprovalItem[];
   androidNotices?: OfficeNoticesUI;
   onNavigateToApprovals?: () => void;
@@ -82,13 +73,6 @@ export const TopNavbar: React.FC<Props> = ({
   sessions,
   themeMode,
   onToggleTheme,
-  onOpenClientModal,
-  onOpenCaseModal,
-  onOpenSessionModal,
-  onOpenExecutionModal,
-  onOpenBorrowModal,
-  onOpenNoteModal,
-  onOpenTransactionModal,
   onOpenClientDossier,
   onSendWhatsAppSummary,
   approachingSessions = [],
@@ -102,7 +86,6 @@ export const TopNavbar: React.FC<Props> = ({
   onTriggerSync,
   onOpenPhoneFiles,
   onOpenAIAssistant,
-  roleProfile = null,
   pendingApprovals = [],
   onNavigateToApprovals,
   androidNotices,
@@ -128,25 +111,19 @@ export const TopNavbar: React.FC<Props> = ({
   };
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [isQuickOpen, setIsQuickOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   // شيت واحد بس: أي شيت تاني يتفتح يقفل شيتات الشريط العلوي.
-  useEffect(() => onOtherSheetOpen(['notifications', 'quick'], () => {
-    setIsQuickOpen(false);
+  useEffect(() => onOtherSheetOpen(['notifications'], () => {
     setIsNotificationOpen(false);
   }), []);
   const [showSearchResults, setShowSearchResults] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationDropdownRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   // Close dropdowns on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsQuickOpen(false);
-      }
       if (notificationDropdownRef.current && !notificationDropdownRef.current.contains(e.target as Node)) {
         setIsNotificationOpen(false);
       }
@@ -386,7 +363,7 @@ export const TopNavbar: React.FC<Props> = ({
             const totalNotifications = androidNotices ? androidNotices.feed.items.length : approachingSessions.length + pendingApprovals.length;
             return (
               <button
-                onClick={() => { const next = !isNotificationOpen; setIsNotificationOpen(next); setIsQuickOpen(false); if (next) { announceSheetOpen('notifications'); void androidNotices?.sync(true); } }}
+                onClick={() => { const next = !isNotificationOpen; setIsNotificationOpen(next); if (next) { announceSheetOpen('notifications'); void androidNotices?.sync(true); } }}
                 className={`relative p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer ${
                   totalNotifications > 0
                     ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)] animate-pulse'

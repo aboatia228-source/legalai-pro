@@ -619,41 +619,8 @@ export default function App() {
             isSidebarCollapsed={settings.isSidebarCollapsed}
             onToggleSidebarCollapse={settings.handleToggleSidebar}
             onToggleTheme={settings.handleToggleTheme}
-            onOpenClientModal={() => {
-              modals.setEditingClient(null);
-              modals.setIsClientModalOpen(true);
-            }}
-            onOpenCaseModal={() => {
-              modals.setEditingCase(null);
-              modals.setIsCaseModalOpen(true);
-            }}
-            onOpenSessionModal={() => {
-              modals.setEditingSession(null);
-              modals.setSessionInitialDate(undefined);
-              modals.setIsSessionModalOpen(true);
-            }}
-            onOpenExecutionModal={() => {
-              modals.setEditingExecution(null);
-              modals.setExecutionInitialDate(undefined);
-              modals.setIsExecutionModalOpen(true);
-            }}
-            onOpenBorrowModal={() => {
-              modals.setEditingBorrow(null);
-              modals.setIsBorrowModalOpen(true);
-            }}
-            onOpenNoteModal={() => {
-              modals.setEditingNote(null);
-              modals.setNoteInitialCaseId(undefined);
-              modals.setIsNoteModalOpen(true);
-            }}
             onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
             onSendWhatsAppSummary={modals.handleSendWhatsAppSummary}
-            onOpenTransactionModal={() => {
-              modals.setEditingTransaction(null);
-              modals.setTransactionInitialType('income');
-              modals.setTransactionInitialClientId(undefined);
-              modals.setIsTransactionModalOpen(true);
-            }}
             approachingSessions={store.approachingSessions}
             androidNotices={androidNotices}
             onSimulatePushNotification={androidNotices ? undefined : () => modals.triggerSimulationRef.current?.()}

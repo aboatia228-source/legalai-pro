@@ -144,10 +144,6 @@ let currentSyncRecordId = '';
 function markSyncRecord(id: unknown): void {
   currentSyncRecordId = id ? String(id) : '';
 }
-function readSyncRecord(): string {
-  return currentSyncRecordId;
-}
-
 const SYNC_JSON_MAX_DEPTH = 6;
 
 /** تحويل آمن لحمولة المزامنة: بيشيل المراجع الدائرية تمامًا. */

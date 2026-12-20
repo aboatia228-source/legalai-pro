@@ -1077,11 +1077,6 @@ export async function printSessionsRollPdf({
     return false;
   }
 
-  const orderedSessions = [...sessions].sort((a, b) =>
-    String(a.date || '').localeCompare(String(b.date || ''))
-  );
-
-  const rollToday = getTodayDateStr();
   // الرول أسبوع كامل: من السبت للجمعة، مرتب من أول الأسبوع لآخره، وكل يوم
   // بعنوانه، والجلسات جوه اليوم بترتيبها.
   const rollOrdered = [...sessions].sort((a, b) => {
