@@ -5058,36 +5058,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * «ملفات القضية — افتح من هنا»، بيفتح مجلد الخصم الأساسي. ملف صغير واحد،
    * مش نسخة من المستندات، وبيتنقل مع النسخ الاحتياطي من غير ما يتكسر.
    */
-  function writeOpponentShortcut(baseRoot: string, clientItem: any, opponentItem: any, primaryItem: any) {
-    try {
-      const sCli = sanitizeName(clientItem?.name) || 'موكل_بدون_اسم';
-      const sOpp = sanitizeName(opponentItem?.name) || 'خصم_غير_محدد';
-      const sPrimary = sanitizeName(primaryItem?.name) || 'خصم_غير_محدد';
-      const targetDir = path.join(baseRoot, sCli, sPrimary);
-      const linkDir = path.join(baseRoot, sCli, sOpp);
-      fs.mkdirSync(linkDir, { recursive: true });
-      const linkPath = path.join(linkDir, 'ملفات القضية — افتح من هنا.lnk');
-      if (process.platform !== 'win32') {
-        // على غير ويندوز: ملف نصي صغير بنفس المعنى بدل ما نسيبه فاضي.
-        fs.writeFileSync(path.join(linkDir, 'ملفات القضية — افتح من هنا.txt'), `ملفات القضية في مجلد الخصم الأساسي:\n${targetDir}\n`, 'utf-8');
-        return;
-      }
-      const script = [
-        '$ws = New-Object -ComObject WScript.Shell',
-        `$s = $ws.CreateShortcut('${linkPath.replace(/'/g, "''")}')`,
-        `$s.TargetPath = '${targetDir.replace(/'/g, "''")}'`,
-        "$s.Description = 'ملفات القضية في مجلد الخصم الأساسي'",
-        '$s.Save()',
-      ].join('; ');
-      const result = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 15000 });
-      if (result.status !== 0) {
-        fs.writeFileSync(path.join(linkDir, 'ملفات القضية — افتح من هنا.txt'), `ملفات القضية في مجلد الخصم الأساسي:\n${targetDir}\n`, 'utf-8');
-      }
-    } catch (err) {
-      console.warn('Opponent shortcut notice:', err);
-    }
-  }
-
   app.post('/api/ensure-client-case-folder', (req, res) => {
     try {
       const {
