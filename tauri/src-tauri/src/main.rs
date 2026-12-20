@@ -1172,7 +1172,10 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
             WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url.parse().unwrap()))
                 .title(format!("إدارة مكاتب المحاماة الرقمية — {}", DISPLAY_VERSION))
                 .visible(false)
+                // النافذة بتفتح مكبّرة على طول: اللاب 1366x768 والشاشة الأكبر
+                // كلها بتاخد عرضها. الحجم اللي تحت هو حجم الرجوع بس.
                 .inner_size(window_size(&handle).0, window_size(&handle).1)
+                .maximized(true)
                 .min_inner_size(1024.0, 700.0)
                 .initialization_script(&script);
         // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص).
