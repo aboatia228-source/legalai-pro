@@ -12,6 +12,15 @@ import { UI } from '../lib/uiText';
 
 import { AudioNoteItem, BORROW_ACTIVE, BORROW_LOANED, BORROW_RETURNED, BorrowItem, CaseItem, Client, DEFAULT_CLIENTS_BASE_PATH, DocumentItem, EXECUTION_TYPES, EXEC_TYPE_EXECUTION, EXEC_TYPE_EXPERT, EXEC_TYPE_NOTICE, EXEC_TYPE_SALE, ExecutionItem, FinanceTransaction, NoteItem, ReviewCaseItem, Session } from '../types';
 
+/** أول قيمة نصية غير فاضية من الحقول المرشّحة، مقصوصة — نفس معنى `a ?? b ?? ''`. */
+function pickText(raw: any, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = raw?.[key];
+    if (value !== undefined && value !== null) return String(value).trim();
+  }
+  return '';
+}
+
 export function toEpochMs(val: unknown, fallback = 0): number {
   if (val === null || val === undefined || val === '') return fallback;
   if (typeof val === 'number' && Number.isFinite(val)) return val;
@@ -229,11 +238,11 @@ export function normalizeClientRecord(raw: any, sourceHint?: 'mobile' | 'desktop
   const fromMobile = isFromAndroidPayload(raw, sourceHint);
   const national = String(raw?.national ?? raw?.national_id ?? raw?.nationalId ?? '').trim();
   const phone = String(raw?.phone ?? raw?.mobile ?? raw?.telephone ?? '').trim();
-  const email = String(raw?.email ?? '').trim();
-  const notes = String(raw?.notes ?? '').trim();
-  const address = String(raw?.address ?? '').trim();
-  const poa = String(raw?.poa ?? raw?.poa_number ?? '').trim();
-  const opp = String(raw?.opponent_name ?? raw?.opp ?? '').trim();
+  const email = pickText(raw, 'email');
+  const notes = pickText(raw, 'notes');
+  const address = pickText(raw, 'address');
+  const poa = pickText(raw, 'poa', 'poa_number');
+  const opp = pickText(raw, 'opponent_name', 'opp');
   const folderPath = String(raw?.folder_path || '').trim() || `${DEFAULT_CLIENTS_BASE_PATH}\\${name}`;
   const updatedMs = toEpochMs(raw?.updatedAt ?? raw?.updated_at, Date.now());
   const updatedIso = new Date(updatedMs).toISOString();
@@ -278,9 +287,9 @@ export function normalizeClientRecord(raw: any, sourceHint?: 'mobile' | 'desktop
 
 export function normalizeCaseRecord(raw: any, sourceHint?: 'mobile' | 'desktop'): CaseItem & Record<string, any> {
   raw = expandSyncExtraFields(raw);
-  const rawCaseNum = String(raw?.case_number ?? raw?.caseNumber ?? '').trim();
-  const rawNo = String(raw?.no ?? '').trim();
-  const year = String(raw?.year ?? '').trim();
+  const rawCaseNum = pickText(raw, 'case_number', 'caseNumber');
+  const rawNo = pickText(raw, 'no');
+  const year = pickText(raw, 'year');
   const fromMobile = isFromAndroidPayload(raw, sourceHint);
 
   const displayNo =
@@ -320,12 +329,12 @@ export function normalizeCaseRecord(raw: any, sourceHint?: 'mobile' | 'desktop')
   const sub = String(raw?.sub ?? raw?.subject ?? raw?.case_type ?? raw?.notes ?? '').trim();
   const court = String(raw?.court ?? raw?.court_name ?? raw?.courtName ?? '').trim();
   const chamber = String(raw?.chamber ?? raw?.circle ?? raw?.circuit_name ?? '').trim();
-  const appealNo = String(raw?.appealNo ?? raw?.appeal_no ?? '').trim();
-  const appealCourt = String(raw?.appealCourt ?? raw?.appeal_court ?? '').trim();
-  const appealChamber = String(raw?.appealChamber ?? raw?.appeal_chamber ?? '').trim();
-  const appealDate = String(raw?.appealDate ?? raw?.appeal_date ?? '').trim();
-  const appealClientRole = String(raw?.appealClientRole ?? raw?.appeal_client_role ?? '').trim();
-  const appealOpponentRole = String(raw?.appealOpponentRole ?? raw?.appeal_opponent_role ?? '').trim();
+  const appealNo = pickText(raw, 'appealNo', 'appeal_no');
+  const appealCourt = pickText(raw, 'appealCourt', 'appeal_court');
+  const appealChamber = pickText(raw, 'appealChamber', 'appeal_chamber');
+  const appealDate = pickText(raw, 'appealDate', 'appeal_date');
+  const appealClientRole = pickText(raw, 'appealClientRole', 'appeal_client_role');
+  const appealOpponentRole = pickText(raw, 'appealOpponentRole', 'appeal_opponent_role');
   const primaryClientForDir = (normalizedClients?.[0]?.name || client).trim();
   const primaryOppForDir = (normalizedOpponents?.[0]?.name || opp || 'ملف_الخصم').trim();
   const caseNoForDir = (displayNo || caseNumber).trim();
@@ -404,7 +413,7 @@ export function normalizeSessionRecord(
   const fromMobile = isFromAndroidPayload(raw, sourceHint);
 
   let matchedCase: (CaseItem & Record<string, any>) | undefined;
-  const rawCaseId = String(raw?.caseId ?? raw?.case_id ?? '').trim();
+  const rawCaseId = pickText(raw, 'caseId', 'case_id');
   if (Array.isArray(casesList) && casesList.length > 0 && (no || rawCaseId)) {
     const cleanNo = no.toLowerCase();
     matchedCase = casesList.find((c) => {
@@ -420,7 +429,7 @@ export function normalizeSessionRecord(
     });
   }
 
-  const rawDegree = String(raw?.litigationDegree ?? raw?.litigation_degree ?? '').trim();
+  const rawDegree = pickText(raw, 'litigationDegree', 'litigation_degree');
   const matchedAppealNo = String(matchedCase?.appealNo ?? matchedCase?.appeal_no ?? '').trim().toLowerCase();
   const resolvedDegree: 'first_instance' | 'appeal' =
     rawDegree === 'appeal' ||
