@@ -409,3 +409,40 @@
 **قفل /api/sync:** مفيش قراءة ولا كتابة من غير توكن جهاز مربوط أو سر واجهة المكتب — `SYNC_AUTH_REQUIRED`، ومن loopback نفسه كمان. إثبات: `scripts/uitest/sync-auth-proof.mjs` → `SYNC_AUTH_OK 7/7`. سكربتا الانحدار والحمل اتصلّحوا يستخدموا سر المكتب: 19/19 و13/13.
 
 **التسليم 1.2.41:** المثبت 155,496,354 بايت MD5 `04356b238506323774e8c466a746daa2`؛ APK 17,529,656 بايت MD5 `21062d29d4c9bd975d80b5f5f91486e1`، versionCode 144، versionName 1.2.41، موقّع بـ`592a8a38…`. التشغيلان 50209490802 و50209501617 ناجحان.
+
+---
+
+## 2026-12-20 — كود مكتوب ومش موصول (35 رمز من فحص `noUnusedLocals`)
+
+الفحص شغّل `noUnusedLocals` على `office/` فطلع 35 رمز مش مقروء. واحد واحد اتقرا:
+أغلبهم **ميزة ناقصة**، مش كود ميت. متسجلين هنا لحد ما صاحب المكتب يقرر: يوصلها،
+يمسحها، أو تسيب متسجلة.
+
+| # | الرمز | المكان | كان المفروض يعمل إيه | المستخدم هيلاحظ؟ |
+|---|---|---|---|---|
+| 1 | `resolveIncomingWebFileTransfers` | `office/server.ts:2539` (51 سطر) | يفك تحويلات الملفات الجاية من الويب/التليفون قبل الحفظ | أيوه لو الملفات الجاية من التليفون ما بتوصلش |
+| 2 | `extractTypedDeletionsFromPayload` | `office/server.ts:2591` (81) | يستخرج الحذف المطبوع (نوع + وقت) من حمولة الجهاز | ممكن: حذف من التليفون مش بيتطبع عند المكتب |
+| 3 | `ingestWebDirectAudioAndExpenses` | `office/server.ts:2924` (83) | يستقبل الصوت والمصروفات الميدانية الجاية من تطبيق الأندرويد | أيوه — ده مسار المصروف الميداني والصوت من التليفون |
+| 4 | `writeOpponentShortcut` | `office/server.ts:4991` (96) | يكتب اختصار/مجلد الخصم على القرص جانب ملف الموكل | أيوه لو مجلدات الخصوم مش بتتعمل |
+| 5 | `promoteCompetingProposalsToReview` | `office/server.ts:8215` | يرفع المقترحات المتعارضة لقائمة المراجعة | أيوه: تعارضات مش بتظهر في قائمة الاعتماد |
+| 6-7 | `showPairing` / `setShowPairing` | `SessionGate.tsx:23` | حالة فتح لوحة الربط | أيوه: زر الربط مش بيفتح حاجة |
+| 8-9 | `showPairing` / `setShowPairing` | `SettingsTab.tsx:159` | نفس اللوحة من الإعدادات | أيوه |
+| 10-11 | `browserPermission` / `requestBrowserPermission` | `PushNotificationSystem.tsx:179,199` | طلب إذن الإشعارات من المتصفح | أيوه: الإشعارات ما بتطلبش إذن خالص |
+| 12 | `isQuickOpen` | `TopNavbar.tsx:131` | لوحة الفتح السريع | أيوه: اختصار الفتح السريع مش بيعمل حاجة |
+| 13-14 | `district` / `setDistrict` | `JudicialAIStudio.tsx:224` | فلتر المحكمة/المركز | أيوه: الفلتر مش موجود |
+| 15 | `officePairedDevices` | `App.tsx:100` | عدّاد الأجهزة المربوطة | ممكن: الرقم مش معروض |
+| 16 | `backupApi` | `SettingsTab.tsx:117` | واجهة النسخ الاحتياطي من `window.electronAPI` | ممكن: زر النسخة على الشاشة دي مش شغال |
+| 17-22 | `financialRows`, `clientExpenseTotal`, `remainingFee`, `sessionsRows`, `orderedSessions`, `rollToday` | `printPdfUtils.ts:690-1072` | جداول المالية والجلسات في كشف الحساب المطبوع | أيوه: الكشف المطبوع بينزل من غير جداول المالية |
+| 23-24 | `income` / `expense` | `FloatingLegalRobot.tsx:417-418` | أرقام الدخل والمصروف في بطاقة الروبوت | ممكن |
+
+### كود ميت فعلاً — بيتشال
+
+`clearHubIdentityToken` (import مش مستخدم)، `buildLocalProfile`، `EMAIL_PATTERN`،
+`PAGE_WIDTH_PT`، `PAGE_HEIGHT_PT`، `CHANNEL_ID`، `readSyncRecord`،
+`isElectronDesktop`، `outgoingCount`، `ROLE_BY_CHANNEL_NUMBER` (اتيتم بدون
+استخدام بعد ما اتشال دور مدير الفرع).
+
+### العلم
+
+`noUnusedLocals` **مقفول** لحد ما القرار فوق يتاخد: لو اتفتح دلوقتي الفحص هيفضل
+أحمر بسبب ميزات ناقصة، مش كود ميت.

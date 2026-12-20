@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
-import { clearHubIdentityToken, hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
+import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
 import { STORAGE_KEYS } from '../lib/storageKeys';

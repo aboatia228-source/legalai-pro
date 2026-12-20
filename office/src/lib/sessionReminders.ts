@@ -26,7 +26,6 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
 
 const SETTINGS_KEY = 'legalai_reminder_settings';
 const DISMISS_KEY = 'legalai_dismissed_reminders';
-const CHANNEL_ID = 'sessions';
 
 export type ReminderKind = 'night_before' | 'same_day';
 

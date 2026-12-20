@@ -414,8 +414,6 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
   const buildLocalFallback = (raw: string): { text: string; actions?: StoredActionDescriptor[]; sourceLabel?: string } => {
     const q = normalize(raw);
     const totalsNow = computeFinanceTotals(activeTx);
-    const income = totalsNow.income;
-    const expense = totalsNow.expense;
     const upcoming = activeSessions
       .filter((s) => s.date >= todayIso && !s.isArchived)
       .sort((a, b) => a.date.localeCompare(b.date));

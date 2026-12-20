@@ -44,8 +44,6 @@ const FULL_NS =
   'xmlns:o="urn:schemas-microsoft-com:office:office" ' +
   'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 
-const PAGE_WIDTH_PT = 612;
-const PAGE_HEIGHT_PT = 792;
 
 function arParagraph(text: string, sizePt: number, opts: { bold?: boolean; align?: string } = {}): string {
   if (!text) return '';

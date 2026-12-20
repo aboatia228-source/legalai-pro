@@ -43,7 +43,6 @@ export interface InviteRecord {
   deviceId?: string;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function assertCanManage(actor: RoleProfile | null | undefined): void {
   if (!isFullAccessRole(actor?.role)) {
