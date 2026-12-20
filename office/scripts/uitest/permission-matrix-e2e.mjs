@@ -6,7 +6,8 @@
  *   - الجهازين اللي بنفس الدور بيشوفوا نفس الحاجة.
  *   - مدير الفرع بيعمل كل حاجة زي المكتب الرئيسي: موكلين وقضايا كل الفروع؛
  *     المالية بس هي اللي على فرعه (قاعدة صاحب المكتب، 18 ديسمبر).
- *   - المحامي المساعد: قيد الاطلاع على المخصص له بس، وبدون مالية.
+ *   - المحامي المساعد: بيشوف القضايا المكلف بيها بس، والموكلين اللي ليهم قضية
+ *     مكلف بيها بس، وبدون مالية.
  *   - المدير العام بيشوف الكل.
  *   - سجل من جهاز بيوصل المكتب، ومنه لأجهزة تانية.
  */
@@ -15,7 +16,12 @@ import { startOffice } from './harness.mjs';
 const PORT = 4741;
 const now = new Date().toISOString();
 const client = (id, lawyerId, branchId) => ({ id, clientId: id, name: id, lawyerId, branchId, status: 'active', updatedAt: now });
-const kase = (id, clientId, lawyerId, branchId) => ({ id, caseId: id, title: id, clientId, lawyerId, branchId, status: 'active', updatedAt: now });
+// التكليف على القضية هو assigned_to[] (office/src/types.ts:147)؛ lawyerId بيفضل
+// موجود كحقل قديم، فالاختبار بيبعت الاتنين زي بيانات المكتب الحقيقية.
+const kase = (id, clientId, lawyerId, branchId) => ({
+  id, caseId: id, title: id, clientId, lawyerId, branchId, status: 'active', updatedAt: now,
+  assigned_to: [{ uid: lawyerId, name: lawyerId, assignedAt: now }],
+});
 
 const office = await startOffice({
   port: PORT,
@@ -103,10 +109,11 @@ cell('المدير العام', 'بيشوف كل القضايا', ['k_al1', 'k_a
 cell('مدير الفرع', 'التوأم بيشوف نفس الحاجة', true, eq(seen.bm1.clients, seen.bm2.clients) && eq(seen.bm1.cases, seen.bm2.cases));
 cell('مدير الفرع (br2)', 'بيشوف كل الموكلين زي المكتب الرئيسي', ['c_al1', 'c_al2', 'c_bm2'], seen.bm2.clients);
 cell('مدير الفرع (br2)', 'بيشوف كل القضايا زي المكتب الرئيسي', ['k_al1', 'k_al2', 'k_bm2'], seen.bm2.cases);
-cell('المحامي المساعد', 'التوأم بيشوف نفس الحاجة', true, eq(seen.al1.clients, seen.al2.clients));
+// المحامي المساعد مش توأم: كل واحد بيشوف تكليفه هو، فالقائمتين مختلفتين بطبيعتهن.
+cell('المحامي المساعد', 'كل محامي بيشوف تكليفه هو', true, eq(seen.al1.clients, ['c_al1']) && eq(seen.al2.clients, ['c_al2']));
 // قاعدة صاحب المكتب: الموكلين مش مقيّدين بأي حد، والمحامي بيشوفهم للعرض بس.
-cell('المحامي المساعد (al1)', 'بيشوف كل الموكلين (قاعدة صاحب المكتب)', ['c_al1', 'c_al2', 'c_bm2'], seen.al1.clients);
-cell('المحامي المساعد (al1)', 'بيشوف قضايا فرعه بس (قيد سؤال صاحب المكتب)', ['k_al1', 'k_al2'], seen.al1.cases);
+cell('المحامي المساعد (al1)', 'بيشوف موكلين القضايا المكلف بيها بس', ['c_al1'], seen.al1.clients);
+cell('المحامي المساعد (al1)', 'بيشوف القضايا المكلف بيها بس', ['k_al1'], seen.al1.cases);
 cell('المحامي المساعد', 'بدون مالية', 0, seen.al1.finance);
 
 // الرحلة الكاملة: جهاز بيكتب، المكتب بياخد، وجهاز تاني بيشوف.
