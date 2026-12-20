@@ -10,7 +10,8 @@
   "high_level_elegance": 80.0,
   "package_organization": 77.0,
   "incomplete_migration": 84.0,
-  "ai_generated_debt": 79.0
+  "ai_generated_debt": 79.0,
+  "api_surface_coherence": 75.0
  },
  "findings": [
   {
@@ -168,6 +169,43 @@
    ],
    "suggestion": "Rename the injected bridge to something true (window.nativeBridge or window.hostApi) and keep electronAPI as a one-line alias only if something outside the tree depends on it. Anyone reading BackupScreen today would conclude a shipped feature is broken.",
    "confidence": "medium"
+  },
+  {
+   "dimension": "api_surface_coherence",
+   "identifier": "acceptance_suite_not_in_ci",
+   "summary": "The 39-cell acceptance suite and the permission matrix run nowhere in CI, so sync and permission regressions ship",
+   "related_files": [
+    "office/scripts/uitest/eight-device-acceptance.mjs",
+    "office/scripts/uitest/permission-matrix-e2e.mjs",
+    ".github/workflows/tauri-windows.yml",
+    ".github/workflows/android-test-apk.yml"
+   ],
+   "evidence": [
+    "No workflow references eight-device-acceptance, permission-matrix-e2e, approvals-chain-e2e, delete-roundtrip-e2e, deletion-tombstone-e2e, file-transfer-inbound-e2e or verify:tests.",
+    "The workflows run browser proofs (visual-gallery, tauri-measure, contrast-audit) and a few single-purpose scripts instead.",
+    "A real defect found today — a lawyer's phone refused 403 on file upload — would have shipped without this suite, and it is exactly what the suite catches in one cell."
+   ],
+   "suggestion": "Add one CI job that runs npm run verify:tests and the six server-level suites on every push to the release branch. They need no browser and finish in seconds.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "package_organization",
+   "identifier": "one_package_for_client_and_server",
+   "summary": "office/ is one package holding the React app, the Node server, the Android shell, docs and 60+ scripts",
+   "related_files": [
+    "office/package.json",
+    "office/server.ts",
+    "office/src",
+    "office/scripts",
+    "office/docs"
+   ],
+   "evidence": [
+    "office/package.json has one dependency set and one build script chain covering vite (client), esbuild (server.ts) and cap sync (Android).",
+    "The same folder holds src/ (React), server.ts (8426 lines), scripts/ (60+), tools/, docs/, android/ and public/.",
+    "A change to a server dependency and a change to a UI dependency land in the same lockfile and the same install step."
+   ],
+   "suggestion": "If it is ever split, the natural seam is client (src, public, vite) versus host (server.ts, server/, scripts, tools). Until then, note the seam in the README so new files land on the right side.",
+   "confidence": "low"
   }
  ]
 }
