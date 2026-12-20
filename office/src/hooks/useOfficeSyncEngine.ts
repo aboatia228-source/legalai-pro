@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { entityAliasesOf } from '../utils/syncEntityAliases';
 import { wipeDeviceStorage } from '../auth/syncScope';
 import { dropLocallyPurged } from '../lib/fieldExpenseRetention';
 import { formatTime } from '../lib/format';
@@ -479,16 +480,7 @@ export function useOfficeSyncEngine({
         if (!tomb) return false;
         const tombType = String(tomb.type || '').toLowerCase();
         if (expectedType && tombType && tombType !== 'record') {
-          const aliases: Record<string, string[]> = {
-            session: ['session', 'hearing'], hearing: ['session', 'hearing'],
-            execution: ['execution', 'legal_action'], legal_action: ['execution', 'legal_action'],
-            borrow: ['borrow', 'document_loan'], document_loan: ['borrow', 'document_loan'],
-            note: ['note', 'notebook_note'], notebook_note: ['note', 'notebook_note'],
-            expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-            finance: ['expense', 'finance', 'field_expense', 'field_expenses'],
-            field_expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-          };
-          if (!(aliases[expectedType] || [expectedType]).includes(tombType)) return false;
+          if (!entityAliasesOf(expectedType).includes(tombType)) return false;
         }
         return toEpochMs(tomb.deletedAt, 0) >= toEpochMs(item.updatedAt ?? item.updated_at, 0);
       };

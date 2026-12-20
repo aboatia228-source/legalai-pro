@@ -31,6 +31,7 @@ import {
   sortByUpdatedDesc,
   sortSessionsByDateDesc,
 } from './src/utils/syncNormalizer';
+import { entityAliasesOf } from './src/utils/syncEntityAliases';
 import {
   createAccessController,
   createStoreRoleDirectory,
@@ -3059,17 +3060,7 @@ async function startServer() {
       const tomb = store.tombstones?.[r.id];
       if (!tomb || typeof tomb !== 'object' || !tomb.type || tomb.type === 'record') return Boolean(allDeletedIds[r.id]);
       const actual = String(tomb.type).toLowerCase();
-      const aliases: Record<string, string[]> = {
-        session: ['session', 'hearing'], hearing: ['session', 'hearing'],
-        execution: ['execution', 'legal_action'], legal_action: ['execution', 'legal_action'],
-        borrow: ['borrow', 'document_loan'], document_loan: ['borrow', 'document_loan'],
-        note: ['note', 'notebook_note'], notebook_note: ['note', 'notebook_note'],
-        expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        finance: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        field_expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        field_expenses: ['expense', 'finance', 'field_expense', 'field_expenses'],
-      };
-      return (aliases[expectedType] || [expectedType]).includes(actual);
+      return entityAliasesOf(expectedType).includes(actual);
     };
     const isAllowed = (r: any, expectedType: string) => {
       if (!r || r.isDeleted === true || r.is_deleted === true) return false;
