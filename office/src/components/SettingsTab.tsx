@@ -51,7 +51,6 @@ import { SectionHeaderBar } from './ui/SectionHeaderBar';
 // نسخة المكتب الرئيسي ما بتحملش شاشات الربط خالص: القسم بيتشال وقت البناء.
 
 interface Props {
-  themeMode: ThemeMode;
   palette: Palette;
   opacity: number;
   uiZoom?: number;
@@ -60,7 +59,6 @@ interface Props {
   basePath: string;
   clientsBasePath?: string;
   profile: LawyerProfile;
-  onUpdateThemeMode: (mode: ThemeMode) => void;
   onUpdatePalette: (palette: Palette) => void;
   onUpdateOpacity: (val: number) => void;
   onUpdateUiZoom?: (val: number, options?: { silent?: boolean }) => void;
@@ -79,7 +77,6 @@ interface Props {
   };
   officeSyncReport?: OfficeSyncReport;
   onResetAllData?: () => void;
-  onNotify?: (msg: string) => void;
   clients?: Client[];
   cases?: CaseItem[];
   sessions?: Session[];
@@ -89,7 +86,6 @@ interface Props {
 }
 
 export const SettingsTab: React.FC<Props> = ({
-  themeMode,
   palette,
   opacity,
   uiZoom = DEFAULT_UI_ZOOM,
@@ -98,7 +94,6 @@ export const SettingsTab: React.FC<Props> = ({
   basePath,
   clientsBasePath = DEFAULT_CLIENTS_BASE_PATH,
   profile,
-  onUpdateThemeMode,
   onUpdatePalette,
   onUpdateOpacity,
   onUpdateUiZoom,
@@ -111,10 +106,8 @@ export const SettingsTab: React.FC<Props> = ({
   pairing,
   officeSyncReport,
   onResetAllData,
-  onNotify,
 }) => {
   const phoneNoPaths = isNativeShell();
-  const backupApi = window.electronAPI?.platform === 'win32' ? window.electronAPI.backup : undefined;
   const [reminderSettings, setReminderSettings] = useState(() => readReminderSettings());
   const applyReminderSettings = (patch: { enabled?: boolean; nightBefore?: string; sameDay?: string }) => {
     const next = writeReminderSettings(patch);

@@ -34,13 +34,11 @@ const PAGE_SIZE = 50;
 interface Props {
   clients?: Client[];
   cases?: CaseItem[];
-  profile?: LawyerProfile;
   transactions?: FinanceTransaction[];
   agreedFees?: Record<string, number>;
   clientAgreedFees?: Record<string, number>;
   settlements?: Record<string, ClientSettlementRecord>;
   clientSettlements?: Record<string, ClientSettlementRecord>;
-  onSaveTransaction?: (transaction: FinanceTransaction) => void;
   onDeleteTransaction?: (id: string) => void;
   onUpdateAgreedFee: (clientId: string, amount: number) => void;
   onToggleSettlement: (clientId: string, isSettled: boolean, notes?: string) => void;
@@ -52,20 +50,17 @@ interface Props {
   onOpenStatementModal?: (client: Client, receiptTx?: FinanceTransaction | null) => void;
   onPrintStatement?: (client: Client) => void;
   onPrintReceipt?: (tx: FinanceTransaction) => void;
-  onOpenClientDossier?: (client: Client) => void;
   onNotify?: (msg: string) => void;
 }
 
 export const FinanceTab: React.FC<Props> = ({
   clients = [],
   cases = [],
-  profile,
   transactions = [],
   agreedFees = {},
   clientAgreedFees,
   settlements = {},
   clientSettlements,
-  onSaveTransaction,
   onDeleteTransaction,
   onUpdateAgreedFee,
   onToggleSettlement,
@@ -76,7 +71,6 @@ export const FinanceTab: React.FC<Props> = ({
   onOpenStatementModal,
   onPrintStatement,
   onPrintReceipt,
-  onOpenClientDossier,
   onNotify,
 }) => {
   // تعديلات الجهاز المستنية اعتماد المكتب: بتتعرض على الشاشة بدل ما تتخفي.
