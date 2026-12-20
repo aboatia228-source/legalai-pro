@@ -3481,6 +3481,16 @@ async function startServer() {
         }));
       }
       data = stampBranchOnPush(req, pushed.data);
+      // الملفات اللي بتوصل من الجهاز بمرجع نقل: بنحلّ المرجع لمسار الملف
+      // المكتمل قبل الدمج، والسجل ما بيتقبلش قبل ما النقل يخلص ويتحقق.
+      try {
+        data = resolveIncomingWebFileTransfers(data, deviceId);
+      } catch (err: any) {
+        if (err && err.status === 409) {
+          return res.status(409).json({ success: false, error: err.error, message: err.message });
+        }
+        throw err;
+      }
 
       // سجل بلا معرّف بيترفض هنا باسمه، وبيرجع في الرد — مش بيتخزن ويختفي.
       const rejectedRecords: any[] = [];
