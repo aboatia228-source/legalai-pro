@@ -174,6 +174,10 @@ const corePush = await pushLawyer({ cases: [{ ...kase('k_al1', 'c_al1', 'al1', '
 cell('الكتابة', 'المحامي يعدّل محكمة القضية: مرفوض بالاسم', true, (corePush.refused.caseCore || 0) >= 1);
 const delPush = await pushLawyer({ cases: [{ id: 'k_al1', isDeleted: true, deletedAt: new Date().toISOString() }] });
 cell('الكتابة', 'المحامي يحذف قضية: مرفوض بالاسم', true, (delPush.refused.delete || 0) >= 1);
+// تعديل حقل مش أساسي (عنوان) لازم يعدّي — الرفض للبيانات الأساسية بس.
+const titlePush = await pushLawyer({ cases: [{ id: 'k_al1', title: 'عنوان جديد', updatedAt: new Date().toISOString() }] });
+const titleRefused = Object.entries(titlePush.refused).filter(([k, v]) => typeof v === 'number' && v > 0);
+cell('الكتابة', 'المحامي يعدّل عنوان القضية: مقبول', true, titleRefused.length === 0 && titlePush.status === 200);
 const ownEdit = await pushLawyer({ sessions: [{ id: 's_from_al1', caseId: 'k_al1', clientId: 'c_al1', title: 'جلسة من محامي ١', lawyerId: 'al1', branchId: 'main', date: '2026-12-22', updatedAt: new Date().toISOString() }] });
 const ownRefused = Object.entries(ownEdit.refused).filter(([k, v]) => typeof v === 'number' && v > 0);
 cell('الكتابة', 'المحامي يعدّل جلسته هو: مقبول', true, ownRefused.length === 0 && ownEdit.status === 200);

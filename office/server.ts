@@ -3391,7 +3391,14 @@ async function startServer() {
           counts.notOwner += 1;
           return false;
         }
-        if (key === 'cases' && CORE_FIELDS.some((f) => String(prev[f] ?? '') !== String(row[f] ?? ''))) {
+        // بنقارن الحقول اللي التعديل بيبعتها فعلاً، مش الصف كله: الصف الجاي من
+        // التليفون ناقص حقول بيضيفها المكتب (رقم القضية، السنة)، وكانت المقارنة
+        // بترفض تعديل عنوان شرعي كأنه تعديل في بيانات القضية الأساسية.
+        const touchesCore = key === 'cases' && CORE_FIELDS.some((f) => {
+          if (!Object.prototype.hasOwnProperty.call(row, f)) return false;
+          return String(row[f] ?? '').trim() !== String(prev[f] ?? '').trim();
+        });
+        if (touchesCore) {
           counts.caseCore += 1;
           return false;
         }
