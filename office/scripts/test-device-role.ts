@@ -29,19 +29,34 @@ check('legacy device, single owner', dir(users1, [{ deviceId: 'd3', lawyerId: 'l
 check('two owners, no guess', dir(users2, [{ deviceId: 'd4', lawyerId: 'lawyer-1' }]).getProfileByDeviceId('d4'), null);
 // 5) دور مخزّن على الجهاز
 check('device role assistant', dir(users1, [{ deviceId: 'd5', role: 'assistant_lawyer' }]).getProfileByDeviceId('d5')?.role, 'assistant_lawyer');
-// 6) فلتر الفرع: سجل مفيش فيه فرع يتحسب على الفرع الرئيسي مش يترمي
-const bm = { uid: 'u2', role: 'office', branchId: 'main', disabled: false };
+// 6) المكتب بيشوف كل الفروع — قاعدة صاحب المكتب (20 ديسمبر): المكتب والرئيس
+// صلاحياتهم واحدة بالكامل، ومفيش حاجة متخبية عن حد؛ القيد الوحيد على القراءة
+// هو قائمة قيد الاطلاع. يعني سجل من فرع تاني بيفضل ظاهر للمكتب.
+const office = { uid: 'u2', role: 'office', branchId: 'main', disabled: false };
+const lawyer = { uid: 'u3', role: 'assistant_lawyer', branchId: 'main', disabled: false };
 const payload: any = {
   financeTransactions: [
     { id: 'f1', amount: 100 },                       // بدون فرع
     { id: 'f2', amount: 100, branchId: 'main' },     // الفرع الرئيسي
     { id: 'f3', amount: 100, branchId: 'other' },    // فرع تاني
   ],
+  fieldExpenses: [
+    { id: 'e1', scope: 'field', created_by_uid: 'u3' },
+    { id: 'e2', scope: 'field', created_by_uid: 'someone-else' },
+    { id: 'e3', scope: 'office', created_by_uid: 'u3' },
+  ],
+  clientAgreedFees: [{ id: 'cf1' }],
   clients: [{ id: 'c1' }, { id: 'c2', branchId: 'other' }],
 };
-const out: any = filterPayloadForProfile(payload, bm as any);
-check('finance rows without branch kept', out.financeTransactions.map((r: any) => r.id), ['f1', 'f2']);
-check('clients without branch kept', out.clients.map((r: any) => r.id), ['c1']);
+const out: any = filterPayloadForProfile(payload, office as any);
+check('office keeps finance rows from every branch', out.financeTransactions.map((r: any) => r.id), ['f1', 'f2', 'f3']);
+check('office keeps clients from every branch', out.clients.map((r: any) => r.id), ['c1', 'c2']);
+check('office keeps agreed fees', out.clientAgreedFees.map((r: any) => r.id), ['cf1']);
+
+// 7) المحامي: مصروفاته الميدانية اللي هو سجّلها بس، ومن غير مالية الموكلين.
+const lo: any = filterPayloadForProfile(payload, lawyer as any);
+check('lawyer keeps only own field expenses', lo.fieldExpenses.map((r: any) => r.id), ['e1']);
+check('lawyer loses agreed fees', 'clientAgreedFees' in lo, false);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

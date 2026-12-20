@@ -24,7 +24,9 @@ const manager = makeNoticeFeed(fixture, role('general_manager'), cairoTomorrow);
 assert.equal(manager.some((i) => i.id === 'approvals:a1'), true);
 assert.equal(manager.some((i) => i.id === 'session:other:2026-12-16:today'), true);
 assert.doesNotMatch(JSON.stringify(manager), /private-approval/);
-assert.deepEqual(makeNoticeFeed(fixture, role('office', ['cases']), cairoTomorrow), []);
+// المكتب والرئيس صلاحياتهم واحدة بالكامل، وقائمة الأقسام ما بتقيدهمش
+// (قاعدة صاحب المكتب: مفيش حاجة متخبية). الجلسات بتيجي زي ما هي.
+assert.equal(makeNoticeFeed(fixture, role('office', ['cases']), cairoTomorrow).length > 0, true);
 assert.deepEqual(makeNoticeFeed(fixture, { ...role('general_manager'), disabled: true }, cairoTomorrow), []);
 assert.deepEqual(makeNoticeFeed({}, role('general_manager'), cairoTomorrow), []);
 console.log('PASS: Cairo day boundary, role and branch filtering, denied modules, deleted rows, no mock or private text in the feed');
