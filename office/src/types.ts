@@ -807,3 +807,17 @@ declare global {
   }
 }
 
+/** المدخلات اللي كل شاشات الذكاء القضائي بتاخدها من المكتب: نفس الست مصادر
+ * ونفس معالجات الإضافة. كانت مكتوبة حرفيًا في كل شاشة. */
+export interface JudicialSourcesProps {
+  cases: CaseItem[];
+  clients: Client[];
+  sessions: Session[];
+  executions: ExecutionItem[];
+  notes: NoteItem[];
+  documents: DocumentItem[];
+  onAddNotice?: (notice: Partial<ExecutionItem>) => void;
+  onAddSession?: (session: Omit<Session, 'id'>) => void;
+  onAddNote?: (note: Omit<NoteItem, 'id'>) => void;
+  onNotify?: (msg: string) => void;
+}

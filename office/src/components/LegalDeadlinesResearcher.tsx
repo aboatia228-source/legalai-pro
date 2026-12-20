@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import type { JudicialSourcesProps } from '../types';
 import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
 import {
   AlertCircle,
@@ -18,17 +19,7 @@ import {
   requestDeadlinesResearch,
 } from '../lib/judicialAiClient';
 
-interface LegalDeadlinesResearcherProps {
-  cases: CaseItem[];
-  clients: Client[];
-  sessions: Session[];
-  executions: ExecutionItem[];
-  notes: NoteItem[];
-  documents: DocumentItem[];
-  onAddNotice?: (notice: Partial<ExecutionItem>) => void;
-  onAddSession?: (session: Omit<Session, 'id'>) => void;
-  onAddNote?: (note: Omit<NoteItem, 'id'>) => void;
-  onNotify?: (msg: string) => void;
+interface LegalDeadlinesResearcherProps extends JudicialSourcesProps {
 }
 
 const DEADLINE_PRESETS = [

@@ -1,4 +1,5 @@
 import { UI } from '../lib/uiText';
+import type { JudicialSourcesProps } from '../types';
 import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -29,18 +30,8 @@ import {
   requestCaseDossierAnalysis,
 } from '../lib/judicialAiClient';
 
-interface CaseIntelligenceAnalyzerProps {
-  cases: CaseItem[];
-  clients: Client[];
-  sessions: Session[];
-  executions: ExecutionItem[];
-  notes: NoteItem[];
-  documents: DocumentItem[];
+interface CaseIntelligenceAnalyzerProps extends JudicialSourcesProps {
   onExportToDraftStudio: (seed: Omit<JudicialDraftSeed, 'id'>) => void;
-  onAddNotice?: (notice: Partial<ExecutionItem>) => void;
-  onAddSession?: (session: Omit<Session, 'id'>) => void;
-  onAddNote?: (note: Omit<NoteItem, 'id'>) => void;
-  onNotify?: (msg: string) => void;
 }
 
 const ANALYSIS_CACHE_KEY = 'legalai_case_analysis_cache_v1';
