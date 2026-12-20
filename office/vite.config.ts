@@ -5,21 +5,17 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
-  const pkgVersion = (() => {
-    try {
-      return String(require('./package.json').version || '1.2.1');
-    } catch {
-      return '1.2.1';
-    }
-  })();
+  // رقم النسخة من مكان واحد: package.json. مفيش قيمة افتراضية — لو القراءة
+  // فشلت أو الرقم فاضي، البناء بيقف بدل ما يعرض للمستخدم رقم قديم (1.2.1 كان
+  // هنا ومش من الإصدارات اللي اتنشرت في الخط ده). قاعدة صاحب المكتب: الكمبيوتر
+  // والتليفون يعرضوا نفس الرقم.
+  const pkg = require('./package.json');
+  const pkgVersion = String(pkg.version || '').trim();
+  if (!pkgVersion) {
+    throw new Error('package.json فيه version فاضي — البناء وقف بدل ما يعرض رقم نسخة غلط.');
+  }
   // اللي بيتعرض للمستخدم: من package.json (displayVersion) — مكان واحد.
-  const pkgDisplay = (() => {
-    try {
-      return String(require('./package.json').displayVersion || '');
-    } catch {
-      return '';
-    }
-  })();
+  const pkgDisplay = String(pkg.displayVersion || '').trim();
   const buildNumber = String(process.env.APP_BUILD_NUMBER || process.env.GITHUB_RUN_NUMBER || '0');
   // نسخة الإصدار اللي بتتبني فعلاً بتيجي من الـworkflow (version_name/version)،
   // مش من package.json، عشان الشاشة ما تقولش 1.2.2 والتطبيق يبقى 1.2.7.
