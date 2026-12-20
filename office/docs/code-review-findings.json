@@ -1,0 +1,117 @@
+{
+ "assessments": {
+  "authorization_consistency": 74.0,
+  "mid_level_elegance": 71.0,
+  "convention_outlier": 78.0,
+  "error_consistency": 73.0,
+  "abstraction_fitness": 76.0,
+  "low_level_elegance": 82.0
+ },
+ "findings": [
+  {
+   "dimension": "authorization_consistency",
+   "identifier": "mesh_admin_gate_disabled_by_env",
+   "summary": "LEGALAI_ACCESS_MODE=off makes requireMeshAdmin pass every request, opening all mesh admin routes",
+   "related_files": [
+    "office/server.ts"
+   ],
+   "evidence": [
+    "requireMeshAdmin begins with `if (accessMode === 'off') return next();` (server.ts:466).",
+    "accessMode is read from LEGALAI_ACCESS_MODE, default 'enforce' (server.ts:409-412).",
+    "The routes behind that gate include device minting, blocking, wipe-command and backup restore."
+   ],
+   "suggestion": "Keep the escape hatch but make it explicit: log a warning at startup when accessMode is 'off', and refuse the destructive subset (wipe-command, backups restore, device permanent delete) unless a second explicit flag is set.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "authorization_consistency",
+   "identifier": "two_mesh_mounts_diverged",
+   "summary": "Two /api/mesh middleware mounts enforce different rules for the same prefix, and one lacked the device-owned exemption",
+   "related_files": [
+    "office/server.ts"
+   ],
+   "evidence": [
+    "server.ts:514 exempts MESH_CONNECT_ROUTES, isDeviceOwnedMeshRoute and GET /devices before requireMeshAdmin.",
+    "server.ts:7040 exempts plain GETs only, then requireManagerOrOffice; it had no device-owned exemption until it was added today.",
+    "A lawyer's phone uploading a file was refused 403 by the second mount; the acceptance suite missed it because its requests are loopback."
+   ],
+   "suggestion": "Collapse the two mounts into one policy table per /api/mesh route, so a route's guard is declared once and cannot drift between mounts.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "mid_level_elegance",
+   "identifier": "attach_actor_does_not_refuse",
+   "summary": "The /api mount attaches an actor and refuses nothing, so every non-mesh route depends on its own in-handler guard",
+   "related_files": [
+    "office/server.ts"
+   ],
+   "evidence": [
+    "server.ts:460 mounts accessControl.attachActor, which populates legalaiActor without a refusal path.",
+    "51 of 85 route handlers contain no auth reference at all; the ones outside a mesh mount rely entirely on in-handler guards such as requireFullAccess or an isLoopbackRequest check."
+   ],
+   "suggestion": "Add a default-deny step after attachActor for the /api mount that requires an authenticated actor, and let the small public set (health, whoami, gov-proxy, office-ui) declare itself public explicitly.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "convention_outlier",
+   "identifier": "vite_version_fallback_stale",
+   "summary": "vite.config.ts falls back to a hardcoded version 1.2.1, which contradicts the one-source rule and today's 1.1.3",
+   "related_files": [
+    "office/vite.config.ts",
+    "office/package.json"
+   ],
+   "evidence": [
+    "require('./package.json').version || '1.2.1' and the same catch returning '1.2.1'.",
+    "package.json currently says 1.1.3, so the fallback is a version that never shipped in this line.",
+    "The file's own comment states the displayed version comes from package.json as the single source."
+   ],
+   "suggestion": "Remove the fallback: let a failed package.json read throw and fail the build, or read the version once in a build step and inject it. A silent stale default is how a screen ends up reporting the wrong version.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "error_consistency",
+   "identifier": "error_envelope_drift",
+   "summary": "Error responses use at least three shapes: {success:false,error}, bare {error}, and plain-text statuses",
+   "related_files": [
+    "office/server.ts"
+   ],
+   "evidence": [
+    "GET /api/p2p/status returns res.status(500).json({ error: err.message }) with no success field (server.ts:7048).",
+    "Most other handlers return { success: false, error: 'CODE', message: '...' }.",
+    "The fifteen identical catch tails were unified into sendServerError today, which fixed the mechanical part but left the envelope differences."
+   ],
+   "suggestion": "Make sendServerError the only error writer and have it emit one envelope; convert the remaining bare { error } sites to it so a client can branch on one shape.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "mid_level_elegance",
+   "identifier": "theme_settings_hook_does_four_jobs",
+   "summary": "useThemeAndSettings.ts (525 lines) owns theme, palette, zoom, base paths, settlements and the office cache",
+   "related_files": [
+    "office/src/hooks/useThemeAndSettings.ts"
+   ],
+   "evidence": [
+    "525 lines in one hook file.",
+    "It imports readOfficeCache, readPreference, readPreferenceResult, writePreference, removePreference and writeOfficeCache, plus ten type imports.",
+    "It defines clampUiZoom, theme state, palette state, base path settings and client settlement state in the same scope."
+   ],
+   "suggestion": "Split by what changes: a preferences reader/writer (office cache), a theme controller (mode and palette), and a paths/zoom settings hook. Each is independently testable today only through the whole hook.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "abstraction_fitness",
+   "identifier": "mesh_link_client_is_one_surface",
+   "summary": "meshLinkClient.ts (498 lines) is one client for every mesh call, so any endpoint change touches the file all screens depend on",
+   "related_files": [
+    "office/src/lib/meshLinkClient.ts"
+   ],
+   "evidence": [
+    "498 lines covering config, interfaces, server status, test results, credentials, approvals, backups, node status and audit log.",
+    "It imports ten domain types and every call goes through hubHeaders/readHubIdentity.",
+    "Every mesh screen imports this one module, so the blast radius of any change is all of them."
+   ],
+   "suggestion": "Split by domain along the existing types (devices, backups, approvals, network), keeping the shared header helper. The screens then depend on the part they use.",
+   "confidence": "medium"
+  }
+ ]
+}
