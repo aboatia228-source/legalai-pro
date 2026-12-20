@@ -1,0 +1,112 @@
+name: Android test APK (debug-signed)
+
+# نسخة اختبار للتليفون: بتتبني بمفتاح الـdebug ومش بتنزل فوق النسخة الموقّعة
+# بمفتاح الإصدار (لازم تتفك الأول). اسمها وتاجها بيقولوا إنها اختبار صريح،
+# والمسار الموقّع (android-apk-main.yml) لسه بيرفض يبني من غير مفتاح الإصدار.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk-test:
+    name: حزمة اختبار للتليفون (debug)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: سحب الكود
+        uses: actions/checkout@v7
+
+      - name: تحديد النسخة
+        id: ver
+        run: |
+          VERSION_NAME=$(node -p "require('./office/package.json').version")
+          VERSION_CODE=$(node -p "require('./office/package.json').androidVersionCode")
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "النسخة: $VERSION_NAME (vc$VERSION_CODE)"
+
+      - name: تثبيت Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: تثبيت JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: تجهيز Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKM="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+          (yes | "$SDKM" --licenses > /dev/null 2>&1) || true
+          "$SDKM" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || tail -5 /tmp/sdk.log
+
+      - name: تثبيت الحزم
+        working-directory: office
+        run: npm install --no-audit --no-fund
+
+      - name: بناء واجهة التطبيق
+        working-directory: office
+        env:
+          APP_BUILD_NUMBER: ${{ steps.ver.outputs.version_code }}
+        run: npm run build
+
+      - name: فحص الأنواع
+        working-directory: office
+        run: npx tsc --noEmit
+
+      - name: مزامنة مشروع أندرويد
+        working-directory: office
+        run: npx cap sync android
+
+      - name: استبعاد كوربس المساعد من حزمة التليفون
+        working-directory: office
+        run: node scripts/prepare-android-assets.cjs
+
+      - name: بناء APK اختبار (مفتاح debug)
+        working-directory: office/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace \
+            -PappVersionCode=${{ steps.ver.outputs.version_code }} \
+            -PappVersionName=${{ steps.ver.outputs.version_name }}
+
+      - name: فحص النسخة جوه الـAPK
+        working-directory: office
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK=$APK"
+          echo "SIZE=$(stat -c%s "$APK")"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | head -1)
+          AAPT1=$(ls "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | head -1)
+          if [ -n "$AAPT1" ]; then BADGING=$("$AAPT1" dump badging "$APK" | head -1); else BADGING=$("$AAPT" dump badging "$APK" | head -1); fi
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "versionCode='${{ steps.ver.outputs.version_code }}'" || { echo "versionCode غلط"; exit 1; }
+          echo "$BADGING" | grep -q "versionName='${{ steps.ver.outputs.version_name }}'" || { echo "versionName غلط"; exit 1; }
+          echo "TEST_APK_OK"
+
+      - name: نشر نسخة الاختبار
+        working-directory: office
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VN="${{ steps.ver.outputs.version_name }}"
+          VC="${{ steps.ver.outputs.version_code }}"
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          NAME="LegalAI-Pro-Main-$VN-vc$VC-TEST-debug.apk"
+          cp "$APK" "$NAME"
+          TAG="android-$VN-test"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "التاج $TAG موجود — مش هنكتب فوقه."
+            exit 1
+          fi
+          gh release create "$TAG" "$NAME" --prerelease \
+            --title "اختبار — Legal AI Pro للتليفون $VN (debug)" \
+            --notes "نسخة اختبار مش موقّعة بمفتاح الإصدار. لازم تفكّ النسخة القديمة من التليفون الأول، لأن أندرويد مش بينزّل نسخة بمفتاح تاني فوقها. الغرض: تجربة إصلاحات $VN على التليفون (تبويب الربط اللي كان فاضي، ومحاولة كل عناوين المكتب وقت الربط). مش نسخة إصدار."
+          echo "TEST_APK_PUBLISHED"

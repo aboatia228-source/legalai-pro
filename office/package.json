@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.1.1",
   "displayVersion": "M-1.1.1",
-  "androidVersionCode": 159,
+  "androidVersionCode": 160,
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
