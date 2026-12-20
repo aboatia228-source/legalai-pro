@@ -21,7 +21,8 @@
     "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
     "verify:rules": "node scripts/verify-rules.mjs",
     "verify:all": "npm run lint && npm run verify:rules && npm run verify:tests",
-    "verify:tests": "tsx scripts/test-device-role.ts && tsx scripts/test-local-agenda-plan.ts && tsx scripts/test-mobile-sync-status.ts && tsx scripts/test-notice-feed.ts && tsx scripts/test-deadline-routes.ts && tsx scripts/uitest/notices-licenses.ts"
+    "verify:tests": "tsx scripts/test-device-role.ts && tsx scripts/test-local-agenda-plan.ts && tsx scripts/test-mobile-sync-status.ts && tsx scripts/test-notice-feed.ts && tsx scripts/test-deadline-routes.ts && tsx scripts/uitest/notices-licenses.ts",
+    "verify:acceptance": "node scripts/uitest/eight-device-acceptance.mjs"
   },
   "dependencies": {
     "dotenv": "^17.2.3",
