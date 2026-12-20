@@ -166,7 +166,7 @@ cell('انحدار: المتصفح الحكومي بيرد على موقع حك�
 
 const prints = spawnSync(process.execPath, ['scripts/uitest/document-prints-proof.mjs'], { cwd: process.cwd(), encoding: 'utf8', timeout: 180_000 });
 const printOut = `${prints.stdout || ''}${prints.stderr || ''}`;
-const printTail = printOut.trim().split('\n').slice(-3).join(' | ').slice(0, 300);
+const printTail = printOut.trim().split('\n').filter((l) => l.trim()).slice(-10).join(' | ').slice(0, 900);
 cell('انحدار: ورقة الموكل المطبوعة فيها جدول الجلسات', 'DOC_PRINTS_OK', printOut.includes('DOC_PRINTS_OK') ? 'DOC_PRINTS_OK' : printTail);
 
 const failed = cells.filter((c) => !c.ok);
