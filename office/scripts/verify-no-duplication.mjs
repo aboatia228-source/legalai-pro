@@ -12,7 +12,7 @@ const DIRS = ['src', 'electron', 'server'];
 const EXTS = new Set(['.ts', '.tsx', '.cjs', '.mjs', '.js']);
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'release', '.git']);
 // ملفات مولّدة من مصدر واحد: مش نسخة تانية من الكود.
-const GENERATED = new Set(['electron/p2p/normalizer.cjs']);
+const GENERATED = new Set([]);
 const ALLOWLIST_PATH = path.join(ROOT, 'scripts', 'duplication-allowlist.json');
 
 const allow = fs.existsSync(ALLOWLIST_PATH)

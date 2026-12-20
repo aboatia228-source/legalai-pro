@@ -1,12 +1,21 @@
-// فحص الحزمة: كل ملف بيُقرأ وقت التشغيل لازم يكون جوه اللي electron-builder
-// بيحزمه. الفحص ده بيمنع تكرار عيب «Cannot find module '../shared/...'».
+// فحص الحزمة: كل ملف بيُقرأ وقت التشغيل لازم يكون جوه اللي الحزمة بتحمله.
+// الحزمة النهارده Tauri: الوركفلو بينسخ office/electron/*.cjs لـ
+// tauri/src-tauri/resources/electron، والغلاف بيشغّل منه
+// backupChild.cjs وtauriBackupHost.cjs (main.rs:141 و183)، وبينسخ office/dist
+// لـ resources/dist. الفحص ده بيمنع تكرار عيب «Cannot find module» جوه الحزمة.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builder = JSON.parse(fs.readFileSync(path.join(root, 'electron-builder.json'), 'utf8'));
-const patterns = builder.files || [];
+const tauriConf = JSON.parse(fs.readFileSync(path.join(root, '..', 'tauri', 'src-tauri', 'tauri.conf.json'), 'utf8'));
+const resources = (tauriConf.bundle && tauriConf.bundle.resources) || [];
+if (!resources.some((r) => String(r).startsWith('resources/'))) {
+  console.error('FAIL  tauri.conf.json مش بيحزم resources/ — السكربتات مش هتكون جوه الحزمة');
+  process.exit(1);
+}
+// الوركفلو بينسخ الدليل كله، فالمكافئ لمصفوفة electron-builder هو المجلد ده.
+const patterns = ['electron/**/*'];
 
 // نفس اختصار globs اللي مستخدمة: electron/**/*, shared/**/*, dist/**/*، مع ! للاستثناء.
 const toRegex = (glob) => {
