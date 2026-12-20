@@ -10,8 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, startSeededOffice } from './harness.mjs';
 
 const devices = [
   { deviceId: 'pc_gm3', uid: 'u_gm3', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm3', lawyerName: 'المدير', deviceName: 'كمبيوتر', authToken: 'T', isActive: true, status: 'active' },
@@ -48,20 +47,10 @@ const tokens = Object.fromEntries(devices.map((d) => [d.role, mint(d)]));
 seed.lawyerDevices = seed.lawyerDevices.map((d) => ({ ...d, authToken: tokens[d.role] || d.authToken }));
 
 const dir = `/tmp/approvalsguard-${Date.now()}`;
-fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4721;
-const child = spawn('node', ['dist/server.cjs'], {
-  cwd: officeRoot,
-  env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
-  stdio: 'ignore',
-});
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address || '';
-const base = lanIp ? `http://${lanIp}:${PORT}` : `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) {
-  try { const r = await fetch(`http://127.0.0.1:${PORT}/api/health`); if (r.ok) break; } catch { /* لسه */ }
-  await sleep(250);
-}
+const base = lanIp ? `http://${lanIp}:${PORT}` : office.base;
 
 const call = async (token, deviceId, method, route, body) => {
   const res = await fetch(base + route, {
@@ -98,7 +87,7 @@ try {
   const decidedList = Array.isArray(mine.json.decided) ? mine.json.decided : [];
   check('الجهاز: بيعرف إن بنده اتحسم', mine.status === 200 && decidedList.includes('case_rev_1'), `status=${mine.status} decided=${JSON.stringify(decidedList)}`);
 } finally {
-  try { child.kill(); } catch { /* ignore */ }
+  office.stop();
 }
 
 if (failures > 0) {
