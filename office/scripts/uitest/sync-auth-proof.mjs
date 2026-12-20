@@ -41,6 +41,12 @@ async function post(base, headers = {}, payload = {}) {
   const r = await get(lan);
   rec('1 طلب من غير هوية مرفوض', r.status === 401 && r.body?.error === 'SYNC_AUTH_REQUIRED', `HTTP ${r.status} ${r.body?.error || ''}`);
 }
+// 1ب) معرّف جهاز معروف من غير توكن: معرّف الجهاز مش سر (بيبان في السجلات
+// وفي شاشة الربط)، فما ينفعش يبقى هو الاعتماد لوحده. لازم 401.
+{
+  const r = await get(lan, { 'x-legalai-device-id': device.deviceId });
+  rec('1ب معرّف جهاز معروف من غير توكن مرفوض', r.status === 401, `HTTP ${r.status} ${r.body?.error || ''}`);
+}
 // 2) توكن غلط
 {
   const r = await get(lan, { Authorization: 'Bearer WRONG-TOKEN', 'x-legalai-device-id': device.deviceId });

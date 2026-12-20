@@ -6866,7 +6866,13 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       return null;
     }
 
-    return authenticateMeshReq(req, { requireToken: Boolean(token) || (!deviceId && isP2pRoute), body });
+    // التوكن إلزامي هنا. اللي فات فوق هو الحالات المسموحة صراحةً: جهاز المكتب
+    // نفسه (loopback أو عنوانه الذاتي) بيرجع قبل السطر ده، والطلب المجهول
+    // بالكامل بيترفض فوق كمان. اللي بيوصل هنا معاه هوية بيعلنها — ومعرّف
+    // الجهاز مش سر (بيبان في السجلات وفي شاشة الربط)، فما ينفعش يبقى هو
+    // الاعتماد لوحده. كان `Boolean(token) || (!deviceId && isP2pRoute)`،
+    // يعني طلب على /api/sync بمعرّف جهاز معروف ومن غير توكن كان بيعدّي.
+    return authenticateMeshReq(req, { requireToken: true, body });
   }
 
   function pruneWebBackups(maxKeep = 2, protectFileNames: string[] = []) {
