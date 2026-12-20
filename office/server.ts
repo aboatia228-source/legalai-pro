@@ -688,6 +688,16 @@ async function startServer() {
    * رد الخطأ الموحّد للمسارات: نفس الحالة (500) ونفس الشكل اللي كان مكتوب
    * في كل مسار على حدة، وبنفس قراءة err.message — مش بنبلع رسالة ولا بنغيّرها.
    */
+  /**
+   * الجهاز بيتحذف نهائي بس بعد ما تتوقف صلاحيته. النسختين اللي كانوا في
+   * المسارين كانوا متطابقين حرف بحرف قبل التوحيد.
+   */
+  function isRevokedDevice(device: any): boolean {
+    return device.status === 'revoked' ||
+      device.isActive === false ||
+      (!device.authToken && !device.sessionToken);
+  }
+
   function sendServerError(res: express.Response, err: any): void {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -7403,10 +7413,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const current = store.lawyerDevices[idx];
 
     if (req.query?.permanent === 'true' || req.query?.permanent === '1') {
-      const isRevoked =
-        current.status === 'revoked' ||
-        current.isActive === false ||
-        (!current.authToken && !current.sessionToken);
+      const isRevoked = isRevokedDevice(current);
       if (!isRevoked) {
         return res.status(400).json({
           success: false,
@@ -7445,10 +7452,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const idx = store.lawyerDevices.findIndex((d: any) => d.deviceId === deviceId);
     if (idx < 0) return res.status(404).json({ success: false, error: 'DEVICE_NOT_FOUND' });
     const current = store.lawyerDevices[idx];
-    const isRevoked =
-      current.status === 'revoked' ||
-      current.isActive === false ||
-      (!current.authToken && !current.sessionToken);
+    const isRevoked = isRevokedDevice(current);
     if (!isRevoked) {
       return res.status(400).json({
         success: false,
