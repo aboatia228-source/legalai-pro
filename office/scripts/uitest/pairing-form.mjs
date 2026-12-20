@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
@@ -39,11 +39,7 @@ for (let i = 0; i < 40; i += 1) {
 }
 
 const browser = await chromium.launch();
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 const bodyText = (page) => page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 const hasField = (page, label) => page.evaluate((l) => {
   const inputs = Array.from(document.querySelectorAll('input'));
@@ -127,5 +123,5 @@ try {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'PAIRING_FORM_OK desktop=no-fields-no-camera-no-work phone=fields' : `PAIRING_FORM_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'PAIRING_FORM_OK desktop=no-fields-no-camera-no-work phone=fields' : `PAIRING_FORM_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

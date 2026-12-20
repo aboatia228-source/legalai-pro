@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 
 const seed = makeSeed({
   role: 'general_manager',
@@ -62,11 +62,7 @@ const post = async (url, body) => {
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 const inventory = (dirPath) => {
   const out = [];
   const walk = (d) => {
@@ -137,5 +133,5 @@ try {
   try { fs.rmSync(baseRoot, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'FOLDER_TREE_OK migration=removed drift=yes register=yes disk=untouched' : `FOLDER_TREE_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'FOLDER_TREE_OK migration=removed drift=yes register=yes disk=untouched' : `FOLDER_TREE_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

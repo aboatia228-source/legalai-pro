@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice, makeChecker } from './harness.mjs';
 
 const lanIp = Object.values(os.networkInterfaces())
   .flat()
@@ -53,11 +53,7 @@ function mintToken(store, device) {
   return `lai1.${body}.${sig}`;
 }
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 const readStore = dir => JSON.parse(fs.readFileSync(dir + '/.office_sync_db.json', 'utf8'));
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
@@ -189,5 +185,5 @@ try {
   office.stop();
 }
 
-console.log(failures === 0 ? 'FINANCE_REVIEW_MATRIX_OK' : `FINANCE_REVIEW_MATRIX_FAILURES=${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'FINANCE_REVIEW_MATRIX_OK' : `FINANCE_REVIEW_MATRIX_FAILURES=${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

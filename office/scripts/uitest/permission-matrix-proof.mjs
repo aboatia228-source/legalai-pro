@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 
 // الدفع لازم ييجي من عنوان الشبكة مش من loopback، وإلا الهب بيعتبره جهاز المكتب
 // نفسه (سلطة محلية) ومش بيطبّق قواعد الأدوار.
@@ -79,11 +79,7 @@ async function push(base, token, deviceId, body) {
   return { status: res.status, json };
 }
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 // مخزن اختبار بمفتاح توقيع معروف، والأجهزة مربوطة بتوكنات موقّعة بيه —
 // نفس شكل اللي الربط بيكتبه، بس من غير ما نلمس أي مخزن حقيقي.
@@ -232,5 +228,5 @@ try {
   try { office.child.kill('SIGKILL'); } catch {}
 }
 
-console.log(failures === 0 ? 'PERMISSION_MATRIX_OK' : `PERMISSION_MATRIX_FAILURES=${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'PERMISSION_MATRIX_OK' : `PERMISSION_MATRIX_FAILURES=${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

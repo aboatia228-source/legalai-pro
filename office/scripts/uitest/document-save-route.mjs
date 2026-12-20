@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 
 const devices = [
   { deviceId: 'pc_gm4', uid: 'u_gm4', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm4', lawyerName: 'المدير', deviceName: 'كمبيوتر', authToken: 'T', isActive: true, status: 'active' },
@@ -50,11 +50,7 @@ for (let i = 0; i < 120; i += 1) {
   await sleep(250);
 }
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 const pdfBytes = Buffer.from('%PDF-1.4\n% test document for the save route\n');
 const base64 = `data:application/pdf;base64,${pdfBytes.toString('base64')}`;
@@ -89,5 +85,5 @@ try {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'DOCUMENT_SAVE_ROUTE_OK office=200 lawyer=403 bytes_match=yes' : `DOCUMENT_SAVE_ROUTE_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'DOCUMENT_SAVE_ROUTE_OK office=200 lawyer=403 bytes_match=yes' : `DOCUMENT_SAVE_ROUTE_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

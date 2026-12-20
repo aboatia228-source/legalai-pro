@@ -4,7 +4,7 @@
  * (سجلات، كاش، توكن، إعدادات) ويرجع لشاشة الربط كأنه لسه متثبت.
  * وكمان: لو التليفون كان أوفلاين وقت الحذف، المسح بيحصل أول مزامنة ناجحة بعده.
  */
-import { startOffice, openApp, screenText , officeSecretHeader } from './harness.mjs';
+import { startOffice, openApp, screenText, officeSecretHeader, makeChecker } from './harness.mjs';
 
 const now = Date.now();
 const stamp = new Date(now).toISOString();
@@ -18,8 +18,7 @@ const extraUsers = [
 
 const office = await startOffice({ role: 'general_manager', port: 4221, clients, cases, sessions, extraUsers });
 const gmHeaders = () => ({ 'Content-Type': 'application/json', 'x-legalai-device-id': 'pc_local', authorization: 'Bearer PCTOKEN', ...officeSecretHeader(office) });
-let failures = 0;
-const check = (name, ok, detail) => { if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`); else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); } };
+const { check, state } = makeChecker();
 
 try {
   const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) }, body: JSON.stringify({ username: 'as1', role: 'assistant_lawyer', hubUrl: office.lanBase }) });
@@ -111,5 +110,5 @@ try {
 }
 
 console.log('');
-if (failures > 0) { console.log(`${failures} فشل — مسح الحساب المحذوف مش كامل`); process.exitCode = 1; }
+if (state.failures > 0) { console.log(`${state.failures} فشل — مسح الحساب المحذوف مش كامل`); process.exitCode = 1; }
 else console.log('ACCOUNT_DELETE_WIPE_OK — الحساب المحذوف بيمسح مخازن التليفون والتوكن، والمكتب ما بيتلمسش (رجوع الشاشة نفسها لشاشة الربط بيتأكد على المحاكي)');

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
@@ -38,11 +38,7 @@ const secret = (() => { try { return fs.readFileSync(path.join(dir, '.office_ui_
 const readStore = () => JSON.parse(fs.readFileSync(path.join(dir, '.office_sync_db.json'), 'utf8'));
 const numbers = () => Object.fromEntries((readStore().clients || []).map((c) => [c.id, c.fileNo]));
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 const sync = () => fetch(`${LOCAL}/api/sync`, {
   method: 'POST',
@@ -77,5 +73,5 @@ try {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'CLIENT_FILE_NO_OK assigned=yes stable=yes never_reused=yes' : `CLIENT_FILE_NO_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'CLIENT_FILE_NO_OK assigned=yes stable=yes never_reused=yes' : `CLIENT_FILE_NO_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

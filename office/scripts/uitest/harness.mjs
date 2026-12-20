@@ -198,3 +198,16 @@ export async function startSeededOffice({ seed, port, dataDir, captureLog = fals
     stop: () => { try { child.kill('SIGKILL'); } catch { /* gone */ } },
   };
 }
+
+/**
+ * عدّاد الفحوص الموحّد: نفس شكل سطر PASS/FAIL في كل سكربت،
+ * والعدّاد في `state.failures` عشان السكربت يقرر بنفسه رقم الخروج.
+ */
+export function makeChecker() {
+  const state = { failures: 0 };
+  const check = (name, ok, detail = '') => {
+    if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
+    else { state.failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
+  };
+  return { check, state };
+}

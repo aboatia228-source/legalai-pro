@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeSeed, startSeededOffice } from './harness.mjs';
+import { makeSeed, startSeededOffice, makeChecker } from './harness.mjs';
 
 const lanIp = Object.values(os.networkInterfaces())
   .flat()
@@ -42,11 +42,7 @@ function mintToken(store, device) {
   const sig = crypto.createHmac('sha256', String(store.deviceTokenKey || '')).update(body).digest('base64url');
   return `lai1.${body}.${sig}`;
 }
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 const readStore = dir => JSON.parse(fs.readFileSync(dir + '/.office_sync_db.json', 'utf8'));
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
@@ -181,6 +177,6 @@ try {
   office.stop();
   const refusedLines = office.log().split('\n').filter(l => l.includes('role rule')).slice(-4);
   if (refusedLines.length) console.log('--- سطور الرفض في اللوج ---\n' + refusedLines.join('\n'));
-  console.log(failures === 0 ? 'LAWYER_OWNERSHIP_OK' : `LAWYER_OWNERSHIP_FAILED count=${failures}`);
-  process.exit(failures === 0 ? 0 : 1);
+  console.log(state.failures === 0 ? 'LAWYER_OWNERSHIP_OK' : `LAWYER_OWNERSHIP_FAILED count=${state.failures}`);
+  process.exit(state.failures === 0 ? 0 : 1);
 }

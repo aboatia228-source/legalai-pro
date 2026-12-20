@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 
 const SHARED = 'قضايا الخصوم المشتركة';
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
@@ -64,11 +64,7 @@ const ensure = (opponents, caseNo) => post('/api/ensure-client-case-folder', {
   caseCourt: 'محكمة أسيوط',
 });
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 try {
   // ١) قضية بخصم واحد
@@ -119,5 +115,5 @@ try {
   try { fs.rmSync(path.join(officeRoot, 'workspace_storage', 'الموكلين', 'موكل الاختبار'), { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'CASE_SHAPE_OK single=opponent-folder shared=shared-folder existing-untouched=yes path=stored' : `CASE_SHAPE_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'CASE_SHAPE_OK single=opponent-folder shared=shared-folder existing-untouched=yes path=stored' : `CASE_SHAPE_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

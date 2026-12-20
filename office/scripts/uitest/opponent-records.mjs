@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
 const seed = makeSeed({
@@ -64,11 +64,7 @@ const postJson = async (url, body) => {
   return { status: res.status, body: await res.json().catch(() => ({})) };
 };
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 try {
   const first = await syncOnce();
@@ -113,5 +109,5 @@ try {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'OPPONENT_RECORDS_OK records=yes numbers=stable links=yes merge=removed' : `OPPONENT_RECORDS_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'OPPONENT_RECORDS_OK records=yes numbers=stable links=yes merge=removed' : `OPPONENT_RECORDS_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

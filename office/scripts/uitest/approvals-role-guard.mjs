@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { makeSeed, startSeededOffice } from './harness.mjs';
+import { makeSeed, startSeededOffice, makeChecker } from './harness.mjs';
 
 const devices = [
   { deviceId: 'pc_gm3', uid: 'u_gm3', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm3', lawyerName: 'المدير', deviceName: 'كمبيوتر', authToken: 'T', isActive: true, status: 'active' },
@@ -61,11 +61,7 @@ const call = async (token, deviceId, method, route, body) => {
   return { status: res.status, json: await res.json().catch(() => ({})) };
 };
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 try {
   const bmRead = await call(tokens.office, 'pc_off3', 'GET', '/api/sync/reviews');
@@ -90,8 +86,8 @@ try {
   office.stop();
 }
 
-if (failures > 0) {
-  console.log(`APPROVALS_ROLE_GUARD_FAIL failures=${failures}`);
+if (state.failures > 0) {
+  console.log(`APPROVALS_ROLE_GUARD_FAIL state.failures=${state.failures}`);
   process.exit(1);
 }
 console.log('APPROVALS_ROLE_GUARD_OK office=403 lawyer=403 gm=200 device_learns_decision=yes');

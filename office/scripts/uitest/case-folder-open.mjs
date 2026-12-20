@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep, startSeededOffice } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, startSeededOffice, makeChecker } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const seed = makeSeed({
@@ -33,11 +33,7 @@ const base = office.base;
 const secret = office.officeUiSecret;
 
 const browser = await chromium.launch();
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
@@ -88,5 +84,5 @@ try {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'CASE_FOLDER_OPEN_OK single=opponent-folder shared=shared-folder from-record=yes' : `CASE_FOLDER_OPEN_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'CASE_FOLDER_OPEN_OK single=opponent-folder shared=shared-folder from-record=yes' : `CASE_FOLDER_OPEN_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);
