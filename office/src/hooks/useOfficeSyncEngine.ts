@@ -1331,17 +1331,6 @@ export function useOfficeSyncEngine({
             })
           ),
         };
-        const outgoingCount =
-          nextCasesForPush.length +
-          nextClientsForPush.length +
-          nextSessionsForPush.length +
-          nextExecutionsForPush.length +
-          nextBorrowingsForPush.length +
-          nextNotesForPush.length +
-          nextAudioNotesForPush.length +
-          nextReviewCasesForPush.length +
-          financeForPush.length +
-          Object.keys(syncableTombstones || {}).length;
         // تصحيح القناة تلقائياً: لو المكتب رفض بسبب القناة، بيرد بالرقم الصح.
         // بنحفظه ونعيد نفس الدفعة مرة واحدة على القناة الصح — من غير ما
         // المستخدم يعمل حاجة، والطابور زي ما هو لو المحاولة التانية فشلت كمان.

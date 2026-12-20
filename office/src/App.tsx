@@ -278,8 +278,7 @@ export default function App() {
           if (cancelled) return;
           const list = Array.isArray(res) ? res : res?.devices || res?.data?.devices || res?.data || null;
           if (!Array.isArray(list)) return;
-          const active = list.filter((d: any) => d && d.isActive !== false && d.status !== 'revoked' && d.revokedAt == null);
-        })
+                  })
         .catch(() => {});
     };
     read();
