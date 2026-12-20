@@ -1,5 +1,5 @@
 import { UI } from '../../lib/uiText';
-import { ModalHeader, ModalError, ModalFrame } from './ModalShell';
+import { ModalHeader, ModalError, ModalFrame, ModalFooter } from './ModalShell';
 import React, { useState, useEffect } from 'react';
 import { X, HandHelping, Edit3, FolderOpen } from 'lucide-react';
 import { BORROW_AT_COURT, BorrowItem, CaseItem, Client } from '../../types';
@@ -322,21 +322,7 @@ export const BorrowModal: React.FC<Props> = ({
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-white/10">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 rounded-xl transition-all font-medium border border-white/10 cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
-            >
-              {isEditing ? 'حفظ التعديلات' : 'تسجيل الإعارة'}
-            </button>
-          </div>
+          <ModalFooter onClose={onClose} submitLabel={isEditing ? 'حفظ التعديلات' : 'تسجيل الإعارة'} />
         </form>
     </ModalFrame>
   );

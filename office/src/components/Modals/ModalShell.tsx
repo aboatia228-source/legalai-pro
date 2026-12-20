@@ -64,3 +64,31 @@ export function ModalFrame({ onClose, children, width = 'max-w-lg', scroll = tru
     </div>
   );
 }
+
+/**
+ * ذيل النافذة: إلغاء + زر الحفظ. نفس الشكل في كل نافذة؛ اللي بيتغيّر
+ * نص زر الحفظ (وبس) وحشوة زر واحدة أوسع شوية.
+ */
+export function ModalFooter({ onClose, submitLabel, submitClassName }: {
+  onClose: () => void;
+  submitLabel: ReactNode;
+  submitClassName?: string;
+}) {
+  return (
+    <div className="flex justify-end gap-2.5 pt-3 border-t border-white/10">
+      <button
+        type="button"
+        onClick={onClose}
+        className="px-4 py-2 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 rounded-xl transition-all font-medium border border-white/10 cursor-pointer"
+      >
+        إلغاء
+      </button>
+      <button
+        type="submit"
+        className={submitClassName || 'px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer'}
+      >
+        {submitLabel}
+      </button>
+    </div>
+  );
+}
