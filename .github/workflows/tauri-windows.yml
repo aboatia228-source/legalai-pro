@@ -98,6 +98,29 @@ jobs:
           $exe = Get-Item $final
           Write-Host ("INSTALLER_META: {0} | رقم رقمي {1}" -f $exe.VersionInfo.ProductVersion, $numeric)
 
+      - name: نشر الإصدار على GitHub
+        working-directory: office
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkg = Get-Content 'package.json' -Raw | ConvertFrom-Json
+          $numeric = [string]$pkg.version
+          $dir = '../tauri/src-tauri/target/release/bundle/nsis'
+          $asset = Get-ChildItem $dir -Filter 'Legal AI Pro M-*.exe' | Select-Object -First 1
+          if (-not $asset) { Write-Error 'مفيش مثبّت بالاسم المعروض'; exit 1 }
+          $tag = "v$numeric"
+          Write-Host ("RELEASE_TAG={0} ASSET={1} ({2} بايت)" -f $tag, $asset.Name, $asset.Length)
+          # التاج موجود = ممنوع الكتابة فوقه.
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { Write-Error "التاج $tag موجود بالفعل — مش هنكتب فوقه"; exit 1 }
+          gh release create $tag $asset.FullName --title "Legal AI Pro — Windows M-$numeric" --notes "نسخة ويندوز M-$numeric للمكتب الرئيسي. المثبّت بيثبّت البرنامج، وأول تشغيل بيفتح مكتب جديد. بيانات النسخة القديمة بتفضل مكانها زي ما هي."
+          if ($LASTEXITCODE -ne 0) { Write-Error 'نشر الإصدار فشل'; exit 1 }
+          gh release view $tag --json assets --jq '.assets[].name' | Select-String -SimpleMatch $asset.Name | Out-Null
+          if ($LASTEXITCODE -ne 0) { Write-Error 'الملف مش منشور على الإصدار'; exit 1 }
+          Write-Host 'RELEASE_PUBLISHED'
+
       - name: رفع الملفات
         uses: actions/upload-artifact@v4
         with:
