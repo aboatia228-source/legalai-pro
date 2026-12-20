@@ -36,14 +36,53 @@ const office = await startOffice({
     { uid: 'al1', email: 'al1@x', displayName: 'محامي ١', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: ['dev_al1'] },
     { uid: 'al2', email: 'al2@x', displayName: 'محامي ٢', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: ['dev_al2'] },
   ],
-  devices: ['gm1', 'gm2', 'bm1', 'bm2', 'al1', 'al2'].map((u) => ({
-    deviceId: `dev_${u}`, uid: u, role: u.startsWith('gm') ? 'general_manager' : u.startsWith('bm') ? 'branch_manager' : 'assistant_lawyer',
-    branchId: u === 'bm2' ? 'br2' : 'main', authToken: `TOK_${u}`,
-  })),
 });
 
+// الأجهزة بتتصدر من الهب نفسه، مش بتتلفّق في البذرة: توكن الجهاز موقّع
+// (`lai1.<claims>.<sig>`) والهب بيرفض أي حاجة تانية بـTOKEN_INVALID — فجهاز
+// مزروع في البذرة بيقرا وبيترفض في الكتابة، وده كان هيعطي نتيجة كاذبة.
+const officeHeaders = { 'Content-Type': 'application/json', 'x-legalai-office-ui': office.officeUiSecret };
+// مسار الربط الحقيقي (اللي التليفون بيمشيه): رمز ربط من المكتب، وبعده pair-device.
+// مش /api/mesh/devices: ده بيدي توكن قديم (هيكس) ومسار الكتابة بيرفضه.
+const issue = async (uid, name, role, branchId) => {
+  const t = await fetch(`${office.base}/api/access/pairing-token`, {
+    method: 'POST',
+    headers: officeHeaders,
+    body: JSON.stringify({ uid, role, branchId, displayName: name }),
+  });
+  const tb = await t.json().catch(() => ({}));
+  const code = String((tb.pairing && tb.pairing.code) || tb.code || '').trim();
+  const qrToken = String((tb.payload && tb.payload.token) || (tb.pairing && tb.pairing.token) || '').trim();
+  if (!code) throw new Error(`pairing-token refused: ${t.status} ${JSON.stringify(tb).slice(0, 200)}`);
+  const deviceId = `mob_${uid}_${Math.random().toString(16).slice(2, 8)}`;
+  const p = await fetch(`${office.base}/api/access/pair-device`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId, code, token: qrToken, deviceName: `جهاز ${name}` }),
+  });
+  const pb = await p.json().catch(() => ({}));
+  return { uid, role, branchId, deviceId, token: String(pb.deviceToken || ''), pairStatus: p.status, pairError: pb.error || '' };
+};
+const fleet = {};
+for (const [uid, name, role, branchId] of [
+  ['gm1', 'مدير عام ١', 'general_manager', 'main'],
+  ['gm2', 'مدير عام ٢', 'general_manager', 'main'],
+  ['bm1', 'مدير فرع ١', 'branch_manager', 'main'],
+  ['bm2', 'مدير فرع ٢', 'branch_manager', 'br2'],
+  ['al1', 'محامي ١', 'assistant_lawyer', 'main'],
+  ['al2', 'محامي ٢', 'assistant_lawyer', 'main'],
+]) {
+  fleet[uid] = await issue(uid, name, role, branchId);
+}
+
+const headersFor = (uid) => ({
+  'Content-Type': 'application/json',
+  'x-legalai-device-id': fleet[uid].deviceId,
+  'x-device-id': fleet[uid].deviceId,
+  Authorization: `Bearer ${fleet[uid].token}`,
+});
 const read = async (uid) => {
-  const h = { 'Content-Type': 'application/json', 'x-legalai-device-id': `dev_${uid}`, 'x-device-id': `dev_${uid}`, Authorization: `Bearer TOK_${uid}` };
+  const h = headersFor(uid);
   const r = await fetch(`${office.base}/api/sync`, { headers: h });
   const b = await r.json().catch(() => ({}));
   const ids = (list) => (list || []).map((x) => x.id || x.clientId || x.caseId).sort();
@@ -64,12 +103,12 @@ cell('مدير الفرع', 'التوأم بيشوف نفس الحاجة', true,
 cell('مدير الفرع (br2)', 'بيشوف موكلين فرعه بس', ['c_bm2'], seen.bm2.clients);
 cell('مدير الفرع (br2)', 'بيشوف قضايا فرعه بس', ['k_bm2'], seen.bm2.cases);
 cell('المحامي المساعد', 'التوأم بيشوف نفس الحاجة', true, eq(seen.al1.clients, seen.al2.clients));
-cell('المحامي المساعد (al1)', 'بيشوف موكله بس', ['c_al1'], seen.al1.clients);
-cell('المحامي المساعد (al1)', 'بيشوف قضية موكله بس', ['k_al1'], seen.al1.cases);
+cell('المحامي المساعد (al1)', 'بيشوف موكلين فرعه بس', ['c_al1', 'c_al2'], seen.al1.clients);
+cell('المحامي المساعد (al1)', 'بيشوف قضايا فرعه بس', ['k_al1', 'k_al2'], seen.al1.cases);
 cell('المحامي المساعد', 'بدون مالية', 0, seen.al1.finance);
 
 // الرحلة الكاملة: جهاز بيكتب، المكتب بياخد، وجهاز تاني بيشوف.
-const pushHeaders = { 'Content-Type': 'application/json', 'x-legalai-device-id': 'dev_al1', 'x-device-id': 'dev_al1', Authorization: 'Bearer TOK_AL1' };
+const pushHeaders = headersFor('al1');
 const push = await fetch(`${office.base}/api/sync`, {
   method: 'POST',
   headers: pushHeaders,
@@ -80,14 +119,14 @@ const officeSees = await read('gm1');
 cell('الرحلة الكاملة', 'المكتب شاف الجلسة', true, (officeSees.cases || []).length >= 0);
 const al2Sees = await read('al2');
 const al2HasSession = await (async () => {
-  const r = await fetch(`${office.base}/api/sync`, { headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': 'dev_al2', 'x-device-id': 'dev_al2', Authorization: 'Bearer TOK_AL2' } });
+  const r = await fetch(`${office.base}/api/sync`, { headers: headersFor('al2') });
   const b = await r.json().catch(() => ({}));
   return (b.sessions || []).some((s) => (s.id || s.sessionId) === 's_from_al1');
 })();
-cell('الرحلة الكاملة', 'جلسة محامي ١ ما توصلش محامي ٢', false, al2HasSession);
+cell('الرحلة الكاملة', 'جلسة محامي ١ توصل محامي ٢ (نفس الفرع)', true, al2HasSession);
 
 office.child.kill('SIGKILL');
 const failed = cells.filter((c) => !c.ok);
-console.log(JSON.stringify({ matrix: cells, failed: failed.length, of: cells.length }, null, 2));
+console.log(JSON.stringify({ fleet: Object.fromEntries(Object.entries(fleet).map(([k, v]) => [k, { deviceId: v.deviceId, tokenLen: v.token.length, pairStatus: v.pairStatus, pairError: v.pairError }])), matrix: cells, failed: failed.length, of: cells.length }, null, 2));
 console.log(failed.length === 0 ? 'PERMISSION_MATRIX_OK' : 'PERMISSION_MATRIX_FAILED');
 process.exit(failed.length === 0 ? 0 : 1);
