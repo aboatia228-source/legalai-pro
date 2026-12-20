@@ -8,7 +8,9 @@
   "low_level_elegance": 82.0,
   "cross_module_architecture": 78.0,
   "high_level_elegance": 80.0,
-  "package_organization": 77.0
+  "package_organization": 77.0,
+  "incomplete_migration": 84.0,
+  "ai_generated_debt": 79.0
  },
  "findings": [
   {
@@ -146,6 +148,25 @@
     "FULL_ACCESS_ROLES is a third subset list derived by hand rather than filtered from one source."
    ],
    "suggestion": "Keep one ordered list and derive the rest (FULL_ACCESS_ROLES as a filter), so adding or removing a role cannot leave two lists disagreeing.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "ai_generated_debt",
+   "identifier": "tauri_bridge_named_electron_api",
+   "summary": "The Tauri shell injects window.electronAPI, so six UI call sites read a name that says Electron and means Tauri",
+   "related_files": [
+    "tauri/src-tauri/src/main.rs",
+    "office/src/types.ts",
+    "office/src/components/BackupScreen.tsx",
+    "office/src/components/GovBrowserTab.tsx"
+   ],
+   "evidence": [
+    "main.rs:788 and 818 install window.electronAPI through an initialization script into the Tauri webview.",
+    "office/src/types.ts still declares `export interface ElectronAPI` and `electronAPI?: ElectronAPI` on the window.",
+    "Six components branch on window.electronAPI (BackupScreen, GovBrowserTab, ScannerStudio, CaseDetailsModal, P2pSettingsPanel, useOfficeSyncEngine).",
+    "Reading BackupScreen alone suggests the encrypted full backup is unavailable in the shipped app, because it renders 'not available' when electronAPI.backup is missing — the shim is the only reason that branch never fires."
+   ],
+   "suggestion": "Rename the injected bridge to something true (window.nativeBridge or window.hostApi) and keep electronAPI as a one-line alias only if something outside the tree depends on it. Anyone reading BackupScreen today would conclude a shipped feature is broken.",
    "confidence": "medium"
   }
  ]
