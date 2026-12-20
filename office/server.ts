@@ -692,6 +692,20 @@ async function startServer() {
    * الجهاز بيتحذف نهائي بس بعد ما تتوقف صلاحيته. النسختين اللي كانوا في
    * المسارين كانوا متطابقين حرف بحرف قبل التوحيد.
    */
+  /**
+   * كود QR للربط بنفس الإعدادات اللي كانت مكتوبة في كل مسار. المسار اللي بيوري
+   * الكود على شاشة المكتب بيرسمه أكبر (margin 3 / scale 14)، والباقي 2 / 8 —
+   * الفرق محفوظ زي ما هو مش متوحّد.
+   */
+  async function buildDeviceQr(payload: any, opts: { margin?: number; scale?: number } = {}): Promise<string> {
+    return QRCode.toDataURL(JSON.stringify(payload), {
+      errorCorrectionLevel: 'M',
+      margin: opts.margin ?? 2,
+      scale: opts.scale ?? 8,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+  }
+
   function isRevokedDevice(device: any): boolean {
     return device.status === 'revoked' ||
       device.isActive === false ||
@@ -1709,12 +1723,7 @@ async function startServer() {
         // (profile.displayName)، والـQR بيفضل ASCII خالص عشان أي قارئ يفكه.
         expiresAt: entry.expiresAt,
       };
-      const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
-        errorCorrectionLevel: 'M',
-        margin: 3,
-        scale: 14,
-        color: { dark: '#0f172a', light: '#ffffff' },
-      });
+      const qrDataUrl = await buildDeviceQr(payload, { margin: 3, scale: 14 });
       return res.json({
         success: true,
         pairing: {
@@ -7355,12 +7364,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         issued_at: now,
       };
 
-      const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
-        errorCorrectionLevel: 'M',
-        margin: 2,
-        scale: 8,
-        color: { dark: '#0f172a', light: '#ffffff' },
-      });
+      const qrDataUrl = await buildDeviceQr(payload);
 
       return res.json({ success: true, device, qrDataUrl, payload });
     } catch (err: any) {
@@ -7393,12 +7397,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         auth_token: token,
         issued_at: new Date().toISOString(),
       };
-      const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
-        errorCorrectionLevel: 'M',
-        margin: 2,
-        scale: 8,
-        color: { dark: '#0f172a', light: '#ffffff' },
-      });
+      const qrDataUrl = await buildDeviceQr(payload);
       return res.json({ success: true, device, qrDataUrl, payload });
     } catch (err: any) {
       return sendServerError(res, err);
