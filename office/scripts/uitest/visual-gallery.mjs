@@ -204,4 +204,5 @@ manifest.length = 0;
 manifest.push(...deduped);
 console.log(JSON.stringify({ shots: manifest.length, roles: [...new Set(manifest.map((m) => m.role))] }, null, 1));
 await browser.close();
-child.kill('SIGKILL');
+// في وضع التعلّق مفيش عملية مكتب قايمة من هنا، فمفيش حاجة تتقفل.
+if (child) child.kill('SIGKILL');
