@@ -8,8 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, startSeededOffice } from './harness.mjs';
 
 const lanIp = Object.values(os.networkInterfaces())
   .flat()
@@ -60,22 +59,10 @@ seed.lawyerDevices = seed.lawyerDevices.map(d => ({ ...d, authToken: tokens[d.de
 const dir = `/tmp/lawOwn-${Date.now()}`;
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4483;
-const child = spawn('node', ['dist/server.cjs'], {
-  cwd: officeRoot,
-  env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir, captureLog: true });
 const lanBase = lanIp ? `http://${lanIp}:${PORT}` : `http://127.0.0.1:${PORT}`;
-const loopBase = `http://127.0.0.1:${PORT}`;
-let serverLog = '';
-child.stdout.on('data', d => (serverLog += d));
-child.stderr.on('data', d => (serverLog += d));
-for (let i = 0; i < 120; i++) {
-  try { const r = await fetch(loopBase + '/api/health'); if (r.ok) break; } catch {}
-  await sleep(250);
-}
+const loopBase = office.base;
 
 const push = async (deviceId, token, body) => {
   const res = await fetch(lanBase + '/api/sync', {
@@ -191,8 +178,8 @@ try {
       `status=${r.status} codes=${codes || '(none)'} before=${before} after=${after}`);
   }
 } finally {
-  child.kill('SIGKILL');
-  const refusedLines = serverLog.split('\n').filter(l => l.includes('role rule')).slice(-4);
+  office.stop();
+  const refusedLines = office.log().split('\n').filter(l => l.includes('role rule')).slice(-4);
   if (refusedLines.length) console.log('--- سطور الرفض في اللوج ---\n' + refusedLines.join('\n'));
   console.log(failures === 0 ? 'LAWYER_OWNERSHIP_OK' : `LAWYER_OWNERSHIP_FAILED count=${failures}`);
   process.exit(failures === 0 ? 0 : 1);

@@ -162,15 +162,20 @@ export async function readOfficeSnapshot(office) {
  * بيشغّل dist/server.cjs، بيستنى /api/health، وبيقرا سر واجهة المكتب.
  * نفس الخمسة والعشرين سطر اللي كانت مكتوبة في كل سكربت إثبات على حدة.
  */
-export async function startSeededOffice({ seed, port, dataDir } = {}) {
+export async function startSeededOffice({ seed, port, dataDir, captureLog = false } = {}) {
   const dir = dataDir || `/tmp/office-seed-${port}-${Date.now()}`;
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed || makeSeed(), null, 2));
   const child = spawn('node', ['dist/server.cjs'], {
     cwd: officeRoot,
     env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
-    stdio: 'ignore',
+    stdio: captureLog ? ['ignore', 'pipe', 'pipe'] : 'ignore',
   });
+  let serverLog = '';
+  if (captureLog) {
+    child.stdout.on('data', (d) => { serverLog += d; });
+    child.stderr.on('data', (d) => { serverLog += d; });
+  }
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 120; i += 1) {
     try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ }
@@ -189,6 +194,7 @@ export async function startSeededOffice({ seed, port, dataDir } = {}) {
     child,
     officeUiSecret: secret,
     lanBase: `http://127.0.0.1:${port}`,
+    log: () => serverLog,
     stop: () => { try { child.kill('SIGKILL'); } catch { /* gone */ } },
   };
 }
