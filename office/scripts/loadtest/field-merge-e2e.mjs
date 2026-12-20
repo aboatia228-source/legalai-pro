@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { startSeededOffice } from '../uitest/harness.mjs';
 
 const officeRoot = path.resolve(new URL('../..', import.meta.url).pathname);
 const DATA_DIR = `/tmp/fieldmerge-e2e-${Date.now()}`;
@@ -28,15 +28,12 @@ const seed = {
   sessions: [baseSession], documents: [], notes: [], hearings: [], executions: [], archive: [], borrowings: [], audio_notes: [], reviewCases: [], financeTransactions: [],
   pendingApprovals: [], pendingConflicts: [], reviews: [], editBases: {}, auditLog: [], meshConfig: { officeId: 'legalai_master_office' }, officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: iso(Date.now()),
 };
-fs.writeFileSync(path.join(DATA_DIR, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4811;
-const BASE = `http://127.0.0.1:${PORT}`;
 const lanIp = (() => { for (const l of Object.values(os.networkInterfaces())) for (const i of l || []) if (!i.internal && i.family === 'IPv4') return i.address; return '127.0.0.1'; })();
 const LAN = `http://${lanIp}:${PORT}`;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: DATA_DIR, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-for (let i = 0; i < 140; i += 1) { try { const r = await fetch(`${BASE}/api/health`); if (r.ok) break; } catch {} await sleep(250); }
-const secret = (() => { try { return fs.readFileSync(path.join(DATA_DIR, '.office_ui_secret'), 'utf8').trim(); } catch { return ''; } })();
+const server = await startSeededOffice({ seed, port: PORT, dataDir: DATA_DIR });
+const BASE = server.base;
+const secret = server.officeUiSecret;
 const hdr = secret ? { 'x-legalai-office-ui': secret } : {};
 const office = async (m, url, body) => {
   const r = await fetch(BASE + url, { method: m, headers: { 'content-type': 'application/json', ...hdr }, body: body ? JSON.stringify(body) : undefined });
@@ -105,7 +102,7 @@ try {
     return `${audit.length} entries`;
   });
 } finally {
-  try { child.kill('SIGKILL'); } catch {}
+  server.stop();
 }
 console.log(failed === 0 ? 'FIELD_MERGE_E2E_OK' : `FIELD_MERGE_E2E_FAILED ${failed}`);
 process.exit(failed === 0 ? 0 : 1);
