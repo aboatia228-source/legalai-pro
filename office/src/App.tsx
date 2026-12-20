@@ -837,11 +837,7 @@ export default function App() {
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onNotify={showToast}
                 canDelete={roleProfile?.role === 'general_manager' || !roleProfile}
-                canAssign={
-                  !roleProfile ||
-                  roleProfile.role === 'general_manager' ||
-                  roleProfile.role === 'branch_manager'
-                }
+                canAssign={!roleProfile || roleProfile.role === 'general_manager'}
               />
             )}
 

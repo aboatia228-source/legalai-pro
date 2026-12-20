@@ -76,7 +76,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
   const canAssign =
     canAssignProp !== undefined
       ? canAssignProp
-      : !profile || profile.role === 'general_manager' || profile.role === 'branch_manager';
+      : !profile || profile.role === 'general_manager';
   const [assignUsers, setAssignUsers] = useState<Array<{ uid: string; name: string; role?: string }>>([]);
   const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
   const [bulkAssignee, setBulkAssignee] = useState('');

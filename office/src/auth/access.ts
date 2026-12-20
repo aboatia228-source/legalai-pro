@@ -232,12 +232,7 @@ export function filterPayloadForProfile<T extends OfficePayload>(
     }
     const list = (payload as any)[key];
     if (Array.isArray(list)) {
-      // مدير الفرع: الموكلين والقضايا كلها بتوصله، مش فرعه بس.
-      const wholeOffice = profile.role === 'branch_manager' && (key === 'clients' || key === 'cases');
-      if (wholeOffice) {
-        scoped[key] = list;
-        return;
-      }
+      // الموكلين والقضايا مفتوحين لكل الأدوار.
       // الموكلين والقضايا مفتوحين لكل الأدوار — القراءة مفتوحة، والقيد على
       // الكتابة (قاعدة صاحب المكتب، 20 ديسمبر: «بيشوف كل القضايا»). القيد
       // الوحيد على القراءة هو قائمة قيد الاطلاع (assigned_to) وهي مش هنا.

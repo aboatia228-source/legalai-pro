@@ -144,7 +144,7 @@ const MeshLimitedView: React.FC<{
   const [pairing, setPairing] = React.useState<{ code: string; qrDataUrl: string; expiresAt: string } | null>(null);
   const [note, setNote] = React.useState<string>('');
 
-  const canPair = role === 'branch_manager';
+  const canPair = false; // مدير الفرع اتشال؛ إصدار الرموز للمكتب والمدير العام.
 
   const loadState = React.useCallback(async () => {
     try {
@@ -975,7 +975,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         />
         <PhoneApprovalsCard
           items={phoneApprovals || []}
-          canDecide={viewerRole === 'general_manager' || viewerRole === 'branch_manager'}
+          canDecide={viewerRole === 'general_manager'}
           onApprove={(item) => onQuickApprove?.(item)}
           onReject={(item) => onQuickReject?.(item)}
         />

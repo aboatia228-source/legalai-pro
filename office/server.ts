@@ -477,11 +477,11 @@ async function startServer() {
     // الاعتمادات: المدير العام ومدير الفرع (الموديل: المدير أو المكتب يعتمد).
     const approvalPath = String(req.originalUrl || req.url || req.path || '');
     if (/\/api\/mesh\/approvals\b/.test(approvalPath) || /^\/mesh\/approvals\b/.test(approvalPath)) {
-      if (profile.role === 'general_manager' || profile.role === 'branch_manager') return next();
+      if (profile.role === 'general_manager') return next();
       return res.status(403).json({
         success: false,
         error: 'APPROVAL_REQUIRES_MANAGER',
-        message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.',
+        message: 'الاعتماد للمكتب الرئيسي أو المدير العام فقط.',
       });
     }
     // عمليات الإدارة (المفاتيح، النسخ الاحتياطية، السجل، المستمع، كتابة
@@ -626,7 +626,7 @@ async function startServer() {
   });
 
   // ---------- المستخدمون: يُعرَّفون هنا فقط، وتُدفع أدوارهم للأجهزة ----------
-  const HUB_ROLES = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+  const HUB_ROLES = ['general_manager', 'assistant_lawyer'];
   const HUB_MODULES = [
     'dashboard',
     'clients',
@@ -728,12 +728,10 @@ async function startServer() {
   const SYNC_CHANNEL_BY_ROLE: Record<string, string> = {
     assistant_lawyer: 'assistant',
     general_manager: 'general_manager',
-    branch_manager: 'branch_manager',
   };
   const SYNC_CHANNEL_NAMES: Record<string, string> = {
     assistant: 'المحامي المساعد',
     general_manager: 'المدير العام',
-    branch_manager: 'مدير الفرع',
   };
 
   function syncChannelOfRole(role: string): string {
@@ -1509,8 +1507,8 @@ async function startServer() {
   app.post('/api/access/bind-device', (req, res) => {
     try {
       const { profile } = hubActorOf(req);
-      if (!profile || !['general_manager', 'branch_manager'].includes(String(profile.role || ''))) {
-        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'ربط الأجهزة بالحسابات من المدير العام أو مدير الفرع.' });
+      if (!profile || String(profile.role || '') !== 'general_manager') {
+        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'ربط الأجهزة بالحسابات من المكتب الرئيسي أو المدير العام.' });
       }
       const uid = String(req.body?.uid || '').trim();
       const deviceId = String(req.body?.deviceId || '').trim();
@@ -1600,7 +1598,6 @@ async function startServer() {
           message: 'إصدار رموز الربط للمدير العام أو المكتب الرئيسي فقط.',
         });
       }
-      const isBranchScoped = profile?.role === 'branch_manager';
       const body = (req.body || {}) as any;
       const store = ensureStoreInitialized();
       const users = hubUsersStore();
@@ -1624,23 +1621,6 @@ async function startServer() {
       // الرمز يتصدر دائماً بدور وفرع الحساب نفسه، فالربط لا يغيّر صلاحيات الحساب.
       const role = String((account && account.role) || body.role || 'assistant_lawyer');
       if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
-      // مدير الفرع يربط أجهزة فرعه فقط، ولا يصدر رموزاً لمدير عام.
-      if (isBranchScoped) {
-        if (account && String(account.branchId || 'main') !== String(profile?.branchId || 'main')) {
-          return res.status(403).json({
-            success: false,
-            error: 'FOREIGN_BRANCH',
-            message: 'هذا الحساب في فرع آخر. تربط أجهزة فرعك فقط.',
-          });
-        }
-        if (!account && !['assistant_lawyer', 'branch_manager'].includes(role)) {
-          return res.status(403).json({
-            success: false,
-            error: 'ROLE_NOT_ALLOWED',
-            message: 'مدير الفرع يصدر رموزاً للمحامين المساعدين أو مديري الفروع فقط.',
-          });
-        }
-      }
       const list = hubPairingTokens();
       // المنفذ الحقيقي اللي الطلب وصل عليه — مش ثابت مكتوب. لو المكتب اشتغل
       // على منفذ تاني (3000 مشغول)، الـQR لازم يحمل الرقم اللي بيسمع عليه فعلًا.
@@ -1650,7 +1630,7 @@ async function startServer() {
         token: crypto.randomBytes(24).toString('hex'),
         code: makePairCode(list),
         role,
-        branchId: String((account && account.branchId) || (isBranchScoped ? profile?.branchId : body.branchId) || 'main'),
+        branchId: String((account && account.branchId) || body.branchId || 'main'),
         displayName: String((account && account.displayName) || body.displayName || '').trim(),
         username: String((account && account.username) || wantedUsername || '').trim().toLowerCase(),
         email: String((account && account.email) || wantedEmail || '').trim().toLowerCase(),
@@ -1735,10 +1715,8 @@ async function startServer() {
     if (!canPair) {
       return res.status(403).json({ success: false, error: 'PAIRING_REQUIRES_GENERAL_MANAGER', message: 'رموز الربط للمدير العام أو المكتب الرئيسي فقط.' });
     }
-    const branchFilter = profile?.role === 'branch_manager' ? String(profile.branchId || 'main') : '';
     const active = hubPairingTokens()
       .filter((t: any) => t && !t.usedAt && Date.parse(t.expiresAt) > Date.now())
-      .filter((t: any) => !branchFilter || String(t.branchId || 'main') === branchFilter)
       .map((t: any) => ({
         code: t.code,
         role: t.role,
@@ -1754,18 +1732,12 @@ async function startServer() {
 
   app.delete('/api/access/pairing-tokens/:code', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+    const canPair = Boolean(profile && profile.role === 'general_manager');
     if (!canPair) {
       return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'رموز الربط للمدير العام أو مدير الفرع.' });
     }
     const store = ensureStoreInitialized();
     const code = String(req.params.code || '').toUpperCase();
-    if (profile?.role === 'branch_manager') {
-      const own = hubPairingTokens().find((t: any) => String(t.code || '').toUpperCase() === code);
-      if (own && String(own.branchId || 'main') !== String(profile.branchId || 'main')) {
-        return res.status(403).json({ success: false, error: 'FOREIGN_BRANCH', message: 'هذا الرمز لفرع آخر.' });
-      }
-    }
     const before = hubPairingTokens().length;
     store.pairingTokens = hubPairingTokens().filter((t: any) => String(t.code || '').toUpperCase() !== code);
     persistOfficeDbStoreSync();
@@ -1943,7 +1915,7 @@ async function startServer() {
   // إلغاء ربط جهاز: يفكّ الارتباط بالحساب ويوقف توكنه.
   app.delete('/api/access/devices/:deviceId', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+    const canPair = Boolean(profile && profile.role === 'general_manager');
     // الجهاز نفسه يقدر يفصل ربطه (المستخدم بيضغط «فصل الربط» على التليفون)،
     // مش بس المدير العام ومدير الفرع.
     const isSelfUnpair =
@@ -1954,14 +1926,6 @@ async function startServer() {
     const store = ensureStoreInitialized();
     const deviceId = String(req.params.deviceId || '').trim();
     if (!deviceId) return res.status(400).json({ success: false, error: 'DEVICE_ID_REQUIRED' });
-    if (profile?.role === 'branch_manager') {
-      const owner = hubUsersStore().find(
-        (u: any) => Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId)
-      );
-      if (owner && String(owner.branchId || 'main') !== String(profile.branchId || 'main')) {
-        return res.status(403).json({ success: false, error: 'FOREIGN_BRANCH', message: 'هذا الجهاز في فرع آخر.' });
-      }
-    }
     const users = hubUsersStore();
     users.forEach((u: any) => {
       if (Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId)) {
@@ -2327,7 +2291,6 @@ async function startServer() {
     if (role === 'general_manager') return true;
     const docBranch = String(docRow.branchId || 'main');
     const myBranch = String(profile?.branchId || deviceRow?.branchId || 'main');
-    if (role === 'branch_manager') return docBranch === myBranch;
     if (role === 'assistant_lawyer') {
       if (docBranch !== myBranch) return false;
       const uid = String(profile?.uid || deviceRow?.uid || '');
@@ -3204,7 +3167,7 @@ async function startServer() {
     // (مدير الفرع جوه نطاق فرعه زي باقي السجلات).
     const reviewCaseReaderRole = String((hubActorOf(req).profile as any)?.role || callerRoleOf(req) || '');
     const reviewCaseReaderUid = callerUidOf(req);
-    const reviewCaseSeesAll = ['general_manager', 'branch_manager'].includes(reviewCaseReaderRole) || isLoopbackRequest(req);
+    const reviewCaseSeesAll = reviewCaseReaderRole === 'general_manager' || isLoopbackRequest(req);
     const reviewCasesForReader = reviewCaseSeesAll
       ? reviewCasesList
       : reviewCasesList.filter((row: any) => {
@@ -3299,9 +3262,7 @@ async function startServer() {
       const scopedKeys = ['cases', 'clients', 'sessions', 'hearings', 'archive', 'documents', 'executions', 'borrowings', 'notes', 'legal_actions', 'document_loans', 'notebook_notes', 'audio_notes', 'fieldExpenses', 'financeTransactions'];
       // مدير الفرع بيشوف كل موكلين وقضايا المكتب — مش فرعه بس. الفلترة بالفرع
       // باقية على الجلسات والمستندات والمالية والمصاريف زي ما هي.
-      const keysToScope = readerRole === 'branch_manager'
-        ? scopedKeys.filter((key) => key !== 'cases' && key !== 'clients')
-        : scopedKeys;
+      const keysToScope = scopedKeys.filter((key) => key !== 'cases' && key !== 'clients');
       for (const key of keysToScope) {
         const list = deltaPayload[key];
         if (!Array.isArray(list)) continue;
@@ -3317,7 +3278,7 @@ async function startServer() {
     }
 
     // المراجعات المفتوحة فيها قيم أجهزة تانية: بتتبعت لمن يقدر يعتمد بس.
-    const readerCanApprove = officeReader || readerRole === 'general_manager' || readerRole === 'branch_manager';
+    const readerCanApprove = officeReader || readerRole === 'general_manager';
     if (readerCanApprove) {
       deltaPayload.reviews = visibleSyncReviews(req, store.reviews || []);
     }
@@ -3625,7 +3586,7 @@ async function startServer() {
       })();
       // الحساب هو الأصل: الدور من صف المستخدم عند المكتب، وبعده صف الجهاز.
       const deviceRole = String(officeUserRole || deviceRow?.role || callerAuth?.device?.role || 'assistant_lawyer');
-      const deviceIsManager = deviceRole === 'general_manager' || deviceRole === 'branch_manager';
+      const deviceIsManager = deviceRole === 'general_manager';
 
       // ── قاعدة الصلاحيات على الخادم، مش إخفاء زرار في الشاشة ──
       // العملاء: إضافة وتعديل وحذف للمدير العام بس.
@@ -3859,7 +3820,7 @@ async function startServer() {
         const nextAssign = JSON.stringify(row?.assigned_to ?? null);
         const prevAssign = JSON.stringify(previous?.assigned_to ?? null);
         if (nextAssign === prevAssign) return true;
-        return ['general_manager', 'branch_manager'].includes(String(deviceRole || ''));
+        return String(deviceRole || '') === 'general_manager';
       };
       if (process.env.LEGALAI_SYNC_DEBUG === '1') {
         console.log('[sync-debug]', JSON.stringify({
@@ -3966,7 +3927,7 @@ async function startServer() {
     try {
       const officeCaller = isLoopbackRequest(req);
       const role = callerRoleOf(req);
-      if (!officeCaller && role !== 'general_manager' && role !== 'branch_manager') {
+      if (!officeCaller && role !== 'general_manager') {
         return res.status(403).json({
           success: false,
           error: 'CHANNELS_REQUIRE_MANAGER',
@@ -3977,8 +3938,7 @@ async function startServer() {
       const channels: Record<string, { pending: number; devices: string[]; lawyerNames: string[] }> = {
         assistant: { pending: 0, devices: [], lawyerNames: [] },
         general_manager: { pending: 0, devices: [], lawyerNames: [] },
-        branch_manager: { pending: 0, devices: [], lawyerNames: [] },
-      };
+        };
       for (const item of Array.isArray(store.pendingApprovals) ? store.pendingApprovals : []) {
         if (!item || item.status !== 'pending_review') continue;
         const key = String(item.channel || 'assistant');
@@ -6759,17 +6719,14 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // والجهاز ما بيختارش وما بيعلنش حاجة — المكتب بيقرا من التوكن وبيصنّف.
   const CHANNEL_NUMBER_BY_ROLE: Record<string, number> = {
     general_manager: 1,
-    branch_manager: 2,
     assistant_lawyer: 3,
   };
   const ROLE_BY_CHANNEL_NUMBER: Record<number, string> = {
     1: 'general_manager',
-    2: 'branch_manager',
     3: 'assistant_lawyer',
   };
   const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
     1: 'general_manager',
-    2: 'branch_manager',
     3: 'assistant',
   };
 
@@ -7086,7 +7043,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (isLoopbackRequest(req)) return next();
     const actor = hubActorOf(req);
     const role = String((actor && actor.profile && actor.profile.role) || callerRoleOf(req) || '');
-    if (['general_manager', 'branch_manager'].includes(role)) return next();
+    if (role === 'general_manager') return next();
     return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'الربط والمزامنة والنسخ الاحتياطي للمديرين فقط' });
   };
   app.use('/api/mesh', (req, res, next) => {
@@ -7922,7 +7879,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.get('/api/mesh/approvals', (req, res) => {
     const store = ensureStoreInitialized();
     const statusFilter = String(req.query?.status || 'pending_review');
-    // قناة الفرز: ?channel=assistant|general_manager|branch_manager يفتح قناة
+    // قناة الفرز: ?channel=assistant|general_manager يفتح قناة
     // واحدة بس. الغياب معناه كل القنوات.
     const channelFilter = String(req.query?.channel || '').trim().toLowerCase();
     const allApprovals = (Array.isArray(store.pendingApprovals) ? store.pendingApprovals : []).filter((item: any) => item &&
@@ -7990,7 +7947,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // الاعتماد للمدير العام أو مدير الفرع أو المكتب المحلي.
     {
       const role = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && role !== 'general_manager' && role !== 'branch_manager') {
+      if (!isLoopbackRequest(req) && role !== 'general_manager') {
         return res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
       }
     }
@@ -8049,7 +8006,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // الاعتماد للمدير العام أو مدير الفرع أو المكتب المحلي.
     {
       const role = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && role !== 'general_manager' && role !== 'branch_manager') {
+      if (!isLoopbackRequest(req) && role !== 'general_manager') {
         return res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
       }
     }

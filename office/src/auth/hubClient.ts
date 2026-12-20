@@ -188,7 +188,6 @@ export function rememberDeviceChannel(number: number): void {
 
 const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
   1: 'general_manager',
-  2: 'branch_manager',
   3: 'assistant',
 };
 

@@ -437,7 +437,7 @@ export function createStoreRoleDirectory(getStore: () => any): RoleDirectory {
     const row = users.find(predicate);
     if (!row) return null;
     const role = row.role;
-    if (!['general_manager', 'branch_manager', 'assistant_lawyer'].includes(role)) return null;
+    if (!['general_manager', 'assistant_lawyer'].includes(role)) return null;
     // Per-account override stored on the hub: a list of modules replaces the
     // role defaults for this account only. The general manager is never limited.
     const override = Array.isArray(row.modules) ? row.modules.map(String) : null;
@@ -486,7 +486,7 @@ export function createStoreRoleDirectory(getStore: () => any): RoleDirectory {
       if (profile) return profile;
       // A device with a role but no linked account still maps to that role.
       const role = device.role;
-      if (!['general_manager', 'branch_manager', 'assistant_lawyer'].includes(role)) {
+      if (!['general_manager', 'assistant_lawyer'].includes(role)) {
         // جهاز مربوط من غير حساب ولا دور (زي ربط قديم): في مكتب فيه مدير عام
         // واحد بس، الجهاز ده بتاعه. ده بيمنع إن المالية تتقطع عن تليفون صاحب المكتب.
         const users: any[] = Array.isArray(store.users) ? store.users : [];

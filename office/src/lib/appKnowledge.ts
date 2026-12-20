@@ -53,7 +53,7 @@ export function buildAssistantAppGuide(profile: RoleProfile | null | undefined):
 export function modulesPerRole(): Record<string, number> {
   const out: Record<string, number> = {};
   (Object.keys(PERMISSION_MATRIX) as ModuleKey[]).forEach(() => undefined);
-  (['general_manager', 'branch_manager', 'assistant_lawyer'] as const).forEach((role) => {
+  (['general_manager', 'assistant_lawyer'] as const).forEach((role) => {
     out[role] = APP_MODULE_GUIDE.filter((module) => (PERMISSION_MATRIX[module.id] || []).includes(role)).length;
   });
   return out;
