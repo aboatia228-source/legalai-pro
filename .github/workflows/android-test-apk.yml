@@ -5,6 +5,11 @@ name: Android test APK (debug-signed)
 # والمسار الموقّع (android-apk-main.yml) لسه بيرفض يبني من غير مفتاح الإصدار.
 on:
   workflow_dispatch:
+  # الـworkflow ده جديد على الفرع، وGitHub مش بيعرف يشتغّله بالاسم قبل ما
+  # يوصل الفرع الافتراضي. التشغيل بالدفع على الملف نفسه بيتخطى القيد ده.
+  push:
+    paths:
+      - '.github/workflows/android-test-apk.yml'
 
 permissions:
   contents: write
