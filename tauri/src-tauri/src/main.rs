@@ -559,10 +559,12 @@ fn open_starting(app: &tauri::AppHandle) {
     if app.get_webview_window("starting").is_some() {
         return;
     }
-    // نفس قاعدة open_office: بناء نافذة من خيط أمر مش الخيط الرئيسي بيفشل،
-    // فالبناء بيتطلب على الخيط الرئيسي.
+    // نفس قاعدة open_office بالحرف: الطلب بيتبعت من خيط تاني. أمر الإعداد نفسه
+    // بيشتغل على الخيط الرئيسي، وطلب نافذة من نفس الخيط وهو مشغول بيتأجل بلا
+    // نهاية — ده اللي كان بيوقّف الإعداد بعد «setup saved» من غير أي سطر بعده.
     let handle = app.clone();
-    let queued = app.run_on_main_thread(move || {
+    let spawned = std::thread::spawn(move || {
+    let queued = handle.clone().run_on_main_thread(move || {
         let mut builder = WebviewWindowBuilder::new(&handle, "starting", WebviewUrl::App("starting.html".into()))
             .title("جاري تشغيل سيرفر المكتب")
             .inner_size(560.0, 260.0)
@@ -577,6 +579,8 @@ fn open_starting(app: &tauri::AppHandle) {
     if let Err(err) = queued {
         append_hub_log(&offices_root(), &format!("starting window could not be queued: {err}"));
     }
+    });
+    let _ = spawned;
 }
 
 fn close_starting(app: &tauri::AppHandle) {
