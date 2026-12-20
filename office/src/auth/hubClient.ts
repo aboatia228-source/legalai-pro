@@ -166,7 +166,7 @@ function rememberDeviceRole(role: string): void {
  * الربط، مش من أي حاجة الجهاز بيقولها في الطلب: المكتب بيتحقق من سجله ويرفض
  * أي قناة تانية. الغياب معناه «مش عارف دوري» والمكتب بياخدها من سجله.
  */
-/** رقم القناة اللي المكتب قاله آخر مرة (1 مدير عام، 2 مدير فرع، 3 مساعد). */
+/** رقم القناة اللي المكتب قاله آخر مرة: 1 المدير العام، 2 المحامي. */
 export function readCachedDeviceChannel(): number {
   const storage = safeStorage();
   try {
@@ -186,10 +186,13 @@ export function rememberDeviceChannel(number: number): void {
   }
 }
 
+// قناتين بس: 1 المدير العام، 2 المحامي. الأرقام القديمة (3 للمحامي و4
+// للمكتب) لسه بتتقرا هنا عشان جهاز قديم محفوظ عنده رقم قديم ما يبهتظش.
 const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
   1: 'general_manager',
-  4: 'office',
+  2: 'assistant',
   3: 'assistant',
+  4: 'office',
 };
 
 /**

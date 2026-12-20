@@ -18,6 +18,7 @@ const SUITES = [
   { name: 'مصفوفة الصلاحيات', file: 'scripts/uitest/permission-matrix-proof.mjs', ok: /PERMISSION_MATRIX_OK/ },
   { name: 'أول تشغيل للذكاء المحلي', file: 'scripts/uitest/ai-first-run.mjs', ok: /AI_FIRST_RUN_OK/ },
   { name: 'صدى المزامنة', file: 'scripts/uitest/sync-echo-proof.mjs', ok: /SYNC_ECHO_OK/ },
+  { name: 'ترقيم القنوات', file: 'scripts/uitest/channel-numbering-proof.mjs', ok: /CHANNEL_NUMBERING_OK/ },
 ];
 
 const rows = [];

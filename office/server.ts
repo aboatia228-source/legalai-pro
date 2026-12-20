@@ -797,20 +797,19 @@ async function startServer() {
     }
   }
 
-  // ── قنوات الفرز الثلاث على المكتب ────────────────────────────────────────
-  // قناة المحامي المساعد، وقناة المدير العام، وقناة مدير الفرع. كل جهاز بيبعت
-  // على قناة دوره، والمكتب بيلاقي كل حاجة متفرزة. القناة بتتحدد من الدور اللي
+  // ── قناتين فرز على المكتب ────────────────────────────────────────────────
+  // قناة المحامي المساعد وقناة المدير العام. كل جهاز بيبعت على قناة دوره،
+  // والمكتب بيلاقي كل حاجة متفرزة. المكتب نفسه مالوش قناة. القناة بتتحدد من الدور اللي
   // المكتب نفسه مسجّله للجهاز وقت الربط (سجل الجهاز/التوكن)، مش من اللي الجهاز
   // بيقوله في الطلب: جهاز متسجّل مساعد ما ينفعش يبعت على قناة المدير.
+  // المكتب الرئيسي مالوش قناة: هو الهب اللي بيستقبل، مش جهاز بيبعت.
   const SYNC_CHANNEL_BY_ROLE: Record<string, string> = {
     assistant_lawyer: 'assistant',
     general_manager: 'general_manager',
-    office: 'office',
   };
   const SYNC_CHANNEL_NAMES: Record<string, string> = {
     assistant: 'المحامي',
     general_manager: 'الرئيس',
-    office: 'المكتب',
   };
 
   function syncChannelOfRole(role: string): string {
@@ -6716,22 +6715,31 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   }
 
   // ── التوكن بيحمل الدور والفرع والقناة ────────────────────────────────────
-  // أرقام القنوات: 1 المدير العام، 2 مدير الفرع، 3 المحامي المساعد.
-  // التوكن هو المصدر الوحيد للتلاتة: المكتب بيصدره مرة واحدة عند الربط،
-  // والجهاز ما بيختارش وما بيعلنش حاجة — المكتب بيقرا من التوكن وبيصنّف.
+  // قناتين بس: 1 المدير العام، 2 المحامي المساعد. المكتب الرئيسي هو الهب
+  // نفسه، فمالهوش قناة إرسال ولا رقم.
+  // التوكن هو المصدر الوحيد: المكتب بيصدره مرة واحدة عند الربط، والجهاز ما
+  // بيختارش وما بيعلنش حاجة — المكتب بيقرا من التوكن وبيصنّف.
   const CHANNEL_NUMBER_BY_ROLE: Record<string, number> = {
     general_manager: 1,
-    assistant_lawyer: 3,
-    office: 4,
+    assistant_lawyer: 2,
   };
   const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
     1: 'general_manager',
-    3: 'assistant',
-    4: 'office',
+    2: 'assistant',
   };
+
+  // أرقام اتلغت: 3 كان المحامي و4 كان المكتب. التوكنات اللي اتصدرت قبل
+  // الترقيم الجديد لسه في إيد أجهزة مربوطة، فبنقراها بالرقم الجديد بدل ما
+  // نقفل الجهاز على صاحبه.
+  const LEGACY_CHANNEL_NUMBERS: Record<number, number> = { 3: 2, 4: 0 };
 
   function channelNumberForRole(role: string): number {
     return CHANNEL_NUMBER_BY_ROLE[String(role || '').trim()] || 0;
+  }
+
+  function normalizeChannelNumber(number: number): number {
+    const mapped = LEGACY_CHANNEL_NUMBERS[number];
+    return mapped === undefined ? number : mapped;
   }
 
   function deviceTokenSigningKey(): string {
@@ -6836,13 +6844,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
     }
     const effectiveRole = String((deviceRow as any)?.role || officeRole);
-    if (effectiveRole && number !== channelNumberForRole(effectiveRole)) {
+    const expectedChannelNumber = channelNumberForRole(effectiveRole);
+    // المكتب مالهوش قناة: دوره ما بيتطابقش مع أي رقم، فما فيش رفض بسببه.
+    if (expectedChannelNumber > 0 && normalizeChannelNumber(number) !== expectedChannelNumber) {
       return {
         error: 'TOKEN_CHANNEL_MISMATCH',
-        message: `قناة التوكن (${number}) مش قناة دور الجهاز (${channelNumberForRole(rowRole)}). الطلب ما اتنفذش.`,
-        expected: channelNumberForRole(rowRole),
+        message: `قناة التوكن (${number}) مش قناة دور الجهاز (${expectedChannelNumber}). الطلب ما اتنفذش.`,
+        expected: expectedChannelNumber,
         declared: number,
-        expectedChannel: channelNumberForRole(rowRole),
+        expectedChannel: expectedChannelNumber,
         expectedChannelName: CHANNEL_NAME_BY_NUMBER[channelNumberForRole(rowRole)] || '',
       };
     }
