@@ -101,12 +101,15 @@ fn resolve_backup_child(app: &tauri::AppHandle) -> Option<PathBuf> {
 /// بيطبعه (سطر JSON لكل خطوة، وآخر سطر هو النتيجة). مفيش تفسير هنا —
 /// السكربت هو اللي بيقرر، والغلاف بينقل.
 fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, String> {
-    let mut child = Command::new(node)
+    let mut backup_cmd = Command::new(node);
+    backup_cmd
         .arg(script)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .env("ELECTRON_RUN_AS_NODE", "1")
+        .env("ELECTRON_RUN_AS_NODE", "1");
+    hidden(&mut backup_cmd);
+    let mut child = backup_cmd
         .spawn()
         .map_err(|err| format!("مش قادر أشغّل عملية النسخة الاحتياطية: {err}"))?;
     if let Some(stdin) = child.stdin.as_mut() {
@@ -268,6 +271,24 @@ fn open_gov_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
     })
     .map_err(|err| format!("النافذة ما اتفتحتش: {err}"))?;
     Ok(())
+}
+
+/// من غير العلم ده ويندوز بيفتح نافذة كونسول سوداء مع كل عملية بنشغّلها من
+/// الغلاف (الهب والنسخة الاحتياطية). نفس اللي مستخدم تحت في open_external:
+/// العملية بتشتغل مخفية، ومخرجاتها بتتقرا من الـpipe زي ما هي، فالسجل ما بيخسرش حاجة.
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+fn hidden(cmd: &mut Command) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = cmd;
+    }
 }
 
 /// فتح رابط في البرنامج الافتراضي للجهاز (واتساب، بريد، صفحة).
@@ -967,6 +988,7 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     if let Some(corpus) = corpus {
         cmd.env("LEGALAI_ASSISTANT_CORPUS", corpus);
     }
+    hidden(&mut cmd);
     let mut child = cmd.spawn().ok()?;
     let (ready_tx, ready_rx) = mpsc::channel();
     // نفس اللي إلكترون بيعمله: كل اللي الهب بيقوله بيتكتب في hub.log،
