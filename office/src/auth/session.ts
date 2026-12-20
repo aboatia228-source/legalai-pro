@@ -202,8 +202,20 @@ export function useSession(): SessionController {
     // وضع العرض: مفيش مكتب ومفيش ربط، الحالة التجريبية بتفضل زي ما هي.
     if (isDemoMode()) return;
     const cachedBefore = readCachedProfile();
-    const health = await hubHealth();
-    const who = await hubWhoami();
+    // سقف زمني للفحص كله: الفحص بيرجع بعد 5 ثواني مهما حصل. من غير السقف ده
+    // الجهاز بيقعد على «جارٍ التحقق» لحد ~50 ثانية، لأن كل نداء GET بيعيد
+    // المحاولة 3 مرات × 8 ثواني + استراحة، والفحص بينادي مرتين ورا بعض.
+    const probeOnce = (async () => {
+      const health = await hubHealth();
+      const who = await hubWhoami();
+      return { health, who };
+    })().catch(() => null);
+    const capped = await Promise.race([
+      probeOnce,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+    ]);
+    const health = capped?.health || { available: false, apiVersion: 0, capabilities: [], claimed: false, mode: 'off', status: 0 };
+    const who = capped?.who || { available: false, claimed: false, profile: null, capabilities: [] } as any;
 
     // Hub unreachable but this device was paired before: stay in the app.
     if (!health.available && !who.available && cachedBefore && !cachedBefore.disabled) {

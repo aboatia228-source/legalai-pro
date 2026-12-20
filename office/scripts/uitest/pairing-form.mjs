@@ -57,6 +57,8 @@ try {
   // ١) كمبيوتر تابع للمكتب، مش مربوط، والمكتب مش واصل
   const deskCtx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   const desk = await deskCtx.newPage();
+  desk.on('console', (msg) => { const t = msg.text(); if (t.includes('[probe]')) console.log('BROWSER ' + t); });
+  desk.on('pageerror', (err) => console.log('PAGEERROR ' + String(err && err.message || err)));
   await desk.addInitScript(() => {
     // عنوان مكتب غير قابل للوصول: الجهاز مش مربوط ومش عارف يوصل
     localStorage.setItem('legalai_hub_url', 'http://10.255.255.1:3000');
