@@ -671,6 +671,19 @@ async function startServer() {
     };
   }
 
+  /**
+   * بوابة الصلاحية الكاملة: بترجع البروفايل لو الدور مسموح، أو null بعد ما ترد
+   * 403 بنفس شكل الرفض اللي كان مكتوب في كل مسار على حدة. الرسالة اختيارية،
+   * والمسارات اللي ما كانتش بتبعت رسالة بتفضل من غيرها.
+   */
+  function requireFullAccess(req: express.Request, res: express.Response, message?: string): any | null {
+    const { profile } = hubActorOf(req);
+    if (isFullAccessRole(profile?.role)) return profile;
+    if (message) res.status(403).json({ success: false, error: 'FORBIDDEN', message });
+    else res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    return null;
+  }
+
   function hubActorOf(req: express.Request): { profile: any; deviceId: string } {
     const actor: any = (req as any).legalaiActor || {};
     return { profile: actor.profile || null, deviceId: actor.deviceId || '' };
@@ -1209,8 +1222,7 @@ async function startServer() {
   });
 
   app.post('/api/access/branches', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (!isFullAccessRole(profile?.role)) return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!requireFullAccess(req, res)) return;
     const name = String((req.body && req.body.name) || '').trim();
     if (name.length < 2) return res.status(400).json({ success: false, error: 'BAD_NAME' });
     const store = ensureStoreInitialized();
@@ -1962,16 +1974,16 @@ async function startServer() {
   // بالعدد لكل مجموعة. يعمل تلقائياً عند أول تشغيل، ويمكن إعادته من الشاشة.
   // ---------- قائمة التعارضات: المدير العام هو من يحسم ----------
   app.get('/api/access/conflicts', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (!isFullAccessRole(profile?.role)) return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!requireFullAccess(req, res)) return;
     const store = ensureStoreInitialized();
     const conflicts = Array.isArray(store.pendingConflicts) ? store.pendingConflicts : [];
     return res.json({ success: true, conflicts });
   });
 
   app.post('/api/access/conflicts/resolve', (req, res) => {
-    const { profile, deviceId } = hubActorOf(req);
-    if (!isFullAccessRole(profile?.role)) return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    const profile = requireFullAccess(req, res);
+    if (!profile) return;
+    const { deviceId } = hubActorOf(req);
     const body = (req.body || {}) as any;
     const id = String(body.id || '').trim();
     const decision = body.decision === 'incoming' ? 'incoming' : body.decision === 'existing' ? 'existing' : null;
