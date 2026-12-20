@@ -62,7 +62,13 @@ try {
     localStorage.setItem('legalai_hub_url', 'http://10.255.255.1:3000');
   });
   await desk.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
-  await desk.waitForTimeout(26000);
+  // تتبّع الحالة: بنطبع نص البوابة كل ثانية، عشان نشوف إذا كانت بتخرج من
+  // «جارٍ التحقق» أصلًا وإمتى.
+  for (let i = 0; i < 26; i += 1) {
+    await desk.waitForTimeout(1000);
+    const line = await desk.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 90));
+    console.log(`GATE_TRACE t=${i + 1}s ${line}`);
+  }
   const deskText = await bodyText(desk);
   console.log('DESKTOP_GATE_TEXT=' + deskText.slice(0, 220));
 
