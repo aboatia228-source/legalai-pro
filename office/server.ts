@@ -434,6 +434,22 @@ async function startServer() {
     }
   };
 
+  /**
+   * «الطلب ده جهاز المكتب»: محلي (loopback أو عنوان الجهاز نفسه) ومن غير توكن
+   * جهاز، ولو فيه سر واجهة مكتب لازم يطابقه (هيدر أو كوكي الجلسة). مكان واحد
+   * للقاعدة، بيستخدمه attachActor وبوابة /api/mesh مع بعض.
+   */
+  function isOfficeUiRequest(req: express.Request): boolean {
+    const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
+    if (!local) return false;
+    const secret = officeUiSecret();
+    if (!secret) return true;
+    if (String(req.headers['x-legalai-office-ui'] || '') === secret) return true;
+    const cookie = String(req.headers.cookie || '');
+    const match = /(?:^|;\s*)legalai_office_ui=([a-f0-9]{48})/.exec(cookie);
+    return Boolean(match && match[1] === secret);
+  }
+
   const accessControl = createAccessController({
     directory: createStoreRoleDirectory(() => officeDbStore),
     mode: accessMode,
@@ -442,17 +458,7 @@ async function startServer() {
     // سر محلي اختياري (LEGALAI_OFFICE_UI_SECRET=1): هوية المكتب تحتاج هيدر
     // x-legalai-office-ui مطابق للسر، فمفيش برنامج تاني على الجهاز ياخد سلطة المكتب.
     // مقفول افتراضيًا لحد ما المستخدم يقرر.
-    isOfficeRequest: (req) => {
-      const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
-      if (!local) return false;
-      const secret = officeUiSecret();
-      if (!secret) return true;
-      if (String(req.headers['x-legalai-office-ui'] || '') === secret) return true;
-      // كوكي الجلسة المحلي: بيتحط مرة واحدة من لينك بيصدره تطبيق المكتب
-      const cookie = String(req.headers.cookie || '');
-      const match = /(?:^|;\s*)legalai_office_ui=([a-f0-9]{48})/.exec(cookie);
-      return Boolean(match && match[1] === secret);
-    },
+    isOfficeRequest: isOfficeUiRequest,
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
     logger: (message, detail) => console.warn(message, detail || ''),
   });
@@ -7031,7 +7037,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // الربط والمزامنة والنسخ الاحتياطي: قرارات إدارية. المكتب نفسه (loopback) أو مدير.
   // إخفاء الشاشة مش كفاية — أي دور تاني بيترفض هنا بالاسم.
   const requireManagerOrOffice = (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (isLoopbackRequest(req)) return next();
+    // جهاز المكتب لازم يثبت إنه هو: loopback لوحده مش كفاية (نفس الدرس اللي
+    // اتاخد في مسجّل التعارضات — جهاز مربوط بيبعت من جهاز المكتب مش المكتب).
+    if (isOfficeUiRequest(req)) return next();
     const actor = hubActorOf(req);
     const role = String((actor && actor.profile && actor.profile.role) || callerRoleOf(req) || '');
     if (isFullAccessRole(role)) return next();
@@ -7041,6 +7049,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // القراءة العادية مسموحة (حالة الشبكة)؛ القرارات والنسخ والتشخيص الحسّاس لأ.
     const plainRead = req.method === 'GET' && !/^\/(audit-log|wipe-command|backups)/.test(req.path);
     if (plainRead) return next();
+    // مسار الجهاز على نقله هو (رفع/إكمال ملف) مسموح للجهاز المربوط: نفس
+    // الاستثناء اللي في بوابة /api/mesh التانية، وإلا تليفون المحامي ما يقدرش
+    // يرفع مستند.
+    if (isDeviceOwnedMeshRoute(req)) return next();
     return requireManagerOrOffice(req, res, next);
   });
 
