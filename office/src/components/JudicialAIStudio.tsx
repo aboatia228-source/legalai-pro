@@ -2018,6 +2018,19 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               </div>
             </div>
 
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                المركز / القسم:
+              </label>
+              <input
+                type="text"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+                placeholder="مثال: بلقاس"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
             {/* Plaintiff & Gender Toggle */}
             <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
               <div className="flex items-center justify-between gap-2">

@@ -824,6 +824,13 @@ export async function printClientInfoPdf({
         : `<div class="empty-msg">لا توجد قضايا مسجلة لهذا الموكل.</div>`
     }
 
+    <div class="section-title">جلسات الموكل (${clientSessions.length})</div>
+    ${
+      clientSessions.length > 0
+        ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>رقم الجلسة</th><th>الدرجة</th><th>نوع / موضوع الدعوى</th><th>المحكمة</th><th>الإجراء</th><th>الحالة</th></tr></thead><tbody>${sessionsRows}</tbody></table>`
+        : `<div class="empty-msg">لا توجد جلسات مسجلة لهذا الموكل.</div>`
+    }
+
     <div class="section-title">الحساب المالي للموكل (${clientFinanceTransactions.length})</div>
     ${
       clientFinanceTransactions.length > 0

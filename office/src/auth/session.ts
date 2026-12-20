@@ -14,7 +14,6 @@ import { isDemoMode, demoProfile } from '../demo/demoMode';
 import { STORAGE_KEYS } from '../lib/storageKeys';
 // موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
 import { roleEntry } from 'virtual:legalai-test-role-entry';
-import { isOfficeHostEdition } from '../lib/hubEndpoint';
 
 export type SessionStatus =
   | 'loading'
@@ -78,29 +77,6 @@ const EMPTY_STATE: SessionState = {
   hubCapabilities: [],
   detail: null,
 };
-
-/**
- * جهاز يعمل لوحده: الموبايل ممكن يكون جهازاً رئيسياً بقاعدة بياناته المحلية،
- * فالملف المحلي يمنحه كل الوحدات محلياً. أول ما يتربط يبقى الدور والصلاحيات
- * من جهاز المكتب، وهذا الملف يُستبدل فوراً.
- */
-function buildLocalProfile(): RoleProfile {
-  let deviceId = '';
-  try {
-    deviceId = localStorage.getItem(STORAGE_KEYS.deviceId) || '';
-  } catch {
-    /* storage is best-effort */
-  }
-  return {
-    uid: `local_${deviceId || 'device'}`,
-    email: '',
-    displayName: 'جهاز محلي',
-    // الدور الافتراضي أقل صلاحية، مش مدير عام: جهاز لسه المكتب ما قالش هو مين
-    // مايشوفش أزرار الإدارة. المكتب نفسه هو الوحيد اللي بيبدأ مدير عام.
-    role: isOfficeHostEdition() ? 'office' : 'assistant_lawyer',
-    branchId: DEFAULT_BRANCH_ID,
-  };
-}
 
 function readCachedProfile(): RoleProfile | null {
   try {
