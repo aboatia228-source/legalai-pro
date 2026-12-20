@@ -18,6 +18,9 @@ import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import crypto from 'node:crypto';
 import { chromium } from 'playwright';
 
+const SHOT_DIR = process.env.ROLE_MATRIX_SHOTS || '/downloads/role-matrix';
+fs.mkdirSync(SHOT_DIR, { recursive: true });
+
 const TEST_ROLE_MODE = process.argv.includes('--test-role');
 const ALL_ROLES = [
   { role: 'general_manager', uid: 'u_gm', name: 'المدير العام', deviceId: 'pc_gm' },
@@ -121,6 +124,10 @@ for (const r of roles) {
     const opened = await clickText(page, screen);
     await page.waitForTimeout(900);
     const controls = opened ? await collectControls(page) : [];
+    // صورة لكل شاشة لكل دور: الدليل البصري اللي بيتقرأ في مراجعة التسليم.
+    if (opened) {
+      await page.screenshot({ path: `${SHOT_DIR}/${r.role}-${String(screen).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40)}.png` }).catch(() => {});
+    }
     // النوافذ: الأزرار المهمة للصلاحيات (إضافة/تعديل/حذف) جوه الديالوج، مش في الشريط.
     let modalControls = [];
     let modalOpened = false;
