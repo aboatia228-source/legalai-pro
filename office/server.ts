@@ -7928,28 +7928,36 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return res.json({ success: true, items: items.map(wireItemSafe), flattened: true });
   });
 
-  app.post('/api/mesh/approvals/:id/approve', (req, res) => {
-    // الاعتماد للمدير العام أو مدير الفرع أو المكتب المحلي.
-    {
-      const role = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && !isFullAccessRole(role)) {
-        return res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
-      }
+  /** مقدمة مسارات الاعتماد: الحارس، والطلب، وقاعدة إن قرار المكتب ما بيتغيّرش من جهاز. */
+  const approvalPrelude = (req: express.Request, res: express.Response) => {
+    const role = callerRoleOf(req);
+    if (!isLoopbackRequest(req) && !isFullAccessRole(role)) {
+      res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
+      return null;
     }
     const store = ensureStoreInitialized();
     const idx = store.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
-    if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
-
+    if (idx < 0) {
+      res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
+      return null;
+    }
     const item = store.pendingApprovals[idx];
-    // المكتب أولاً: الطلب اللي المكتب حسمه ما بيتغيّرش من جهاز.
     if (!isLoopbackRequest(req) && item.status !== 'pending_review') {
-      return res.status(409).json({
+      res.status(409).json({
         success: false,
         error: 'DECISION_MADE_BY_OFFICE',
         message: 'الطلب ده اتحسم من المكتب الرئيسي، وقرار المكتب ما بيتغيّرش من جهاز.',
         status: item.status,
       });
+      return null;
     }
+    return { store, idx, item };
+  };
+
+  app.post('/api/mesh/approvals/:id/approve', (req, res) => {
+    const prelude = approvalPrelude(req, res);
+    if (!prelude) return;
+    const { store, idx, item } = prelude;
     {
       // الاعتماد بيمر من نفس النواة: اتجاه السجل وحذفه وقراره بيتطبقوا وقت
       // الاعتماد، مش بس وقت الاستلام.
@@ -7988,29 +7996,12 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   });
 
   app.post('/api/mesh/approvals/:id/reject', (req, res) => {
-    // الاعتماد للمدير العام أو مدير الفرع أو المكتب المحلي.
-    {
-      const role = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && !isFullAccessRole(role)) {
-        return res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
-      }
-    }
-    const store = ensureStoreInitialized();
-    const idx = store.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
-    if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
+    const prelude = approvalPrelude(req, res);
+    if (!prelude) return;
+    const { store, idx, item } = prelude;
     const nowMs = Date.now();
     const now = new Date(nowMs).toISOString();
     const reason = String(req.body?.reason || 'تم الرفض من مدير المكتب');
-    const item = store.pendingApprovals[idx];
-    // المكتب أولاً: الطلب اللي المكتب حسمه ما بيتغيّرش من جهاز.
-    if (!isLoopbackRequest(req) && item.status !== 'pending_review') {
-      return res.status(409).json({
-        success: false,
-        error: 'DECISION_MADE_BY_OFFICE',
-        message: 'الطلب ده اتحسم من المكتب الرئيسي، وقرار المكتب ما بيتغيّرش من جهاز.',
-        status: item.status,
-      });
-    }
 
     if (item.operation === 'delete' && item.recordId) {
       if (store.deletedIds && store.deletedIds[item.recordId]) {
