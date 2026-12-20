@@ -14,8 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import crypto from 'node:crypto';
 import { chromium } from 'playwright';
 
@@ -44,13 +43,11 @@ const seed = makeSeed({
 // توكن لكل دور، وإلا البرنامج بيفتح شاشة «دخول الأجهزة».
 if (!TEST_ROLE_MODE) seed.deviceTokenKey = crypto.randomBytes(32).toString('hex');
 
-const dir = `/tmp/matrix-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const dir = `/tmp/matrix-${Date.now()}`;
 const PORT = 4703;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: ['ignore','pipe','pipe'] });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) { try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ } await sleep(250); }
-let secret = ''; for (let i = 0; i < 40; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 
 const SCREENS = [
   'الرئيسية وبطاقة المحامي', 'الموكلون والملفات الشاملة', 'التقويم الرقمي ورول الجلسات',
@@ -167,7 +164,7 @@ for (const r of roles) {
   }
   await ctx.close();
 }
-await browser.close(); child.kill('SIGKILL');
+await browser.close(); office.stop();
 
 // جدول Markdown
 const lines = ['# جدول الأدوار × الشاشات × الأزرار', '', `وقت التشغيل: ${new Date().toLocaleString('ar-EG')}`, ''];
