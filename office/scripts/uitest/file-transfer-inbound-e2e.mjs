@@ -4,19 +4,15 @@
  * مرجعه مش مكتمل يترفض بالاسم.
  */
 import crypto from 'node:crypto';
-import { startOffice } from './harness.mjs';
+import { startOffice, pairDevice } from './harness.mjs';
 
 const PORT = 4771;
 const office = await startOffice({ port: PORT, clients: [], cases: [],
   extraUsers: [{ uid: 'al1', email: 'al1@x', displayName: 'محامي', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: [] }] });
 
 const H = { 'Content-Type': 'application/json', 'x-legalai-office-ui': office.officeUiSecret };
-const t = await fetch(`${office.base}/api/access/pairing-token`, { method: 'POST', headers: H, body: JSON.stringify({ uid: 'al1' }) });
-const tb = await t.json();
-const deviceId = 'mob_al1';
-const p = await fetch(`${office.base}/api/access/pair-device`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId, code: tb.pairing?.code, token: tb.payload?.token }) });
-const token = (await p.json()).deviceToken;
-const auth = { Authorization: `Bearer ${token}`, 'x-legalai-device-id': deviceId, 'x-device-id': deviceId };
+const phone = await pairDevice(office, { uid: 'al1', role: 'assistant_lawyer', deviceId: 'mob_al1' });
+const auth = phone.headers;
 
 const cells = [];
 const cell = (what, expected, actual) => cells.push({ what, expected, actual, ok: JSON.stringify(expected) === JSON.stringify(actual) });
