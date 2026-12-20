@@ -2,7 +2,7 @@
  * الحذف من المكتب وسجل لسه على التليفون: المكتب بيحذف موكل، والتليفون اللي لسه
  * معاه نسخة قديمة بيعمل مزامنة — السجل ما يرجعش، والتليفون بيعرف إنه اتحذف.
  */
-import { startOffice } from './harness.mjs';
+import { startOffice, pairDevice } from './harness.mjs';
 
 const PORT = 4789;
 const now = new Date().toISOString();
@@ -15,16 +15,9 @@ const office = await startOffice({ port: PORT,
     { uid: 'al1', email: 'al1@x', displayName: 'محامي', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: [] },
   ] });
 const H = { 'Content-Type': 'application/json', 'x-legalai-office-ui': office.officeUiSecret };
-const pair = async (uid) => {
-  const t = await fetch(`${office.base}/api/access/pairing-token`, { method: 'POST', headers: H, body: JSON.stringify({ uid }) });
-  const tb = await t.json();
-  const deviceId = `mob_${uid}`;
-  const p = await fetch(`${office.base}/api/access/pair-device`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId, code: tb.pairing?.code, token: tb.payload?.token }) });
-  return { deviceId, token: (await p.json()).deviceToken };
-};
-const gm = await pair('gm1');
-const al = await pair('al1');
-const auth = (d) => ({ ...H, Authorization: `Bearer ${d.token}`, 'x-legalai-device-id': d.deviceId, 'x-device-id': d.deviceId });
+const gm = await pairDevice(office, { uid: 'gm1', role: 'general_manager', deviceId: 'mob_gm1' });
+const al = await pairDevice(office, { uid: 'al1', role: 'assistant_lawyer', deviceId: 'mob_al1' });
+const auth = (d) => d.headers;
 
 const cells = [];
 const cell = (what, expected, actual) => cells.push({ what, expected, actual, ok: JSON.stringify(expected) === JSON.stringify(actual) });

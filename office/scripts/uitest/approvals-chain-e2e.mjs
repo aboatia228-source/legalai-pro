@@ -3,7 +3,7 @@
  * القائمة بتفتح مراجعة واحدة بالنسختين مع اسم صاحبها وجهازها، المكتب بيعتمد
  * واحدة، والجهاز التاني بيعرف القرار من my-reviews وبياخد نسخة المكتب.
  */
-import { startOffice } from './harness.mjs';
+import { startOffice, pairDevice } from './harness.mjs';
 
 const PORT = 4765;
 const now = new Date().toISOString();
@@ -20,15 +20,8 @@ const office = await startOffice({ port: PORT,
   ] });
 
 const H = { 'Content-Type': 'application/json', 'x-legalai-office-ui': office.officeUiSecret };
-const pair = async (uid) => {
-  const t = await fetch(`${office.base}/api/access/pairing-token`, { method: 'POST', headers: H, body: JSON.stringify({ uid }) });
-  const tb = await t.json();
-  const deviceId = `mob_${uid}`;
-  const p = await fetch(`${office.base}/api/access/pair-device`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId, code: tb.pairing?.code, token: tb.payload?.token }) });
-  return { deviceId, token: (await p.json()).deviceToken };
-};
-const al1 = await pair('al1');
-const al2 = await pair('al2');
+const al1 = await pairDevice(office, { uid: 'al1', deviceId: 'mob_al1' });
+const al2 = await pairDevice(office, { uid: 'al2', deviceId: 'mob_al2' });
 const headers = (d) => ({ 'Content-Type': 'application/json', 'x-legalai-device-id': d.deviceId, 'x-device-id': d.deviceId, Authorization: `Bearer ${d.token}` });
 
 // جهازين بيبعتوا نفس السجل بنسخة أقدم من نسخة المكتب: تعارض

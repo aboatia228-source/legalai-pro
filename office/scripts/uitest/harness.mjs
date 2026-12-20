@@ -100,3 +100,59 @@ export async function screenText(page) {
 
 /** هيدر السر المحلي: أي برنامج على جهاز المكتب لازم يقدمه عشان ياخد هوية المكتب. */
 export const officeSecretHeader = (office) => ({ 'x-legalai-office-ui': (office && office.officeUiSecret) || '' });
+
+/**
+ * مسار الربط اللي التليفون بيمشيه: رمز ربط من المكتب، وبعده pair-device.
+ * بيرجع التوكن ومعاه هيدرز الجهاز جاهزة، عشان السكربتات ما تكررش نفس العشر
+ * سطور في كل ملف.
+ */
+export async function pairDevice(office, { uid, role, branchId = 'main', deviceId } = {}) {
+  const id = deviceId || `dev_${uid}`;
+  const t = await fetch(`${office.base}/api/access/pairing-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) },
+    body: JSON.stringify({ uid, role, branchId, displayName: uid }),
+  });
+  const tb = await t.json().catch(() => ({}));
+  const p = await fetch(`${office.base}/api/access/pair-device`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId: id, code: tb.pairing?.code || tb.code, token: tb.payload?.token, deviceName: uid }),
+  });
+  const pb = await p.json().catch(() => ({}));
+  const token = String(pb.deviceToken || '');
+  return {
+    uid,
+    deviceId: id,
+    token,
+    pairStatus: p.status,
+    pairError: pb.error || '',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-legalai-device-id': id,
+      'x-device-id': id,
+      Authorization: `Bearer ${token}`,
+    },
+  };
+}
+
+/** قراءة اللقطة من /api/sync بهوية جهاز، مع قوائم المعرّفات مرتبة. */
+export async function readSnapshot(office, headers) {
+  const r = await fetch(`${office.base}/api/sync`, { headers });
+  const b = await r.json().catch(() => ({}));
+  const ids = (list) => (list || []).map((x) => x.id || x.clientId || x.caseId).sort();
+  return { status: r.status, body: b, clients: ids(b.clients), cases: ids(b.cases) };
+}
+
+/** دفع دفعة مزامنة من جهاز، مع الرفض بالاسم زي ما المكتب بيرجّعه. */
+export async function pushSync(office, headers, body) {
+  const r = await fetch(`${office.base}/api/sync`, { method: 'POST', headers, body: JSON.stringify(body) });
+  const b = await r.json().catch(() => ({}));
+  return { status: r.status, body: b, refused: b.refused || {}, rejectedReasons: b.rejectedReasons || [] };
+}
+
+/** اللقطة الكاملة زي ما المكتب نفسه بيشوفها. */
+export async function readOfficeSnapshot(office) {
+  const r = await fetch(`${office.base}/api/sync`, { headers: officeSecretHeader(office) });
+  return r.json().catch(() => ({}));
+}
