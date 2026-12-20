@@ -963,10 +963,8 @@ async function startServer() {
   });
 
   app.post('/api/access/users', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (!isFullAccessRole(profile?.role)) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إدارة المستخدمين للمدير العام فقط' });
-    }
+    const profile = requireFullAccess(req, res, 'إدارة المستخدمين للمدير العام فقط');
+    if (!profile) return;
     const body = (req.body || {}) as any;
     const users = hubUsersStore();
     const uid = String(body.uid || '').trim();
@@ -1072,10 +1070,8 @@ async function startServer() {
   // ---------- صلاحيات لكل حساب فوق الدور (المدير العام فقط) ----------
   // body: { modules: string[] | null }  — null يعني الرجوع لافتراضيات الدور.
   app.patch('/api/access/users/:uid/modules', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (!isFullAccessRole(profile?.role)) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'تعديل الصلاحيات للمدير العام فقط' });
-    }
+    const profile = requireFullAccess(req, res, 'تعديل الصلاحيات للمدير العام فقط');
+    if (!profile) return;
     const uid = String(req.params.uid || '').trim();
     const users = hubUsersStore();
     const target = users.find((u: any) => u.uid === uid);
@@ -1147,10 +1143,8 @@ async function startServer() {
   // ---------- حذف حساب مستخدم (المدير العام فقط) ----------
   // الحذف يفكّ أجهزة المستخدم ويوقف توكناتها فوراً، ويسجّل في سجل التدقيق من حذف من ومتى.
   app.delete('/api/access/users/:uid', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (!isFullAccessRole(profile?.role)) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'حذف الحسابات للمدير العام فقط' });
-    }
+    const profile = requireFullAccess(req, res, 'حذف الحسابات للمدير العام فقط');
+    if (!profile) return;
     const uid = String(req.params.uid || '').trim();
     if (!uid) return res.status(400).json({ success: false, error: 'UID_REQUIRED' });
     if (uid === profile.uid) {
@@ -5891,10 +5885,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // بيفضل زي ما هو، فأول سحب من المكتب كان بيرجّع كل حاجة ويقول «تمت المزامنة».
   const OFFICE_RESET_SNAPSHOT_DIR = path.join(path.dirname(DATA_DIR), 'LegalAIPro-reset-snapshots');
   app.post('/api/office/reset-all', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (!isFullAccessRole(profile?.role)) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN' });
-    }
+    const profile = requireFullAccess(req, res);
+    if (!profile) return;
     const body = (req.body || {}) as any;
     if (String(body.confirm || '') !== 'RESET_ALL_OFFICE_DATA') {
       return res.status(400).json({ success: false, error: 'CONFIRM_REQUIRED' });
@@ -7055,10 +7047,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // البرنامج بيقراه وقت التشغيل، فالتغيير بيبان بعد إعادة التشغيل — والشاشة بتقول كده.
   app.post('/api/mesh/hub-port', (req, res) => {
     try {
-      const { profile } = hubActorOf(req);
-      if (!isFullAccessRole(profile?.role)) {
-        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'منفذ المكتب للمدير العام فقط.' });
-      }
+      const profile = requireFullAccess(req, res, 'منفذ المكتب للمدير العام فقط.');
+      if (!profile) return;
       const requested = Number((req.body || {}).port);
       if (!Number.isInteger(requested) || requested < 1024 || requested > 65535) {
         return res.status(400).json({ success: false, error: 'BAD_PORT', message: 'المنفذ لازم يكون رقم بين 1024 و65535.' });
