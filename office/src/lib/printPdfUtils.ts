@@ -824,6 +824,18 @@ export async function printClientInfoPdf({
         : `<div class="empty-msg">لا توجد قضايا مسجلة لهذا الموكل.</div>`
     }
 
+    <div class="section-title">الحساب المالي للموكل (${clientFinanceTransactions.length})</div>
+    ${
+      clientFinanceTransactions.length > 0
+        ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>القضية</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${financialRows}</tbody></table>
+          <div class="kpi-row">
+            <div class="kpi-box"><span class="kpi-label">إجمالي الإيراد</span><span class="kpi-num">${formatNumber(clientIncomeTotal)}</span></div>
+            <div class="kpi-box"><span class="kpi-label">إجمالي المصروف</span><span class="kpi-num">${formatNumber(clientExpenseTotal)}</span></div>
+            <div class="kpi-box"><span class="kpi-label">المتبقي من الأتعاب</span><span class="kpi-num">${formatNumber(remainingFee)}</span></div>
+          </div>`
+        : `<div class="empty-msg">لا توجد حركات مالية مسجلة لهذا الموكل.</div>`
+    }
+
     <div class="section-title">كل قضية على حدة — وآخر ما وصلت إليه (${clientCases.length})</div>
     ${
       clientCases.length > 0
