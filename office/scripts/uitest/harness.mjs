@@ -156,3 +156,39 @@ export async function readOfficeSnapshot(office) {
   const r = await fetch(`${office.base}/api/sync`, { headers: officeSecretHeader(office) });
   return r.json().catch(() => ({}));
 }
+
+/**
+ * تشغيل هب من بذرة على البورت: بيكتب `.office_sync_db.json` في مجلد مؤقت،
+ * بيشغّل dist/server.cjs، بيستنى /api/health، وبيقرا سر واجهة المكتب.
+ * نفس الخمسة والعشرين سطر اللي كانت مكتوبة في كل سكربت إثبات على حدة.
+ */
+export async function startSeededOffice({ seed, port, dataDir } = {}) {
+  const dir = dataDir || `/tmp/office-seed-${port}-${Date.now()}`;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed || makeSeed(), null, 2));
+  const child = spawn('node', ['dist/server.cjs'], {
+    cwd: officeRoot,
+    env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
+    stdio: 'ignore',
+  });
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 120; i += 1) {
+    try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ }
+    await sleep(250);
+  }
+  let secret = '';
+  for (let i = 0; i < 40; i += 1) {
+    const f = path.join(dir, '.office_ui_secret');
+    if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; }
+    await sleep(250);
+  }
+  return {
+    base,
+    port,
+    dataDir: dir,
+    child,
+    officeUiSecret: secret,
+    lanBase: `http://127.0.0.1:${port}`,
+    stop: () => { try { child.kill('SIGKILL'); } catch { /* gone */ } },
+  };
+}
