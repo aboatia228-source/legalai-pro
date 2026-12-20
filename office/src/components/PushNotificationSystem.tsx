@@ -476,7 +476,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
       {/* إشعارات سطح المكتب مقفولة من المتصفح: بنقولها بالنص بدل ما تفشل بصمت. */}
       {browserPermission === 'denied' && (
         <div
-          className="fixed bottom-4 left-4 z-[9998] max-w-sm rounded-xl border border-amber-500/40 bg-amber-50/95 px-3 py-2 text-xs font-bold text-amber-900 shadow-lg backdrop-blur"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] w-[calc(100%-2rem)] max-w-md rounded-xl border border-amber-500/40 bg-amber-50/95 px-4 py-2.5 text-center text-xs font-bold text-amber-900 shadow-lg backdrop-blur"
           dir="rtl"
           role="status"
         >

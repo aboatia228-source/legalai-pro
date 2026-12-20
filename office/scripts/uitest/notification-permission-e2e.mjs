@@ -21,7 +21,8 @@ await ctxDenied.page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
 await sleep(2500);
 const deniedLine = await ctxDenied.page.getByText('إشعارات سطح المكتب مقفولة من إعدادات المتصفح').count();
 cell('الإذن مرفوض: سطر ظاهر على الشاشة', true, deniedLine > 0);
-await ctxDenied.page.screenshot({ path: '/downloads/notif-denied.png' }).catch(() => {});
+await ctxDenied.page.screenshot({ path: '/downloads/notif-denied.png', fullPage: false });
+console.log('SHOT denied -> /downloads/notif-denied.png');
 await ctxDenied.page.context().close().catch(() => {});
 
 const ctxGranted = await openApp(office.base, { viewport: { width: 1280, height: 900 } });
@@ -39,7 +40,8 @@ const grantedLine = await ctxGranted.page.getByText('إشعارات سطح ال�
 cell('الإذن مقبول: مفيش سطر رفض', 0, grantedLine);
 const perm = await ctxGranted.page.evaluate(() => (typeof Notification !== 'undefined' ? Notification.permission : 'none'));
 cell('المتصفح بيقول الإذن مقبول', 'granted', perm);
-await ctxGranted.page.screenshot({ path: '/downloads/notif-granted.png' }).catch(() => {});
+await ctxGranted.page.screenshot({ path: '/downloads/notif-granted.png', fullPage: false });
+console.log('SHOT granted -> /downloads/notif-granted.png');
 await ctxGranted.page.context().close().catch(() => {});
 
 console.log(JSON.stringify({ cells, failed: cells.filter((c) => !c.ok).length, of: cells.length }, null, 2));
