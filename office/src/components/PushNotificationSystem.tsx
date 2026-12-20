@@ -212,6 +212,14 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
     }
   };
 
+  // أول مرة الإشعارات تبقى محتاجة فعلاً (فيه جلسة قريبة) ولسه الإذن مش متحدد:
+  // بنطلبه. الإذن المتحدد (مقبول/مرفوض) مش بنسأل عليه تاني.
+  useEffect(() => {
+    if (browserPermission !== 'default') return;
+    if (approachingList.length === 0) return;
+    void requestBrowserPermission();
+  }, [browserPermission, approachingList.length]);
+
   // Helper to trigger the actual notification (sound + toast + OS notification + floating banner)
   const firePushNotification = useCallback((info: ApproachingSessionInfo, isManualSim: boolean = false) => {
     setActiveAlert(info);
@@ -465,6 +473,16 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
   return (
     <>
+      {/* إشعارات سطح المكتب مقفولة من المتصفح: بنقولها بالنص بدل ما تفشل بصمت. */}
+      {browserPermission === 'denied' && (
+        <div
+          className="fixed bottom-4 left-4 z-[9998] max-w-sm rounded-xl border border-amber-500/40 bg-amber-50/95 px-3 py-2 text-xs font-bold text-amber-900 shadow-lg backdrop-blur"
+          dir="rtl"
+          role="status"
+        >
+          إشعارات سطح المكتب مقفولة من إعدادات المتصفح — إشعارات البرنامج الداخلية شغالة زي ما هي.
+        </div>
+      )}
       {/* Global Floating Push Notification Stack (Top-Right / Top-Center) */}
       {(activeAlert || (isApprovalBannerVisible && pendingApprovals.length > 0)) && (
         <div
