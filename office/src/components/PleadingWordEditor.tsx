@@ -34,6 +34,33 @@ import {
  * on the sheet. Without a slot it falls back to the old inline bar, so nothing else breaks.
  */
 
+/**
+ * بيتنادى على أي HTML جاي من بره المحرر (مسودة، لصق، استرجاع) قبل ما يتحط في الصفحة:
+ * بيشيل السكربتات والإطارات وأي معالج أحداث (onclick وأخواتها) وروابط javascript:،
+ * وبيسيب التنسيق العادي (خط، حجم، لون، bold/italic/جداول) زي ما هو عشان المحرر مايتأثرش.
+ */
+const sanitizeEditorHtml = (html: string): string => {
+  if (!html) return '';
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script, iframe, object, embed, link, meta, base').forEach((node) => node.remove());
+    doc.querySelectorAll('*').forEach((node) => {
+      for (const attr of Array.from(node.attributes)) {
+        const name = attr.name.toLowerCase();
+        const value = attr.value.replace(/\s+/g, '').toLowerCase();
+        if (name.startsWith('on')) {
+          node.removeAttribute(attr.name);
+        } else if ((name === 'href' || name === 'src' || name === 'xlink:href') && value.startsWith('javascript:')) {
+          node.removeAttribute(attr.name);
+        }
+      }
+    });
+    return doc.body.innerHTML;
+  } catch {
+    return '';
+  }
+};
+
 export const WORD_TOOLBAR_SLOT_ID = 'pleading-word-toolbar-slot';
 
 export interface PleadingWordEditorProps {
@@ -111,7 +138,8 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
     const el = editorRef.current;
     if (!el) return;
     if (document.activeElement === el) return;
-    if (el.innerHTML !== html) el.innerHTML = html || '';
+    const safeHtml = sanitizeEditorHtml(html);
+    if (el.innerHTML !== safeHtml) el.innerHTML = safeHtml;
   }, [html]);
 
   const emit = useCallback(() => {

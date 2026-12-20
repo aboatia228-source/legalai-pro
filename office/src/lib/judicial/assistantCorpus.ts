@@ -147,7 +147,12 @@ function documentHashes(doc: CorpusDocument): Set<number> {
 function load(): IndexedCorpus {
   if (cache) return cache;
   const raw = readFileSync(corpusPath());
-  const packed = JSON.parse(gunzipSync(raw).toString('utf8')) as PackedCorpus;
+  let packed: PackedCorpus;
+  try {
+    packed = JSON.parse(gunzipSync(raw).toString('utf8')) as PackedCorpus;
+  } catch {
+    throw new Error('corpus: الملف المضغوط تالف أو محتواه مش JSON صحيح.');
+  }
   const postings = new Map<number, number[]>();
   packed.documents.forEach((doc, position) => {
     for (const hash of documentHashes(doc)) {

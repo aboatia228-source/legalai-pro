@@ -66,7 +66,12 @@ export function loadLibrary(): Promise<LibraryDoc[]> {
     } else {
       throw new Error('library corpus: decompression not supported on this device');
     }
-    const parsed = JSON.parse(text) as { documents?: LibraryDoc[] };
+    let parsed: { documents?: LibraryDoc[] };
+    try {
+      parsed = JSON.parse(text) as { documents?: LibraryDoc[] };
+    } catch {
+      throw new Error('library corpus: محتوى الملف مش JSON صحيح.');
+    }
     cache = Array.isArray(parsed.documents) ? parsed.documents : [];
     return cache;
   })();

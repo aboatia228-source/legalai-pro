@@ -2146,7 +2146,12 @@ async function startServer() {
       return raw;
     }
     if (!STORE_SEAL_KEY) throw new Error('المخزن مقفول ومفتاحه مش موجود على الجهاز.');
-    const box = JSON.parse(raw);
+    let box: any;
+    try {
+      box = JSON.parse(raw);
+    } catch {
+      throw new Error('المخزن المقفول تالف: مش قادر أقرا محتواه.');
+    }
     const decipher = crypto.createDecipheriv('aes-256-gcm', STORE_SEAL_KEY, Buffer.from(String(box.iv), 'base64'));
     decipher.setAuthTag(Buffer.from(String(box.tag), 'base64'));
     return Buffer.concat([

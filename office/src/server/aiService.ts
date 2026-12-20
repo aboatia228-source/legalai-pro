@@ -259,7 +259,12 @@ export async function generateText(
   if (status < 200 || status >= 300) {
     throw new Error(`مزود الذكاء الصناعي رد بحالة ${status}: ${body.slice(0, 300)}`);
   }
-  const parsed = JSON.parse(body);
+  let parsed: any;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw new Error('مزود الذكاء الصناعي رجّع رد مش JSON صحيح.');
+  }
   const text = stripReasoning(parsed?.choices?.[0]?.message?.content);
   if (!text) throw new Error('لم يرجع النموذج أي نص.');
   return { text, model, provider: 'openai' };

@@ -53,3 +53,6 @@ node_modules
 
 # ملفات الاختبار المؤقتة للتحويلات
 .p2p_file_transfers/
+
+# desloppify scan state (local tool output)
+.desloppify/
