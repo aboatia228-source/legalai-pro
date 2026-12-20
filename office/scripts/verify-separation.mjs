@@ -1,5 +1,5 @@
-// فحص الفصل: شجرة المكتب ما بتستوردش أي حاجة من برّاها، وما فيها أي شاشة من
-// نسخة المساعد. بيفشل البناء لو اتكسر أي شرط.
+// فحص الفصل: شجرة المكتب ما بتستوردش أي حاجة من برّاها، وما فيها أي شاشة
+// من برّه الشجرة. بيفشل البناء لو اتكسر أي شرط.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +28,7 @@ const problems = [];
 for (const file of files) {
   const rel = path.relative(ROOT, file);
   for (const name of FORBIDDEN_NAMES) {
-    if (rel.includes(name)) problems.push(`ملف من نسخة المساعد داخل الشجرة: ${rel}`);
+    if (rel.includes(name)) problems.push(`ملف من برّه الشجرة داخل الشجرة: ${rel}`);
   }
   const text = fs.readFileSync(file, 'utf8');
   for (const match of text.matchAll(/(?:import[^'"]*from\s*|require\(\s*)['"](\.[^'"]+)['"]/g)) {
@@ -46,4 +46,4 @@ if (problems.length) {
   for (const problem of problems) console.log('   ' + problem);
   process.exit(1);
 }
-console.log(`PASS  ${files.length} ملف في شجرة المكتب، مفيش import برّه الشجرة، ومفيش شاشة من نسخة المساعد.`);
+console.log(`PASS  ${files.length} ملف في شجرة المكتب، مفيش import برّه الشجرة، ومفيش شاشة من برّه.`);
