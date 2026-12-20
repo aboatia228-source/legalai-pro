@@ -20,7 +20,7 @@ import {
   X,
   Scale,
 } from 'lucide-react';
-import { CATEGORY_CONSULTATION_FEES, CaseItem, Client, ClientSettlementRecord, FinanceTransaction, LawyerProfile, TransactionType } from '../types';
+import { CATEGORY_CONSULTATION_FEES, CaseItem, Client, ClientSettlementRecord, FinanceTransaction, TransactionType } from '../types';
 import { getCaseClientsList, normalizePartyName } from '../lib/folderUtils';
 import { PaginationControls } from './PaginationControls';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';

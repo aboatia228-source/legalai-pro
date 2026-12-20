@@ -6,7 +6,6 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 
 // الملف TypeScript — بنشغّله بـtsx، فبنستورده مباشرة.
 import { buildLocalAgendaPlan, DEFAULT_REMINDER_SETTINGS } from '../../src/lib/sessionReminders';

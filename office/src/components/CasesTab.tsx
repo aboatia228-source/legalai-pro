@@ -1,5 +1,5 @@
 import { UI } from '../lib/uiText';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
   FolderTree,

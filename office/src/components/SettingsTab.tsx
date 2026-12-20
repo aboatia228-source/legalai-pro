@@ -30,7 +30,6 @@ import {
 import {
   LawyerProfile,
   Palette,
-  ThemeMode,
   DEFAULT_APP_BASE_PATH,
   DEFAULT_CLIENTS_BASE_PATH,
   DEFAULT_UI_ZOOM,
