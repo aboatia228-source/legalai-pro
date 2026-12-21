@@ -116,6 +116,13 @@ const main = async () => {
       }
     }
     const digest = sha256(bytes);
+    const liveSize = Number(asset.size);
+    if (!Number.isSafeInteger(liveSize) || liveSize <= 0) {
+      die(`${asset.name}: الحجم اللي راجع من GitHub مش عدد صحيح آمن موجب (${asset.size})`);
+    }
+    if (bytes.length !== liveSize) {
+      die(`${asset.name}: الحجم المنزّل (${bytes.length}) مش مطابق لحجم الأصل على GitHub (${liveSize}).`);
+    }
     const declared = String(asset.digest || '');
     // بصمة المصدر إلزامية: لو GitHub مابلّغش عن بصمة صالحة، المدقّق بيقف.
     // البصمة اللي بحسبها أنا لوحدي مش بديل عن بصمة المصدر.
@@ -145,7 +152,7 @@ const main = async () => {
       releaseId: release.id,
       publishedAt: release.published_at || null,
       assetName: asset.name,
-      assetSize: bytes.length,
+      assetSize: liveSize,
       assetDigest: `sha256:${digest}`,
       versionCode: version.versionCode,
       versionName: version.versionName,

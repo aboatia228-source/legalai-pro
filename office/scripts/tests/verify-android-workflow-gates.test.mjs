@@ -380,6 +380,31 @@ tasks.register('bundle') { dependsOn 'assembleRelease' }
       if (exitOk && saidOk) pass(`${label} (exit=${r.status})`);
       else fail(`${label}: متوقع exit=${wantExit} وطلع ${r.status}`, said.slice(-400));
     }
+
+    // انحدار: بلوك التوقيع القديم (fixture) على نفس مشروع Gradle الحقيقي.
+    // لازم يفشل بـNPE وقت الـconfiguration، وده اللي بيكسر بناء debug.
+    const legacyFixture = path.join(HERE, 'fixtures', 'signing-configs-legacy-8839000.groovy');
+    if (!fs.existsSync(legacyFixture)) {
+      fail('fixture بلوك التوقيع القديم مش موجود');
+    } else {
+      const legacyDir = tmp('gradle-legacy');
+      const legacyBlock = fs.readFileSync(legacyFixture, 'utf8');
+      fs.writeFileSync(path.join(legacyDir, 'settings.gradle'), "rootProject.name = 'signing-gate-legacy'\n");
+      fs.writeFileSync(path.join(legacyDir, 'build.gradle'), buildFile.replace(signingBlock, legacyBlock));
+      const args = ['-p', legacyDir, '--no-daemon', '--console=plain'];
+      if (offline) args.push('--offline');
+      args.push('assembleDebug');
+      logRun(`${gradleBin} ${args.join(' ')}  # بلوك التوقيع القديم (8839000)`, {});
+      const cleanEnv = { ...process.env, GRADLE_USER_HOME: process.env.GRADLE_USER_HOME || path.join(os.tmpdir(), 'gradle-home-it') };
+      for (const key of Object.keys(signingEnv)) delete cleanEnv[key];
+      const legacyRun = spawnSync(gradleBin, args, { env: cleanEnv, encoding: 'utf8', timeout: 180000 });
+      const legacyOut = `${legacyRun.stdout || ''}${legacyRun.stderr || ''}`;
+      if (legacyRun.status !== 0 && /path may not be null or empty string/.test(legacyOut)) {
+        pass('انحدار: بلوك التوقيع القديم بيفشل على Gradle حقيقي بـpath may not be null');
+      } else {
+        fail('انحدار: بلوك التوقيع القديم عدّى على Gradle حقيقي', legacyOut.slice(-400));
+      }
+    }
   }
 }
 
@@ -515,6 +540,15 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
       ['سجل ناقص الحقول',
         (() => { const f = { ...floor, releases: [{ ...floor.releases[0], assetDigest: undefined }] }; return writeJson('floor-missing-field.json', f); })(),
         /سجل ناقص الحقول/],
+      ['حجم الأصل مختلف عن الحي',
+        (() => {
+          const f = { ...floor, releases: floor.releases.map((r, i) => (i === 0 ? { ...r, assetSize: r.assetSize + 1 } : r)) };
+          return writeJson('floor-size.json', f);
+        })(),
+        /حجم الأصل اتغيّر/],
+      ['سجل من غير assetSize',
+        (() => { const f = { ...floor, releases: [{ ...floor.releases[0], assetSize: undefined }] }; return writeJson('floor-nosize.json', f); })(),
+        /سجل ناقص الحقول: assetSize/],
       ['بصمة في الأرضية مش sha256 كاملة',
         (() => { const f = { ...floor, releases: [{ ...floor.releases[0], assetDigest: 'sha256:abc' }] }; return writeJson('floor-baddigest.json', f); })(),
         /مش sha256 كاملة/],
@@ -565,7 +599,7 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
       }
       // بصمة معلنة غلط → المدقّق لازم يرفض ويكتبش أرضية
       const badFixture = writeJson('audit-bad-digest.json', [
-        { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${'c'.repeat(64)}`, size: 1, browser_download_url: 'https://example.invalid/a.apk' }] },
+        { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${'c'.repeat(64)}`, size: fs.statSync(path.join(apkDir, 'a-110.apk')).size, browser_download_url: 'https://example.invalid/a.apk' }] },
       ]);
       const outFloor3 = path.join(dir, 'floor-out3.json');
       logRun(`node ${path.relative(REPO, auditor)} --releases-json <fixture بصمة غلط> --asset-dir ${apkDir} --out ${outFloor3}`);
@@ -576,7 +610,7 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
       // بصمة المصدر غايبة أو بصيغة غير مدعومة → المدقّق لازم يقف
       for (const [label, digest] of [['بصمة غايبة', undefined], ['بصمة بصيغة مش مدعومة', 'md5:abc123']]) {
         const f = writeJson(`audit-digest-${label}.json`, [
-          { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest, size: 1, browser_download_url: 'https://example.invalid/a.apk' }] },
+          { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest, size: fs.statSync(path.join(apkDir, 'a-110.apk')).size, browser_download_url: 'https://example.invalid/a.apk' }] },
         ]);
         const out = path.join(dir, `floor-${label}.json`);
         logRun(`node ${path.relative(REPO, auditor)} --releases-json <fixture ${label}> --asset-dir ${apkDir} --out ${out}`);

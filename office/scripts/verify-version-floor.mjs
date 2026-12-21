@@ -57,7 +57,7 @@ const main = async () => {
 
   // التحقق من السجلات نفسها: حقول كاملة، مفيش تكرار، والرقم الأعلى محسوب
   // من السجلات مش مأخوذ من حقل مكتوب لوحده.
-  const REQUIRED = ['tag', 'releaseId', 'assetName', 'assetDigest', 'versionCode'];
+  const REQUIRED = ['tag', 'releaseId', 'assetName', 'assetDigest', 'assetSize', 'versionCode'];
   const seenTags = new Set();
   const seenIds = new Set();
   for (const [index, rec] of floor.releases.entries()) {
@@ -66,7 +66,7 @@ const main = async () => {
     if (missing.length) { fail(`${label}: سجل ناقص الحقول: ${missing.join(', ')}`); continue; }
     if (!Number.isSafeInteger(rec.versionCode) || rec.versionCode <= 0) fail(`${label}: versionCode مش عدد صحيح آمن موجب (${rec.versionCode})`);
     if (!Number.isSafeInteger(Number(rec.releaseId)) || Number(rec.releaseId) <= 0) fail(`${label}: releaseId مش عدد صحيح آمن موجب (${rec.releaseId})`);
-    if (rec.assetSize !== undefined && (!Number.isSafeInteger(rec.assetSize) || rec.assetSize <= 0)) fail(`${label}: assetSize مش عدد صحيح آمن موجب (${rec.assetSize})`);
+    if (!Number.isSafeInteger(rec.assetSize) || rec.assetSize <= 0) fail(`${label}: assetSize مش عدد صحيح آمن موجب (${rec.assetSize})`);
     if (seenTags.has(rec.tag)) fail(`${label}: التاج مكرر في الأرضية`);
     if (seenIds.has(Number(rec.releaseId))) fail(`${label}: release id مكرر في الأرضية (${rec.releaseId})`);
     seenTags.add(rec.tag);
@@ -135,6 +135,9 @@ const main = async () => {
       if (!asset) { fail(`${tag}: مفيش أصل APK على GitHub`); continue; }
       if (Number(recorded.releaseId) !== Number(rel.id)) fail(`${tag}: release id اتغيّر (${recorded.releaseId} → ${rel.id})`);
       if (String(recorded.assetName) !== String(asset.name)) fail(`${tag}: اسم الأصل اتغيّر (${recorded.assetName} → ${asset.name})`);
+      if (Number(recorded.assetSize) !== Number(asset.size)) {
+        fail(`${tag}: حجم الأصل اتغيّر (المسجّل ${recorded.assetSize} والحي ${asset.size}). الأصل نفسه اتبدّل.`);
+      }
       if (String(recorded.assetDigest) !== String(asset.digest)) {
         fail(`${tag}: بصمة الأصل اتغيّرت (${recorded.assetDigest} → ${asset.digest}). الأصل نفسه اتبدّل.`);
       }
