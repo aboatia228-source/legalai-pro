@@ -2,43 +2,29 @@ name: Android APK (main office device)
 
 on:
   workflow_dispatch:
-    inputs:
-      version_code:
-        description: 'versionCode — سيبها فاضية وهياخدها من package.json (مصدر واحد)'
-        required: false
-        default: ''
-      version_name:
-        description: 'versionName — سيبها فاضية وهياخدها من package.json'
-        required: false
-        default: ''
-
-permissions:
-  contents: write
 
 jobs:
   apk:
     name: حزمة أندرويد للمكتب الرئيسي
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: سحب الكود
         uses: actions/checkout@v7
-
-      - name: تحديد النسخة (من package.json لو مش مكتوبة)
-        id: ver
-        run: |
-          VERSION_NAME="${{ github.event.inputs.version_name }}"
-          VERSION_CODE="${{ github.event.inputs.version_code }}"
-          [ -n "$VERSION_NAME" ] || VERSION_NAME=$(node -p "require('./office/package.json').version")
-          [ -n "$VERSION_CODE" ] || VERSION_CODE=$(node -p "require('./office/package.json').androidVersionCode")
-          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-          echo "النسخة: $VERSION_NAME (vc$VERSION_CODE)"
 
       - name: تثبيت Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22'
+
+      - name: تحديد النسخة من package.json (المصدر الوحيد)
+        id: ver
+        run: |
+          VERSION_NAME=$(node -p "require('./office/package.json').version")
+          VERSION_CODE=$(node -p "require('./office/package.json').androidVersionCode")
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "النسخة: $VERSION_NAME (vc$VERSION_CODE)"
 
       - name: تثبيت JDK
         uses: actions/setup-java@v6
@@ -78,7 +64,7 @@ jobs:
 
       - name: فحص الأرقام على الشاشات المرسومة
         working-directory: office
-        run: node scripts/verify-digits.mjs || true
+        run: node scripts/verify-digits.mjs
 
       - name: اختبار بوابة النسخة — ربط المتغيرات والحزمة المبنية
         working-directory: office
@@ -159,28 +145,6 @@ jobs:
           echo "APK_SIGNATURE_OK"
           echo "APK_VERSION_OK" 
 
-      - name: نشر الإصدار على GitHub
-        # معطّلة لبناء الفرع التجريبي: artifact بس، مفيش release ولا tag.
-        if: ${{ false }}
-        working-directory: office
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VN="${{ steps.ver.outputs.version_name }}"
-          VC="${{ steps.ver.outputs.version_code }}"
-          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" "LegalAI-Pro-Main-$VN-vc$VC.apk"
-          echo "نشر android-$VN"
-          # التاج موجود = ممنوع الكتابة فوقه: نفس حادثة 1.2.40 ما تتكررش.
-          if gh release view "android-$VN" >/dev/null 2>&1; then
-            echo "التاج android-$VN موجود بالفعل — مش هنكتب فوقه. زوّد رقم النسخة."
-            exit 1
-          fi
-          gh release create "android-$VN" "LegalAI-Pro-Main-$VN-vc$VC.apk" \
-            --title "Legal AI Pro — Android $VN (vc$VC)" \
-            --notes "نسخة أندرويد $VN (versionCode $VC) للمكتب الرئيسي." 
-
       - name: رفع الأرتيفاكت
         uses: actions/upload-artifact@v7
         with:
@@ -188,3 +152,15 @@ jobs:
           path: office/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: مسح مفتاح التوقيع من القرص
+        if: ${{ always() }}
+        run: |
+          KS="${{ runner.temp }}/legalai-release.jks"
+          if [ -e "$KS" ]; then
+            shred -u "$KS" 2>/dev/null || rm -f "$KS"
+            echo "keystore removed"
+          else
+            echo "keystore not present"
+          fi
+          test ! -e "$KS" || { echo "مفتاح التوقيع لسه على القرص بعد المسح"; exit 1; }

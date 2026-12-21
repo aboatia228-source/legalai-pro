@@ -39,28 +39,44 @@ android {
         }
     }
     // توقيع ثابت: نفس المفتاح في كل بناء عشان التحديث ينزل فوق النسخة القديمة
-    // من غير إزالة. المفتاح بييجي من أسرار الـCI، ولو مش موجود نرجع للتوقيع الافتراضي.
+    // من غير إزالة. مفيش توقيع افتراضي: غياب أي متغير توقيع بيوقف أي بناء بيطلّع
+    // نسخة إصدار، بدل ما يطلّع APK غير موقّع ويبان ناجح.
     signingConfigs {
         release {
-            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (ksPath) {
-                storeFile file(ksPath)
-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            def signingEnv = [
+                ANDROID_KEYSTORE_PATH    : System.getenv("ANDROID_KEYSTORE_PATH"),
+                ANDROID_KEYSTORE_PASSWORD: System.getenv("ANDROID_KEYSTORE_PASSWORD"),
+                ANDROID_KEY_ALIAS        : System.getenv("ANDROID_KEY_ALIAS"),
+                ANDROID_KEY_PASSWORD     : System.getenv("ANDROID_KEY_PASSWORD"),
+            ]
+            def missingSigning = signingEnv.findAll { key, value ->
+                value == null || value.toString().trim().isEmpty()
+            }.keySet().sort()
+            // بناء الـdebug مش محتاج مفتاح الإصدار؛ أي مهمة تانية بتحتاجه.
+            def requestedTasks = gradle.startParameter.taskNames.collect { it.toLowerCase() }
+            def debugOnlyTasks = ['clean', 'tasks', 'projects', 'help', 'dependencies', 'properties', 'signingreport', 'lint']
+            def debugOnlyBuild = requestedTasks.every { task ->
+                def shortName = task.split(':').last()
+                shortName.contains('debug') || debugOnlyTasks.contains(shortName)
             }
+            if (!missingSigning.isEmpty() && !debugOnlyBuild) {
+                throw new GradleException("ERROR: Signing configuration is incomplete.\n" +
+                    "إعداد التوقيع ناقص: المتغيرات دي مش موجودة أو فاضية: ${missingSigning.join(', ')}.\n" +
+                    "بناء الإصدار مش هيكمّل من غير مفتاح التوقيع، ومش هيطلّع APK غير موقّع.")
+            }
+            storeFile file(signingEnv.ANDROID_KEYSTORE_PATH)
+            storePassword signingEnv.ANDROID_KEYSTORE_PASSWORD
+            keyAlias signingEnv.ANDROID_KEY_ALIAS
+            keyPassword signingEnv.ANDROID_KEY_PASSWORD
         }
     }
     buildTypes {
         debug {
-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
-                signingConfig signingConfigs.release
-            }
+            // التصحيح مستقل تمامًا: توقيع debug الافتراضي، ومش بياخد مفتاح الإصدار.
         }
         release {
-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
-                signingConfig signingConfigs.release
-            }
+            // التوقيع إجباري في الإصدار: مفيش حالة يطلع فيها release من غير مفتاح.
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
