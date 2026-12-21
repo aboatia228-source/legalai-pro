@@ -58,6 +58,8 @@ export interface AccessControllerOptions {
    * the machine's own address, and never a request carrying a device token).
    */
   isOfficeRequest?: (req: Request) => boolean;
+  /** A device id is a public identifier, never proof of identity. */
+  verifyDeviceRequest?: (req: Request, deviceId: string) => Promise<boolean> | boolean;
   logger?: (message: string, detail?: any) => void;
 }
 
@@ -157,6 +159,10 @@ export function createAccessController(options: AccessControllerOptions): Access
     // أي عملية على جهاز المكتب كانت تقدر تاخد سلطة المكتب بمجرد ما تبعت device id.)
     if (deviceId) {
       try {
+        const verified = options.verifyDeviceRequest
+          ? await options.verifyDeviceRequest(req, deviceId)
+          : false;
+        if (!verified) return { profile: null, source: 'none', deviceId, uid };
         const profile = await options.directory.getProfileByDeviceId(deviceId);
         if (profile) return { profile, source: 'device', deviceId, uid };
       } catch (err) {

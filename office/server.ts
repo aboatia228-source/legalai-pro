@@ -460,6 +460,15 @@ async function startServer() {
     // x-legalai-office-ui مطابق للسر، فمفيش برنامج تاني على الجهاز ياخد سلطة المكتب.
     // مقفول افتراضيًا لحد ما المستخدم يقرر.
     isOfficeRequest: isOfficeUiRequest,
+    // Device ids are public identifiers. Resolve a device actor only after its
+    // bearer/session token has been validated against the active hub record.
+    verifyDeviceRequest: (req, deviceId) => {
+      const token = extractBearerTokenFromReq(req);
+      if (!token) return false;
+      const auth = authenticateMeshReq(req, { requireToken: true });
+      if (!auth?.valid || !auth.device || String(auth.device.deviceId || '') !== deviceId) return false;
+      return !tokenChannelRefusal(req, auth.device, token);
+    },
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
     logger: (message, detail) => console.warn(message, detail || ''),
   });
@@ -767,34 +776,15 @@ async function startServer() {
       !(isFieldFinanceRow(row.baseRow) || row.candidates?.some((c: any) => isFieldFinanceRow(c?.row)))));
   }
 
-  // دور اللي بيطلب: من الحساب لو معروف، وإلا من سجل الجهاز نفسه.
+  // الدور ومعرّف المستخدم لا يُستنتجان من device id وحده؛ هذا المعرّف
+  // ظاهر في الطلبات والسجلات. لا نرجع بيانات الجهاز إلا بعد أن يثبت
+  // accessControl.attachActor ملكية توكنه ويربطه بالحساب.
   function callerRoleOf(req: express.Request): string {
-    const fromActor = String(hubActorOf(req).profile?.role || '');
-    if (fromActor) return fromActor;
-    const deviceId = reqDeviceId(req);
-    if (!deviceId) return '';
-    try {
-      const store = ensureStoreInitialized();
-      const row = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find((d: any) => d && String(d.deviceId || '') === deviceId);
-      return String(row?.role || '');
-    } catch {
-      return '';
-    }
+    return String(hubActorOf(req).profile?.role || '');
   }
 
-  // مين اللي بيطلب: معرّف المستخدم من الحساب، وإلا من سجل الجهاز.
   function callerUidOf(req: express.Request): string {
-    const fromActor = String(hubActorOf(req).profile?.uid || hubActorOf(req).profile?.userId || '');
-    if (fromActor) return fromActor;
-    const deviceId = reqDeviceId(req);
-    if (!deviceId) return '';
-    try {
-      const store = ensureStoreInitialized();
-      const row = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find((d: any) => d && String(d.deviceId || '') === deviceId);
-      return String(row?.uid || row?.lawyerId || '');
-    } catch {
-      return '';
-    }
+    return String(hubActorOf(req).profile?.uid || hubActorOf(req).profile?.userId || '');
   }
 
   // ── قناتين فرز على المكتب ────────────────────────────────────────────────
@@ -995,6 +985,7 @@ async function startServer() {
 
   app.get('/api/access/users', (req, res) => {
     const { profile } = hubActorOf(req);
+    if (!profile) return res.status(401).json({ success: false, error: 'UNAUTHENTICATED' });
     const users = hubUsersStore().map(publicUser).filter(Boolean);
     if (isFullAccessRole(profile?.role)) return res.json({ success: true, users, mode: accessControl.mode });
     const deviceId = reqDeviceId(req);
@@ -4009,8 +4000,9 @@ async function startServer() {
   app.get('/api/sync/reviews', (req, res) => {
     try {
       // القائمة للمكتب وللمدير العام بس. مدير الفرع طرف في الخلاف، مش الحكم.
+      const actor = hubActorOf(req);
       const readerRole = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && !isFullAccessRole(readerRole)) {
+      if (!actor.profile || (actor.profile && !isMainOfficeActor(req) && !isFullAccessRole(readerRole))) {
         return res.status(403).json({
           success: false,
           error: 'APPROVALS_OFFICE_ONLY',
@@ -7341,14 +7333,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // المدير العام بيشوف المكتب كله. أي حساب تاني بيشوف صفّه هو، وبيتعرف
     // عليه من التوكن أو من معرّف الجهاز اللي في الطلب.
     const actorProfile = (req as any).legalaiActor?.profile || null;
-    const isOfficeManager = !actorProfile || isFullAccessRole(actorProfile.role);
-    if (isOfficeManager) return res.json({ success: true, devices, scope: 'office' });
-    const ownId = String((req as any).legalaiActor?.deviceId || reqDeviceId(req) || '').trim();
-    // التوكن ما بيرجعش في الرد: الجهاز عنده توكنه بالفعل، ومش محتاج حد يبعتهوله.
-    const mine = devices
-      .filter((device: any) => String(device?.deviceId || '') === ownId)
-      .map(({ authToken, sessionToken, revokedToken, ...rest }: any) => rest);
-    return res.json({ success: true, devices: mine, scope: 'own' });
+    if (!actorProfile) return res.status(401).json({ success: false, error: 'UNAUTHENTICATED' });
+    const isOfficeManager = isFullAccessRole(actorProfile.role);
+    const visible = isOfficeManager
+      ? devices
+      : devices.filter((device: any) => String(device?.deviceId || '') === String((req as any).legalaiActor?.deviceId || '').trim());
+    // Never expose bearer/session/revocation tokens through the inventory API,
+    // including to managers. Tokens are delivered only by the pairing flow.
+    const safeDevices = visible.map(({ authToken, sessionToken, revokedToken, ...rest }: any) => rest);
+    return res.json({ success: true, devices: safeDevices, scope: isOfficeManager ? 'office' : 'own' });
   });
 
   app.post('/api/mesh/devices', async (req, res) => {
