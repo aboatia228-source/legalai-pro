@@ -131,24 +131,27 @@ console.log('\n== ١.٥) حماية الفرع ==');
     if (first >= 0 && first < checkout) pass('حماية الفرع أول خطوة قبل سحب الكود');
     else fail('حماية الفرع مش أول خطوة');
 
-    const runRef = (ref) => spawnSync('bash', ['-c', script], {
-      env: { ...process.env, REF_NAME: ref },
+    const runRef = (ref, refType = 'branch') => spawnSync('bash', ['-c', script], {
+      env: { ...process.env, REF_NAME: ref, REF_TYPE: refType },
       encoding: 'utf8',
     });
     const cases = [
-      ['main', 1, 'main'],
-      ['android-1.1.4', 0, null],
-      ['android-1.2.60', 0, null],
-      ['feature/x', 1, 'مش فرع إصدار معتمد'],
-      ['review/signing-gates-8839000', 1, 'مش فرع إصدار معتمد'],
+      ['main', 'branch', 1, 'main'],
+      ['android-1.1.4', 'branch', 0, null],
+      ['android-1.2.60', 'branch', 0, null],
+      ['feature/x', 'branch', 1, 'مش فرع إصدار معتمد'],
+      ['review/signing-gates-8839000', 'branch', 1, 'مش فرع إصدار معتمد'],
+      // تاج اسمه زي فرع الإصدار: لازم يفشل لأن المرجع مش فرع
+      ['android-1.1.4', 'tag', 1, 'مش فرع'],
+      ['v1.1.4', 'tag', 1, 'مش فرع'],
     ];
-    for (const [ref, wantStatus, mustSay] of cases) {
-      const r = runRef(ref);
+    for (const [ref, refType, wantStatus, mustSay] of cases) {
+      const r = runRef(ref, refType);
       const said = `${r.stdout || ''}${r.stderr || ''}`;
       if (r.status === wantStatus && (!mustSay || said.includes(mustSay))) {
-        pass(`فرع ${ref}: exit=${r.status}${mustSay ? ` والرسالة فيها «${mustSay}»` : ''}`);
+        pass(`${refType}/${ref}: exit=${r.status}${mustSay ? ` والرسالة فيها «${mustSay}»` : ''}`);
       } else {
-        fail(`فرع ${ref}: متوقع exit=${wantStatus} وطلع ${r.status}`, said.slice(0, 200));
+        fail(`${refType}/${ref}: متوقع exit=${wantStatus} وطلع ${r.status}`, said.slice(0, 200));
       }
     }
   }
@@ -403,7 +406,31 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
       else fail(`${label}: متوقع فشل، طلع exit=${r.status}`, `${r.stdout}${r.stderr}`.slice(0, 300));
     }
 
-    const emptyFloor = writeJson('floor-empty.json', { schema: 1, repo: 'x/y', generatedAt: 'x', generatedBy: 'x', versionSource: 'x', highestVersionCode: 0, releases: [] });
+    // أرضية متلاعب فيها: الرقم الأعلى مخفّض، أو سجلات مكررة، أو ريبو تاني
+    const tampered = [
+      ['highestVersionCode مخفّض لوحده',
+        (() => { const f = { ...floor, highestVersionCode: Math.max(0, floor.highestVersionCode - 50) }; return writeJson('floor-low.json', f); })(),
+        /مش مساوي أعلى versionCode في السجلات/],
+      ['سجل مكرر (نفس التاج)',
+        (() => { const f = { ...floor, releases: [...floor.releases, { ...floor.releases[0] }] }; return writeJson('floor-dup.json', f); })(),
+        /التاج مكرر/],
+      ['ريبو مختلف في الأرضية',
+        (() => { const f = { ...floor, repo: 'someone/else' }; return writeJson('floor-repo.json', f); })(),
+        /ريبو تاني/],
+      ['سجل ناقص الحقول',
+        (() => { const f = { ...floor, releases: [{ ...floor.releases[0], assetDigest: undefined }] }; return writeJson('floor-missing-field.json', f); })(),
+        /سجل ناقص الحقول/],
+      ['بصمة في الأرضية مش sha256 كاملة',
+        (() => { const f = { ...floor, releases: [{ ...floor.releases[0], assetDigest: 'sha256:abc' }] }; return writeJson('floor-baddigest.json', f); })(),
+        /مش sha256 كاملة/],
+    ];
+    for (const [label, path_, pattern] of tampered) {
+      const r = runGate(['--releases-json', okFixture, '--package', pkgOk, '--floor', path_]);
+      if (r.status !== 0 && pattern.test(r.stdout)) pass(`أرضية متلاعب فيها (${label}) → فشل مغلق`);
+      else fail(`أرضية متلاعب فيها (${label}) عدّت`, `${r.stdout}${r.stderr}`.slice(0, 300));
+    }
+
+    const emptyFloor = writeJson('floor-empty.json', { schema: 1, repo: floor.repo, generatedAt: 'x', generatedBy: 'x', versionSource: 'x', highestVersionCode: 0, releases: [] });
     const empty = runGate(['--releases-json', okFixture, '--package', pkgOk, '--floor', emptyFloor]);
     if (empty.status !== 0 && /الأرضية فاضية/.test(empty.stdout)) pass('أرضية فاضية والريبو فيه إصدارات → فشل مغلق');
     else fail('أرضية فاضية عدّت', `${empty.stdout}`.slice(0, 200));
@@ -448,6 +475,17 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
       const r3 = spawnSync('node', [auditor, '--releases-json', badFixture, '--asset-dir', apkDir, '--out', outFloor3], { encoding: 'utf8' });
       if (r3.status !== 0 && !fs.existsSync(outFloor3) && /بصمة .* مش مطابقة/.test(r3.stdout + r3.stderr)) pass('بصمة معلنة غلط → المدقّق بيفشل ومبيكتبش أرضية');
       else fail('المدقّق قبل بصمة غلط', `${r3.stdout}${r3.stderr}`.slice(0, 300));
+
+      // بصمة المصدر غايبة أو بصيغة غير مدعومة → المدقّق لازم يقف
+      for (const [label, digest] of [['بصمة غايبة', undefined], ['بصمة بصيغة مش مدعومة', 'md5:abc123']]) {
+        const f = writeJson(`audit-digest-${label}.json`, [
+          { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest, size: 1, browser_download_url: 'https://example.invalid/a.apk' }] },
+        ]);
+        const out = path.join(dir, `floor-${label}.json`);
+        const r = spawnSync('node', [auditor, '--releases-json', f, '--asset-dir', apkDir, '--out', out], { encoding: 'utf8' });
+        if (r.status !== 0 && !fs.existsSync(out) && /مالوش بصمة sha256 صالحة/.test(r.stdout + r.stderr)) pass(`${label} → المدقّق بيفشل ومبيكتبش أرضية`);
+        else fail(`${label}: المدقّق قبل أرضية من غير بصمة مصدر`, `${r.stdout}${r.stderr}`.slice(0, 300));
+      }
 
       // أصل ناقص في مجلد الأصول → لازم يفشل وميكتبش الأرضية
       const outFloor2 = path.join(dir, 'floor-out2.json');

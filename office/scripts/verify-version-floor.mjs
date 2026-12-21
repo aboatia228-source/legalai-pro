@@ -50,6 +50,37 @@ const main = async () => {
     fail('ملف الأرضية شكله غلط (schema/releases/highestVersionCode)');
     return finish();
   }
+  if (String(floor.repo) !== String(repo)) {
+    fail(`الأرضية مسجّلة لريبو تاني: «${floor.repo}» بدل «${repo}». مش هقارن أرقام من ريبو مختلف.`);
+    return finish();
+  }
+
+  // التحقق من السجلات نفسها: حقول كاملة، مفيش تكرار، والرقم الأعلى محسوب
+  // من السجلات مش مأخوذ من حقل مكتوب لوحده.
+  const REQUIRED = ['tag', 'releaseId', 'assetName', 'assetDigest', 'versionCode'];
+  const seenTags = new Set();
+  const seenIds = new Set();
+  for (const [index, rec] of floor.releases.entries()) {
+    const label = rec && rec.tag ? rec.tag : `سجل #${index}`;
+    const missing = REQUIRED.filter((f) => rec == null || rec[f] === undefined || rec[f] === null || rec[f] === '');
+    if (missing.length) { fail(`${label}: سجل ناقص الحقول: ${missing.join(', ')}`); continue; }
+    if (!Number.isInteger(rec.versionCode) || rec.versionCode <= 0) fail(`${label}: versionCode مش رقم صحيح موجب (${rec.versionCode})`);
+    if (seenTags.has(rec.tag)) fail(`${label}: التاج مكرر في الأرضية`);
+    if (seenIds.has(Number(rec.releaseId))) fail(`${label}: release id مكرر في الأرضية (${rec.releaseId})`);
+    seenTags.add(rec.tag);
+    seenIds.add(Number(rec.releaseId));
+    if (!/^sha256:[0-9a-f]{64}$/.test(String(rec.assetDigest))) fail(`${label}: بصمة الأصل مش sha256 كاملة`);
+  }
+  const maxFromRecords = floor.releases.reduce((max, rec) => (
+    Number.isInteger(rec?.versionCode) ? Math.max(max, rec.versionCode) : max
+  ), 0);
+  if (maxFromRecords !== floor.highestVersionCode) {
+    fail(`highestVersionCode في الأرضية (${floor.highestVersionCode}) مش مساوي أعلى versionCode في السجلات (${maxFromRecords}). الأرضية متلاعب فيها أو قديمة.`);
+  }
+  if (floor.releases.length === 0 && floor.highestVersionCode !== 0) {
+    fail(`أرضية فاضية بس highestVersionCode = ${floor.highestVersionCode} بدل 0`);
+  }
+  if (failures.length) return finish();
   const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
   const code = Number(pkg.androidVersionCode);
 

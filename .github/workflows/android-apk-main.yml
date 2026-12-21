@@ -16,8 +16,13 @@ jobs:
       - name: حماية الفرع — ممنوع بناء إصدار من فرع مش معتمد
         env:
           REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          echo "الفرع الحالي: $REF_NAME"
+          echo "المرجع الحالي: $REF_TYPE / $REF_NAME"
+          if [ "$REF_TYPE" != "branch" ]; then
+            echo "المرجع $REF_NAME من نوع «$REF_TYPE» مش فرع: ممنوع بناء إصدار من تاج أو من غيره."
+            exit 1
+          fi
           if [ "$REF_NAME" = "main" ]; then
             echo "بناء الإصدار من main ممنوع نهائيًا: main مش فرع إصدار."
             exit 1

@@ -96,7 +96,12 @@ const main = async () => {
     }
     const digest = sha256(bytes);
     const declared = String(asset.digest || '');
-    if (declared.startsWith('sha256:') && declared.slice(7) !== digest) {
+    // بصمة المصدر إلزامية: لو GitHub مابلّغش عن بصمة صالحة، المدقّق بيقف.
+    // البصمة اللي بحسبها أنا لوحدي مش بديل عن بصمة المصدر.
+    if (!/^sha256:[0-9a-f]{64}$/.test(declared)) {
+      die(`الأصل ${asset.name} مالوش بصمة sha256 صالحة من GitHub (المستلم: «${declared || 'فاضي'}»). مش هكتب أرضية ببصمة محسوبة محليًا بس.`);
+    }
+    if (declared.slice(7) !== digest) {
       die(`بصمة ${asset.name} مش مطابقة: GitHub قال ${declared.slice(7)} والمحسوب ${digest}`);
     }
     let version;
