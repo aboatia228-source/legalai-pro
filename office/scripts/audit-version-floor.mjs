@@ -79,9 +79,11 @@ const main = async () => {
 
   // تكرار أو التباس في الاستجابة الحية = توقف، مش أرضية مبنية على بيانات مشكوك فيها.
   const tagCounts = new Map();
+  const idCounts = new Map();
   for (const rel of android) {
     const tag = String(rel.tag_name);
     tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+    idCounts.set(Number(rel.id), (idCounts.get(Number(rel.id)) || 0) + 1);
     if (!Number.isSafeInteger(Number(rel.id)) || Number(rel.id) <= 0) die(`${tag}: release id مش عدد صحيح آمن موجب (${rel.id})`);
     const names = (Array.isArray(rel.assets) ? rel.assets : []).map((a) => String(a.name));
     const dup = names.filter((n, i) => names.indexOf(n) !== i);
@@ -89,6 +91,9 @@ const main = async () => {
   }
   for (const [tag, count] of tagCounts) {
     if (count > 1) die(`الاستجابة فيها ${count} إصدار بنفس التاج ${tag}: البيانات ملتبسة.`);
+  }
+  for (const [id, count] of idCounts) {
+    if (count > 1) die(`الاستجابة فيها ${count} إصدار بنفس الـrelease id (${id}): البيانات ملتبسة، مش هكتب أرضية.`);
   }
 
   const records = [];

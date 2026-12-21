@@ -169,6 +169,57 @@ console.log('\n== ١.٥) حماية الفرع ==');
 }
 
 // ───────────────────────────────────────────────────────────────
+// ١.٧) خطوة تجهيز Android SDK: فشل sdkmanager لازم يوقف الخطوة
+// ───────────────────────────────────────────────────────────────
+console.log('\n== ١.٧) تجهيز Android SDK ==');
+{
+  let script = null;
+  try {
+    script = stepScript('تجهيز Android SDK');
+  } catch (err) {
+    fail('مفيش خطوة تجهيز Android SDK', String(err.message));
+  }
+  if (script) {
+    if (/\(yes \| .*--licenses[^)]*\)\s*\|\|\s*true/.test(wf)) fail('لسه فيه || true على قبول التراخيص');
+    else pass('مفيش || true على قبول التراخيص');
+
+    const runSdk = (installExit) => {
+      const dir = tmp('sdk');
+      const sdk = path.join(dir, 'sdk');
+      const bin = path.join(sdk, 'cmdline-tools', 'latest', 'bin');
+      fs.mkdirSync(bin, { recursive: true });
+      // sdkmanager مزيّف: بيرجّع كود النجاح في --licenses، والكود المطلوب في --install
+      fs.writeFileSync(path.join(bin, 'sdkmanager'), `#!/bin/sh
+case "$1" in
+  --licenses) echo "licenses accepted"; exit 0 ;;
+  --install) echo "Warning: Failed to install package"; exit ${installExit} ;;
+esac
+exit 0
+`, { mode: 0o755 });
+      const ghEnv = path.join(dir, 'github_env');
+      fs.writeFileSync(ghEnv, '');
+      logRun(`ANDROID_HOME=<sdk مزيّف، sdkmanager --install يرجّع ${installExit}> GITHUB_ENV=<ملف> bash -c <سكربت خطوة «تجهيز Android SDK»>`);
+      return spawnSync('bash', ['-c', script], {
+        cwd: dir,
+        env: { ...process.env, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: sdk, GITHUB_ENV: ghEnv },
+        encoding: 'utf8',
+      });
+    };
+
+    const bad = runSdk(1);
+    if (bad.status !== 0 && /تثبيت مكونات Android SDK فشل/.test(`${bad.stdout}${bad.stderr}`)) {
+      pass(`sdkmanager --install فاشل → الخطوة بتفشل (exit=${bad.status}) واللوج مطبوع`);
+    } else {
+      fail('sdkmanager --install فاشل عدّى', `${bad.stdout}${bad.stderr}`.slice(-300));
+    }
+
+    const good = runSdk(0);
+    if (good.status === 0) pass('sdkmanager ناجح → الخطوة بتنجح');
+    else fail('sdkmanager ناجح فشل الخطوة', `${good.stdout}${good.stderr}`.slice(-300));
+  }
+}
+
+// ───────────────────────────────────────────────────────────────
 // ٢) مصدر النسخة: مفيش تجاوز من الـdispatch
 // ───────────────────────────────────────────────────────────────
 console.log('\n== ٢) مصدر النسخة ==');
@@ -606,6 +657,20 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
       const r3 = spawnSync('node', [auditor, '--releases-json', badFixture, '--asset-dir', apkDir, '--out', outFloor3], { encoding: 'utf8' });
       if (r3.status !== 0 && !fs.existsSync(outFloor3) && /بصمة .* مش مطابقة/.test(r3.stdout + r3.stderr)) pass('بصمة معلنة غلط → المدقّق بيفشل ومبيكتبش أرضية');
       else fail('المدقّق قبل بصمة غلط', `${r3.stdout}${r3.stderr}`.slice(0, 300));
+
+      // release id مكرر بين إصدارين → المدقّق لازم يرفض قبل أي كتابة
+      const dupIdFixture = writeJson('audit-dup-id.json', [
+        { tag_name: 'android-1.1.0', id: 77, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${realDigest}`, size: fs.statSync(apkFile).size, browser_download_url: 'https://example.invalid/a.apk' }] },
+        { tag_name: 'android-1.2.55', id: 77, published_at: '2026-12-15T00:00:00Z', assets: [{ name: 'b.apk', digest: `sha256:${realDigest}`, size: fs.statSync(apkFile).size, browser_download_url: 'https://example.invalid/b.apk' }] },
+      ]);
+      const outFloorDup = path.join(dir, 'floor-dup-id.json');
+      logRun(`node ${path.relative(REPO, auditor)} --releases-json <fixture releaseId مكرر> --asset-dir ${apkDir} --out ${outFloorDup}`);
+      const rDup = spawnSync('node', [auditor, '--releases-json', dupIdFixture, '--asset-dir', apkDir, '--out', outFloorDup], { encoding: 'utf8' });
+      if (rDup.status !== 0 && !fs.existsSync(outFloorDup) && /نفس الـrelease id/.test(rDup.stdout + rDup.stderr)) {
+        pass('release id مكرر بين إصدارين → المدقّق بيفشل ومبيكتبش أرضية');
+      } else {
+        fail('المدقّق قبل release id مكرر', `${rDup.stdout}${rDup.stderr}`.slice(-300));
+      }
 
       // بصمة المصدر غايبة أو بصيغة غير مدعومة → المدقّق لازم يقف
       for (const [label, digest] of [['بصمة غايبة', undefined], ['بصمة بصيغة مش مدعومة', 'md5:abc123']]) {

@@ -62,13 +62,33 @@ jobs:
           java-version: '17'
 
       - name: تجهيز Android SDK
+        shell: bash
         run: |
+          set -euo pipefail
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           SDKM="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
-          (yes | "$SDKM" --licenses > /dev/null 2>&1) || true
-          "$SDKM" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1 || tail -5 /tmp/sdk.log
+          if [ -z "$SDKM" ]; then
+            echo "sdkmanager مش موجود تحت $SDK — مفيش تثبيت ومفيش بناء."
+            exit 1
+          fi
+          # قبول التراخيص: نتيجته مش شرط للتثبيت، بس فشله لازم يبان في اللوج
+          # مش يتبلع. (yes بتقفل الأنبوب بعدد محدود عشان ما تعلّقش.)
+          if printf 'y\n%.0s' {1..60} | "$SDKM" --licenses > /tmp/licenses.log 2>&1; then
+            echo "التراخيص اتقبلت."
+          else
+            echo "قبول التراخيص رجع بكود فشل (مش بيمنع التثبيت) — آخر اللوج:"
+            tail -5 /tmp/licenses.log
+          fi
+          # التثبيت نفسه: فشله بيوقف الخطوة والبناء، ومطبوع بالكامل.
+          if ! "$SDKM" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1; then
+            echo "تثبيت مكونات Android SDK فشل — آخر 20 سطر من اللوج:"
+            tail -20 /tmp/sdk.log
+            exit 1
+          fi
+          echo "تثبيت مكونات Android SDK نجح — آخر 3 سطور:"
+          tail -3 /tmp/sdk.log
 
       - name: تثبيت الحزم
         working-directory: office
