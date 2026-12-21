@@ -7636,6 +7636,20 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const idx = store.lawyerDevices.findIndex((d: any) => d.deviceId === deviceId);
     if (idx < 0) return res.status(404).json({ success: false, error: 'DEVICE_NOT_FOUND' });
     const current = store.lawyerDevices[idx];
+    // الجهاز بيتبع حسابه: حساب موقوف أو مش موجود = مفيش تفعيل، ومفيش توكن،
+    // ومفيش تغيير في حالة الجهاز. التفعيل مش باب خلفي لقيد الحساب.
+    const ownerUid = String(current.uid || current.ownerUid || '').trim();
+    if (ownerUid) {
+      const owner = (Array.isArray(store.users) ? store.users : []).find((u: any) => u && String(u.uid || '') === ownerUid);
+      const ownerActive = Boolean(owner) && owner.isActive !== false && owner.disabled !== true;
+      if (!ownerActive) {
+        return res.status(403).json({
+          success: false,
+          error: 'DEVICE_OWNER_INACTIVE',
+          message: 'حساب صاحب الجهاز موقوف أو مش موجود. رجّع الحساب الأول وبعدها فعّل جهازه.',
+        });
+      }
+    }
     const restoredToken = current.authToken || current.sessionToken || current.revokedToken || crypto.randomBytes(24).toString('hex');
     store.lawyerDevices[idx] = {
       ...current,
@@ -8506,6 +8520,18 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.post(['/api/p2p/pair', '/pair'], (req, res) => {
     try {
       const store = ensureStoreInitialized();
+      // الترتيب المقصود: إثبات صلاحية المُصدر أولًا، وتعطيل الربط من الإعدادات
+      // شرط إضافي بعده — مش بديل عنه. المسار ده بيصدر اعتماد جهاز، فمينفعش
+      // يبقى مفتوح لأي حد حتى لو الربط مفعّل.
+      const pairIssuerProfile = hubActorOf(req).profile;
+      const pairIsIssuer = Boolean(pairIssuerProfile && isFullAccessRole(pairIssuerProfile.role));
+      if (!pairIsIssuer && !isOfficeUiRequest(req)) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_REQUIRES_GENERAL_MANAGER',
+          message: 'إقران جهاز جديد للمكتب بيتم من جهاز المكتب أو من المدير العام.',
+        });
+      }
       if (store.meshConfig?.allowNewPairing === false) {
         return res.status(403).json({
           success: false,
