@@ -373,7 +373,7 @@ async function startServer() {
   // مش جذر البيت ولا مجلد البيانات، عشان ما تتفتحش الكتابة في أي مسار عشوائي.
   function generalDocumentsRoot(): string {
     const configured = String(process.env.LEGALAI_GENERAL_DOCS_DIR || '').trim();
-    const root = configured ? path.resolve(configured) : path.join(os.homedir(), '.legalai-pro', 'documents', 'General');
+    const root = configured ? path.resolve(configured) : path.join(os.homedir(), 'Documents', 'General');
     fs.mkdirSync(root, { recursive: true });
     return root;
   }
