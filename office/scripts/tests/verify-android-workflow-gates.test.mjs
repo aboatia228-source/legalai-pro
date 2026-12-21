@@ -183,7 +183,7 @@ console.log('\n== ١.٧) تجهيز Android SDK ==');
     if (/\(yes \| .*--licenses[^)]*\)\s*\|\|\s*true/.test(wf)) fail('لسه فيه || true على قبول التراخيص');
     else pass('مفيش || true على قبول التراخيص');
 
-    const runSdk = (installExit) => {
+    const runSdk = (installExit, licensesExit = 0) => {
       const dir = tmp('sdk');
       const sdk = path.join(dir, 'sdk');
       const bin = path.join(sdk, 'cmdline-tools', 'latest', 'bin');
@@ -191,14 +191,14 @@ console.log('\n== ١.٧) تجهيز Android SDK ==');
       // sdkmanager مزيّف: بيرجّع كود النجاح في --licenses، والكود المطلوب في --install
       fs.writeFileSync(path.join(bin, 'sdkmanager'), `#!/bin/sh
 case "$1" in
-  --licenses) echo "licenses accepted"; exit 0 ;;
+  --licenses) echo "licenses accepted"; exit ${licensesExit} ;;
   --install) echo "Warning: Failed to install package"; exit ${installExit} ;;
 esac
 exit 0
 `, { mode: 0o755 });
       const ghEnv = path.join(dir, 'github_env');
       fs.writeFileSync(ghEnv, '');
-      logRun(`ANDROID_HOME=<sdk مزيّف، sdkmanager --install يرجّع ${installExit}> GITHUB_ENV=<ملف> bash -c <سكربت خطوة «تجهيز Android SDK»>`);
+      logRun(`ANDROID_HOME=<sdk مزيّف: --install يرجّع ${installExit}، --licenses يرجّع ${licensesExit}> GITHUB_ENV=<ملف> bash -c <سكربت خطوة «تجهيز Android SDK»>`);
       return spawnSync('bash', ['-c', script], {
         cwd: dir,
         env: { ...process.env, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: sdk, GITHUB_ENV: ghEnv },
@@ -216,6 +216,13 @@ exit 0
     const good = runSdk(0);
     if (good.status === 0) pass('sdkmanager ناجح → الخطوة بتنجح');
     else fail('sdkmanager ناجح فشل الخطوة', `${good.stdout}${good.stderr}`.slice(-300));
+
+    const badLicenses = runSdk(0, 1);
+    if (badLicenses.status !== 0 && /قبول تراخيص Android SDK فشل/.test(`${badLicenses.stdout}${badLicenses.stderr}`)) {
+      pass(`sdkmanager --licenses فاشل → الخطوة بتفشل (exit=${badLicenses.status}) واللوج مطبوع`);
+    } else {
+      fail('sdkmanager --licenses فاشل عدّى', `${badLicenses.stdout}${badLicenses.stderr}`.slice(-300));
+    }
   }
 }
 

@@ -73,13 +73,17 @@ jobs:
             echo "sdkmanager مش موجود تحت $SDK — مفيش تثبيت ومفيش بناء."
             exit 1
           fi
-          # قبول التراخيص: نتيجته مش شرط للتثبيت، بس فشله لازم يبان في اللوج
-          # مش يتبلع. (yes بتقفل الأنبوب بعدد محدود عشان ما تعلّقش.)
+          # قبول التراخيص بوابة زي التثبيت: فشله بيوقف الخطوة. التثبيت كان هيفشل
+          # برضه بعديه، فالفشل عند المصدر أوضح للتشخيص من فشل متأخر في gradle.
+          # (printf بعدد محدود بيقفل الأنبوب عشان ما تعلّقش.)
+          # على أدوات cmdline-tools 12.0 الحالة السليمة بترجع 0 وبتطبع
+          # "All SDK package licenses accepted." — متحقق بتشغيل حقيقي.
           if printf 'y\n%.0s' {1..60} | "$SDKM" --licenses > /tmp/licenses.log 2>&1; then
             echo "التراخيص اتقبلت."
           else
-            echo "قبول التراخيص رجع بكود فشل (مش بيمنع التثبيت) — آخر اللوج:"
-            tail -5 /tmp/licenses.log
+            echo "قبول تراخيص Android SDK فشل — آخر 20 سطر من اللوج:"
+            tail -20 /tmp/licenses.log
+            exit 1
           fi
           # التثبيت نفسه: فشله بيوقف الخطوة والبناء، ومطبوع بالكامل.
           if ! "$SDKM" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /tmp/sdk.log 2>&1; then
