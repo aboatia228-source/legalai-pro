@@ -36,6 +36,13 @@ const token = process.env[argOf('token-env', 'GITHUB_TOKEN')] || '';
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
+/** كتابة ذرّية: ملف مؤقت ثم rename، فالملف السابق ما يتلفش لو الكتابة اتقطعت. */
+const writeFloorAtomic = (target, floor) => {
+  const tmpPath = `${target}.tmp-${process.pid}`;
+  fs.writeFileSync(tmpPath, `${JSON.stringify(floor, null, 2)}\n`);
+  fs.renameSync(tmpPath, target);
+};
+
 const die = (message) => {
   console.error(`FAIL  ${message}`);
   console.error('FAIL  ملف الأرضية ما اتكتبش. البوابة هتفضل على آخر أرضية موثّقة.');
@@ -65,9 +72,23 @@ const main = async () => {
       highestVersionCode: 0,
       releases: [],
     };
-    fs.writeFileSync(outPath, `${JSON.stringify(floor, null, 2)}\n`);
+    writeFloorAtomic(outPath, floor);
     console.log('PASS  مفيش إصدارات android-* منشورة. اتكتبت أرضية فاضية موثّقة.');
     return;
+  }
+
+  // تكرار أو التباس في الاستجابة الحية = توقف، مش أرضية مبنية على بيانات مشكوك فيها.
+  const tagCounts = new Map();
+  for (const rel of android) {
+    const tag = String(rel.tag_name);
+    tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+    if (!Number.isSafeInteger(Number(rel.id)) || Number(rel.id) <= 0) die(`${tag}: release id مش عدد صحيح آمن موجب (${rel.id})`);
+    const names = (Array.isArray(rel.assets) ? rel.assets : []).map((a) => String(a.name));
+    const dup = names.filter((n, i) => names.indexOf(n) !== i);
+    if (dup.length) die(`${tag}: أكتر من أصل بنفس الاسم في الإصدار: ${[...new Set(dup)].join(', ')}`);
+  }
+  for (const [tag, count] of tagCounts) {
+    if (count > 1) die(`الاستجابة فيها ${count} إصدار بنفس التاج ${tag}: البيانات ملتبسة.`);
   }
 
   const records = [];
@@ -110,6 +131,15 @@ const main = async () => {
     } catch (err) {
       die(`قراءة النسخة من ${asset.name} فشلت: ${err.message}`);
     }
+    if (!Number.isSafeInteger(version.versionCode) || version.versionCode <= 0) {
+      die(`${asset.name}: versionCode المستخرج مش عدد صحيح آمن موجب (${version.versionCode})`);
+    }
+    if (!Number.isSafeInteger(Number(release.id)) || Number(release.id) <= 0) {
+      die(`${release.tag_name}: release id مش عدد صحيح آمن موجب (${release.id})`);
+    }
+    if (!Number.isSafeInteger(bytes.length) || bytes.length <= 0) {
+      die(`${asset.name}: حجم الأصل مش عدد صحيح آمن موجب (${bytes.length})`);
+    }
     records.push({
       tag: release.tag_name,
       releaseId: release.id,
@@ -136,7 +166,7 @@ const main = async () => {
     highestVersionCode: records.reduce((max, r) => Math.max(max, r.versionCode), 0),
     releases: records,
   };
-  fs.writeFileSync(outPath, `${JSON.stringify(floor, null, 2)}\n`);
+  writeFloorAtomic(outPath, floor);
   console.log(`PASS  الأرضية اتكتبت: ${records.length} إصدار، أعلى versionCode = ${floor.highestVersionCode}`);
   console.log(`PASS  الملف: ${outPath}`);
 };

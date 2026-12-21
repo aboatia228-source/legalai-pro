@@ -64,7 +64,9 @@ const main = async () => {
     const label = rec && rec.tag ? rec.tag : `سجل #${index}`;
     const missing = REQUIRED.filter((f) => rec == null || rec[f] === undefined || rec[f] === null || rec[f] === '');
     if (missing.length) { fail(`${label}: سجل ناقص الحقول: ${missing.join(', ')}`); continue; }
-    if (!Number.isInteger(rec.versionCode) || rec.versionCode <= 0) fail(`${label}: versionCode مش رقم صحيح موجب (${rec.versionCode})`);
+    if (!Number.isSafeInteger(rec.versionCode) || rec.versionCode <= 0) fail(`${label}: versionCode مش عدد صحيح آمن موجب (${rec.versionCode})`);
+    if (!Number.isSafeInteger(Number(rec.releaseId)) || Number(rec.releaseId) <= 0) fail(`${label}: releaseId مش عدد صحيح آمن موجب (${rec.releaseId})`);
+    if (rec.assetSize !== undefined && (!Number.isSafeInteger(rec.assetSize) || rec.assetSize <= 0)) fail(`${label}: assetSize مش عدد صحيح آمن موجب (${rec.assetSize})`);
     if (seenTags.has(rec.tag)) fail(`${label}: التاج مكرر في الأرضية`);
     if (seenIds.has(Number(rec.releaseId))) fail(`${label}: release id مكرر في الأرضية (${rec.releaseId})`);
     seenTags.add(rec.tag);
@@ -96,6 +98,21 @@ const main = async () => {
     return finish();
   }
   const live = androidReleases(releases);
+
+  // تكرار في الاستجابة الحية نفسها: تاجين متطابقين، أو أصلين بنفس الاسم في إصدار واحد.
+  const liveTags = new Map();
+  for (const rel of live) {
+    const tag = String(rel.tag_name);
+    liveTags.set(tag, (liveTags.get(tag) || 0) + 1);
+    const assets = Array.isArray(rel.assets) ? rel.assets : [];
+    const names = assets.map((a) => String(a.name));
+    const dupNames = names.filter((n, i) => names.indexOf(n) !== i);
+    if (dupNames.length) fail(`${tag}: استجابة GitHub فيها أكتر من أصل بنفس الاسم: ${[...new Set(dupNames)].join(', ')}`);
+    if (!Number.isSafeInteger(Number(rel.id)) || Number(rel.id) <= 0) fail(`${tag}: release id مش عدد صحيح آمن موجب (${rel.id})`);
+  }
+  for (const [tag, count] of liveTags) {
+    if (count > 1) fail(`استجابة GitHub فيها ${count} إصدار بنفس التاج: ${tag}. مش هقارن على بيانات ملتبسة.`);
+  }
 
   if (floor.releases.length === 0 && live.length === 0) {
     pass('مفيش إصدارات android-* منشورة ولا في الأرضية: مفيش أرضية لسه، والحالة موثّقة.');

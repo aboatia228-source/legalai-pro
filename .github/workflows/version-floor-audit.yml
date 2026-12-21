@@ -16,15 +16,24 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
-      - name: حماية الفرع — ممنوع التدقيق من main
+      - name: حماية الفرع — ممنوع التدقيق من مرجع مش فرع إصدار
         env:
           REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          echo "الفرع الحالي: $REF_NAME"
-          if [ "$REF_NAME" = "main" ]; then
-            echo "تدقيق الأرضية من main ممنوع: الفرع ده مش فرع إصدار."
+          echo "المرجع الحالي: $REF_TYPE / $REF_NAME"
+          if [ "$REF_TYPE" != "branch" ]; then
+            echo "المرجع $REF_NAME من نوع «$REF_TYPE» مش فرع: ممنوع التدقيق أو الكتابة من تاج."
             exit 1
           fi
+          if [ "$REF_NAME" = "main" ]; then
+            echo "تدقيق الأرضية من main ممنوع: main مش فرع إصدار."
+            exit 1
+          fi
+          case "$REF_NAME" in
+            android-*) echo "OK: فرع إصدار معتمد ($REF_NAME)";;
+            *) echo "الفرع $REF_NAME مش فرع إصدار معتمد (المسموح: android-*). التدقيق بيقف قبل أي كتابة."; exit 1;;
+          esac
 
       - name: سحب الكود
         uses: actions/checkout@v7

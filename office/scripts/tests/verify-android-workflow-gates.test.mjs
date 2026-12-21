@@ -307,6 +307,83 @@ for (const [label, re] of mustNot) (!re.test(gradle) ? pass(`مفيش: ${label}`
 }
 
 // ───────────────────────────────────────────────────────────────
+// ٣.٥) تكامل Gradle حقيقي: نفس بلوك التوقيع بيتنفّذ جوه Gradle فعلي
+// ───────────────────────────────────────────────────────────────
+// الفرق عن القسم اللي فوق: ده مش mock. مشروع Gradle حقيقي بيتولّد، بياخد بلوك
+// signingConfigs بالحرف من build.gradle، وبينفّذ configuration وtask graph
+// حقيقيين. الـmock الوحيد هو DSL الأندرويد (signingConfigs/buildTypes)، لأن
+// تطبيق Android نفسه محتاج SDK وبناء.
+console.log('\n== ٣.٥) تكامل Gradle حقيقي ==');
+{
+  const gradleBin = process.env.GRADLE_BIN || path.join(OFFICE, 'android', 'gradlew');
+  const offline = process.env.GRADLE_OFFLINE === '1';
+  if (!fs.existsSync(gradleBin)) {
+    skip('تكامل Gradle الحقيقي', 'مفيش gradle (GRADLE_BIN أو android/gradlew)');
+  } else {
+    const dir = tmp('gradle-it');
+    const signingBlock = braceBlock(gradle, 'signingConfigs {');
+    const buildFile = `// مشروع اختبار: DSL أندرويد مزيّف بس، وبلوك التوقيع الحقيقي.
+class MockSigningConfig {
+    def storeFile(v) { this }
+    def storePassword(v) { this }
+    def keyAlias(v) { this }
+    def keyPassword(v) { this }
+    def release(Closure c) { c.delegate = this; c.resolveStrategy = Closure.DELEGATE_FIRST; c(); this }
+}
+class MockAndroid {
+    def signingConfigs(Closure c) { def m = new MockSigningConfig(); c.delegate = m; c.resolveStrategy = Closure.DELEGATE_FIRST; c(); m }
+    def buildTypes(Closure c) { c() }
+}
+def signingConfigs(Closure c) { new MockAndroid().signingConfigs(c) }
+
+${signingBlock}
+
+// شكل الـgraph زي مشروع أندرويد: build → assemble → assembleRelease/assembleDebug
+['assembleDebug', 'assembleRelease', 'clean', 'check'].each { name ->
+    tasks.register(name) { doLast { println "TASK_RAN:" + name } }
+}
+tasks.register('assemble') { dependsOn 'assembleDebug', 'assembleRelease' }
+tasks.register('build') { dependsOn 'assemble', 'check' }
+tasks.register('bundle') { dependsOn 'assembleRelease' }
+`;
+    fs.writeFileSync(path.join(dir, 'settings.gradle'), "rootProject.name = 'signing-gate-it'\n");
+    fs.writeFileSync(path.join(dir, 'build.gradle'), buildFile);
+
+    const signingEnv = {
+      ANDROID_KEYSTORE_PATH: '/tmp/legalai-release.jks',
+      ANDROID_KEYSTORE_PASSWORD: 'x',
+      ANDROID_KEY_ALIAS: 'legalai',
+      ANDROID_KEY_PASSWORD: 'x',
+    };
+    const runGradle = (task, env) => {
+      const args = ['-p', dir, '--no-daemon', '--console=plain'];
+      if (offline) args.push('--offline');
+      args.push(task);
+      logRun(`${gradleBin} ${args.join(' ')}`, env);
+      const cleanEnv = { ...process.env, GRADLE_USER_HOME: process.env.GRADLE_USER_HOME || path.join(os.tmpdir(), 'gradle-home-it') };
+      for (const key of Object.keys(signingEnv)) delete cleanEnv[key];
+      return spawnSync(gradleBin, args, { env: { ...cleanEnv, ...env }, encoding: 'utf8', timeout: 180000 });
+    };
+
+    const cases = [
+      ['assembleDebug من غير أي متغير توقيع → Gradle بينجح', 'assembleDebug', {}, 0, null],
+      ['clean من غير متغيرات → بينجح', 'clean', {}, 0, null],
+      ['assembleRelease من غير متغيرات → Gradle بيفشل', 'assembleRelease', {}, 1, 'Signing configuration is incomplete'],
+      ['build من غير متغيرات → Gradle بيفشل', 'build', {}, 1, 'Signing configuration is incomplete'],
+      ['assembleRelease بالمتغيرات الأربعة → بينجح', 'assembleRelease', signingEnv, 0, null],
+    ];
+    for (const [label, task, env, wantExit, mustSay] of cases) {
+      const r = runGradle(task, env);
+      const said = `${r.stdout || ''}${r.stderr || ''}`;
+      const exitOk = wantExit === 0 ? r.status === 0 : r.status !== 0;
+      const saidOk = !mustSay || said.includes(mustSay);
+      if (exitOk && saidOk) pass(`${label} (exit=${r.status})`);
+      else fail(`${label}: متوقع exit=${wantExit} وطلع ${r.status}`, said.slice(-400));
+    }
+  }
+}
+
+// ───────────────────────────────────────────────────────────────
 // ٤) بصمة الشهادة المعتمدة ما اتغيّرتش
 // ───────────────────────────────────────────────────────────────
 console.log('\n== ٤) بصمة الشهادة ==');
