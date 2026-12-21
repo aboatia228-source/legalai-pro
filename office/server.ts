@@ -921,7 +921,9 @@ async function startServer() {
     body: any,
     role: string
   ): { error: string; message: string; expected: string; declared: string; expectedChannel: number; expectedChannelName: string } | null {
-    if (isLoopbackRequest(req)) return null;
+    // واجهة المكتب الموثقة هي اللي مالهاش قناة، مش أي اتصال محلي: الاتصال المحلي
+    // اللي معاه توكن جهاز بيتحاسب على قناته زي أي جهاز على الشبكة.
+    if (isOfficeUiRequest(req)) return null;
     const expected = syncChannelOfRole(role) || 'assistant';
     const declared = declaredSyncChannel(req, body);
     if (!declared || declared === expected) return null;
