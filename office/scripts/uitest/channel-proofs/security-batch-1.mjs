@@ -42,6 +42,27 @@ const fake = http.createServer((req, res) => {
 });
 await new Promise((r) => fake.listen(5999, '127.0.0.1', r));
 
+// مجلدات الحفظ: قضية مسجّلة، موكل مسجّل، ومجلد مستندات عامة مستقل.
+const homeRoot = path.join(os.homedir(), `sec-probe-${Date.now()}`);
+fs.mkdirSync(homeRoot, { recursive: true });
+const outsideRoot = `/tmp/sec-outside-${Date.now()}`;
+fs.mkdirSync(outsideRoot, { recursive: true });
+const generalRoot = path.join(homeRoot, 'General');
+const caseDir = path.join(homeRoot, 'قضية مسجلة ١');
+const clientDir = path.join(homeRoot, 'موكل مسجل ١');
+const symlinkCaseDir = path.join(homeRoot, 'قضية لينك');
+for (const d of [caseDir, clientDir, symlinkCaseDir]) fs.mkdirSync(d, { recursive: true });
+// لينك رمزي جوّه القضية بيشاور برّه الجذور
+try { fs.symlinkSync(outsideRoot, path.join(symlinkCaseDir, '1 - مستندات وأدلة الدعوى')); } catch {}
+const symlinkDir = path.join(homeRoot, 'link-out');
+try { fs.symlinkSync(outsideRoot, symlinkDir); } catch {}
+seed.cases = [
+  { id: 'c_reg', caseNumber: '777', title: 'قضية مسجلة', dir: caseDir, branchId: 'main', status: 'active', updated_at: nowIso, updatedAt: Date.now() },
+  { id: 'c_link', caseNumber: '888', title: 'قضية لينك', dir: symlinkCaseDir, branchId: 'main', status: 'active', updated_at: nowIso, updatedAt: Date.now() },
+];
+seed.clients = [{ id: 'cl_reg', name: 'موكل مسجل', folder_path: clientDir, branchId: 'main', updated_at: nowIso, updatedAt: Date.now() }];
+process.env.LEGALAI_GENERAL_DOCS_DIR = generalRoot;
+
 const dataDir = `/tmp/secbatch-${Date.now()}`;
 const office = await startSeededOffice({ seed, port: 4913, dataDir });
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address || '';
@@ -62,12 +83,6 @@ const call = async (base, method, p, headers = {}, body) => {
 const ui = { 'x-legalai-office-ui': office.officeUiSecret };
 const hdr = (id) => ({ Authorization: `Bearer ${tok[id]}`, 'x-legalai-device-id': id });
 const bytes = Buffer.from('مستند فحص', 'utf8').toString('base64');
-const homeRoot = path.join(os.homedir(), `sec-probe-${Date.now()}`);
-fs.mkdirSync(homeRoot, { recursive: true });
-const outsideRoot = `/tmp/sec-outside-${Date.now()}`;
-fs.mkdirSync(outsideRoot, { recursive: true });
-const symlinkDir = path.join(homeRoot, 'link-out');
-try { fs.symlinkSync(outsideRoot, symlinkDir); } catch {}
 
 // ── بند ٢: ai/config
 const before2 = aiModel();
@@ -151,27 +166,52 @@ check('٩-د مفيش كود ولا uid ولا hubUrl في أي رد مرفوض'
 check('٩-هـ واجهة المكتب بتقرا الأكواد', p9ui.status === 200 && /LIVE-1/.test(p9ui.text), `HTTP ${p9ui.status}`);
 check('٩-و المدير العام بيقرا الأكواد', p9gm.status === 200 && /LIVE-1/.test(p9gm.text), `HTTP ${p9gm.status}`);
 
-// ── بند ١٠: save-file
-const saveBody = (id, dir) => ({ caseDir: dir, id, fileName: `${id}.txt`, contentBase64: bytes });
+// ── بند ١٠: save-file (سياسة الحفظ الجديدة: قضية / موكل / مستندات عامة)
+const docsInStore = () => (Array.isArray(readStore().documents) ? readStore().documents : []);
+const docByPath = (p) => docsInStore().find((d) => String(d.file_path || '') === p);
+const saveBody = (id, target) => ({ ...target, id, fileName: `${id}.txt`, contentBase64: bytes });
 const pathOf = (r) => String(r.body.filePath || '');
-const s10ui = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('ui1', homeRoot));
-check('١٠-أ واجهة المكتب بتحفظ', s10ui.status === 200 && Boolean(pathOf(s10ui)) && fs.existsSync(pathOf(s10ui)), `HTTP ${s10ui.status} file=${fs.existsSync(pathOf(s10ui))}`);
-const s10gm = await call(lan, 'POST', '/api/documents/save-file', hdr('pc_gm'), saveBody('gm1', homeRoot));
-check('١٠-ب المدير العام من الشبكة بيحفظ', s10gm.status === 200 && fs.existsSync(pathOf(s10gm)), `HTTP ${s10gm.status} file=${fs.existsSync(pathOf(s10gm))}`);
-const s10anon = await call(loop, 'POST', '/api/documents/save-file', {}, saveBody('anon1', homeRoot));
-check('١٠-ج مجهول لوب-باك مرفوض', s10anon.status === 403, `HTTP ${s10anon.status} ${s10anon.body.error || ''}`);
-check('١٠-د مفيش ملف اتكتب للمجهول', !fs.existsSync(path.join(homeRoot, '1 - مستندات وأدلة الدعوى', 'مستندات عامة', 'anon1_anon1.txt')) && !pathOf(s10anon), `path=${pathOf(s10anon) || '(none)'}`);
-const s10law = await call(lan, 'POST', '/api/documents/save-file', hdr('ph_l1'), saveBody('law1', homeRoot));
-check('١٠-هـ محامي مرفوض', s10law.status === 403, `HTTP ${s10law.status}`);
-const s10dots = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('dots1', `${homeRoot}/../../etc`));
-check('١٠-و مسار فيه .. مرفوض', s10dots.status === 403, `HTTP ${s10dots.status} ${s10dots.body.error || ''}`);
-const s10out = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('out1', outsideRoot));
-check('١٠-ز مسار برّه الجذور مرفوض', s10out.status === 403, `HTTP ${s10out.status} ${s10out.body.error || ''}`);
-check('١٠-ح مفيش ملف في المسار اللي برّه', !fs.existsSync(path.join(outsideRoot, '1 - مستندات وأدلة الدعوى', 'مستندات عامة', 'out1_out1.txt')), `outside=${fs.readdirSync(outsideRoot).join(',') || 'فاضي'}`);
-const s10link = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('link1', symlinkDir));
-check('١٠-ط لينك رمزي جوّه جذر بيشاور برّه مرفوض', s10link.status === 403, `HTTP ${s10link.status} ${s10link.body.error || ''}`);
-check('١٠-ي مفيش ملف اتكتب عبر اللينك', !fs.existsSync(path.join(outsideRoot, '1 - مستندات وأدلة الدعوى', 'مستندات عامة', 'link1_link1.txt')), `outside=${fs.readdirSync(outsideRoot).join(',') || 'فاضي'}`);
-check('١٠-ك مفيش مجلد اتولد برّه الجذور عبر اللينك', fs.readdirSync(outsideRoot).length === 0, `outside=${fs.readdirSync(outsideRoot).join(',') || 'فاضي'}`);
+const caseCat = path.join('1 - مستندات وأدلة الدعوى', 'مستندات عامة');
+
+// أ) واجهة المكتب تحفظ في مجلد قضية مسجّلة
+const uiCasePath = path.join(caseDir, caseCat, 'ui1_ui1.txt');
+const s10ui = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('ui1', { caseDir }));
+check('١٠-أ واجهة المكتب بتحفظ في مجلد القضية', s10ui.status === 200 && pathOf(s10ui) === uiCasePath && fs.existsSync(uiCasePath), `HTTP ${s10ui.status} path=${pathOf(s10ui)}`);
+check('١٠-ب المستند اتسجل في المخزن', Boolean(docByPath(uiCasePath)) && docByPath(uiCasePath).document_target === 'case' && docByPath(uiCasePath).saved_by_source === 'office' && /^[a-f0-9]{64}$/.test(String(docByPath(uiCasePath).sha256 || '')), `doc=${docByPath(uiCasePath) ? docByPath(uiCasePath).document_target + '/' + docByPath(uiCasePath).saved_by_source : 'مفيش'}`);
+
+// ب) المدير العام من الشبكة على نفس القضية
+const gmCasePath = path.join(caseDir, caseCat, 'gm1_gm1.txt');
+const s10gm = await call(lan, 'POST', '/api/documents/save-file', hdr('pc_gm'), saveBody('gm1', { caseDir }));
+check('١٠-ج المدير العام من الشبكة بيحفظ', s10gm.status === 200 && fs.existsSync(gmCasePath) && Boolean(docByPath(gmCasePath)), `HTTP ${s10gm.status} file=${fs.existsSync(gmCasePath)} doc=${Boolean(docByPath(gmCasePath))}`);
+
+// ج) موكل مسجّل
+const clientPath = path.join(clientDir, 'مستندات خاصة بالموكل', 'cl1_cl1.txt');
+const s10cl = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('cl1', { clientDir }));
+check('١٠-د مستند موكل بيتحفظ في مجلد الموكل', s10cl.status === 200 && pathOf(s10cl) === clientPath && fs.existsSync(clientPath) && docByPath(clientPath)?.document_target === 'client', `HTTP ${s10cl.status} path=${pathOf(s10cl)}`);
+
+// د) مستندات عامة بلا قضية ولا موكل
+const generalPath = path.join(generalRoot, 'gen1_gen1.txt');
+const s10gen = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('gen1', {}));
+check('١٠-هـ المستندات العامة بتروح لمجلدها المستقل', s10gen.status === 200 && pathOf(s10gen) === generalPath && fs.existsSync(generalPath) && docByPath(generalPath)?.document_target === 'general', `HTTP ${s10gen.status} path=${pathOf(s10gen)}`);
+
+// هـ) مجهول ومحامي مرفوضين، ومفيش أثر
+const s10anon = await call(loop, 'POST', '/api/documents/save-file', {}, saveBody('anon1', { caseDir }));
+check('١٠-و مجهول لوب-باك مرفوض', s10anon.status === 403, `HTTP ${s10anon.status} ${s10anon.body.error || ''}`);
+check('١٠-ز مفيش ملف اتكتب للمجهول', !fs.existsSync(path.join(caseDir, caseCat, 'anon1_anon1.txt')) && !pathOf(s10anon), `path=${pathOf(s10anon) || '(none)'}`);
+const s10law = await call(lan, 'POST', '/api/documents/save-file', hdr('ph_l1'), saveBody('law1', { caseDir }));
+check('١٠-ح محامي مرفوض', s10law.status === 403 && !fs.existsSync(path.join(caseDir, caseCat, 'law1_law1.txt')), `HTTP ${s10law.status}`);
+
+// و) مسارات مرفوضة: .. / مسار مش مسجل / برّه الجذور / لينك رمزي
+const s10dots = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('dots1', { caseDir: `${caseDir}/../../etc` }));
+check('١٠-ط مسار فيه .. مرفوض', s10dots.status === 403, `HTTP ${s10dots.status} ${s10dots.body.error || ''}`);
+const s10unreg = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('unreg1', { caseDir: path.join(homeRoot, 'مجلد مش مسجل') }));
+check('١٠-ى مجلد مش مسجل مرفوض', s10unreg.status === 403 && s10unreg.body.error === 'DOCUMENT_PATH_NOT_REGISTERED' && !fs.existsSync(path.join(homeRoot, 'مجلد مش مسجل')), `HTTP ${s10unreg.status} ${s10unreg.body.error || ''}`);
+const s10out = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('out1', { caseDir: outsideRoot }));
+check('١٠-ك مسار برّه الجذور مرفوض', s10out.status === 403 && fs.readdirSync(outsideRoot).length === 0, `HTTP ${s10out.status} ${s10out.body.error || ''} outside=${fs.readdirSync(outsideRoot).join(',') || 'فاضي'}`);
+const s10link = await call(loop, 'POST', '/api/documents/save-file', ui, saveBody('link1', { caseDir: symlinkCaseDir }));
+check('١٠-ل لينك رمزي جوّه القضية بيشاور برّه مرفوض', s10link.status === 403 && fs.readdirSync(outsideRoot).length === 0, `HTTP ${s10link.status} ${s10link.body.error || ''} outside=${fs.readdirSync(outsideRoot).join(',') || 'فاضي'}`);
+const s10both = await call(loop, 'POST', '/api/documents/save-file', ui, { ...saveBody('both1', { caseDir }), clientDir });
+check('١٠-م قضية وموكل مع بعض مرفوض', s10both.status === 400 && s10both.body.error === 'DOCUMENT_TARGET_AMBIGUOUS', `HTTP ${s10both.status} ${s10both.body.error || ''}`);
 
 const failed = log.filter((r) => r.ok === false).length;
 fs.writeFileSync('/tmp/security-batch-1.log.json', JSON.stringify(log, null, 2));

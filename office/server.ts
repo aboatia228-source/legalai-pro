@@ -316,8 +316,69 @@ async function startServer() {
     return process.platform === 'win32' ? out.toLowerCase() : out;
   }
 
-  // جذور الحفظ المسموحة: بيت المكتب، مجلد البيانات، ومجلدات القضايا والموكلين
-  // المسجّلة في مخزن المكتب نفسه.
+  // المسار لازم يكون جوّه الجذر: path.relative مش مقارنة بادئة نصية، عشان
+  // «مستندات-قديمة» ما تتحسبش جوّه «مستندات».
+  function isPathInsideRealRoot(target: string, root: string): boolean {
+    const t = normalizeForCompare(target);
+    const r = normalizeForCompare(root);
+    if (!t || !r) return false;
+    const rel = path.relative(r, t);
+    if (!rel) return true;
+    if (path.isAbsolute(rel)) return false;
+    return rel !== '..' && !rel.startsWith(`..${path.sep}`);
+  }
+
+  // المسار المسجّل مش أي مسار موجود على القرص: لازم يطابق صف قضية أو صف موكل
+  // في مخزن المكتب نفسه.
+  function registeredFolderRow(rows: any[], readers: ((row: any) => any)[], dirRaw: string): any | null {
+    const target = normalizeForCompare(dirRaw);
+    if (!target) return null;
+    for (const row of (Array.isArray(rows) ? rows : [])) {
+      for (const read of readers) {
+        const raw = String(read(row) || '').trim();
+        if (!raw) continue;
+        if (normalizeForCompare(raw) === target) return row;
+      }
+    }
+    return null;
+  }
+
+  function registeredCaseFolder(dirRaw: string): { folder: string; row: any } | null {
+    try {
+      const store = ensureStoreInitialized();
+      const row = registeredFolderRow(
+        store.cases as any[],
+        [(r) => r?.dir, (r) => r?.folderPath, (r) => r?.folder_path],
+        dirRaw
+      );
+      const folder = row ? String(row.dir || row.folderPath || row.folder_path || '').trim() : '';
+      return row && folder ? { folder: path.resolve(folder), row } : null;
+    } catch { return null; }
+  }
+
+  function registeredClientFolder(dirRaw: string): { folder: string; row: any } | null {
+    try {
+      const store = ensureStoreInitialized();
+      const row = registeredFolderRow(
+        store.clients as any[],
+        [(r) => r?.folder_path, (r) => r?.folderPath, (r) => r?.dir],
+        dirRaw
+      );
+      const folder = row ? String(row.folder_path || row.folderPath || row.dir || '').trim() : '';
+      return row && row && folder ? { folder: path.resolve(folder), row } : null;
+    } catch { return null; }
+  }
+
+  // مجلد المستندات العامة: الجذر الوحيد اللي بيتفتح للحفظ من غير قضية أو موكل.
+  // مش جذر البيت ولا مجلد البيانات، عشان ما تتفتحش الكتابة في أي مسار عشوائي.
+  function generalDocumentsRoot(): string {
+    const configured = String(process.env.LEGALAI_GENERAL_DOCS_DIR || '').trim();
+    const root = configured ? path.resolve(configured) : path.join(os.homedir(), '.legalai-pro', 'documents', 'General');
+    fs.mkdirSync(root, { recursive: true });
+    return root;
+  }
+
+  // الجذور المعتمدة: مجلدات القضايا والموكلين المسجّلة + مجلد المستندات العامة.
   function documentSaveAllowedRoots(): string[] {
     const roots = new Set<string>();
     const push = (value: any) => {
@@ -326,13 +387,12 @@ async function startServer() {
       const normalized = normalizeForCompare(raw);
       if (normalized) roots.add(normalized);
     };
-    push(os.homedir());
-    push(String(process.env.LEGALAI_DATA_DIR || process.cwd()));
     try {
       const store = ensureStoreInitialized();
       for (const row of (Array.isArray(store.cases) ? store.cases : [])) { push(row?.dir); push(row?.folderPath); push(row?.folder_path); }
-      for (const row of (Array.isArray(store.clients) ? store.clients : [])) { push(row?.dir); push(row?.folderPath); push(row?.folder_path); }
+      for (const row of (Array.isArray(store.clients) ? store.clients : [])) { push(row?.folder_path); push(row?.folderPath); push(row?.dir); }
     } catch { /* المخزن لسه بيقوم */ }
+    try { push(generalDocumentsRoot()); } catch { /* مجلد المستندات العامة مش قابل للإنشاء */ }
     return Array.from(roots);
   }
 
@@ -396,33 +456,74 @@ async function startServer() {
         });
       }
       const body = (req.body || {}) as any;
-      const caseDir = String(body.caseDir || '').trim();
-      const clientDir = String(body.clientDir || '').trim();
+      const caseDirRaw = String(body.caseDir || '').trim();
+      const clientDirRaw = String(body.clientDir || '').trim();
+      if (caseDirRaw && clientDirRaw) {
+        return res.status(400).json({ success: false, error: 'DOCUMENT_TARGET_AMBIGUOUS', message: 'المستند بيتحفظ في مجلد قضية أو مجلد موكل، مش الاتنين مع بعض.' });
+      }
+      // «..» مرفوضة قبل أي resolve، لأن resolve بيشيلها وبيخفي المحاولة.
+      for (const raw of [caseDirRaw, clientDirRaw]) {
+        if (raw && raw.split(/[\\/]+/).includes('..')) {
+          return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مسار المستند فيه «..» ومرفوض.' });
+        }
+      }
       const category = String(body.categoryId || 'general');
       const categoryFolder = DOCUMENT_CATEGORY_FOLDERS[category] || DOCUMENT_CATEGORY_FOLDERS.general;
-      const docsDir = caseDir
-        ? path.join(path.resolve(caseDir), categoryFolder)
-        : clientDir
-          ? path.join(path.resolve(clientDir), 'مستندات خاصة بالموكل')
-          : path.join(os.homedir(), '.legalai-pro', 'documents');
+
+      // القضية/الموكل لازم يكونوا مسجلين في المخزن. مجلد موجود على القرص مش دليل
+      // إنه مجلد قضية، وكان أي مسار تحت البيت بيتقبل قبل كده.
+      const caseMatch = caseDirRaw ? registeredCaseFolder(caseDirRaw) : null;
+      if (caseDirRaw && !caseMatch) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_REGISTERED', message: 'مجلد القضية مش مسجل في مخزن المكتب. سجّل القضية الأول، أو احفظ في مجلد المستندات العامة.' });
+      }
+      const clientMatch = clientDirRaw ? registeredClientFolder(clientDirRaw) : null;
+      if (clientDirRaw && !clientMatch) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_REGISTERED', message: 'مجلد الموكل مش مسجل في مخزن المكتب. سجّل الموكل الأول، أو احفظ في مجلد المستندات العامة.' });
+      }
+
+      let docsDir = '';
+      let targetRoot = '';
+      let targetKind: 'case' | 'client' | 'general' = 'general';
+      try {
+        if (caseMatch) { targetKind = 'case'; targetRoot = caseMatch.folder; docsDir = path.join(caseMatch.folder, categoryFolder); }
+        else if (clientMatch) { targetKind = 'client'; targetRoot = clientMatch.folder; docsDir = path.join(clientMatch.folder, 'مستندات خاصة بالموكل'); }
+        else { targetKind = 'general'; targetRoot = generalDocumentsRoot(); docsDir = targetRoot; }
+      } catch (err: any) {
+        return res.status(500).json({ success: false, error: 'DOCUMENT_GENERAL_ROOT_FAILED', message: `مجلد المستندات العامة ما اتعملش: ${String(err?.message || err)}` });
+      }
       if (!path.isAbsolute(docsDir)) {
         return res.status(400).json({ success: false, error: 'DOCUMENT_PATH_NOT_ABSOLUTE', message: 'مسار مجلد المستند لازم يكون مسار كامل على جهاز المكتب.' });
       }
-      // تقييد المسار: ممنوع الصعود بـ«..» أو الخروج عن جذور المكتب المعروفة.
-      const saveRoots = documentSaveAllowedRoots();
-      const saveAnchor = normalizeForCompare(nearestExistingRealPath(docsDir));
-      if (!isPathInsideRoots(docsDir, saveRoots) || !saveAnchor || !saveRoots.some((root) => saveAnchor === root || saveAnchor.startsWith(root + path.sep))) {
-        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مجلد المستند لازم يكون جوّه مجلدات المكتب المعروفة.' });
+      if (!isPathInsideRealRoot(docsDir, targetRoot)) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مجلد المستند لازم يكون جوّه مجلد القضية أو الموكل أو مجلد المستندات العامة.' });
+      }
+      // الفحص قبل mkdir: أقرب مجلد موجود على المسار لازم يكون هو نفسه جوّه الجذر
+      // بعد realpath، وإلا كان mkdir هيصنع مجلد برّه من خلال لينك رمزي.
+      const nearestReal = normalizeForCompare(nearestExistingRealPath(docsDir));
+      const rootReal = normalizeForCompare(nearestExistingRealPath(targetRoot));
+      if (!nearestReal || !rootReal || !isPathInsideRealRoot(nearestReal, rootReal)) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_SYMLINK_ESCAPE', message: 'مسار المستند بيعدّي على لينك رمزي بيشاور برّه الجذر المسموح.' });
       }
       fs.mkdirSync(docsDir, { recursive: true });
       // الفحص التاني بعد mkdir: اللينك الرمزي مابيبانش قبل ما المجلد يتعمل.
-      if (!isPathInsideRoots(docsDir, saveRoots)) {
-        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مجلد المستند بيشاور على مكان تاني برّه مجلدات المكتب.' });
+      if (!isPathInsideRealRoot(docsDir, targetRoot)) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_SYMLINK_ESCAPE', message: 'مجلد المستند بيشاور على مكان تاني برّه الجذر المسموح.' });
+      }
+      // فحص أخير: المجلد النهائي لازم يقع جوّه جذر واحد معتمد على الأقل
+      // (مجلدات القضايا والموكلين المسجّلة + مجلد المستندات العامة).
+      if (!documentSaveAllowedRoots().some((root) => isPathInsideRealRoot(docsDir, root))) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مجلد المستند برّه الجذور المعتمدة للحفظ.' });
       }
       const rawName = path.basename(String(body.fileName || `doc_${Date.now()}.pdf`));
       const stableId = String(body.id || `doc_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
       const safeName = `${stableId}_${rawName.replace(/[<>:"/\\|?*]/g, '_').slice(0, 120)}`;
       const filePath = path.join(docsDir, safeName);
+      // ملف موجود بنفس الاسم كلينك رمزي: مرفوض قبل أي كتابة.
+      try {
+        if (fs.lstatSync(filePath).isSymbolicLink()) {
+          return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_SYMLINK_ESCAPE', message: 'ملف المستند نفسه لينك رمزي ومرفوض.' });
+        }
+      } catch { /* مش موجود، وده الطبيعي */ }
       let fileSize = Number(body.sizeBytes || 0);
       const base64 = String(body.contentBase64 || '');
       if (base64) {
@@ -438,7 +539,49 @@ async function startServer() {
       } else if (!fs.existsSync(filePath)) {
         return res.status(400).json({ success: false, error: 'DOCUMENT_BYTES_MISSING', message: 'مفيش بايتات للمستند تحفظ.' });
       }
-      return res.json({ success: true, filePath, fileName: safeName, fileSize, folder: docsDir });
+      // تسجيل بيانات الملف ومساره في مخزن المكتب، مش على القرص بس.
+      const realFilePath = normalizeForCompare(filePath);
+      let documentId = '';
+      try {
+        if (!officeDbStore) officeDbStore = {} as any;
+        if (!Array.isArray(officeDbStore.documents)) officeDbStore.documents = [];
+        const existingDoc = officeDbStore.documents.find((d: any) => normalizeForCompare(String(d?.file_path || '')) === realFilePath);
+        const stat = fs.statSync(filePath);
+        const sha256 = crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+        const doc = {
+          id: existingDoc?.id || `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          title: safeName.replace(/\.[^.]+$/, ''),
+          file_name: safeName,
+          file_path: filePath,
+          file_url: '',
+          size_bytes: stat.size,
+          file_size_bytes: stat.size,
+          client_name: String(clientMatch?.row?.name || clientMatch?.row?.displayName || ''),
+          opponent_name: String(caseMatch?.row?.opponentName || ''),
+          case_no: String(caseMatch?.row?.caseNumber || caseMatch?.row?.case_no || ''),
+          doc_type: 'مستند محفوظ من واجهة المكتب',
+          document_category: category,
+          document_target: targetKind,
+          source: 'save_file',
+          saved_by_uid: String(saveActor?.uid || ''),
+          saved_by_role: String(saveActor?.profile?.role || (saveIsOfficeUi ? 'office' : '')),
+          saved_by_source: String(saveActor?.source || ''),
+          sha256,
+          created_at: existingDoc?.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        if (existingDoc) Object.assign(existingDoc, doc);
+        else officeDbStore.documents.push(doc);
+        officeDbStore.updated_at = new Date().toISOString();
+        documentId = doc.id;
+        const persisted = persistOfficeDbStoreSync();
+        if (!persisted) {
+          return res.status(500).json({ success: false, error: 'DOCUMENT_RECORD_FAILED', message: 'الملف اتكتب على القرص بس سجله ما اتحفظش في المخزن.', filePath, documentId });
+        }
+      } catch (err: any) {
+        return res.status(500).json({ success: false, error: 'DOCUMENT_RECORD_FAILED', message: `الملف اتكتب على القرص بس سجله ما اتحفظش: ${String(err?.message || err)}`, filePath, documentId });
+      }
+      return res.json({ success: true, filePath, fileName: safeName, fileSize, folder: docsDir, target: targetKind, documentId, recorded: true });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: 'DOCUMENT_SAVE_FAILED', message: String(err?.message || err) });
     }
@@ -557,6 +700,20 @@ async function startServer() {
       if (!token) return false;
       const auth = authenticateMeshReq(req, { requireToken: true });
       if (!auth?.valid || !auth.device || String(auth.device.deviceId || '') !== deviceId) return false;
+      // الهوية شرط في استثناء المكتب: توكن بلا رقم قناة مسموح لدور «office» بس،
+      // ولازم يكون لصاحبه حساب مكتبي فعلي بدور office وغير موقوف. صف بيقول عن
+      // نفسه office من غير حساب = مفيش هوية، فالطلب مرفوض.
+      const channelNumber = Number(parseDeviceToken(token)?.c || 0);
+      if (!channelNumber) {
+        const officeUid = String(auth.device?.uid || '').trim();
+        const officeUsers: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
+        const owner = officeUid ? officeUsers.find((u: any) => u && String(u.uid || '') === officeUid) : null;
+        const ownerRole = String(owner?.role || '').trim();
+        if (ownerRole !== 'office' || owner?.disabled === true || owner?.isActive === false) {
+          console.log('[access] channel-less device token without an office identity', { deviceId });
+          return false;
+        }
+      }
       return !tokenChannelRefusal(req, auth.device, token);
     },
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
