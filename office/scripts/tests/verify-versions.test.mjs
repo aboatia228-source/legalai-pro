@@ -106,9 +106,21 @@ check('٧ الـfallback: APP_VERSION = M-1.1.4 من غير define',
 
 // ٨) vite.config.ts بيعرّف الثلاثة، فالحزمة المبنية بتاخد الرقم من البناء مش من الـfallback.
 const viteSrc = fs.readFileSync(path.join(OFFICE, 'vite.config.ts'), 'utf8');
-check('٨ vite.config.ts بيعرّف __APP_VERSION__ و__APP_DISPLAY_VERSION__ و__APP_BUILD__',
-  viteSrc.includes('__APP_VERSION__:') && viteSrc.includes('__APP_DISPLAY_VERSION__:') && viteSrc.includes('__APP_BUILD__:'),
-  ['__APP_VERSION__', '__APP_DISPLAY_VERSION__', '__APP_BUILD__'].filter((k) => viteSrc.includes(k + ':')).join(', '));
+const viteBindings = [
+  ['releaseVersion بياخد APP_VERSION_NAME أو package.json',
+    /const releaseVersion = String\(process\.env\.APP_VERSION_NAME \|\| ''\)\.trim\(\) \|\| pkgVersion;/],
+  ['__APP_VERSION__ مربوط بـ releaseVersion',
+    /__APP_VERSION__:\s*JSON\.stringify\(releaseVersion\)/],
+  ['__APP_DISPLAY_VERSION__ مربوط بـ pkgDisplay أو M-releaseVersion',
+    /__APP_DISPLAY_VERSION__:\s*JSON\.stringify\(pkgDisplay \|\| `M-\$\{releaseVersion\}`\)/],
+  ['buildNumber بياخد APP_BUILD_NUMBER أو GITHUB_RUN_NUMBER',
+    /const buildNumber = String\(process\.env\.APP_BUILD_NUMBER \|\| process\.env\.GITHUB_RUN_NUMBER \|\| '0'\);/],
+  ['__APP_BUILD__ مربوط بـ buildNumber',
+    /__APP_BUILD__:\s*JSON\.stringify\(buildNumber\)/],
+];
+for (const [name, pattern] of viteBindings) {
+  check(`٨ ${name}`, pattern.test(viteSrc), name);
+}
 
 // ٩) الحزمة المبنية: فيها M-1.1.4، ومفيش M-1.1.0 ولا 1.1.0. (البناء بيحصل في CI قبل الفحص ده.)
 const distAssets = path.join(OFFICE, 'dist', 'assets');
