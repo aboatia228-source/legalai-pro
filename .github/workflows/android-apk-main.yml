@@ -158,6 +158,8 @@ jobs:
           echo "APK_VERSION_OK" 
 
       - name: نشر الإصدار على GitHub
+        # معطّلة لبناء الفرع التجريبي: artifact بس، مفيش release ولا tag.
+        if: ${{ false }}
         working-directory: office
         shell: bash
         env:
