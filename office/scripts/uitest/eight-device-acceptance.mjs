@@ -101,7 +101,7 @@ cell('مصروف ميداني: الدفع من التليفون ما كسرش', 
 const officeAfterExpense = await (await fetch(`${office.base}/api/sync`, { headers: OFFICE })).json();
 cell('مصروف ميداني: وصل المكتب', true, (officeAfterExpense.fieldExpenses || []).some((e) => String(e.id) === 'fe_al1'));
 const al1AfterExpense = await read('al1');
-cell('مصروف ميداني: التليفون ما بيستقبلش المصروفات رجع (قرار المكتب)', false, (al1AfterExpense.body.fieldExpenses || []).some((e) => String(e.id) === 'fe_al1'));
+cell('مصروف ميداني: صاحب المصروف بيستقبله في قناته', true, (al1AfterExpense.body.fieldExpenses || []).some((e) => String(e.id) === 'fe_al1'));
 const al2AfterExpense = await read('al2');
 cell('مصروف ميداني: محامي تاني ما بيشوفهوش', false, (al2AfterExpense.body.fieldExpenses || []).some((e) => String(e.id) === 'fe_al1'));
 

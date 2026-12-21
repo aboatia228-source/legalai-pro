@@ -441,6 +441,22 @@ async function startServer() {
    * للقاعدة، بيستخدمه attachActor وبوابة /api/mesh مع بعض.
    */
   function isOfficeUiRequest(req: express.Request): boolean {
+    // معرّف جهاز مربوط وفعّال = جهاز، مش المكتب. مش «أي معرّف جهاز»: واجهة
+    // المكتب نفسها بتبعت x-legalai-device-id من هويتها المخزنة، ولو رفضنا أي
+    // معرّف كنا هنشيل سلطة المكتب عن المكتب.
+    const claimedDeviceId = reqDeviceId(req);
+    if (claimedDeviceId) {
+      try {
+        const store = ensureStoreInitialized();
+        const paired = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).some(
+          (d: any) => d && String(d.deviceId || '') === String(claimedDeviceId) &&
+            d.isActive !== false && String(d.status || '') !== 'revoked'
+        );
+        if (paired) return false;
+      } catch {
+        /* المخزن لسه بيقوم */
+      }
+    }
     const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
     if (!local) return false;
     const secret = officeUiSecret();
@@ -3088,10 +3104,15 @@ async function startServer() {
     const archiveList = filterSince(
       sortByUpdatedDesc((Array.isArray(store.archive) ? store.archive : []).filter((r: any) => isAllowed(r, 'archive')).map((a: any) => normalizeArchiveRecord(a)).filter(Boolean) as any[])
     );
+    // المستندات: ملكية المستند بتتحسب على السيرفر قبل الإرسال.
+    const documentReaderProfile: any = (req as any).legalaiActor?.profile || null;
+    const documentReaderDevice: any = (req as any).legalaiActor?.device || null;
+    const documentReaderSeesAll = !documentReaderProfile || isFullAccessRole(documentReaderProfile.role);
     const documentsList = filterSince(
       sortByUpdatedDesc(
         (Array.isArray(store.documents) ? store.documents : [])
           .filter((d: any) => isAllowed(d, 'document') && d.syncWithMobile !== false)
+          .filter((d: any) => documentReaderSeesAll || deviceMaySeeDocument(documentReaderProfile, documentReaderDevice, d))
           .map((d: any) => normalizeDocumentRecord(d))
           .filter(Boolean) as any[]
       )
@@ -3111,16 +3132,18 @@ async function startServer() {
     );
     // The office UI may fetch Android-originated field expenses from its local
     // office store. Paired mobile callers never receive this collection.
-    const fieldExpensesForOffice = isMobileCaller
-      ? []
-      : filterSince(
-          sortByUpdatedDesc(
-            (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
-              .filter((r: any) => isAllowed(r, 'expense'))
-              .map((x: any) => normalizeFieldExpenseRecord(x))
-              .filter((x: any) => x && x.device_type === 'mobile')
-          )
-        );
+    // المصروف الميداني مش مالية مكتب: صاحبه بياخده حتى لو المالية مقفولة عليه.
+    const fieldExpenseReaderUid = isMobileCaller && !isFullAccessRole(callerRoleOf(req)) ? callerUidOf(req) : '';
+    const fieldExpensesForOffice = filterSince(
+      sortByUpdatedDesc(
+        (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
+          .filter((r: any) => isAllowed(r, 'expense') ||
+            (fieldExpenseReaderUid && isFieldFinanceRow(r) &&
+              String(r.created_by_uid || r.created_by || '') === fieldExpenseReaderUid))
+          .map((x: any) => normalizeFieldExpenseRecord(x))
+          .filter((x: any) => x && x.device_type === 'mobile')
+      )
+    );
     const deletedFieldExpensesForOffice = isMobileCaller
       ? []
       : Object.entries(deltaDeletedIds).flatMap(([id, ts]) => {
@@ -3210,12 +3233,12 @@ async function startServer() {
       document_loans: outLoans,
       notebook_notes: outNotes,
       audio_notes: outAudio,
-      ...(!isMobileCaller
+      ...(fieldExpensesForOffice.length > 0 || !isMobileCaller
         ? {
             fieldExpenses: wire('field_expense', fieldExpensesForOffice),
             deleted_field_expenses: deletedFieldExpensesForOffice,
           }
-        : {}),
+        : { fieldExpenses: [], deleted_field_expenses: deletedFieldExpensesForOffice }),
       reviewCases: reviewCasesForReader,
       ...(readerSeesFinance ? { financeTransactions: officeFinanceForReader } : {}),
       ...deletedBuckets,
@@ -3227,7 +3250,8 @@ async function startServer() {
     // السحب مقيّد بالفرع على السيرفر نفسه: مدير الفرع والمساعد بياخدوا سجلات
     // فرعهم بس. المدير العام والمكتب بياخدوا كل حاجة. (قبل كده الفلترة كانت في
     // الواجهة بس، فسجلات الفروع التانية كانت بتوصل الجهاز مخفية.)
-    const officeReader = isLoopbackRequest(req);
+    // سلطة المكتب من هوية المكتب، مش من إن الاتصال محلي.
+    const officeReader = isLoopbackRequest(req) && !callerAuth;
     const readerRole = String(readerProfile?.role || (officeReader ? 'office' : ''));
     const readerBranch = String(callerAuth?.device?.branchId || readerProfile?.branchId || 'main');
     if (!officeReader && !isFullAccessRole(readerRole)) {
@@ -3244,10 +3268,7 @@ async function startServer() {
     // المصروفات الميدانية: المحامي بيبعت ومابيستقبلش. قرار المكتب — قائمة
     // المصروفات على تليفون المحامي بتفضل زي ما هي محليًا، والمكتب الرئيسي هو
     // المكان الوحيد اللي بيقرا كل المصروفات. (اتعكس بعد ما كان بينزل له صفّه.)
-    if (isMobileCaller) {
-      delete (deltaPayload as any).fieldExpenses;
-      delete (deltaPayload as any).field_expenses;
-    }
+    // القائمة اتبنت فوق مفلترة على صاحب الحساب. المفتاح بيتبعت في الحالتين.
 
     // المراجعات المفتوحة فيها قيم أجهزة تانية: بتتبعت لمن يقدر يعتمد بس.
     const readerCanApprove = officeReader || isFullAccessRole(readerRole);
@@ -8243,6 +8264,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         block_reason: auth.blockReason || undefined,
       });
     }
+    // نفس سياسة المزامنة الرئيسية: المسار ده كان بيرجّع كل حاجة لأي جهاز.
+    const pullRole = String((req as any).legalaiActor?.profile?.role || '');
+    if (!isFullAccessRole(pullRole)) {
+      return res.status(403).json({
+        success: false,
+        error: 'PULL_REQUIRES_FULL_ACCESS',
+        message: 'المسار ده للمدير العام أو المكتب الرئيسي فقط. الأجهزة بتزامن من /api/sync.',
+      });
+    }
     const store = ensureStoreInitialized();
     const sinceTimestamp = toEpochMs(req.query?.since || req.query?.sinceTimestamp || req.query?.last_sync_at, 0);
     const scanSinceTimestamp = sinceTimestamp > 0 ? Math.max(0, sinceTimestamp - SYNC_CURSOR_OVERLAP_MS) : 0;
@@ -8411,9 +8441,14 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  app.get('/api/p2p/devices', (_req, res) => {
+  app.get('/api/p2p/devices', (req, res) => {
+    // كان بيرجّع صفوف الأجهزة زي ما هي، بتوكناتها، لأي طالب.
+    if (!requireFullAccess(req, res, 'قائمة الأجهزة للمدير العام أو المكتب الرئيسي فقط.')) return;
     const store = ensureStoreInitialized();
-    return res.json({ success: true, devices: store.lawyerDevices });
+    const devices = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).map(
+      ({ authToken, sessionToken, revokedToken, ...rest }: any) => rest
+    );
+    return res.json({ success: true, devices });
   });
 
   // Vite middleware setup

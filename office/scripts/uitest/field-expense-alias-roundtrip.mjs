@@ -53,7 +53,7 @@ const pull = await fetch(office.base + '/api/sync', { headers: { Authorization: 
 const pullJson = await pull.json().catch(() => ({}));
 const back = (pullJson.fieldExpenses || pullJson.delta?.fieldExpenses || []).find?.((x) => x.id === row.id);
 const phoneBack = [...(pullJson.fieldExpenses || []), ...(pullJson.financeTransactions || [])].filter((x) => String(x.id) === row.id);
-check('٤ التليفون ما استقبلش المصروف رجع (قرار المكتب: القائمة على التليفون محلية)', phoneBack.length === 0, `rows=${phoneBack.length}`);
+check('٤ صاحب المصروف بيستقبل مصروفه في قناته (ومش بيرجع لمحامي تاني)', phoneBack.length === 1, `rows=${phoneBack.length}`);
 check('٥ جدول الأسماء واحد: field_expenses و expense و finance نفس المجموعة', JSON.stringify(entityAliasesOf('field_expenses')) === JSON.stringify(entityAliasesOf('expense')) && entityAliasesOf('expense').includes('field_expenses'), entityAliasesOf('field_expenses').join('/'));
 
 // الحذف بنوع `field_expenses` (اسم المكتب) لازم يشيل السجل من سحب المكتب،

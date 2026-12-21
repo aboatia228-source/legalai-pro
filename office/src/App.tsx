@@ -310,8 +310,9 @@ export default function App() {
     [roleProfile]
   );
 
-  const visibleClients = React.useMemo(() => scopeToBranch(store.clients, roleProfile), [store.clients, roleProfile]);
-  const visibleCases = React.useMemo(() => scopeToBranch(store.cases, roleProfile), [store.cases, roleProfile]);
+  // الموكلون والقضايا: مفيش تقييد بالفرع؛ «قيد الاطلاع» بتتحسب على السيرفر.
+  const visibleClients = store.clients;
+  const visibleCases = store.cases;
   const visibleSessions = React.useMemo(() => scopeToBranch(store.sessions, roleProfile), [store.sessions, roleProfile]);
   const visibleExecutions = React.useMemo(() => scopeToBranch(store.executions, roleProfile), [store.executions, roleProfile]);
   const visibleBorrowings = React.useMemo(() => scopeToBranch(store.borrowings, roleProfile), [store.borrowings, roleProfile]);
