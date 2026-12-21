@@ -60,6 +60,7 @@ const walk = (dir) => {
 };
 
 const problems = [];
+const edges = [];
 const mainFiles = walk(path.join(root, 'electron')).filter((f) => f.endsWith('.cjs') || f.endsWith('.js'));
 for (const file of mainFiles) {
   const source = fs.readFileSync(file, 'utf8');
@@ -68,21 +69,44 @@ for (const file of mainFiles) {
     problems.push(`${relFromRoot}: الملف نفسه مش داخل الحزمة`);
     continue;
   }
-  // requires نسبية + قراءات ملفات بمسارات حرفية
-  const requires = [...source.matchAll(/require\(\s*['"](\.[^'"]+)['"]\s*\)/g)].map((m) => m[1]);
-  const reads = [...source.matchAll(/readFileSync\(\s*path\.join\(__dirname,\s*([^)]+)\)/g)].map(() => null);
-  for (const spec of requires) {
+  // requires نسبية: نص حرفي، أو path.join(__dirname, ...) زي النواة المشتركة.
+  const literal = [...source.matchAll(/require\(\s*['"](\.[^'"]+)['"]\s*\)/g)]
+    .map((m) => ({ spec: m[1], label: `require('${m[1]}')` }));
+  const joined = [...source.matchAll(/require\(\s*path\.join\(\s*__dirname\s*,([^)]*)\)\s*\)/g)]
+    .map((m) => ({
+      spec: m[1].split(',').map((part) => part.trim().replace(/^['"]|['"]$/g, '')).join('/'),
+      label: `require(path.join(__dirname,${m[1]}))`,
+    }));
+  for (const { spec, label } of [...literal, ...joined]) {
     const base = path.resolve(path.dirname(file), spec);
     const candidates = [base, `${base}.cjs`, `${base}.js`, `${base}.json`, path.join(base, 'index.js')];
     const target = candidates.find((c) => fs.existsSync(c));
     if (!target) {
-      problems.push(`${relFromRoot}: بيطلب ${spec} وهو مش موجود في الشجرة`);
+      problems.push(`${relFromRoot}: بيطلب ${label} وهو مش موجود في الشجرة`);
       continue;
     }
     const rel = path.relative(root, target);
-    if (!isPackaged(rel)) problems.push(`${relFromRoot}: بيطلب ${spec} → ${rel} ومش داخل الحزمة`);
+    edges.push({ from: relFromRoot, to: rel });
+    if (!isPackaged(rel)) problems.push(`${relFromRoot}: بيطلب ${label} → ${rel} ومش داخل الحزمة`);
   }
-  void reads;
+}
+
+// النواة المشتركة: الملف نفسه لازم يكون في التوزيع، والمضيف والـCLI لازم يستدعوها فعلاً.
+const coreRel = path.join('electron', 'aiRuntimeCore.cjs');
+if (!fs.existsSync(path.join(root, coreRel))) {
+  problems.push(`${coreRel}: النواة المشتركة مش موجودة في الشجرة`);
+} else {
+  if (!isPackaged(coreRel)) problems.push(`${coreRel}: النواة مش داخل ملفات التوزيع`);
+  for (const caller of ['electron/aiRuntime.cjs', 'electron/aiRuntimeCli.cjs']) {
+    if (!fs.existsSync(path.join(root, caller))) {
+      problems.push(`${caller}: مش موجود في الشجرة`);
+      continue;
+    }
+    const usesCore = edges.some(
+      (edge) => edge.from.split(path.sep).join('/') === caller && edge.to.split(path.sep).join('/') === 'electron/aiRuntimeCore.cjs',
+    );
+    if (!usesCore) problems.push(`${caller}: مش بيستدعي النواة electron/aiRuntimeCore.cjs`);
+  }
 }
 
 if (problems.length > 0) {
@@ -91,3 +115,4 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(`PASS  ${mainFiles.length} ملف في العملية الرئيسية: كل require نسبي موجود وجوه الحزمة (shared/ وdist/ وelectron/).`);
+console.log(`PASS  النواة ${coreRel} جوه ملفات التوزيع ومستدعاة من aiRuntime.cjs وaiRuntimeCli.cjs.`);
