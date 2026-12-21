@@ -1,0 +1,71 @@
+name: تدقيق أرضية الإصدارات (versionCode)
+
+# المدقّق: بيقرا versionCode من جوه كل APK منشور، وبيسجّل هوية كل Release
+# (release id، اسم الأصل، بصمة الأصل) في office/android/version-floor.json.
+# بوابة البناء بتقارن الأرضية بالواقع، فأي إصدار جديد بيمنع البناء لحد ما
+# المدقّق يشتغل. مفيش رقم بيتكتب بإيد.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    name: تدقيق الأرضية من أصول الإصدارات
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: حماية الفرع — ممنوع التدقيق من مرجع مش فرع إصدار
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          echo "المرجع الحالي: $REF_TYPE / $REF_NAME"
+          if [ "$REF_TYPE" != "branch" ]; then
+            echo "المرجع $REF_NAME من نوع «$REF_TYPE» مش فرع: ممنوع التدقيق أو الكتابة من تاج."
+            exit 1
+          fi
+          if [ "$REF_NAME" = "main" ]; then
+            echo "تدقيق الأرضية من main ممنوع: main مش فرع إصدار."
+            exit 1
+          fi
+          case "$REF_NAME" in
+            android-*) echo "OK: فرع إصدار معتمد ($REF_NAME)";;
+            *) echo "الفرع $REF_NAME مش فرع إصدار معتمد (المسموح: android-*). التدقيق بيقف قبل أي كتابة."; exit 1;;
+          esac
+
+      - name: سحب الكود
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: تثبيت Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: تدقيق الأرضية (تنزيل الأصول وقراءة versionCode من جواها)
+        working-directory: office
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/audit-version-floor.mjs
+
+      - name: بوابة الأرضية بعد التدقيق (لازم تطابق الواقع)
+        working-directory: office
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/verify-version-floor.mjs
+
+      - name: تسجيل الأرضية في الفرع
+        run: |
+          git config user.name "LegalAI Floor Audit"
+          git config user.email "floor-audit@users.noreply.github.com"
+          if git diff --quiet -- office/android/version-floor.json; then
+            echo "الأرضية مطابقة للمسجّل: مفيش تغيير."
+            exit 0
+          fi
+          git add office/android/version-floor.json
+          git commit -m "chore(android): تحديث أرضية الإصدارات من الأصول المنشورة"
+          git push
+          echo "الأرضية اتحدّثت واتدفعت على ${{ github.ref_name }}."

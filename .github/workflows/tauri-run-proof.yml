@@ -1,0 +1,417 @@
+name: Tauri run proof (1.0.0T)
+
+# الغرض: إثبات إن غلاف Tauri بيشتغل فعلًا على مخزن فيه سجلات، وقياس أول رسم
+# والذاكرة وحجم المثبّت جنب أرقام Electron على نفس المخزن ونفس طريقة القياس.
+
+on:
+  workflow_dispatch:
+    inputs:
+      electron_version:
+        description: 'نسخة Electron للمقارنة'
+        required: false
+        default: '1.2.55'
+
+permissions:
+  contents: read
+
+jobs:
+  tauri-run-proof:
+    name: قياس Tauri جنب Electron
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تجهيز Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: كاش Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: tauri/src-tauri
+
+      - name: بناء الواجهة والهب
+        working-directory: office
+        shell: pwsh
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci --no-audit --no-fund
+          $config = Get-Content '../tauri/src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
+          $env:APP_VERSION_NAME = "$($config.version)T"
+          npm run build
+          if (-not (Test-Path 'dist/server.cjs')) { Write-Error 'الهب ما اتبناش'; exit 1 }
+          if (-not (Test-Path 'dist/index.html')) { Write-Error 'الواجهة ما اتبنتش'; exit 1 }
+          Write-Host ("HUB_BUILT: {0} بايت" -f (Get-Item 'dist/server.cjs').Length)
+          Write-Host ("UI_BUILT: {0} بايت" -f (Get-Item 'dist/index.html').Length)
+
+      - name: تجهيز sidecar node وموارد الهب
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nodeZip = Join-Path $env:RUNNER_TEMP 'node.zip'
+          Invoke-WebRequest -Uri 'https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip' -OutFile $nodeZip
+          Expand-Archive -Path $nodeZip -DestinationPath (Join-Path $env:RUNNER_TEMP 'node') -Force
+          $exe = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'node') -Recurse -Filter node.exe | Select-Object -First 1
+          $bin = 'tauri/src-tauri/binaries'
+          New-Item -ItemType Directory -Force -Path $bin | Out-Null
+          Copy-Item $exe.FullName (Join-Path $bin 'node-x86_64-pc-windows-msvc.exe')
+          $res = 'tauri/src-tauri/resources/dist'
+          New-Item -ItemType Directory -Force -Path $res | Out-Null
+          Copy-Item 'office/dist/*' $res -Recurse -Force
+          New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
+          if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
+          Write-Host ("RESOURCES_READY: {0} ملف" -f (Get-ChildItem $res -Recurse -File).Count)
+
+      - name: بناء Tauri بالحزمة
+        working-directory: tauri/src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npx --yes '@tauri-apps/cli@^2' build 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/tauri.log"
+          if ($LASTEXITCODE -ne 0) { Write-Error 'بناء Tauri فشل'; exit 1 }
+          Get-ChildItem 'target/release/bundle/nsis' | ForEach-Object { Write-Host ("BUNDLE: {0} {1} بايت" -f $_.Name, $_.Length) }
+
+      - name: تنزيل مثبّت Electron للمقارنة
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = '${{ inputs.electron_version }}'
+          $url = "https://github.com/aboatia228-source/legalai-pro/releases/download/v$ver/LegalAI-Pro-Setup-$ver.exe"
+          $out = Join-Path $env:RUNNER_TEMP "LegalAI-Pro-Setup-$ver.exe"
+          Invoke-WebRequest -Uri $url -OutFile $out
+          Write-Host ("ELECTRON_INSTALLER: {0} بايت" -f (Get-Item $out).Length)
+          $setup = Get-ChildItem 'tauri/src-tauri/target/release/bundle/nsis' -Filter '*.exe' | Select-Object -First 1
+          Write-Host ("TAURI_INSTALLER: {0} {1} بايت" -f $setup.Name, $setup.Length)
+
+      - name: تثبيت النسختين بصمت
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = '${{ inputs.electron_version }}'
+          $tauriSetup = (Get-ChildItem 'tauri/src-tauri/target/release/bundle/nsis' -Filter '*.exe' | Select-Object -First 1).FullName
+          Start-Process -FilePath $tauriSetup -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 8
+          $electronSetup = Join-Path $env:RUNNER_TEMP "LegalAI-Pro-Setup-$ver.exe"
+          Start-Process -FilePath $electronSetup -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 12
+          $tauriExe = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'legalai-tauri.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $tauriExe) { $tauriExe = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Legal AI Pro T.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          $electronExe = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Legal AI Pro.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $tauriExe) { Write-Error 'مثبّت Tauri ما حطّش ملف تنفيذي'; exit 1 }
+          if (-not $electronExe) { Write-Error 'مثبّت Electron ما حطّش ملف تنفيذي'; exit 1 }
+          Write-Host ("TAURI_EXE: {0} ({1} بايت)" -f $tauriExe.FullName, $tauriExe.Length)
+          Write-Host ("ELECTRON_EXE: {0} ({1} بايت)" -f $electronExe.FullName, $electronExe.Length)
+          "TAURI_EXE=$($tauriExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ELECTRON_EXE=$($electronExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: بوابات الشجرة — الفصل والتكرار والقوائم والأرقام
+        working-directory: office
+        shell: pwsh
+        run: |
+          # نفس بوابات حزمة الأندرويد: الشجرة والواجهة لازم يعدّوا منها قبل أي
+          # قياس، وإلا الحزمة بتطلع بقواعد مشغولة على حزمة تانية.
+          node scripts/verify-separation.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'فصل الشجرة فشل' }
+          node scripts/verify-no-duplication.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'التكرار المانع فشل' }
+          node scripts/verify-menus.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'القوائم مكسورة' }
+          node scripts/verify-pairing-address.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'عنوان الربط فشل' }
+
+      - name: «أول تشغيل» — إكمال شاشة الإعداد قبل أي قياس
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          # المثبّت على جهاز نضيف بيفتح شاشة الإعداد، ومفيش مكتب يعني مفيش مخزن
+          # يقراه. بنكمّل الإعداد الأول، وبعدها القياس بيحط السجلات في مجلد المكتب
+          # اللي البرنامج نفسه عمله.
+          $ErrorActionPreference = 'Continue'
+          node scripts/uitest/tauri-first-run-setup.mjs --exe="$env:TAURI_EXE" --port=9252
+          if ($LASTEXITCODE -ne 0) { throw 'شاشة الإعداد ما كملتش' }
+
+      - name: إثبات القفل بعد أول تشغيل — قبل أي بذر
+        shell: pwsh
+        run: |
+          # أول تشغيل حقيقي: البرنامج عمل مجلد المكتب بنفسه، والمخزن اللي جوّه
+          # لازم يكون مقفول من غير أي تدخّل. الفحص ده قبل أي خطوة بذر، عشان
+          # الاختبارات اللي بتكتب مخزن نص مباشرةً ما تلخبطش النتيجة.
+          $ErrorActionPreference = 'Stop'
+          # الإعداد بيعمل مجلد المكتب، لكن المخزن بيتكتب أول ما البرنامج يفتح
+          # المكتب فعلًا. فبنفتح البرنامج زي المستخدم أول مرة وبعدها بنفحص.
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          Start-Process -FilePath $env:TAURI_EXE | Out-Null
+          Start-Sleep -Seconds 35
+          Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          if (-not (Test-Path $root)) { Write-Error 'مفيش مجلد مكاتب بعد الإعداد'; exit 1 }
+          $store = Get-ChildItem $root -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $store) {
+            Get-ChildItem $root -Recurse -Force | ForEach-Object { Write-Host ("  {0}" -f $_.FullName) }
+            Write-Error 'مفيش مخزن بعد أول تشغيل — البرنامج ما كتبش مخزن خالص'
+            exit 1
+          }
+          $raw = Get-Content $store.FullName -Raw
+          Write-Host ("FIRST_RUN_STORE: {0} ({1} بايت)" -f $store.FullName, $store.Length)
+          Write-Host ("FIRST_RUN_STORE_HEAD: " + $raw.Substring(0, [Math]::Min(80, $raw.Length)).Replace("`n", " "))
+          $hubLog = Join-Path $store.Directory.FullName 'hub.log'
+          if (Test-Path $hubLog) {
+            Get-Content $hubLog | Where-Object { $_ -match '\[store\]|sealed|store key' } | Select-Object -Last 5 | ForEach-Object { Write-Host $_ }
+          } else { Write-Host 'FIRST_RUN_HUB_LOG_MISSING' }
+          if (-not $raw.TrimStart().StartsWith('{"sealed"')) { Write-Error 'مخزن أول تشغيل مكشوف على القرص'; exit 1 }
+          Write-Host 'FIRST_RUN_STORE_SEALED: yes'
+
+      - name: قياس Tauri على مخزن فيه سجلات
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=tauri --shot="$env:RUNNER_TEMP\tauri-screen" --fail-after=1
+          if ($LASTEXITCODE -ne 0) { throw 'Tauri sync report or amber-strip proof failed' }
+          Start-Sleep -Seconds 6
+          Write-Host '== إقلاع دافئ (تاني فتح، زي الاستخدام اليومي):'
+          node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=tauriwarm --shot="$env:RUNNER_TEMP\tauriwarm-screen"
+          Start-Sleep -Seconds 6
+
+      - name: قياس Electron على نفس المخزن
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          node scripts/uitest/tauri-measure.mjs --exe="$env:ELECTRON_EXE" --label=electron --shot="$env:RUNNER_TEMP\electron-screen"
+          Start-Sleep -Seconds 6
+          Write-Host '== إقلاع دافئ لإلكترون:'
+          node scripts/uitest/tauri-measure.mjs --exe="$env:ELECTRON_EXE" --label=electronwarm --shot="$env:RUNNER_TEMP\electronwarm-screen"
+          Start-Sleep -Seconds 4
+
+      - name: صور المعرض من البرنامج المثبّت نفسه
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          # المعرض بيتصور من الحزمة: بنفتح البرنامج المثبّت، وبنتعلّق بمكتبه
+          # نفسه (نفس الخدمة ونفس الواجهة) بدل ما نقوم بمكتب من الشجرة.
+          $ErrorActionPreference = 'Stop'
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          $officeDir = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $officeDir) { Write-Error 'مفيش مجلد مكتب بعد الإعداد'; exit 1 }
+          $record = Get-Content (Join-Path $officeDir.FullName '.office_setup.json') -Raw | ConvertFrom-Json
+          $hubPort = [int]$record.hubPort
+          # منفذ الواجهة: من ports.json اللي المكتب بيكتبه، وإلا نجرب المنفذ
+          # نفسه واللي بعده — مش بنفترض رقم.
+          $candidates = @()
+          $portsFile = Join-Path $officeDir.FullName 'ports.json'
+          if (Test-Path $portsFile) {
+            $ports = Get-Content $portsFile -Raw | ConvertFrom-Json
+            if ($ports.ui) { $candidates += [int]$ports.ui }
+            if ($ports.hub) { $candidates += [int]$ports.hub }
+          }
+          $candidates += $hubPort
+          $candidates += ($hubPort + 1)
+          $candidates = $candidates | Select-Object -Unique
+          Start-Process -FilePath $env:TAURI_EXE | Out-Null
+          $secretFile = Join-Path $officeDir.FullName '.office_ui_secret'
+          $secret = ''
+          for ($i = 0; $i -lt 120 -and -not $secret; $i++) {
+            if (Test-Path $secretFile) { $secret = (Get-Content $secretFile -Raw).Trim() }
+            if (-not $secret) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $secret) { Write-Error 'مفيش سر واجهة للمكتب'; exit 1 }
+          $uiPort = 0
+          for ($i = 0; $i -lt 120 -and -not $uiPort; $i++) {
+            foreach ($candidate in $candidates) {
+              try {
+                # واجهة المكتب بتطلب سر المكتب في الهيدر — من غيره الرد 401 مش 200.
+                $r = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $candidate + "/") -UseBasicParsing -TimeoutSec 2 -Headers @{ 'x-legalai-office-ui' = $secret }
+                Write-Host ("PROBE " + $candidate + " -> " + $r.StatusCode)
+                # 200 كفاية للجاهزية: الواجهة spa والكلام بيترسم بالجافاسكريبت،
+                # فالنص مش موجود في الرد الخام. المعرض نفسه بيستنى الشاشة.
+                if ($r.StatusCode -eq 200) { $uiPort = $candidate; break }
+              } catch { Write-Host ("PROBE " + $candidate + " -> " + $_.Exception.Message) }
+            }
+            if (-not $uiPort) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $uiPort) { Write-Error ("واجهة المكتب ما قامتش على أي من المنافذ: " + ($candidates -join ',')); exit 1 }
+          Write-Host ("GALLERY_UI_PORT=" + $uiPort)
+          New-Item -ItemType Directory -Force -Path 'C:\downloads\gallery' | Out-Null
+          # المعرض بيفتح متصفح حقيقي (Playwright)، والـrunner مفيهوش المتصفح ده
+          # لأن باقي الاختبارات بتتعلّق بنافذة البرنامج نفسه.
+          npx playwright install chromium
+          if ($LASTEXITCODE -ne 0) { throw 'تنزيل متصفح المعرض فشل' }
+          node scripts/uitest/visual-gallery.mjs --attach="http://127.0.0.1:$uiPort" --secret="$secret"
+          if ($LASTEXITCODE -ne 0) { throw 'تصوير المعرض فشل' }
+          # المعرض بيكتب في /downloads/gallery، وعلى ويندوز المسار ده بيتحلّ
+          # على قرص المشروع (D:) مش على C:. فبندوّر في الاتنين بدل ما نفترض.
+          $dst = Join-Path $env:RUNNER_TEMP 'gallery'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          $sources = @('C:\downloads\gallery', 'D:\downloads\gallery') | Where-Object { Test-Path $_ }
+          if (-not $sources) { Write-Error 'مفيش مجلد صور للمعرض على أي قرص'; exit 1 }
+          foreach ($src in $sources) { Copy-Item (Join-Path $src '*') $dst -Force }
+          $count = (Get-ChildItem $dst -Filter '*.png').Count
+          if ($count -lt 10) { Write-Error ("صور المعرض قليلة: " + $count); exit 1 }
+          Write-Host "GALLERY_SHOTS=$count"
+          Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - name: إثبات إن المخزن على القرص مقفول في المثبّت نفسه
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # الاختبارات بتكتب مخزن نص مباشرةً في مجلد المكتب. ده مش أول تشغيل،
+          # ده حالة «مخزن مكشوف موجود على الجهاز»: البرنامج لما يفتحه لازم
+          # يقفله في مكانه. فبنفتح البرنامج مرة على المكتب المسجّل وبعدها بنفحص.
+          Get-Process -Name 'Legal AI Pro','Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          $app = Start-Process -FilePath $env:TAURI_EXE -PassThru
+          Start-Sleep -Seconds 30
+          Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          # المثبّت نفسه شغّل البرنامج فوق: الملف اللي على القرص لازم يكون مشفّر،
+          # ومفتاحه مقفول بمفتاح ويندوز جنبه — مش سجلات مقروءة ولا مفتاح مكشوف.
+          # المخزن بتاع نسخة Tauri هو اللي جوّه مجلد مكاتب البرنامج، مش مخزن
+          # إلكترون اللي في Roaming\LegalAIPro-Main. بنجيب الأحدث جوّه مجلد
+          # المكاتب بس، والمسح الواسع يبقى احتياطي لو المجلد مش موجود.
+          $store = $null
+          $officeRoot = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          if (Test-Path $officeRoot) {
+            $store = Get-ChildItem $officeRoot -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          }
+          if (-not $store) {
+            $roots = @($env:APPDATA, $env:LOCALAPPDATA) | Where-Object { $_ }
+            foreach ($r in $roots) {
+              $found = Get-ChildItem $r -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($found) { $store = $found; break }
+            }
+          }
+          if (-not $store) { Write-Error 'مفيش مخزن على القرص بعد تشغيل المثبّت'; exit 1 }
+          $raw = Get-Content $store.FullName -Raw
+          Write-Host ("STORE_FILE: {0} ({1} بايت)" -f $store.FullName, $store.Length)
+          # سطر القفل من الهب نفسه (مش استنتاج): آخر سطور hub.log جنب المخزن،
+          # وأول 80 حرف من الملف عشان يبان مقفول ولا نص.
+          Write-Host ("STORE_HEAD: " + $raw.Substring(0, [Math]::Min(80, $raw.Length)).Replace("`n", " "))
+          # كل ملفات مجلد المكتب وسجل الإعداد ومؤشر المكتب النشط: بيقولوا هل
+          # الهب فتح المكتب ده أصلًا، ولا المجلد اتملى من بره البرنامج.
+          Write-Host '--- office dir ---'
+          Get-ChildItem $store.Directory.FullName -Force | ForEach-Object { Write-Host ("  {0}  {1} بايت" -f $_.Name, $_.Length) }
+          $rootDir = Split-Path $store.Directory.FullName -Parent
+          $active = Join-Path $rootDir 'active-office'
+          if (Test-Path $active) { Write-Host ("ACTIVE_OFFICE: " + (Get-Content $active -Raw).Trim()) } else { Write-Host 'ACTIVE_OFFICE: (مفيش)' }
+          $rec = Join-Path $store.Directory.FullName '.office_setup.json'
+          if (Test-Path $rec) { Write-Host ("SETUP_RECORD: " + (Get-Content $rec -Raw).Replace("`n"," ").Substring(0, [Math]::Min(200, (Get-Content $rec -Raw).Length))) } else { Write-Host 'SETUP_RECORD: (مفيش)' }
+          $hubLog = Join-Path $store.Directory.FullName 'hub.log'
+          if (Test-Path $hubLog) {
+            Write-Host '--- hub.log (آخر 25 سطر) ---'
+            Get-Content $hubLog -Tail 25 | ForEach-Object { Write-Host $_ }
+            Write-Host '--- آخر سطر قفل ---'
+            Get-Content $hubLog | Where-Object { $_ -match '\[store\]|store key|مقفول|sealed' } | Select-Object -Last 5 | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host 'HUB_LOG_MISSING'
+          }
+          if (-not $raw.TrimStart().StartsWith('{"sealed"')) { Write-Error 'المخزن في المثبّت مكشوف على القرص'; exit 1 }
+          if ($raw -match '"clients"\s*:') { Write-Error 'سجلات مقروءة جوه ملف المخزن'; exit 1 }
+          Write-Host 'STORE_SEALED_IN_INSTALL: yes'
+          $key = Join-Path $store.DirectoryName 'store.key.dpapi'
+          if (-not (Test-Path $key)) { Write-Error 'مفيش مفتاح مقفول جنب المخزن'; exit 1 }
+          Write-Host ("SEALED_KEY: {0} بايت" -f (Get-Item $key).Length)
+
+      - name: إثبات منع فتح مخزن قديم أو منفذ مشغول
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          node scripts/uitest/tauri-startup-guard-proof.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Tauri startup guard proof failed' }
+
+      - name: استرجاع نسخة مشفّرة وفتح السجلات المسترجعة في المثبّت
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          node --test electron/test/tauriMigrationPreflight.test.cjs electron/test/tauriHubRestore.test.cjs electron/test/fullBackup.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Backup and preflight tests failed' }
+          node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=taurirestore --port=9240 --shot="$env:RUNNER_TEMP\taurirestore-screen" --verified-restore=1
+          if ($LASTEXITCODE -ne 0) { throw 'Restored records did not render in the installed app' }
+
+      - name: تشخيص المسارات لما أي خطوة تفشل
+        if: always()
+        shell: pwsh
+        run: |
+          # لما القياس يقول «السجلات ما ظهرتش»، السؤال الأول هو: البرنامج بيقرا
+          # منين، والقياس بيحط الملف فين؟ السطور دي بتجاوب من غير بناء تاني.
+          Write-Host "== APPDATA=$env:APPDATA"
+          $roots = @($env:APPDATA, $env:LOCALAPPDATA) | Where-Object { $_ }
+          foreach ($r in $roots) {
+            Get-ChildItem $r -Recurse -Filter '.office_sync_db.json' -ErrorAction SilentlyContinue | ForEach-Object {
+              $head = ''
+              try { $head = (Get-Content $_.FullName -Raw).Substring(0, [Math]::Min(40, $_.Length)) } catch {}
+              Write-Host ("STORE_AT: {0} ({1} بايت) head={2}" -f $_.FullName, $_.Length, $head)
+            }
+            Get-ChildItem $r -Recurse -Filter 'hub.log' -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host ("HUBLOG_AT: {0}" -f $_.FullName)
+              Get-Content $_.FullName -Tail 25 | ForEach-Object { Write-Host ("  | " + $_) }
+            }
+            Get-ChildItem $r -Recurse -Filter 'store.key.dpapi' -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host ("KEY_AT: {0} ({1} بايت)" -f $_.FullName, $_.Length)
+            }
+          }
+
+      - name: جمع سجلات الهب لكل مكتب
+        if: always()
+        shell: pwsh
+        run: |
+          $dst = Join-Path $env:RUNNER_TEMP 'hub-logs'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          if (Test-Path $root) {
+            Get-ChildItem $root -Recurse -Filter 'hub.log' -ErrorAction SilentlyContinue | ForEach-Object {
+              $name = ($_.FullName -replace [regex]::Escape($root), '').Trim('\') -replace '[\\/]', '_'
+              Copy-Item $_.FullName (Join-Path $dst $name) -Force
+              Write-Host ("HUB_LOG: {0} ({1} بايت)" -f $_.FullName, $_.Length)
+            }
+          }
+
+      - name: رفع اللقطات والسجل
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-run-proof
+          path: |
+            ${{ runner.temp }}/tauri-screen-window.png
+            ${{ runner.temp }}/tauri-screen-webview.png
+            ${{ runner.temp }}/electron-screen-window.png
+            ${{ runner.temp }}/electron-screen-webview.png
+            ${{ runner.temp }}/tauriwarm-screen-window.png
+            ${{ runner.temp }}/electronwarm-screen-window.png
+            ${{ runner.temp }}/tauri-screen-prep.png
+            ${{ runner.temp }}/tauri-screen-fail.png
+            ${{ runner.temp }}/tauri-screen-sync-report.png
+            ${{ runner.temp }}/tauri-startup-blocked-*.png
+            ${{ runner.temp }}/taurirestore-screen-webview.png
+            ${{ runner.temp }}/tauri-screen-boot-*.png
+            ${{ runner.temp }}/tauri.log
+            ${{ runner.temp }}/hub-logs/**
+            ${{ runner.temp }}/gallery/**
+          if-no-files-found: warn
+          retention-days: 14
