@@ -110,8 +110,9 @@ check('فيه مسار لإعادة المحاولة', /app\.post\('\/api\/ai\/r
 const tauriConf = JSON.parse(fs.readFileSync(path.join(process.cwd(), '..', 'tauri', 'src-tauri', 'tauri.conf.json'), 'utf-8'));
 check('التثبيت للمستخدم الحالي (من غير صلاحيات مدير)', tauriConf?.bundle?.windows?.nsis?.installMode === 'currentUser');
 const cliSrc = fs.readFileSync(path.join(process.cwd(), 'electron', 'aiRuntimeCli.cjs'), 'utf-8');
+const coreSrc = fs.readFileSync(path.join(process.cwd(), 'electron', 'aiRuntimeCore.cjs'), 'utf-8');
 check('سكربت تشغيل المحرك لنسخة Tauri موجود', /ensureModel/.test(cliSrc) && /llama-server\.exe/.test(cliSrc));
-check('السكربت بيتأكد من المساحة قبل التنزيل', /statfsSync/.test(cliSrc));
+check('السكربت بيتأكد من المساحة قبل التنزيل', /statfsSync/.test(coreSrc) && /checkDiskSpace:\s*true/.test(cliSrc));
 const rustSrc = fs.readFileSync(path.join(process.cwd(), '..', 'tauri', 'src-tauri', 'src', 'main.rs'), 'utf-8');
 check('غلاف Tauri بيشغّل المحرك', /start_ai_runtime\(app, &dir\)/.test(rustSrc));
 check('الهب بيعرف إن المحرك مُدار', /LEGALAI_AI_MANAGED", "1"/.test(rustSrc));
