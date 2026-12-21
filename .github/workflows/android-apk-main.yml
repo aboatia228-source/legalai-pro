@@ -80,6 +80,10 @@ jobs:
         working-directory: office
         run: node scripts/verify-digits.mjs || true
 
+      - name: اختبار بوابة النسخة — ربط المتغيرات والحزمة المبنية
+        working-directory: office
+        run: node scripts/tests/verify-versions.test.mjs
+
       - name: فحص النسخة من مصدر واحد — package.json
         working-directory: office
         run: node scripts/verify-versions.mjs --expected-version "${{ steps.ver.outputs.version_name }}" --expected-code "${{ steps.ver.outputs.version_code }}"
