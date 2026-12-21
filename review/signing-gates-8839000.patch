@@ -1,0 +1,524 @@
+diff --git a/.github/workflows/android-apk-main.yml b/.github/workflows/android-apk-main.yml
+index 595e178..1ca012e 100644
+--- a/.github/workflows/android-apk-main.yml
++++ b/.github/workflows/android-apk-main.yml
+@@ -2,44 +2,30 @@ name: Android APK (main office device)
+ 
+ on:
+   workflow_dispatch:
+-    inputs:
+-      version_code:
+-        description: 'versionCode — سيبها فاضية وهياخدها من package.json (مصدر واحد)'
+-        required: false
+-        default: ''
+-      version_name:
+-        description: 'versionName — سيبها فاضية وهياخدها من package.json'
+-        required: false
+-        default: ''
+-
+-permissions:
+-  contents: write
+ 
+ jobs:
+   apk:
+     name: حزمة أندرويد للمكتب الرئيسي
+     runs-on: ubuntu-22.04
+-    timeout-minutes: 45
++    timeout-minutes: 90
+     steps:
+       - name: سحب الكود
+         uses: actions/checkout@v7
+ 
+-      - name: تحديد النسخة (من package.json لو مش مكتوبة)
++      - name: تثبيت Node.js
++        uses: actions/setup-node@v7
++        with:
++          node-version: '22'
++
++      - name: تحديد النسخة من package.json (المصدر الوحيد)
+         id: ver
+         run: |
+-          VERSION_NAME="${{ github.event.inputs.version_name }}"
+-          VERSION_CODE="${{ github.event.inputs.version_code }}"
+-          [ -n "$VERSION_NAME" ] || VERSION_NAME=$(node -p "require('./office/package.json').version")
+-          [ -n "$VERSION_CODE" ] || VERSION_CODE=$(node -p "require('./office/package.json').androidVersionCode")
++          VERSION_NAME=$(node -p "require('./office/package.json').version")
++          VERSION_CODE=$(node -p "require('./office/package.json').androidVersionCode")
+           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+           echo "النسخة: $VERSION_NAME (vc$VERSION_CODE)"
+ 
+-      - name: تثبيت Node.js
+-        uses: actions/setup-node@v7
+-        with:
+-          node-version: '22'
+-
+       - name: تثبيت JDK
+         uses: actions/setup-java@v6
+         with:
+@@ -78,7 +64,7 @@ jobs:
+ 
+       - name: فحص الأرقام على الشاشات المرسومة
+         working-directory: office
+-        run: node scripts/verify-digits.mjs || true
++        run: node scripts/verify-digits.mjs
+ 
+       - name: اختبار بوابة النسخة — ربط المتغيرات والحزمة المبنية
+         working-directory: office
+@@ -159,28 +145,6 @@ jobs:
+           echo "APK_SIGNATURE_OK"
+           echo "APK_VERSION_OK" 
+ 
+-      - name: نشر الإصدار على GitHub
+-        # معطّلة لبناء الفرع التجريبي: artifact بس، مفيش release ولا tag.
+-        if: ${{ false }}
+-        working-directory: office
+-        shell: bash
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-        run: |
+-          VN="${{ steps.ver.outputs.version_name }}"
+-          VC="${{ steps.ver.outputs.version_code }}"
+-          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+-          cp "$APK" "LegalAI-Pro-Main-$VN-vc$VC.apk"
+-          echo "نشر android-$VN"
+-          # التاج موجود = ممنوع الكتابة فوقه: نفس حادثة 1.2.40 ما تتكررش.
+-          if gh release view "android-$VN" >/dev/null 2>&1; then
+-            echo "التاج android-$VN موجود بالفعل — مش هنكتب فوقه. زوّد رقم النسخة."
+-            exit 1
+-          fi
+-          gh release create "android-$VN" "LegalAI-Pro-Main-$VN-vc$VC.apk" \
+-            --title "Legal AI Pro — Android $VN (vc$VC)" \
+-            --notes "نسخة أندرويد $VN (versionCode $VC) للمكتب الرئيسي." 
+-
+       - name: رفع الأرتيفاكت
+         uses: actions/upload-artifact@v7
+         with:
+@@ -188,3 +152,15 @@ jobs:
+           path: office/android/app/build/outputs/apk/release/*.apk
+           if-no-files-found: error
+           retention-days: 30
++
++      - name: مسح مفتاح التوقيع من القرص
++        if: ${{ always() }}
++        run: |
++          KS="${{ runner.temp }}/legalai-release.jks"
++          if [ -e "$KS" ]; then
++            shred -u "$KS" 2>/dev/null || rm -f "$KS"
++            echo "keystore removed"
++          else
++            echo "keystore not present"
++          fi
++          test ! -e "$KS" || { echo "مفتاح التوقيع لسه على القرص بعد المسح"; exit 1; }
+diff --git a/office/android/app/build.gradle b/office/android/app/build.gradle
+index 4a57859..3e0ca9e 100644
+--- a/office/android/app/build.gradle
++++ b/office/android/app/build.gradle
+@@ -39,28 +39,44 @@ android {
+         }
+     }
+     // توقيع ثابت: نفس المفتاح في كل بناء عشان التحديث ينزل فوق النسخة القديمة
+-    // من غير إزالة. المفتاح بييجي من أسرار الـCI، ولو مش موجود نرجع للتوقيع الافتراضي.
++    // من غير إزالة. مفيش توقيع افتراضي: غياب أي متغير توقيع بيوقف أي بناء بيطلّع
++    // نسخة إصدار، بدل ما يطلّع APK غير موقّع ويبان ناجح.
+     signingConfigs {
+         release {
+-            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+-            if (ksPath) {
+-                storeFile file(ksPath)
+-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
++            def signingEnv = [
++                ANDROID_KEYSTORE_PATH    : System.getenv("ANDROID_KEYSTORE_PATH"),
++                ANDROID_KEYSTORE_PASSWORD: System.getenv("ANDROID_KEYSTORE_PASSWORD"),
++                ANDROID_KEY_ALIAS        : System.getenv("ANDROID_KEY_ALIAS"),
++                ANDROID_KEY_PASSWORD     : System.getenv("ANDROID_KEY_PASSWORD"),
++            ]
++            def missingSigning = signingEnv.findAll { key, value ->
++                value == null || value.toString().trim().isEmpty()
++            }.keySet().sort()
++            // بناء الـdebug مش محتاج مفتاح الإصدار؛ أي مهمة تانية بتحتاجه.
++            def requestedTasks = gradle.startParameter.taskNames.collect { it.toLowerCase() }
++            def debugOnlyTasks = ['clean', 'tasks', 'projects', 'help', 'dependencies', 'properties', 'signingreport', 'lint']
++            def debugOnlyBuild = requestedTasks.every { task ->
++                def shortName = task.split(':').last()
++                shortName.contains('debug') || debugOnlyTasks.contains(shortName)
+             }
++            if (!missingSigning.isEmpty() && !debugOnlyBuild) {
++                throw new GradleException("ERROR: Signing configuration is incomplete.\n" +
++                    "إعداد التوقيع ناقص: المتغيرات دي مش موجودة أو فاضية: ${missingSigning.join(', ')}.\n" +
++                    "بناء الإصدار مش هيكمّل من غير مفتاح التوقيع، ومش هيطلّع APK غير موقّع.")
++            }
++            storeFile file(signingEnv.ANDROID_KEYSTORE_PATH)
++            storePassword signingEnv.ANDROID_KEYSTORE_PASSWORD
++            keyAlias signingEnv.ANDROID_KEY_ALIAS
++            keyPassword signingEnv.ANDROID_KEY_PASSWORD
+         }
+     }
+     buildTypes {
+         debug {
+-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+-                signingConfig signingConfigs.release
+-            }
++            // التصحيح مستقل تمامًا: توقيع debug الافتراضي، ومش بياخد مفتاح الإصدار.
+         }
+         release {
+-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+-                signingConfig signingConfigs.release
+-            }
++            // التوقيع إجباري في الإصدار: مفيش حالة يطلع فيها release من غير مفتاح.
++            signingConfig signingConfigs.release
+             minifyEnabled false
+             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+         }
+diff --git a/office/scripts/tests/signing-gate.harness.groovy b/office/scripts/tests/signing-gate.harness.groovy
+new file mode 100644
+index 0000000..ad2fcd8
+--- /dev/null
++++ b/office/scripts/tests/signing-gate.harness.groovy
+@@ -0,0 +1,40 @@
++// Harness: بينفّذ بلوك signingConfigs الحقيقي من build.gradle جوه Gradle/Groovy،
++// عشان نثبت سلوك بوابة التوقيع من غير ما نبني APK.
++// الاستخدام: java -cp <gradle lib jars> groovy.ui.GroovyMain signing-gate.harness.groovy <build.gradle> <task1,task2>
++import org.gradle.api.GradleException
++
++def text = new File(args[0]).getText('UTF-8')
++def start = text.indexOf('    signingConfigs {')
++if (start < 0) { System.err.println('NO_BLOCK'); System.exit(2) }
++def depth = 0
++def end = -1
++for (int i = start; i < text.length(); i++) {
++    def ch = text.charAt(i)
++    if (ch == '{' as char) depth++
++    else if (ch == '}' as char) { depth--; if (depth == 0) { end = i + 1; break } }
++}
++def block = text.substring(start, end)
++def tasks = args[1].split(',').findAll { it }
++
++def prelude = '''
++import org.gradle.api.GradleException
++class MockSigningConfig {
++    def storeFile(v) { this }
++    def storePassword(v) { this }
++    def keyAlias(v) { this }
++    def keyPassword(v) { this }
++    def release(Closure c) { c.delegate = this; c.resolveStrategy = Closure.DELEGATE_FIRST; c(); this }
++}
++def file(p) { p }
++def signingConfigs(Closure c) { def m = new MockSigningConfig(); c.delegate = m; c.resolveStrategy = Closure.DELEGATE_FIRST; c(); m }
++'''
++
++try {
++    def shell = new GroovyShell(new Binding([gradle: [startParameter: [taskNames: tasks]]]))
++    shell.evaluate(prelude + block)
++    println 'NO_THROW'
++} catch (Throwable t) {
++    // الفشل لازم يكون GradleException من بوابة التوقيع نفسها، مش خطأ تجميع.
++    def isGate = (t instanceof GradleException) && String.valueOf(t.message).startsWith('ERROR: Signing configuration is incomplete.')
++    println(isGate ? 'THROW_SIGNING' : 'THROW_OTHER: ' + t.class.name + ': ' + String.valueOf(t.message).take(160))
++}
+diff --git a/office/scripts/tests/verify-android-workflow-gates.test.mjs b/office/scripts/tests/verify-android-workflow-gates.test.mjs
+new file mode 100644
+index 0000000..1f835fa
+--- /dev/null
++++ b/office/scripts/tests/verify-android-workflow-gates.test.mjs
+@@ -0,0 +1,298 @@
++#!/usr/bin/env node
++/**
++ * اختبارات بوابات مسار الـAPK الموقّع (android-apk-main.yml + build.gradle).
++ *
++ * كل اختبار هنا بيشتغل على الملف الحقيقي، ومش بيعتمد على أي مكتبة خارجية.
++ * الاختبارات السلوكية بتشغّل نفس أوامر الخطوة اللي في الـworkflow في مجلد مؤقت
++ * وبتحقن `node` مزيّف بيرجع كود فشل، عشان تثبت إن الفشل بيوصل للـworkflow.
++ *
++ * اختبار التوقيع بيحتاج Gradle/Groovy (متغير GROOVY_CP): من غيره بيتطبع SKIP
++ * صريح، لأن ادعاء إنه اشتغل وهو ما اشتغلش أسوأ من إنه ما اشتغلش.
++ *
++ * الاستخدام: node scripts/tests/verify-android-workflow-gates.test.mjs
++ */
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
++
++const HERE = path.dirname(fileURLToPath(import.meta.url));
++const OFFICE = path.resolve(HERE, '..', '..');
++const REPO = path.resolve(OFFICE, '..');
++const WF_PATH = path.join(REPO, '.github', 'workflows', 'android-apk-main.yml');
++const GRADLE_PATH = path.join(OFFICE, 'android', 'app', 'build.gradle');
++const CERT_PIN = '592a8a3830c30d46c4fd27fcc52d8796cff89b68c98bfc7f214710dcb6fd6c87';
++
++const wf = fs.readFileSync(WF_PATH, 'utf8');
++const gradle = fs.readFileSync(GRADLE_PATH, 'utf8');
++const pkg = JSON.parse(fs.readFileSync(path.join(OFFICE, 'package.json'), 'utf8'));
++
++let failed = 0;
++const pass = (label) => console.log(`PASS  ${label}`);
++const fail = (label, detail) => { failed += 1; console.log(`FAIL  ${label}${detail ? `\n      ${detail}` : ''}`); };
++const skip = (label, why) => console.log(`SKIP  ${label} (${why})`);
++const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `gates-${name}-`));
++
++/** سكربت خطوة بالاسم، من غير إزاحة YAML. */
++const stepScript = (name) => {
++  const lines = wf.split('\n');
++  const start = lines.findIndex((l) => l.trim() === `- name: ${name}`);
++  if (start < 0) throw new Error(`الخطوة مش موجودة: ${name}`);
++  let i = start + 1;
++  let inline = null;
++  while (i < lines.length) {
++    if (/^\s+- name:/.test(lines[i])) throw new Error(`الخطوة ${name} مالهاش run`);
++    const m = lines[i].match(/^\s+run:\s*(.*)$/);
++    if (m) { inline = m[1].trim(); break; }
++    i += 1;
++  }
++  if (i >= lines.length) throw new Error(`الخطوة ${name} مالهاش run`);
++  if (inline && inline !== '|' && inline !== '>') return inline;
++  const baseIndent = lines[i].match(/^\s*/)[0].length + 2;
++  const out = [];
++  for (let j = i + 1; j < lines.length; j += 1) {
++    const line = lines[j];
++    if (line.trim() === '') { out.push(''); continue; }
++    if (line.match(/^\s*/)[0].length < baseIndent) break;
++    out.push(line.slice(baseIndent));
++  }
++  return out.join('\n');
++};
++
++/** بلوك Groovy بالكامل من أول علامة لآخر قوس متوازن. */
++const braceBlock = (text, marker) => {
++  const start = text.indexOf(marker);
++  if (start < 0) return '';
++  let depth = 0;
++  for (let i = start; i < text.length; i += 1) {
++    if (text[i] === '{') depth += 1;
++    else if (text[i] === '}') {
++      depth -= 1;
++      if (depth === 0) return text.slice(start, i + 1);
++    }
++  }
++  return '';
++};
++
++// ───────────────────────────────────────────────────────────────
++// ١) فحص الأرقام: الفشل لازم يوقف الـworkflow
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ١) بوابة فحص الأرقام ==');
++
++if (/\|\|\s*true/.test(stepScript('فحص الأرقام على الشاشات المرسومة'))) {
++  fail('خطوة فحص الأرقام فيها || true (الفشل بيتحوّل لتحذير)');
++} else {
++  pass('خطوة فحص الأرقام مفيهاش || true');
++}
++
++if (/continue-on-error\s*:\s*true/.test(wf)) fail('الـworkflow فيه continue-on-error: true');
++else pass('مفيش continue-on-error في الـworkflow');
++
++{
++  const script = stepScript('فحص الأرقام على الشاشات المرسومة');
++  const runWith = (nodeExit) => {
++    const dir = tmp('digits');
++    const bin = path.join(dir, 'bin');
++    fs.mkdirSync(bin, { recursive: true });
++    // node مزيّف: بيرجع كود الفشل اللي بنحدده، وبيكتب نفس رسالة السكربت الحقيقي.
++    fs.writeFileSync(path.join(bin, 'node'), `#!/bin/sh\necho "FAIL  فيه أرقام عربية-هندية: src/x.ts:1  رقم عربي-هندي في الكود"\nexit ${nodeExit}\n`, { mode: 0o755 });
++    return spawnSync('bash', ['-c', script], {
++      cwd: dir,
++      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
++      encoding: 'utf8',
++    });
++  };
++
++  const bad = runWith(1);
++  if (bad.status !== 0) pass(`فحص الأرقام الفاشل بيفشّل الخطوة (exit=${bad.status})`);
++  else fail('فحص الأرقام الفاشل عدّى بنجاح', `exit=${bad.status} stdout=${JSON.stringify(bad.stdout)}`);
++
++  const good = runWith(0);
++  if (good.status === 0) pass('فحص الأرقام الناجح بيعدّي (مفيش فشل وهمي)');
++  else fail('فحص الأرقام الناجح فشل', `exit=${good.status} stderr=${JSON.stringify(good.stderr)}`);
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٢) مصدر النسخة: مفيش تجاوز من الـdispatch
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٢) مصدر النسخة ==');
++
++{
++  const onBlock = wf.slice(wf.indexOf('\non:'), wf.indexOf('\njobs:'));
++  if (/inputs\s*:/.test(onBlock)) fail('لسه فيه inputs في workflow_dispatch', onBlock);
++  else pass('workflow_dispatch مفيهوش inputs');
++
++  if (/github\.event\.inputs/.test(wf)) fail('لسه فيه قراءة من github.event.inputs');
++  else pass('مفيش أي قراءة من github.event.inputs');
++
++  if (/\bpush\s*:/.test(onBlock) || /\bschedule\s*:/.test(onBlock)) fail('فيه trigger تاني غير workflow_dispatch');
++  else pass('التشغيل بـworkflow_dispatch بس');
++}
++
++{
++  // الاختبار السلوكي: نشغّل خطوة النسخة في مجلد فيه package.json، وبنحقن
++  // مدخلات dispatch في البيئة عشان نشوف هل بتأثر على الناتج.
++  let script = null;
++  try {
++    script = stepScript('تحديد النسخة من package.json (المصدر الوحيد)');
++  } catch (err) {
++    fail('مفيش خطوة نسخة بتقرا من package.json بس', String(err.message));
++  }
++  if (script) {
++  const runVersion = (extraEnv) => {
++    const dir = tmp('ver');
++    fs.mkdirSync(path.join(dir, 'office'), { recursive: true });
++    fs.writeFileSync(path.join(dir, 'office', 'package.json'), JSON.stringify({ version: pkg.version, androidVersionCode: pkg.androidVersionCode }));
++    const outFile = path.join(dir, 'github_output');
++    fs.writeFileSync(outFile, '');
++    const res = spawnSync('bash', ['-c', script], {
++      cwd: dir,
++      env: { ...process.env, GITHUB_OUTPUT: outFile, ...extraEnv },
++      encoding: 'utf8',
++    });
++    return { res, output: fs.readFileSync(outFile, 'utf8') };
++  };
++
++  const plain = runVersion({});
++  const expected = `version_name=${pkg.version}`;
++  const expectedCode = `version_code=${pkg.androidVersionCode}`;
++  if (plain.res.status === 0 && plain.output.includes(expected) && plain.output.includes(expectedCode)) {
++    pass(`النسخة بتتقرا من package.json: ${pkg.version} / vc${pkg.androidVersionCode}`);
++  } else {
++    fail('خطوة النسخة ما طلعتش قيم package.json', `exit=${plain.res.status} out=${JSON.stringify(plain.output)} err=${JSON.stringify(plain.res.stderr)}`);
++  }
++
++  const injected = runVersion({
++    INPUT_VERSION_NAME: '9.9.9',
++    INPUT_VERSION_CODE: '999',
++    VERSION_NAME: '9.9.9',
++    VERSION_CODE: '999',
++    GITHUB_EVENT_PATH: '/dev/null',
++  });
++  if (injected.output.includes(expected) && injected.output.includes(expectedCode) && !injected.output.includes('9.9.9')) {
++    pass('حقن مدخلات نسخة في البيئة مش بيغيّر الناتج');
++  } else {
++    fail('الناتج اتغيّر بحقن مدخلات نسخة', JSON.stringify(injected.output));
++  }
++  }
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٣) التوقيع: فشل مغلق، ومفيش release غير موقّع
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٣) توقيع الإصدار ==');
++
++const must = [
++  ['build.gradle بيرمي GradleException في إعدادات التوقيع', /signingConfigs\s*\{[\s\S]*?throw new GradleException[\s\S]*?buildTypes\s*\{/],
++  ['build.gradle بيقرا الأربعة متغيرات', /ANDROID_KEYSTORE_PATH[\s\S]*ANDROID_KEYSTORE_PASSWORD[\s\S]*ANDROID_KEY_ALIAS[\s\S]*ANDROID_KEY_PASSWORD/],
++  ['release بياخد signingConfigs.release من غير شرط', /release\s*\{[\s\S]*?signingConfig signingConfigs\.release[\s\S]*?minifyEnabled/],
++];
++const mustNot = [
++  ['شرط if (ksPath) بيسمح بتوقيع ناقص', /if\s*\(\s*ksPath\s*\)/],
++  ['تعليق «نرجع للتوقيع الافتراضي»', /التوقيع الافتراضي/],
++  ['شرط حوالين signingConfig في release', /release\s*\{\s*\n\s*if\s*\(/],
++];
++for (const [label, re] of must) (re.test(gradle) ? pass(label) : fail(label));
++for (const [label, re] of mustNot) (!re.test(gradle) ? pass(`مفيش: ${label}`) : fail(`لسه موجود: ${label}`));
++
++{
++  const buildTypes = braceBlock(gradle, 'buildTypes {');
++  const debugBlock = braceBlock(buildTypes, 'debug {');
++  const releaseBlock = braceBlock(buildTypes, 'release {');
++  if (!debugBlock) fail('مفيش بلوك debug في buildTypes');
++  else if (/signingConfig/.test(debugBlock)) fail('debug لسه بيربط توقيع', debugBlock);
++  else pass('debug مستقل: مفيش أي signingConfig جواه');
++  if (!releaseBlock) fail('مفيش بلوك release في buildTypes');
++  else if (!/signingConfig signingConfigs\.release/.test(releaseBlock)) fail('release مش مربوط بالتوقيع', releaseBlock);
++  else pass('release مربوط بـsigningConfigs.release');
++}
++
++{
++  // تنفيذ حقيقي لبلوك التوقيع الموجود في الملف، عبر Gradle/Groovy لو متاح.
++  const cp = process.env.GROOVY_CP;
++  if (!cp) {
++    skip('تنفيذ بلوك التوقيع بـGroovy', 'GROOVY_CP مش متعرّف');
++  } else {
++    // الهارنس ملف مستقل بيتقرا من نفس المجلد، عشان يتقري ويتعدّل لوحده.
++    const harness = fs.readFileSync(path.join(HERE, 'signing-gate.harness.groovy'), 'utf8');
++    const dir = tmp('sig');
++    const harnessPath = path.join(dir, 'harness.groovy');
++    fs.writeFileSync(harnessPath, harness);
++    const runHarness = (tasks, env) => spawnSync('java', ['-Dfile.encoding=UTF-8', '-cp', cp, 'groovy.ui.GroovyMain', harnessPath, GRADLE_PATH, tasks], {
++      env: { PATH: process.env.PATH, ...env },
++      encoding: 'utf8',
++    });
++    const signingEnv = {
++      ANDROID_KEYSTORE_PATH: '/tmp/legalai-release.jks',
++      ANDROID_KEYSTORE_PASSWORD: 'x',
++      ANDROID_KEY_ALIAS: 'legalai',
++      ANDROID_KEY_PASSWORD: 'x',
++    };
++    const cases = [
++      ['release من غير أي متغير توقيع بيفشل', 'assembleRelease', {}, 'THROW_SIGNING'],
++      ['build من غير متغيرات توقيع بيفشل', 'build', {}, 'THROW_SIGNING'],
++      ['release بمتغيرات ناقصة بيفشل', 'assembleRelease', { ANDROID_KEYSTORE_PATH: '/tmp/x.jks' }, 'THROW_SIGNING'],
++      ['debug من غير متغيرات بيفشل؟ لأ، لازم يعدّي', 'assembleDebug', {}, 'NO_THROW'],
++      ['release بمتغيرات كاملة بيعدّي', 'assembleRelease', signingEnv, 'NO_THROW'],
++    ];
++    for (const [label, tasks, env, want] of cases) {
++      const r = runHarness(tasks, env);
++      const got = (r.stdout || '').trim().split('\n').pop();
++      if (got === want) pass(`${label} (${got})`);
++      else fail(`${label}: متوقع ${want} وطلع ${got || r.stderr}`, r.stderr);
++    }
++  }
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٤) بصمة الشهادة المعتمدة ما اتغيّرتش
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٤) بصمة الشهادة ==');
++{
++  const hits = wf.split(CERT_PIN).length - 1;
++  if (hits === 1) pass(`البصمة المعتمدة موجودة مرة واحدة بالظبط: ${CERT_PIN}`);
++  else fail(`عدد مرات ظهور البصمة ${hits} بدل 1`);
++
++  const other = [...wf.matchAll(/\b[0-9a-f]{64}\b/g)].map((m) => m[0]).filter((h) => h !== CERT_PIN);
++  if (other.length === 0) pass('مفيش بصمة شهادة تانية في الـworkflow');
++  else fail(`فيه بصمات تانية: ${other.join(', ')}`);
++
++  const step = stepScript('فحص النسخة جوه الـAPK نفسه');
++  if (/apksigner[\s\S]*--print-certs[\s\S]*SHA-256/.test(step) && new RegExp(CERT_PIN).test(step)) {
++    pass('خطوة الفحص بتقارن بصمة الشهادة جوه الـAPK');
++  } else {
++    fail('خطوة الفحص مش بتقارن بصمة الشهادة');
++  }
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٥) حذف الـkeystore مضمون حتى لو البناء فشل
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٥) حذف مفتاح التوقيع ==');
++{
++  const lines = wf.split('\n');
++  const idx = lines.findIndex((l) => l.includes('مسح مفتاح التوقيع'));
++  if (idx < 0) fail('مفيش خطوة مسح لمفتاح التوقيع');
++  else {
++    const block = lines.slice(idx - 1, idx + 12).join('\n');
++    if (/if:\s*\$\{\{\s*always\(\)\s*\}\}/.test(block)) pass('خطوة المسح بـif: always()');
++    else fail('خطوة المسح مش مضمونة بـalways()', block);
++    if (/shred -u/.test(block)) pass('بتستخدم shred -u');
++    else fail('مش بتستخدم shred -u');
++    if (/test ! -e/.test(block)) pass('بتتأكد إن الملف مش موجود بعد المسح');
++    else fail('مفيش تأكيد بعد المسح');
++    const lastStep = lines.slice(lines.lastIndexOf('      - name:')).join('\n');
++    if (lines.slice(idx).join('\n').includes('test ! -e') && !lastStep.includes('run:')) pass('خطوة المسح هي آخر خطوة في الـjob');
++  }
++  const restore = stepScript('استعادة مفتاح التوقيع');
++  if (/exit 1/.test(restore) && /ANDROID_KEYSTORE_BASE64/.test(restore)) pass('الاستعادة بتفشل لو السر غايب');
++  else fail('الاستعادة مش بتفشل لو السر غايب');
++}
++
++console.log('');
++if (failed) {
++  console.log(`FAILED  ${failed} اختبار`);
++  process.exit(1);
++}
++console.log('ALL PASS  بوابات مسار الـAPK الموقّع');
