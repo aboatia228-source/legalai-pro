@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "repo": "aboatia228-source/legalai-pro",
+  "generatedAt": "2026-12-21T20:03:27.258Z",
+  "generatedBy": "office/scripts/audit-version-floor.mjs",
+  "versionSource": "AndroidManifest.xml داخل الـAPK (AXML) — versionCode",
+  "highestVersionCode": 159,
+  "releases": [
+    {
+      "tag": "android-1.2.24",
+      "releaseId": 484953359,
+      "publishedAt": "2026-12-16T14:41:54Z",
+      "assetName": "LegalAI-Pro-Main-1.2.24-vc126.apk",
+      "assetSize": 21469093,
+      "assetDigest": "sha256:28721d22d9ebce0dfbe2a459ac6686e6fc2c735b8ea51da58c9d66fd491b00b7",
+      "versionCode": 126,
+      "versionName": "1.2.24"
+    },
+    {
+      "tag": "android-1.2.25",
+      "releaseId": 485043092,
+      "publishedAt": "2026-12-16T15:41:02Z",
+      "assetName": "LegalAI-Pro-Main-1.2.25-vc127.apk",
+      "assetSize": 22397144,
+      "assetDigest": "sha256:7356c9aa3b7da50bc0f4adbd9161e6be5cb59a3baf06f10d4263212bc0684ec0",
+      "versionCode": 127,
+      "versionName": "1.2.25"
+    },
+    {
+      "tag": "android-1.2.26",
+      "releaseId": 485147705,
+      "publishedAt": "2026-12-16T16:54:43Z",
+      "assetName": "LegalAI-Pro-Main-1.2.26-vc129.apk",
+      "assetSize": 22086055,
+      "assetDigest": "sha256:a97c1e3b984072b129420d78ec307e1bc1b896cec864cce4caa74bb00bc764d9",
+      "versionCode": 129,
+      "versionName": "1.2.26"
+    },
+    {
+      "tag": "android-1.2.32",
+      "releaseId": 485564362,
+      "publishedAt": "2026-12-16T22:47:02Z",
+      "assetName": "LegalAI-Pro-Main-1.2.32-vc135.apk",
+      "assetSize": 17523877,
+      "assetDigest": "sha256:aa91664285181edcdec161132e1fdd88c1b5c12ba657a1979cd3941571255efa",
+      "versionCode": 135,
+      "versionName": "1.2.32"
+    },
+    {
+      "tag": "android-1.2.33",
+      "releaseId": 485580349,
+      "publishedAt": "2026-12-16T23:04:44Z",
+      "assetName": "LegalAI-Pro-Main-1.2.33-vc136.apk",
+      "assetSize": 17524441,
+      "assetDigest": "sha256:8eeff83734b5ae84dc428324a675033f9c722740cf38df66f148581ad13d2c02",
+      "versionCode": 136,
+      "versionName": "1.2.33"
+    },
+    {
+      "tag": "android-1.2.35",
+      "releaseId": 485617467,
+      "publishedAt": "2026-12-16T23:47:16Z",
+      "assetName": "LegalAI-Pro-Main-1.2.35-vc138.apk",
+      "assetSize": 17525264,
+      "assetDigest": "sha256:4963849cb74ec86c1b8b28b3ff13e376c8dad0b6aeeff2369939018e76f68b87",
+      "versionCode": 138,
+      "versionName": "1.2.35"
+    },
+    {
+      "tag": "android-1.2.39",
+      "releaseId": 485898410,
+      "publishedAt": "2026-12-17T05:50:52Z",
+      "assetName": "LegalAI-Pro-Main-1.2.39-vc142.apk",
+      "assetSize": 17525830,
+      "assetDigest": "sha256:16ca5f0507f8def82835ca3a1d140e24ec17c747173eeda406395469ec2d92df",
+      "versionCode": 142,
+      "versionName": "1.2.39"
+    },
+    {
+      "tag": "android-1.2.40",
+      "releaseId": 485915496,
+      "publishedAt": "2026-12-17T06:12:09Z",
+      "assetName": "LegalAI-Pro-Main-1.2.40-vc143.apk",
+      "assetSize": 17529611,
+      "assetDigest": "sha256:5593c275d8bcb061eda164d85b9b4ef8c341cf7fd5586d4561a0f8609bda21ac",
+      "versionCode": 143,
+      "versionName": "1.2.40"
+    },
+    {
+      "tag": "android-1.2.41",
+      "releaseId": 487307968,
+      "publishedAt": "2026-12-18T02:30:09Z",
+      "assetName": "LegalAI-Pro-Main-1.2.41-vc144.apk",
+      "assetSize": 17529656,
+      "assetDigest": "sha256:3b200ba6dfdc65c1351dae5a82e71c9727f837c73cbe3d2251941d5d82813c57",
+      "versionCode": 144,
+      "versionName": "1.2.41"
+    },
+    {
+      "tag": "android-1.2.42",
+      "releaseId": 487344205,
+      "publishedAt": "2026-12-18T03:19:10Z",
+      "assetName": "LegalAI-Pro-Main-1.2.42-vc145.apk",
+      "assetSize": 17530304,
+      "assetDigest": "sha256:52ffb1a6a75bf25ff08f595c9b54c6b6b1b2121deac7118913680b803ba9ffd8",
+      "versionCode": 145,
+      "versionName": "1.2.42"
+    },
+    {
+      "tag": "android-1.2.46",
+      "releaseId": 487374825,
+      "publishedAt": "2026-12-18T04:02:24Z",
+      "assetName": "LegalAI-Pro-Main-1.2.46-vc149.apk",
+      "assetSize": 17530383,
+      "assetDigest": "sha256:42b8e330598661a5c084468d4531a238f6226507c72376a95dce82f6c3dd4dc1",
+      "versionCode": 149,
+      "versionName": "1.2.46"
+    },
+    {
+      "tag": "android-1.2.51",
+      "releaseId": 487390500,
+      "publishedAt": "2026-12-18T04:24:59Z",
+      "assetName": "LegalAI-Pro-Main-1.2.51-vc154.apk",
+      "assetSize": 17530526,
+      "assetDigest": "sha256:4f9c332328eabe1c7103a55030dde7303a80e24d1fe3cb49cde91c038d3d13a6",
+      "versionCode": 154,
+      "versionName": "1.2.51"
+    },
+    {
+      "tag": "android-1.2.52",
+      "releaseId": 487395156,
+      "publishedAt": "2026-12-18T04:32:03Z",
+      "assetName": "LegalAI-Pro-Main-1.2.52-vc155.apk",
+      "assetSize": 17530554,
+      "assetDigest": "sha256:25e2f8aa2db8ee6602266cdb557302ecb94be30a333eb46697cb2b635b297667",
+      "versionCode": 155,
+      "versionName": "1.2.52"
+    },
+    {
+      "tag": "android-1.2.54",
+      "releaseId": 487416880,
+      "publishedAt": "2026-12-18T05:03:50Z",
+      "assetName": "LegalAI-Pro-Main-1.2.54-vc157.apk",
+      "assetSize": 17530602,
+      "assetDigest": "sha256:a0a72b57aa88f63440a13d40a148939ade97c29b081fa9161e4b8a9dd363dacf",
+      "versionCode": 157,
+      "versionName": "1.2.54"
+    },
+    {
+      "tag": "android-1.2.55",
+      "releaseId": 487443891,
+      "publishedAt": "2026-12-18T05:42:15Z",
+      "assetName": "LegalAI-Pro-Main-1.2.55-vc158.apk",
+      "assetSize": 17530617,
+      "assetDigest": "sha256:d657a50d3940b762fc809ca75844492beaa759977bf19a071cd76429b35ec058",
+      "versionCode": 158,
+      "versionName": "1.2.55"
+    },
+    {
+      "tag": "android-1.1.0",
+      "releaseId": 489480340,
+      "publishedAt": "2026-12-19T21:52:11Z",
+      "assetName": "LegalAI-Pro-Main-1.1.0-vc159.apk",
+      "assetSize": 21955771,
+      "assetDigest": "sha256:bfcad405ef39c60342242cc3eec7d2715fbe4a6aaeb67069641f4a57caf617da",
+      "versionCode": 159,
+      "versionName": "1.1.0"
+    }
+  ]
+}

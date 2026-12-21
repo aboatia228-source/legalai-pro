@@ -1,0 +1,282 @@
+import { isFullAccessRole } from '../auth/roles';
+import { UI } from '../lib/uiText';
+import React from 'react';
+import { TabId, ThemeMode } from '../types';
+import { canAccessModule, type RoleProfile } from '../auth/roles';
+import { visibleNavItems } from '../lib/navFilter';
+import { APP_LOGO_DATA_URI } from '../lib/appLogo';
+import { NAV_ITEMS } from '../config/navigation';
+import {
+  ChevronRight,
+  ChevronLeft,
+  PanelRightClose,
+  PanelRightOpen
+} from 'lucide-react';
+
+interface Props {
+  activeTab: TabId;
+  onSelectTab: (tab: TabId) => void;
+  brandTitle?: string;
+  tomorrowSessionCount: number;
+  reviewCasesCount?: number;
+  pendingApprovalsCount?: number;
+  themeMode?: ThemeMode;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
+  /** Signed-in role: navigation is filtered by the shared permission matrix. */
+  profile?: RoleProfile | null;
+}
+
+interface NavItem {
+  id: TabId;
+  label: string;
+  icon: React.ElementType;
+  badge?: number;
+}
+
+export const Sidebar: React.FC<Props> = ({
+  activeTab,
+  onSelectTab,
+  brandTitle = UI.t02,
+  tomorrowSessionCount,
+  reviewCasesCount = 0,
+  pendingApprovalsCount = 0,
+  themeMode = 'light',
+  isCollapsed = false,
+  onToggleCollapse,
+  hidePcOnly = false,
+  profile = null,
+}) => {
+  const isDark = themeMode === 'dark';
+
+  // الأسماء والأيقونات من قائمة التنقل الواحدة، والشارات بس هي اللي بتتحسب هنا.
+  const badges: Partial<Record<TabId, number | undefined>> = {
+    'calendar-sessions': tomorrowSessionCount > 0 ? tomorrowSessionCount : undefined,
+    'review-cases': reviewCasesCount > 0 ? reviewCasesCount : undefined,
+    'users-sync': pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
+  };
+  const allNavItems: NavItem[] = NAV_ITEMS.map((item) => ({
+    id: item.id,
+    label: item.label,
+    icon: item.icon,
+    badge: badges[item.id],
+  }));
+
+
+  // Every item passes through the shared matrix, so a role never renders a
+  // module it cannot use. The hub enforces the same matrix server-side.
+  // «المستخدمون والمزامنة» عنصر واحد؛ جوّاه تبويب المستخدمين للمدير العام فقط.
+  const PC_ONLY_MODULES: string[] = [];
+  const navItems: NavItem[] = visibleNavItems(allNavItems, profile, { hidePcOnly, pcOnlyModules: PC_ONLY_MODULES });
+
+
+  return (
+    <>
+      <aside className={`app-sidebar flex flex-col shrink-0 select-none z-40 transition-all duration-300 ease-in-out ${
+        isCollapsed ? 'md:w-16 w-64' : 'w-64'
+      } ${
+        isDark
+          ? 'liquid-glass text-slate-100 border-l border-slate-200/70 dark:border-white/10 shadow-2xl'
+          : 'liquid-glass text-slate-800 border-l border-[#f1fcfc]/80 shadow-[0_4px_24px_rgba(0,0,0,0.04)]'
+      } hidden md:flex md:relative md:translate-x-0`}>
+        {/* Brand Header */}
+        <div className={`relative flex items-center justify-between border-b transition-colors ${
+          isCollapsed ? 'px-2 py-3 justify-center' : 'px-4 py-3.5'
+        } ${
+          isDark 
+            ? 'border-slate-200/70 dark:border-white/10 bg-white/[0.02]' 
+            : 'border-slate-200/80 bg-slate-50/70'
+        }`}>
+          {!isCollapsed ? (
+            <>
+              <div className="flex items-center gap-3 overflow-hidden">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border overflow-hidden p-0.5 transition-all ${
+                  isDark
+                    ? 'liquid-glass-btn border-amber-400/40 bg-slate-900/90 shadow-[0_0_15px_var(--accent-glow)]'
+                    : 'border-amber-400/50 bg-white shadow-sm'
+                }`}>
+                  <img
+                    src={APP_LOGO_DATA_URI}
+                    alt="شعار التطبيق"
+                    className="w-full h-full object-contain rounded-lg"
+                  />
+                </div>
+                <div className="overflow-hidden">
+                  <h1 className={`text-sm font-extrabold truncate tracking-tight transition-colors ${
+                    isDark ? 'text-amber-400' : 'text-slate-900'
+                  }`}>
+                    {brandTitle}
+                  </h1>
+                  <p className={`text-[11px] truncate font-medium transition-colors ${
+                    isDark ? 'text-slate-500 dark:text-slate-300/80' : 'text-slate-600 dark:text-slate-400'
+                  }`}>
+                    نظام المحامي الرقمي
+                  </p>
+                </div>
+              </div>
+
+              {/* Toggle Collapse button (desktop) */}
+              {onToggleCollapse && (
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  className={`hidden md:flex p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    isDark 
+                      ? 'text-slate-500 dark:text-slate-400 hover:text-amber-300 hover:bg-white/10' 
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 hover:bg-slate-200/70'
+                  }`}
+                  title="ضم القائمة الجانبية (رموز فقط)"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
+            </>
+          ) : (
+            /* Collapsed Header State: icon with expand toggle */
+            <div className="flex flex-col items-center justify-center w-full gap-1.5">
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all border cursor-pointer group ${
+                  isDark
+                    ? 'liquid-glass-btn text-amber-400 border-amber-400/30 bg-amber-500/15 hover:bg-amber-500/25 shadow-[0_0_15px_var(--accent-glow)]'
+                    : 'text-amber-700 border-amber-400/40 bg-gradient-to-br from-amber-50 to-amber-100 hover:bg-amber-200/80 shadow-sm'
+                }`}
+                title="توسيع القائمة الجانبية"
+              >
+                <ChevronLeft className="w-5 h-5 text-amber-400 group-hover:scale-110 transition-transform" />
+              </button>
+            </div>
+          )}
+
+        </div>
+
+        {/* Nav items list */}
+        <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-1.5 py-3 space-y-1.5' : 'px-2 py-2.5 space-y-1'}`}>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+
+            if (isCollapsed) {
+              /* Collapsed item: ONLY Icon with floating tooltip */
+              return (
+                <div key={item.id} className="relative group flex justify-center w-full">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectTab(item.id);
+                    }}
+                    className={`relative w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-150 ${
+                      isActive
+                        ? isDark
+                          ? 'bg-amber-500/30 text-amber-300 border border-amber-400/50 shadow-[0_0_14px_var(--accent-glow)]'
+                          : 'bg-amber-500 text-white shadow-md'
+                        : isDark
+                          ? 'text-slate-500 dark:text-slate-400 hover:text-amber-300 hover:bg-white/[0.08]'
+                          : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                    }`}
+                    title={item.label}
+                  >
+                    <Icon className={`w-5 h-5 shrink-0 transition-transform ${isActive ? 'scale-110' : 'group-hover:scale-110'}`} />
+
+                    {/* Compact Badge on icon */}
+                    {item.badge !== undefined && (
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-amber-500 text-slate-950 font-black text-[9px] rounded-full flex items-center justify-center border-2 border-slate-900 shadow">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Floating tooltip to the left side in RTL */}
+                  <div className="absolute right-full mr-3 top-1/2 -translate-y-1/2 px-3 py-1.5 bg-slate-900/95 text-white text-xs font-bold rounded-xl shadow-2xl whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-all duration-150 z-[999] border border-white/15 backdrop-blur-md">
+                    <div className="flex items-center gap-1.5">
+                      <span>{item.label}</span>
+                      {item.badge !== undefined && (
+                        <span className="px-1.5 py-0.2 bg-amber-400 text-slate-950 rounded-full font-extrabold text-[10px]">
+                          {item.badge}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            /* Expanded item: Full icon + text + badge */
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelectTab(item.id);
+                }}
+                className={`w-full group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer text-right transition-all duration-150 ${
+                  isActive
+                    ? isDark
+                      ? 'bg-gradient-to-r from-amber-500/25 via-amber-500/15 to-transparent text-amber-300 border border-amber-400/35 border-r-4 border-r-amber-400 shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_4px_12px_rgba(0,0,0,0.2)]'
+                      : 'bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/5 text-amber-950 font-bold border border-amber-400/40 border-r-4 border-r-amber-500 shadow-sm'
+                    : isDark
+                      ? 'text-slate-500 dark:text-slate-300 hover:text-amber-300 hover:bg-white/[0.06] hover:border-slate-200/70 dark:border-white/10 border border-transparent'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/90 hover:border-slate-200/80 border border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 truncate">
+                  <Icon className={`w-4 h-4 shrink-0 transition-transform ${
+                    isActive 
+                      ? isDark ? 'text-amber-400 scale-110' : 'text-amber-600 scale-110' 
+                      : isDark ? 'text-slate-500 dark:text-slate-400' : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-600'
+                  }`} />
+                  <span className="truncate">{item.label}</span>
+                </div>
+                {item.badge !== undefined && (
+                  <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full shrink-0 shadow-sm ${
+                    isDark
+                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_var(--accent-glow)]'
+                      : 'bg-amber-500 text-white shadow-sm'
+                  }`}>
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Footer Info */}
+        <div className={`p-2.5 border-t text-[11px] text-center transition-colors ${
+          isDark 
+            ? 'border-slate-200/70 dark:border-white/10 bg-white/[0.02] text-slate-500 dark:text-slate-400' 
+            : 'border-slate-200/80 bg-slate-50/70 text-slate-600 dark:text-slate-400'
+        }`}>
+          {!isCollapsed ? (
+            <div className="flex items-center justify-between">
+              <span className={`font-medium ${isDark ? 'text-amber-400/80' : 'text-amber-700'}`}>
+                المنظومة الذكية O(1)
+              </span>
+              {onToggleCollapse && (
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  className="p-1 text-slate-500 dark:text-slate-400 hover:text-amber-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                  title="ضم القائمة (رموز فقط)"
+                >
+                  <PanelRightClose className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="w-full flex items-center justify-center p-1 text-slate-500 dark:text-slate-400 hover:text-amber-400 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+              title="توسيع القائمة الجانبية"
+            >
+              <PanelRightOpen className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </aside>
+    </>
+  );
+};
+

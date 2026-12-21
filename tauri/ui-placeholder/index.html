@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8"><title>تعذّر فتح المكتب</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0;background:#f8fafc;color:#172843;font:17px 'Segoe UI',sans-serif;line-height:1.7}main{margin:8vh auto;padding:1.6rem;max-width:600px;background:#fff;border:1px solid #dce5ef;border-radius:16px}h1{margin-top:0;font-size:23px}</style>
+<main><h1>تعذّر فتح المكتب</h1><p id="reason"></p><p>البرنامج ما استبدلش ملفات المكتب. اقفل النافذة لحد ما السبب يتراجع.</p></main>
+<script>
+const messages = {
+  port: 'منفذ المكتب مشغول. لو النسخة القديمة مفتوحة، اقفلها من «خروج نهائي» قبل تشغيل النسخة الجديدة.',
+  legacy: 'النسخة الجديدة لقت قاعدة بيانات قديمة جنب مخزن المزامنة. محتاجين نراجع الاتنين قبل نقل المكتب، عشان ما يختفيش أي سجل.',
+  'foreign-store': 'فيه ملفات مكتب على الجهاز من غير إعداد للتنصيب ده. البرنامج ما فتحهاش وما غيّرش فيها، عشان ما يفتحش مكتب مش بتاعه.',
+  'many-offices': 'فيه أكتر من مكتب مسجّل على الجهاز ده. البرنامج مش هيختار بالنيابة عنك — اقفل النسخ التانية وافتح المكتب اللي انت عايزه.',
+  hub: 'خدمة المكتب ما بدأت. راجع سجل التشغيل قبل ما تفتح المكتب تاني.',
+  store: 'خدمة المكتب اشتغلت، لكن المخزن ما جاهزش في الوقت المتوقع. اقفل البرنامج وافتحه تاني — ولو اتكرر، ابعت سجل التشغيل من مجلد المكتب.'
+};
+document.getElementById('reason').textContent = messages[new URLSearchParams(location.search).get('reason')] || messages.hub;
+</script></html>

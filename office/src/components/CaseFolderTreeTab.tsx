@@ -1,0 +1,372 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FolderTree, RefreshCw, FileWarning, FilePlus2, Loader2 } from 'lucide-react';
+import type { Client } from '../types';
+
+/**
+ * شاشة شجرة ملفات القضايا: بتعرض اللي على القرص فعلاً — الموكل ← الخصم ←
+ * القضية ← المستندات — مش اللي في السجلات بس. ومعاها تقرير الانحراف
+ * (ملفات على القرص مش مسجّلة، أو سجلات ملفها مش موجود)، وتسجيل الملف اللي
+ * المستخدم حاطه بإيده بعد التنصيب.
+ *
+ * مفيش ترحيل ولا دمج ولا نقل ولا حذف لأي بيانات قديمة: التنصيب بيبدأ نضيف،
+ * وكل حاجة بتتعمل من أول سجل في الشكل الجديد.
+ */
+
+interface TreeFile {
+  name: string;
+  relPath: string;
+  sizeBytes: number;
+  modifiedAt: string;
+}
+
+interface TreeCase {
+  caseNo: string;
+  dirName: string;
+  relPath: string;
+  files: TreeFile[];
+  subFolders: { name: string; fileCount: number }[];
+}
+
+interface TreeOpponent {
+  name: string;
+  relPath: string;
+  cases: TreeCase[];
+  fileCount: number;
+}
+
+interface TreeClient {
+  name: string;
+  relPath: string;
+  opponents: TreeOpponent[];
+  sharedCases: TreeCase[];
+  hasSharedFolder: boolean;
+}
+
+
+
+
+
+
+interface DriftReport {
+  unregisteredFiles: { clientName: string; opponent: string; caseNo: string; relPath: string }[];
+  missingFiles: { clientName: string; caseNo: string; fileName: string; documentId: string }[];
+  diskFileCount: number;
+  registeredDocumentCount: number;
+  notes: string[];
+}
+
+interface Props {
+  clients: Client[];
+  clientsBasePath?: string;
+  /** الوصول من شاشة القضايا: بيفتح الموكل ده على طول. */
+  initialClient?: string;
+  initialCaseNo?: string;
+  onBack?: () => void;
+  onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
+}
+
+import { formatBytes } from '../lib/format';
+
+export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, initialCaseNo, onBack, onNotify }: Props) {
+  const baseRoot = String(clientsBasePath || '').trim();
+  const [tree, setTree] = useState<TreeClient[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [drift, setDrift] = useState<DriftReport | null>(null);
+  const [busyPanel, setBusyPanel] = useState<'' | 'tree' | 'drift'>('');
+  const [openClient, setOpenClient] = useState<string>(String(initialClient || ''));
+  const [openOpponent, setOpenOpponent] = useState<string>('');
+  const [registering, setRegistering] = useState('');
+
+  const post = useCallback(async (url: string, body: Record<string, unknown>) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.success === false) {
+      throw new Error(String(data?.message || data?.error || 'الطلب ما نجحش'));
+    }
+    return data;
+  }, []);
+
+  const loadTree = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await post('/api/folders/tree', { baseRoot });
+      setTree(Array.isArray(data.clients) ? data.clients : []);
+    } catch (err: any) {
+      setError(err?.message || 'مش قادر أقرا مجلدات المكتب');
+      setTree([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [baseRoot, post]);
+
+  useEffect(() => {
+    void loadTree();
+  }, [loadTree]);
+
+  const totals = useMemo(() => {
+    let opponents = 0;
+    let cases = 0;
+    let files = 0;
+    tree.forEach((c) => {
+      opponents += c.opponents.length;
+      c.opponents.forEach((o) => {
+        cases += o.cases.length;
+        files += o.fileCount;
+      });
+      cases += c.sharedCases.length;
+      files += c.sharedCases.reduce((n, cs) => n + cs.files.length, 0);
+    });
+    return { clients: tree.length, opponents, cases, files };
+  }, [tree]);
+
+
+  const showDrift = async () => {
+    setBusyPanel('drift');
+    try {
+      const data = await post('/api/folders/drift-report', { baseRoot });
+      setDrift(data.report || null);
+    } catch (err: any) {
+      onNotify?.(err?.message || 'تقرير الانحراف ما اشتغلش', 'error');
+    } finally {
+      setBusyPanel('');
+    }
+  };
+
+  const registerFile = async (row: DriftReport['unregisteredFiles'][number]) => {
+    const key = `${row.clientName}|${row.relPath}`;
+    setRegistering(key);
+    try {
+      await post('/api/folders/register-file', {
+        baseRoot,
+        clientName: row.clientName,
+        opponent: row.opponent,
+        caseNo: row.caseNo,
+        relPath: row.relPath,
+      });
+      onNotify?.(`اتسجّل: ${row.relPath.split('/').pop()}`, 'success');
+      await showDrift();
+    } catch (err: any) {
+      onNotify?.(err?.message || 'التسجيل ما نجحش', 'error');
+    } finally {
+      setRegistering('');
+    }
+  };
+
+
+
+  const knownClients = useMemo(() => new Set(clients.map((c) => String(c.name || '').trim())), [clients]);
+
+  return (
+    <div className="space-y-4" dir="rtl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="rounded-lg border border-slate-300 px-2 py-1 text-xs dark:border-slate-600"
+            >
+              رجوع للقضايا
+            </button>
+          )}
+          <FolderTree className="h-5 w-5 text-emerald-500" />
+          <h2 className="text-lg font-bold">شجرة ملفات القضايا</h2>
+          {initialCaseNo && <span className="text-xs text-slate-500">قضية {initialCaseNo}</span>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void loadTree()}
+            className="flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            تحديث الشجرة
+          </button>
+          <button
+            type="button"
+            onClick={() => void showDrift()}
+            className="flex items-center gap-1 rounded-lg border border-rose-400 px-3 py-1.5 text-sm text-rose-700 dark:text-rose-300"
+          >
+            {busyPanel === 'drift' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileWarning className="h-4 w-4" />}
+            تقرير الانحراف
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          { label: 'الموكلون', value: totals.clients },
+          { label: 'الخصوم', value: totals.opponents },
+          { label: 'القضايا', value: totals.cases },
+          { label: 'الملفات', value: totals.files },
+        ].map((box) => (
+          <div key={box.label} className="rounded-xl border border-slate-200 p-3 text-center dark:border-slate-700">
+            <div className="text-xl font-bold">{box.value}</div>
+            <div className="text-xs text-slate-500">{box.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">
+          {error}
+        </div>
+      )}
+
+      {!error && !loading && tree.length === 0 && (
+        <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+          مفيش مجلدات موكلين على الجهاز في المسار: {baseRoot || 'المسار الافتراضي'}.
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {tree.map((client) => (
+          <div key={client.name} className="rounded-xl border border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setOpenClient(openClient === client.name ? '' : client.name)}
+              className="flex w-full items-center justify-between px-3 py-2 text-sm font-bold"
+            >
+              <span className="flex items-center gap-2">
+                {client.name}
+                {!knownClients.has(client.name) && (
+                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-normal text-amber-800">
+                    مجلد مش مسجّل كموكل
+                  </span>
+                )}
+              </span>
+              <span className="text-xs font-normal text-slate-500">
+                {client.opponents.length} خصم — {client.opponents.reduce((n, o) => n + o.fileCount, 0)} ملف
+              </span>
+            </button>
+            {openClient === client.name && (
+              <div className="space-y-2 border-t border-slate-200 p-2 dark:border-slate-700">
+                {client.opponents.map((opp) => {
+                  const key = `${client.name}/${opp.name}`;
+                  return (
+                    <div key={key} className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800/40">
+                      <button
+                        type="button"
+                        onClick={() => setOpenOpponent(openOpponent === key ? '' : key)}
+                        className="flex w-full items-center justify-between text-sm"
+                      >
+                        <span className="font-semibold">{opp.name}</span>
+                        <span className="text-xs text-slate-500">{`${opp.cases.length} قضية — ${opp.fileCount} ملف`}</span>
+                      </button>
+                      {openOpponent === key && opp.cases.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          {opp.cases.map((cs) => (
+                            <div key={cs.dirName} className="rounded border border-slate-200 p-2 text-xs dark:border-slate-700">
+                              <div className="font-semibold">
+                                قضية {cs.caseNo || 'بدون رقم'} — {cs.files.length} ملف
+                              </div>
+                              <div className="mt-1 flex flex-wrap gap-2">
+                                {cs.subFolders.map((sf) => (
+                                  <span key={sf.name} className="rounded bg-white px-1.5 py-0.5 text-[11px] dark:bg-slate-900">
+                                    {sf.name}: {sf.fileCount}
+                                  </span>
+                                ))}
+                              </div>
+                              {cs.files.length > 0 && (
+                                <ul className="mt-1 space-y-0.5">
+                                  {cs.files.slice(0, 40).map((f) => (
+                                    <li key={f.relPath} className="flex justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                                      <span>{f.name}</span>
+                                      <span className="text-slate-400">{formatBytes(f.sizeBytes)}</span>
+                                    </li>
+                                  ))}
+                                  {cs.files.length > 40 && (
+                                    <li className="text-[11px] text-slate-400">و{cs.files.length - 40} ملف كمان</li>
+                                  )}
+                                </ul>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {client.hasSharedFolder && (
+                  <div className="rounded-lg bg-amber-50 p-2 dark:bg-amber-950/30">
+                    <div className="text-sm font-semibold">قضايا الخصوم المشتركة</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                      {client.sharedCases.length} قضية بأكتر من خصم — مكانها هنا وبس، ومش في مجلد أي خصم.
+                    </div>
+                    <div className="mt-1 space-y-1">
+                      {client.sharedCases.map((cs) => (
+                        <div key={cs.dirName} className="rounded border border-amber-200 p-2 text-[11px] dark:border-amber-800">
+                          <span className="font-semibold">قضية {cs.caseNo || 'بدون رقم'}</span> — {cs.files.length} ملف
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {client.opponents.length === 0 && <div className="text-xs text-slate-500">مفيش خصوم في المجلد ده.</div>}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {drift && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50/60 p-3 dark:bg-rose-950/30">
+          <h3 className="mb-2 text-sm font-bold">تقرير الانحراف</h3>
+          <div className="mb-2 text-xs">
+            ملفات على القرص: {drift.diskFileCount} — سجلات مستندات: {drift.registeredDocumentCount}
+          </div>
+          <div className="mb-1 text-xs font-semibold">ملفات على القرص مش مسجّلة ({drift.unregisteredFiles.length})</div>
+          {drift.unregisteredFiles.length === 0 ? (
+            <div className="text-sm">كل الملفات اللي على القرص مسجّلة.</div>
+          ) : (
+            <div className="max-h-64 space-y-1 overflow-auto">
+              {drift.unregisteredFiles.map((row) => {
+                const key = `${row.clientName}|${row.relPath}`;
+                return (
+                  <div key={key} className="flex items-center justify-between gap-2 rounded bg-white px-2 py-1 text-[11px] dark:bg-slate-900">
+                    <span>
+                      {row.clientName} / {row.opponent} / قضية {row.caseNo || 'بدون رقم'} — {row.relPath}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void registerFile(row)}
+                      className="flex shrink-0 items-center gap-1 rounded border border-emerald-400 px-2 py-0.5 text-emerald-700 dark:text-emerald-300"
+                    >
+                      {registering === key ? <Loader2 className="h-3 w-3 animate-spin" /> : <FilePlus2 className="h-3 w-3" />}
+                      سجّل الملف
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div className="mt-2 mb-1 text-xs font-semibold">سجلات ملفها مش موجود على القرص ({drift.missingFiles.length})</div>
+          {drift.missingFiles.length === 0 ? (
+            <div className="text-sm">مفيش سجلات فاقدة ملفها.</div>
+          ) : (
+            <div className="max-h-40 space-y-1 overflow-auto">
+              {drift.missingFiles.map((row) => (
+                <div key={row.documentId} className="rounded bg-white px-2 py-1 text-[11px] dark:bg-slate-900">
+                  {row.clientName} / قضية {row.caseNo || 'بدون رقم'} — {row.fileName}
+                </div>
+              ))}
+            </div>
+          )}
+          <ul className="mt-2 list-disc pr-4 text-[11px] text-slate-600 dark:text-slate-300">
+            {drift.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default CaseFolderTreeTab;

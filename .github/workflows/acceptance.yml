@@ -1,0 +1,62 @@
+name: Acceptance (server suites)
+
+# مصفوفة القبول وسلاسل الصلاحيات والمزامنة: مفيش متصفح، وبتخلص في ثواني.
+# اللي بتقيسه هو نفس اللي بيوجع صاحب المكتب: الربط، الصلاحيات، الاعتماد،
+# الحذف، الملفات الواردة، والمصروف الميداني.
+on:
+  push:
+    branches:
+      - cleanup/desloppify-1.1.1
+      - main
+  workflow_dispatch:
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: office
+    steps:
+      - name: سحب الكود
+        uses: actions/checkout@v4
+
+      - name: تثبيت Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تثبيت الحزم
+        run: npm ci --no-audit --no-fund
+
+      - name: بناء الهب والواجهة
+        run: npm run build
+
+      - name: تجهيز متصفح الفحص (لإثبات الطباعة)
+        run: npx playwright install --with-deps chromium
+
+      - name: فحوص الأنواع والوحدات
+        run: npm run verify:tests
+
+      - name: مصفوفة القبول — المكتب وثمانية أجهزة
+        env:
+          PRINT_PROOF_DIR: ${{ runner.temp }}/prints
+        run: node scripts/uitest/eight-device-acceptance.mjs
+
+      - name: مصفوفة الصلاحيات
+        run: node scripts/uitest/permission-matrix-e2e.mjs
+
+      - name: سلسلة الاعتماد
+        run: node scripts/uitest/approvals-chain-e2e.mjs
+
+      - name: حذف المكتب ووصوله للتليفون
+        run: node scripts/uitest/delete-roundtrip-e2e.mjs
+
+      - name: طمبستون الحذف
+        run: node scripts/uitest/deletion-tombstone-e2e.mjs
+
+      - name: ملف وارد من تليفون
+        run: node scripts/uitest/file-transfer-inbound-e2e.mjs
+
+      - name: مصادقة المزامنة
+        run: node scripts/uitest/sync-auth-proof.mjs

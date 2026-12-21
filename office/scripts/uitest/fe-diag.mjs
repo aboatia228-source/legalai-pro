@@ -1,0 +1,24 @@
+import { startOffice, openApp, screenText } from './harness.mjs';
+const now=Date.now(), stamp=new Date(now).toISOString();
+const office=await startOffice({role:'general_manager',port:4161,cases:[{id:'k1',no:'قضية 66666',client:'موكل',status:'متداولة',branchId:'main',created_at:stamp,updatedAt:now}],clients:[{id:'c1',name:'موكل',status:'active',branchId:'main',created_at:stamp,updatedAt:now}],extraUsers:[{uid:'u_as1',email:'as1@x.example',username:'as1',displayName:'مساعد',role:'assistant_lawyer',branchId:'main',disabled:false,deviceIds:[]}]});
+const pr=await fetch(office.base+'/api/access/pairing-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'as1',role:'assistant_lawyer',hubUrl:office.lanBase})});
+const code=(await pr.json())?.pairing?.code;
+const dr=await fetch(office.lanBase+'/api/access/pair-device',{method:'POST',headers:{'Content-Type':'application/json','x-legalai-device-id':'phone_as1'},body:JSON.stringify({deviceId:'phone_as1',code})});
+const token=(await dr.json())?.deviceToken;
+const phone=await openApp(office.lanBase+'/',{viewport:{width:390,height:844},identity:{deviceId:'phone_as1',token}});
+const p=phone.page;
+await p.waitForTimeout(6000);
+await p.getByText('مصروفاتي',{exact:true}).filter({visible:true}).first().click({timeout:15000}).catch(()=>{});
+await p.waitForTimeout(3000);
+console.log('inputs:', await p.evaluate(()=>Array.from(document.querySelectorAll('input,select,button[type=submit]')).map(e=>({tag:e.tagName,type:e.type,ph:e.placeholder||'',vis:!!(e.offsetWidth||e.offsetHeight),val:e.value||''}))));
+await p.locator('input[type="number"]').filter({visible:true}).first().fill('150');
+await p.locator('input[placeholder*="اكتبها بكلامك"]').filter({visible:true}).first().fill('ركن عربية');
+await p.waitForTimeout(500);
+console.log('after fill:', await p.evaluate(()=>Array.from(document.querySelectorAll('input')).map(e=>({type:e.type,ph:e.placeholder||'',val:e.value}))));
+await p.getByText('تسجيل المصروف',{exact:false}).filter({visible:true}).first().click({timeout:10000}).catch((e)=>console.log('click err',e.message.slice(0,80)));
+await p.waitForTimeout(4000);
+console.log('screen:', (await screenText(p)).slice(0,700));
+const keys=await p.evaluate(()=>Object.keys(localStorage));
+console.log('ls keys:', keys);
+try{office.child.kill('SIGKILL')}catch{}
+await phone.browser.close();

@@ -1,0 +1,103 @@
+import { isFullAccessRole } from '../auth/roles';
+import React, { useEffect } from 'react';
+import { Radio, X,
+} from 'lucide-react';
+import { TabId } from '../types';
+import { canAccessModule, type RoleProfile } from '../auth/roles';
+import { visibleNavItems } from '../lib/navFilter';
+import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
+import { NAV_ITEMS, MORE_SHEET_IDS, PHONE_HIDDEN_TABS } from '../config/navigation';
+import { isNativeShell } from '../lib/hubEndpoint';
+
+interface MoreSection {
+  id: TabId;
+  label: string;
+  icon: React.ElementType;
+}
+
+/** الأقسام اللي مش في الشريط السفلي، بأسمائها المختصرة من قائمة التنقل. */
+// على التليفون: الشاشات اللي مكانها المكتب مش بتظهر في القائمة خالص.
+const VISIBLE_IDS = MORE_SHEET_IDS.filter((id) => !isNativeShell() || !PHONE_HIDDEN_TABS.includes(id));
+const SECTIONS: MoreSection[] = VISIBLE_IDS.map((id) => {
+  const entry = NAV_ITEMS.find((item) => item.id === id);
+  return { id, label: entry ? entry.shortLabel : id, icon: entry ? entry.icon : Radio };
+});
+
+const PC_ONLY_MODULES: TabId[] = [];
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  onSelectTab: (tab: TabId) => void;
+  profile?: RoleProfile | null;
+  reviewCasesCount?: number;
+  pendingApprovalsCount?: number;
+  hidePcOnly?: boolean;
+}
+
+export const MoreMenuSheet: React.FC<Props> = ({
+  open,
+  onClose,
+  onSelectTab,
+  profile = null,
+  reviewCasesCount = 0,
+  pendingApprovalsCount = 0,
+  hidePcOnly = false,
+}) => {
+  useEffect(() => {
+    if (!open) return;
+    announceSheetOpen('more');
+    return onOtherSheetOpen('more', onClose);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const items = visibleNavItems(SECTIONS, profile, { hidePcOnly, pcOnlyModules: PC_ONLY_MODULES });
+
+  return (
+    <div className="md:hidden fixed inset-x-0 top-0 bottom-14 z-[80]" dir="rtl">
+      <div className="absolute inset-0 bg-slate-950/50 animate-fade-in" onClick={onClose} />
+      <div className="more-sheet absolute bottom-14 left-0 right-0 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t border-slate-200 dark:border-white/10 shadow-[0_-18px_40px_-18px_rgba(15,23,42,0.45)] p-3">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-black">المزيد</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/10 cursor-pointer"
+            aria-label="إغلاق"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const badge =
+              item.id === 'review-cases' ? reviewCasesCount
+              : item.id === 'users-sync' ? pendingApprovalsCount
+              : 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelectTab(item.id);
+                  onClose();
+                }}
+                className="relative flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/5 px-2.5 py-2.5 text-[11px] font-semibold text-right cursor-pointer transition-colors hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <Icon className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" />
+                <span className="leading-tight">{item.label}</span>
+                {badge > 0 && (
+                  <span className="absolute top-1 left-1 min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-[9px] font-bold flex items-center justify-center">
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,211 @@
+{
+ "assessments": {
+  "authorization_consistency": 74.0,
+  "mid_level_elegance": 71.0,
+  "convention_outlier": 78.0,
+  "error_consistency": 73.0,
+  "abstraction_fitness": 76.0,
+  "low_level_elegance": 100.0,
+  "cross_module_architecture": 78.0,
+  "high_level_elegance": 100.0,
+  "package_organization": 77.0,
+  "incomplete_migration": 100.0,
+  "ai_generated_debt": 79.0,
+  "api_surface_coherence": 75.0
+ },
+ "findings": [
+  {
+   "dimension": "authorization_consistency",
+   "identifier": "mesh_admin_gate_disabled_by_env",
+   "summary": "LEGALAI_ACCESS_MODE=off makes requireMeshAdmin pass every request, opening all mesh admin routes",
+   "related_files": [
+    "office/server.ts"
+   ],
+   "evidence": [
+    "requireMeshAdmin begins with `if (accessMode === 'off') return next();` (server.ts:466).",
+    "accessMode is read from LEGALAI_ACCESS_MODE, default 'enforce' (server.ts:409-412).",
+    "The routes behind that gate include device minting, blocking, wipe-command and backup restore."
+   ],
+   "suggestion": "Keep the escape hatch but make it explicit: log a warning at startup when accessMode is 'off', and refuse the destructive subset (wipe-command, backups restore, device permanent delete) unless a second explicit flag is set.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "authorization_consistency",
+   "identifier": "two_mesh_mounts_diverged",
+   "summary": "Two /api/mesh middleware mounts enforce different rules for the same prefix, and one lacked the device-owned exemption",
+   "related_files": [
+    "office/server.ts"
+   ],
+   "evidence": [
+    "server.ts:514 exempts MESH_CONNECT_ROUTES, isDeviceOwnedMeshRoute and GET /devices before requireMeshAdmin.",
+    "server.ts:7040 exempts plain GETs only, then requireManagerOrOffice; it had no device-owned exemption until it was added today.",
+    "A lawyer's phone uploading a file was refused 403 by the second mount; the acceptance suite missed it because its requests are loopback."
+   ],
+   "suggestion": "Collapse the two mounts into one policy table per /api/mesh route, so a route's guard is declared once and cannot drift between mounts.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "mid_level_elegance",
+   "identifier": "attach_actor_does_not_refuse",
+   "summary": "The /api mount attaches an actor and refuses nothing, so every non-mesh route depends on its own in-handler guard",
+   "related_files": [
+    "office/server.ts"
+   ],
+   "evidence": [
+    "server.ts:460 mounts accessControl.attachActor, which populates legalaiActor without a refusal path.",
+    "51 of 85 route handlers contain no auth reference at all; the ones outside a mesh mount rely entirely on in-handler guards such as requireFullAccess or an isLoopbackRequest check."
+   ],
+   "suggestion": "Add a default-deny step after attachActor for the /api mount that requires an authenticated actor, and let the small public set (health, whoami, gov-proxy, office-ui) declare itself public explicitly.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "convention_outlier",
+   "identifier": "vite_version_fallback_stale",
+   "summary": "vite.config.ts falls back to a hardcoded version 1.2.1, which contradicts the one-source rule and today's 1.1.3",
+   "related_files": [
+    "office/vite.config.ts",
+    "office/package.json"
+   ],
+   "evidence": [
+    "require('./package.json').version || '1.2.1' and the same catch returning '1.2.1'.",
+    "package.json currently says 1.1.3, so the fallback is a version that never shipped in this line.",
+    "The file's own comment states the displayed version comes from package.json as the single source."
+   ],
+   "suggestion": "Remove the fallback: let a failed package.json read throw and fail the build, or read the version once in a build step and inject it. A silent stale default is how a screen ends up reporting the wrong version.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "error_consistency",
+   "identifier": "error_envelope_drift",
+   "summary": "Error responses use at least three shapes: {success:false,error}, bare {error}, and plain-text statuses",
+   "related_files": [
+    "office/server.ts"
+   ],
+   "evidence": [
+    "GET /api/p2p/status returns res.status(500).json({ error: err.message }) with no success field (server.ts:7048).",
+    "Most other handlers return { success: false, error: 'CODE', message: '...' }.",
+    "The fifteen identical catch tails were unified into sendServerError today, which fixed the mechanical part but left the envelope differences."
+   ],
+   "suggestion": "Make sendServerError the only error writer and have it emit one envelope; convert the remaining bare { error } sites to it so a client can branch on one shape.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "mid_level_elegance",
+   "identifier": "theme_settings_hook_does_four_jobs",
+   "summary": "useThemeAndSettings.ts (525 lines) owns theme, palette, zoom, base paths, settlements and the office cache",
+   "related_files": [
+    "office/src/hooks/useThemeAndSettings.ts"
+   ],
+   "evidence": [
+    "525 lines in one hook file.",
+    "It imports readOfficeCache, readPreference, readPreferenceResult, writePreference, removePreference and writeOfficeCache, plus ten type imports.",
+    "It defines clampUiZoom, theme state, palette state, base path settings and client settlement state in the same scope."
+   ],
+   "suggestion": "Split by what changes: a preferences reader/writer (office cache), a theme controller (mode and palette), and a paths/zoom settings hook. Each is independently testable today only through the whole hook.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "abstraction_fitness",
+   "identifier": "mesh_link_client_is_one_surface",
+   "summary": "meshLinkClient.ts (498 lines) is one client for every mesh call, so any endpoint change touches the file all screens depend on",
+   "related_files": [
+    "office/src/lib/meshLinkClient.ts"
+   ],
+   "evidence": [
+    "498 lines covering config, interfaces, server status, test results, credentials, approvals, backups, node status and audit log.",
+    "It imports ten domain types and every call goes through hubHeaders/readHubIdentity.",
+    "Every mesh screen imports this one module, so the blast radius of any change is all of them."
+   ],
+   "suggestion": "Split by domain along the existing types (devices, backups, approvals, network), keeping the shared header helper. The screens then depend on the part they use.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "cross_module_architecture",
+   "identifier": "readme_documents_removed_role",
+   "summary": "README lists a branch-manager role that no longer exists in code and is now refused by the hub",
+   "related_files": [
+    "README.md",
+    "office/src/auth/roles.ts",
+    "office/server.ts"
+   ],
+   "evidence": [
+    "README.md: \"الصلاحيات: مدير عام / مدير فرع / محامي مساعد\".",
+    "roles.ts declares exactly three roles: 'office', 'general_manager', 'assistant_lawyer' (USER_ROLES, line 12).",
+    "POST /api/access/pairing-token refuses 'branch_manager' with BAD_ROLE, and the permission matrix test asserts that refusal."
+   ],
+   "suggestion": "Update the README line to the three roles that exist (المكتب / الرئيس / المحامي المساعد), and state that المكتب and الرئيس have identical permissions.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "package_organization",
+   "identifier": "role_list_declared_twice",
+   "summary": "USER_ROLES and ROLE_ORDER hold the same three roles in the same order",
+   "related_files": [
+    "office/src/auth/roles.ts"
+   ],
+   "evidence": [
+    "USER_ROLES = ['office','general_manager','assistant_lawyer'] (line 12).",
+    "ROLE_ORDER = ['office','general_manager','assistant_lawyer'] (line 19), identical.",
+    "FULL_ACCESS_ROLES is a third subset list derived by hand rather than filtered from one source."
+   ],
+   "suggestion": "Keep one ordered list and derive the rest (FULL_ACCESS_ROLES as a filter), so adding or removing a role cannot leave two lists disagreeing.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "ai_generated_debt",
+   "identifier": "tauri_bridge_named_electron_api",
+   "summary": "The Tauri shell injects window.electronAPI, so six UI call sites read a name that says Electron and means Tauri",
+   "related_files": [
+    "tauri/src-tauri/src/main.rs",
+    "office/src/types.ts",
+    "office/src/components/BackupScreen.tsx",
+    "office/src/components/GovBrowserTab.tsx"
+   ],
+   "evidence": [
+    "main.rs:788 and 818 install window.electronAPI through an initialization script into the Tauri webview.",
+    "office/src/types.ts still declares `export interface ElectronAPI` and `electronAPI?: ElectronAPI` on the window.",
+    "Six components branch on window.electronAPI (BackupScreen, GovBrowserTab, ScannerStudio, CaseDetailsModal, P2pSettingsPanel, useOfficeSyncEngine).",
+    "Reading BackupScreen alone suggests the encrypted full backup is unavailable in the shipped app, because it renders 'not available' when electronAPI.backup is missing — the shim is the only reason that branch never fires."
+   ],
+   "suggestion": "Rename the injected bridge to something true (window.nativeBridge or window.hostApi) and keep electronAPI as a one-line alias only if something outside the tree depends on it. Anyone reading BackupScreen today would conclude a shipped feature is broken.",
+   "confidence": "medium"
+  },
+  {
+   "dimension": "api_surface_coherence",
+   "identifier": "acceptance_suite_not_in_ci",
+   "summary": "The 39-cell acceptance suite and the permission matrix run nowhere in CI, so sync and permission regressions ship",
+   "related_files": [
+    "office/scripts/uitest/eight-device-acceptance.mjs",
+    "office/scripts/uitest/permission-matrix-e2e.mjs",
+    ".github/workflows/tauri-windows.yml",
+    ".github/workflows/android-test-apk.yml"
+   ],
+   "evidence": [
+    "No workflow references eight-device-acceptance, permission-matrix-e2e, approvals-chain-e2e, delete-roundtrip-e2e, deletion-tombstone-e2e, file-transfer-inbound-e2e or verify:tests.",
+    "The workflows run browser proofs (visual-gallery, tauri-measure, contrast-audit) and a few single-purpose scripts instead.",
+    "A real defect found today — a lawyer's phone refused 403 on file upload — would have shipped without this suite, and it is exactly what the suite catches in one cell."
+   ],
+   "suggestion": "Add one CI job that runs npm run verify:tests and the six server-level suites on every push to the release branch. They need no browser and finish in seconds.",
+   "confidence": "high"
+  },
+  {
+   "dimension": "package_organization",
+   "identifier": "one_package_for_client_and_server",
+   "summary": "office/ is one package holding the React app, the Node server, the Android shell, docs and 60+ scripts",
+   "related_files": [
+    "office/package.json",
+    "office/server.ts",
+    "office/src",
+    "office/scripts",
+    "office/docs"
+   ],
+   "evidence": [
+    "office/package.json has one dependency set and one build script chain covering vite (client), esbuild (server.ts) and cap sync (Android).",
+    "The same folder holds src/ (React), server.ts (8426 lines), scripts/ (60+), tools/, docs/, android/ and public/.",
+    "A change to a server dependency and a change to a UI dependency land in the same lockfile and the same install step."
+   ],
+   "suggestion": "If it is ever split, the natural seam is client (src, public, vite) versus host (server.ts, server/, scripts, tools). Until then, note the seam in the README so new files land on the right side.",
+   "confidence": "low"
+  }
+ ]
+}

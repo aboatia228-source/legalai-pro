@@ -1,0 +1,124 @@
+apply plugin: 'com.android.application'
+
+// رقم الإصدار مصدره واحد: office/package.json (version وandroidVersionCode).
+// مفيش قيمة احتياطية ومفيش رقم مكتوب هنا: لو الملف غايب أو مش JSON أو حقل ناقص، البناء يقف.
+def pkgFile = file('../../package.json')
+if (!pkgFile.isFile()) {
+    throw new GradleException("ERROR: Cannot load version information from office/package.json.\nملف النسخة مش موجود: ${pkgFile}. رقم الإصدار مصدره office/package.json.")
+}
+def pkgJson
+try {
+    pkgJson = new groovy.json.JsonSlurper().parseText(pkgFile.getText('UTF-8'))
+} catch (Exception err) {
+    throw new GradleException("ERROR: Cannot parse office/package.json.\nمش قادر أقرا ${pkgFile} كـJSON: ${err.message}")
+}
+def pkgVersion = pkgJson.version == null ? '' : pkgJson.version.toString().trim()
+def pkgVersionCodeText = pkgJson.androidVersionCode == null ? '' : pkgJson.androidVersionCode.toString().trim()
+if (!(pkgVersion ==~ /\d+\.\d+\.\d+/)) {
+    throw new GradleException("ERROR: Invalid version in office/package.json.\npackage.json فيه version ناقص أو مش بصيغة x.y.z: '${pkgVersion}'")
+}
+if (!(pkgVersionCodeText ==~ /\d+/)) {
+    throw new GradleException("ERROR: Invalid androidVersionCode in office/package.json.\npackage.json فيه androidVersionCode ناقص أو مش رقم: '${pkgVersionCodeText}'")
+}
+def pkgVersionCode = pkgVersionCodeText.toInteger()
+
+android {
+    namespace "com.legalai.lawyerpro.main"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.legalai.lawyerpro.main"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode pkgVersionCode
+        versionName pkgVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // توقيع ثابت: نفس المفتاح في كل بناء عشان التحديث ينزل فوق النسخة القديمة
+    // من غير إزالة. مفيش توقيع افتراضي: غياب أي متغير توقيع بيوقف أي بناء بيطلّع
+    // نسخة إصدار، بدل ما يطلّع APK غير موقّع ويبان ناجح.
+    signingConfigs {
+        release {
+            def signingEnv = [
+                ANDROID_KEYSTORE_PATH    : System.getenv("ANDROID_KEYSTORE_PATH"),
+                ANDROID_KEYSTORE_PASSWORD: System.getenv("ANDROID_KEYSTORE_PASSWORD"),
+                ANDROID_KEY_ALIAS        : System.getenv("ANDROID_KEY_ALIAS"),
+                ANDROID_KEY_PASSWORD     : System.getenv("ANDROID_KEY_PASSWORD"),
+            ]
+            def missingSigning = signingEnv.findAll { key, value ->
+                value == null || value.toString().trim().isEmpty()
+            }.keySet().sort()
+            // البوابة بتتحكم من الـtask graph نفسه، مش من أسماء المهام المطلوبة:
+            // لما الـgraph يبقى جاهز بنعرف بالظبط إيه اللي هيتنفّذ. أي مهمة بتطلّع
+            // نسخة إصدار من غير مفتاح = فشل، قبل أي تنفيذ.
+            gradle.taskGraph.whenReady { graph ->
+                def wantsRelease = graph.allTasks.any { task ->
+                    def taskName = task.name.toLowerCase()
+                    taskName.contains('release') || taskName == 'bundle' || taskName == 'assemble'
+                }
+                if (wantsRelease && !missingSigning.isEmpty()) {
+                    throw new GradleException("ERROR: Signing configuration is incomplete.\n" +
+                        "إعداد التوقيع ناقص: المتغيرات دي مش موجودة أو فاضية: ${missingSigning.join(', ')}.\n" +
+                        "بناء الإصدار مش هيكمّل من غير مفتاح التوقيع، ومش هيطلّع APK غير موقّع.")
+                }
+            }
+            // null-safe: بناء الـdebug بيمشي من غير مفتاح، وProject.file(null)
+            // بترمي NPE وقت الـconfiguration فبتكسر الـdebug كله.
+            storeFile signingEnv.ANDROID_KEYSTORE_PATH ? file(signingEnv.ANDROID_KEYSTORE_PATH) : null
+            storePassword signingEnv.ANDROID_KEYSTORE_PASSWORD
+            keyAlias signingEnv.ANDROID_KEY_ALIAS
+            keyPassword signingEnv.ANDROID_KEY_PASSWORD
+        }
+    }
+    buildTypes {
+        debug {
+            // التصحيح مستقل تمامًا: توقيع debug الافتراضي، ومش بياخد مفتاح الإصدار.
+        }
+        release {
+            // التوقيع إجباري في الإصدار: مفيش حالة يطلع فيها release من غير مفتاح.
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.work:work-runtime:2.9.1"
+    implementation project(':capacitor-android')
+    // قارئ الباركود: ZXing المدمج (Apache 2.0)، وzxing:core مثبّت على 3.3.0 عشان
+    // يشتغل على أرضية التطبيق 22 (أندرويد 5.1) من غير desugaring.
+    implementation('com.journeyapps:zxing-android-embedded:4.3.0') { transitive = false }
+    implementation 'com.google.zxing:core:3.3.0'
+    // تخزين آمن بمفتاح من Android Keystore (نسخة 1.1.0-alpha06 بتشتغل من API 21).
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

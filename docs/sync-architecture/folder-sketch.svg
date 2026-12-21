@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="720" viewBox="0 0 1100 720" direction="rtl">
+<rect width="1100" height="720" fill="#f8fafc"/>
+<text x="550" y="36" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="19" fill="#0f172a">شكل المجلدات على جهاز المكتب</text>
+<rect x="430" y="60" width="240" height="40" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/><text x="550" y="86" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="16" font-weight="bold" fill="#0f172a">LegalAI Pro</text>
+<line x1="550" y1="100" x2="550" y2="128" stroke="#94a3b8" stroke-width="1.6"/>
+<rect x="430" y="128" width="240" height="40" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/><text x="550" y="154" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="16" font-weight="bold" fill="#0f172a">مكتب المحاماة</text>
+<line x1="550" y1="168" x2="550" y2="196" stroke="#94a3b8" stroke-width="1.6"/>
+<rect x="360" y="196" width="380" height="40" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/><text x="550" y="222" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="15" font-weight="bold" fill="#0f172a">موكل ١٠١ — أحمد عبد الله محمود</text>
+<line x1="360" y1="260" x2="740" y2="260" stroke="#94a3b8" stroke-width="1.6"/><line x1="740" y1="236" x2="740" y2="260" stroke="#94a3b8" stroke-width="1.6"/><line x1="360" y1="236" x2="360" y2="260" stroke="#94a3b8" stroke-width="1.6"/>
+<line x1="360" y1="260" x2="360" y2="288" stroke="#94a3b8" stroke-width="1.6"/>
+<rect x="600" y="288" width="280" height="40" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"/><text x="740" y="314" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="15"  fill="#0f172a">مستندات شخصية</text>
+<rect x="300" y="288" width="280" height="40" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/><text x="440" y="314" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="15" font-weight="bold" fill="#0f172a">خصم ٥٥ — شركة النيل</text>
+<line x1="440" y1="328" x2="440" y2="356" stroke="#94a3b8" stroke-width="1.6"/>
+<rect x="300" y="356" width="280" height="40" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5"/><text x="440" y="382" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="14" font-weight="bold" fill="#0f172a">قضية ١٢٤٥ — تعويض — شركة النيل</text>
+<line x1="440" y1="396" x2="440" y2="424" stroke="#94a3b8" stroke-width="1.6"/>
+<rect x="320" y="424" width="240" height="40" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/><text x="440" y="450" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="15"  fill="#0f172a">مستندات القضية</text>
+<text x="550" y="520" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="13" fill="#334155">مستندات شخصية: بطاقة، توكيل، شهادات ميلاد، مفردات مرتب — ومستندات القضية: عريضة، مستندات، إعلان، إنذار.</text>
+<text x="550" y="560" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="13" fill="#b91c1c">قضية بخصمين: الملفات في مجلد الخصم الأساسي، وفي مجلد الخصم التاني رابط للمجلد (junction) — مش نسخة تانية من الملفات.</text>
+<text x="550" y="596" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="13" fill="#334155">الرقم على القرص: رقم الملف بيتاخد مرة واحدة وبيفضل معاه — الاسم يتغيّر والرقم ما يتغيّرش، والرقم ما بيتكرّرش ولا بيتعاد استخدامه.</text>
+<text x="550" y="632" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="13" fill="#334155">الحروف اللي ويندوز يرفضها بتتبدّل، والمسافات والنقط في آخر الاسم بتتشال، والأسماء المحجوزة (CON, NUL…) بتتسبق بشرطة سفلية.</text>
+<text x="550" y="668" text-anchor="middle" font-family:'Segoe UI','Noto Naskh Arabic',sans-serif font-size="13" fill="#0f172a">قاعدة البيانات هي مصدر الحقيقة للبيانات، والمجلد مرآة حقيقية للبايتات — والبرنامج بيراجع الاتنين وبيقول أي فرق.</text>
+</svg>
