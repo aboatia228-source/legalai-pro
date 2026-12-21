@@ -32,7 +32,7 @@ function listFiles(root, base = root, out = []) {
 
 function checkPassword(password) {
   if (typeof password !== 'string' || password.length < 12 || password.length > 512) {
-    throw new Error('عبارة المرور لازم تكون من ١٢ حرف على الأقل، وهي اللي بتفتح النسخة على أي جهاز.');
+    throw new Error('عبارة المرور لازم تكون من 12 حرف على الأقل، وهي اللي بتفتح النسخة على أي جهاز.');
   }
 }
 

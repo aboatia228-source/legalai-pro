@@ -162,7 +162,7 @@ export function buildClientFolderPath(
   fileNo?: number
 ): string {
   const safeClient = sanitizeFolderName(clientName) || 'موكل_بدون_اسم';
-  // الرقم أول الاسم: «موكل ١٠١ — أحمد عبد الله محمود». الرقم هو الهوية على
+  // الرقم أول الاسم: «موكل 101 — أحمد عبد الله محمود». الرقم هو الهوية على
   // القرص، فلو الاسم اتغيّر المجلد بيتغيّر معاه والرقم بيفضل.
   const numbered = Number(fileNo) > 0 ? `موكل ${Number(fileNo)} — ${safeClient}` : safeClient;
   return `${basePath}\\${numbered}`;

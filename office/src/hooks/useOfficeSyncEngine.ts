@@ -1991,7 +1991,7 @@ export function useOfficeSyncEngine({
         bootLog(`first-sync-fail ${err instanceof OfficeSyncError ? err.replyCode : 'network'} streak=${syncFailureStreakRef.current}`);
         // الإقلاع مش زي انقطاع الشبكة: أول ثواني البرنامج بيفتح، والسيرفر ممكن يكون
         // لسه بيقوم. الانتظار دقيقة أو دقيقتين هنا بيخلّي المكتب يبان فاضي وكأن
-        // البيانات ضاعت. فبنعيد المحاولة بسرعة في أول ٦ محاولات، وبعدها الباك أوف
+        // البيانات ضاعت. فبنعيد المحاولة بسرعة في أول 6 محاولات، وبعدها الباك أوف
         // الطويل بتاع الانقطاع الحقيقي.
         const startupBackoff = [1000, 2000, 3000, 5000, 8000, 13000];
         const streak = syncFailureStreakRef.current;
@@ -2089,7 +2089,7 @@ export function useOfficeSyncEngine({
 
   // المكتب هو مصدر الحقيقة، لكن شاشته كانت بتقرا نسخته المحلية مرة واحدة عند الفتح.
   // فلما التليفون يرفع جلسة أو حذف، المخزن بيتغيّر والشاشة بتفضل قديمة — «التعديل
-  // ما وصلش». هنا بنسأل الهب كل ٥ ثواني: المخزن اتغيّر؟ لو أيوه، بنقراه ونعيد عرضه.
+  // ما وصلش». هنا بنسأل الهب كل 5 ثواني: المخزن اتغيّر؟ لو أيوه، بنقراه ونعيد عرضه.
   useEffect(() => {
     bootLog(`office-watch-start host=${isOfficeHostEdition() ? 'yes' : 'no'}`);
     if (!isOfficeHostEdition()) return;

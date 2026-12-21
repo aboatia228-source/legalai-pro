@@ -149,7 +149,7 @@ export function createAccessController(options: AccessControllerOptions): Access
 
     // واجهة المكتب نفسها (سر محلي أو كوكي) هي المكتب — حتى لو معاها معرّف جهاز.
     // من غير ده، تطبيق المكتب اللي عنده صف جهاز قديم بياخد نطاق الجهاز بدل المكتب،
-    // فبيقرا صفر سجلات والمخزن فيه ١٤١ صف. السر دليل هوية الواجهة، والجهاز لأ.
+    // فبيقرا صفر سجلات والمخزن فيه 141 صف. السر دليل هوية الواجهة، والجهاز لأ.
     if (options.isOfficeRequest && options.isOfficeRequest(req)) {
       return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
     }

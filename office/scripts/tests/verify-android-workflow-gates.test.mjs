@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -330,6 +331,131 @@ console.log('\n== ٥) حذف مفتاح التوقيع ==');
   const restore = stepScript('استعادة مفتاح التوقيع');
   if (/exit 1/.test(restore) && /ANDROID_KEYSTORE_BASE64/.test(restore)) pass('الاستعادة بتفشل لو السر غايب');
   else fail('الاستعادة مش بتفشل لو السر غايب');
+}
+
+// ───────────────────────────────────────────────────────────────
+// ٦) بوابة أرضية الإصدارات (versionCode)
+// ───────────────────────────────────────────────────────────────
+console.log('\n== ٦) بوابة أرضية الإصدارات ==');
+{
+  const floorPath = path.join(OFFICE, 'android', 'version-floor.json');
+  const gate = path.join(OFFICE, 'scripts', 'verify-version-floor.mjs');
+  const auditor = path.join(OFFICE, 'scripts', 'audit-version-floor.mjs');
+  if (!fs.existsSync(floorPath)) {
+    fail('ملف الأرضية مش موجود');
+  } else {
+    const floor = JSON.parse(fs.readFileSync(floorPath, 'utf8'));
+    pass(`الأرضية موجودة: ${floor.releases.length} إصدار، أعلى versionCode = ${floor.highestVersionCode}`);
+
+    const fields = ['tag', 'releaseId', 'assetName', 'assetDigest', 'versionCode'];
+    const missingFields = floor.releases.filter((r) => fields.some((f) => r[f] === undefined));
+    if (missingFields.length === 0) pass('كل إصدار في الأرضية فيه tag/releaseId/assetName/assetDigest/versionCode');
+    else fail('إصدارات في الأرضية ناقصة حقول', JSON.stringify(missingFields.slice(0, 2)));
+
+    if (/^sha256:[0-9a-f]{64}$/.test(String(floor.releases[0]?.assetDigest))) pass('بصمة الأصل مسجّلة كـsha256 كامل');
+    else fail('بصمة الأصل مش بصيغة sha256:<64 hex>');
+
+    const toApi = (rec) => ({
+      tag_name: rec.tag,
+      id: rec.releaseId,
+      published_at: rec.publishedAt || null,
+      assets: [{ name: rec.assetName, digest: rec.assetDigest, size: rec.assetSize || 1, browser_download_url: 'https://example.invalid/x.apk' }],
+    });
+    const dir = tmp('floor');
+    const writeJson = (name, value) => {
+      const p = path.join(dir, name);
+      fs.writeFileSync(p, JSON.stringify(value));
+      return p;
+    };
+    const runGate = (args) => spawnSync('node', [gate, ...args], {
+      env: { ...process.env, GITHUB_TOKEN: '' },
+      encoding: 'utf8',
+    });
+
+    const okFixture = writeJson('releases-ok.json', floor.releases.map(toApi));
+    const pkgOk = writeJson('pkg-ok.json', { androidVersionCode: floor.highestVersionCode + 1, version: '1.1.4' });
+
+    const positive = runGate(['--releases-json', okFixture, '--package', pkgOk]);
+    if (positive.status === 0 && /ALL PASS/.test(positive.stdout)) pass('أرضية مطابقة + رقم أعلى → البوابة تعدّي');
+    else fail('الأرضية المطابقة فشلت', `${positive.stdout}${positive.stderr}`.slice(0, 300));
+
+    const cases = [
+      ['إصدار جديد على GitHub مش في الأرضية',
+        writeJson('r-new.json', [...floor.releases.map(toApi), toApi({ tag: 'android-9.9.9', releaseId: 1, assetName: 'x.apk', assetDigest: `sha256:${'a'.repeat(64)}`, versionCode: 999 })]),
+        pkgOk, /إصدار جديد مش في الأرضية/],
+      ['إصدار في الأرضية مش موجود على GitHub',
+        writeJson('r-less.json', floor.releases.slice(1).map(toApi)),
+        pkgOk, /مش موجود على GitHub/],
+      ['بصمة أصل متغيّرة',
+        writeJson('r-digest.json', floor.releases.map((r, i) => (i === 0 ? toApi({ ...r, assetDigest: `sha256:${'b'.repeat(64)}` }) : toApi(r)))),
+        pkgOk, /بصمة الأصل اتغيّرت/],
+      ['release id متغيّر',
+        writeJson('r-id.json', floor.releases.map((r, i) => (i === 0 ? toApi({ ...r, releaseId: 424242 }) : toApi(r)))),
+        pkgOk, /release id اتغيّر/],
+      ['رقم نسخة مساوي لأعلى منشور',
+        okFixture,
+        writeJson('pkg-eq.json', { androidVersionCode: floor.highestVersionCode }),
+        /أقل من أو يساوي أعلى رقم منشور/],
+    ];
+    for (const [label, rel, pkg, pattern] of cases) {
+      const r = runGate(['--releases-json', rel, '--package', pkg]);
+      if (r.status !== 0 && pattern.test(r.stdout)) pass(`${label} → فشل مغلق (exit=${r.status})`);
+      else fail(`${label}: متوقع فشل، طلع exit=${r.status}`, `${r.stdout}${r.stderr}`.slice(0, 300));
+    }
+
+    const emptyFloor = writeJson('floor-empty.json', { schema: 1, repo: 'x/y', generatedAt: 'x', generatedBy: 'x', versionSource: 'x', highestVersionCode: 0, releases: [] });
+    const empty = runGate(['--releases-json', okFixture, '--package', pkgOk, '--floor', emptyFloor]);
+    if (empty.status !== 0 && /الأرضية فاضية/.test(empty.stdout)) pass('أرضية فاضية والريبو فيه إصدارات → فشل مغلق');
+    else fail('أرضية فاضية عدّت', `${empty.stdout}`.slice(0, 200));
+
+    const noToken = runGate(['--package', pkgOk]);
+    if (noToken.status !== 0 && /التوكن مش متاح/.test(noToken.stdout)) pass('من غير توكن → فشل مغلق');
+    else fail('من غير توكن عدّت', `${noToken.stdout}`.slice(0, 200));
+
+    const badApi = writeJson('releases-bad.json', { message: 'rate limited' });
+    const bad = runGate(['--releases-json', badApi, '--package', pkgOk]);
+    if (bad.status !== 0) pass(`استجابة API ناقصة → فشل مغلق (exit=${bad.status})`);
+    else fail('استجابة API ناقصة عدّت');
+
+    // المدقّق: بيقرا النسخة من جوه APK حقيقي (يشتغل بس لو فيه ملفات أصل متاحة).
+    const apkDir = process.env.APK_FIXTURE_DIR || '';
+    if (!apkDir) {
+      skip('المدقّق على أصول APK حقيقية', 'APK_FIXTURE_DIR مش متعرّف');
+    } else {
+      // البصمة المعلنة لازم تطابق الملف فعلًا، وإلا المدقّق بيرفض (وده المطلوب).
+      const apkFile = path.join(apkDir, 'a-110.apk');
+      const realDigest = crypto.createHash('sha256').update(fs.readFileSync(apkFile)).digest('hex');
+      const fixture = writeJson('audit-releases.json', [
+        { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${realDigest}`, size: fs.statSync(apkFile).size, browser_download_url: 'https://example.invalid/a.apk' }] },
+      ]);
+      const outFloor = path.join(dir, 'floor-out.json');
+      const r = spawnSync('node', [auditor, '--releases-json', fixture, '--asset-dir', apkDir, '--out', outFloor], { encoding: 'utf8' });
+      if (r.status === 0 && fs.existsSync(outFloor)) {
+        const written = JSON.parse(fs.readFileSync(outFloor, 'utf8'));
+        const rec = written.releases[0];
+        if (rec && rec.versionCode === 159) pass(`المدقّق قرا versionCode من جوه الـAPK: ${rec.versionCode} (${rec.versionName})`);
+        else fail('المدقّق ما قراش النسخة الصح', JSON.stringify(rec));
+        if (/^sha256:[0-9a-f]{64}$/.test(String(rec?.assetDigest)) && rec.assetSize > 1000000) pass('المدقّق سجّل بصمة الأصل وحجمه من الملف نفسه');
+        else fail('بصمة/حجم الأصل مش مسجّلين صح', JSON.stringify(rec && { d: rec.assetDigest, s: rec.assetSize }));
+      } else {
+        fail('المدقّق فشل على أصل حقيقي', `${r.stdout}${r.stderr}`.slice(0, 300));
+      }
+      // بصمة معلنة غلط → المدقّق لازم يرفض ويكتبش أرضية
+      const badFixture = writeJson('audit-bad-digest.json', [
+        { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${'c'.repeat(64)}`, size: 1, browser_download_url: 'https://example.invalid/a.apk' }] },
+      ]);
+      const outFloor3 = path.join(dir, 'floor-out3.json');
+      const r3 = spawnSync('node', [auditor, '--releases-json', badFixture, '--asset-dir', apkDir, '--out', outFloor3], { encoding: 'utf8' });
+      if (r3.status !== 0 && !fs.existsSync(outFloor3) && /بصمة .* مش مطابقة/.test(r3.stdout + r3.stderr)) pass('بصمة معلنة غلط → المدقّق بيفشل ومبيكتبش أرضية');
+      else fail('المدقّق قبل بصمة غلط', `${r3.stdout}${r3.stderr}`.slice(0, 300));
+
+      // أصل ناقص في مجلد الأصول → لازم يفشل وميكتبش الأرضية
+      const outFloor2 = path.join(dir, 'floor-out2.json');
+      const r2 = spawnSync('node', [auditor, '--releases-json', fixture, '--asset-dir', path.join(dir, 'empty-assets'), '--out', outFloor2], { encoding: 'utf8' });
+      if (r2.status !== 0 && !fs.existsSync(outFloor2)) pass('أصل ناقص → المدقّق بيفشل ومبيكتبش أرضية');
+      else fail('المدقّق كتب أرضية من غير أصل');
+    }
+  }
 }
 
 console.log('');

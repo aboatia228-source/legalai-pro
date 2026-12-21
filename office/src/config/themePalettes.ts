@@ -43,11 +43,11 @@ export interface PaletteCssConfig {
 
 export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   rgold: {
-    // الذهبي اتشال بالكامل بكلام المستخدم (١٢:٠٤): بدله بني وقور هادي.
+    // الذهبي اتشال بالكامل بكلام المستخدم (12:04): بدله بني وقور هادي.
     // المفتاح فضل rgold عشان الإعدادات المحفوظة عند الناس تفضل تشتغل.
     label: 'البني الوقور',
     mode: 'dark',
-    // بني وقور فاتح كفاية إن النص الغامق عليه يبقى مقروء (٥.٣:١ مقاسة).
+    // بني وقور فاتح كفاية إن النص الغامق عليه يبقى مقروء (5.3:1 مقاسة).
     primary: '#B98A57',
     primaryHover: '#C09563',
     glow: 'rgba(185, 138, 87, 0.30)',
@@ -164,7 +164,7 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   rburgundy: {
     label: 'البرجندي الملكي',
     mode: 'light',
-    // برجندي حريري (١٢:٤٨): أغمق وأنضف، ولمعة حرير في التدرّج.
+    // برجندي حريري (12:48): أغمق وأنضف، ولمعة حرير في التدرّج.
     primary: '#5C1A2B',
     primaryHover: '#75223A',
     glow: 'rgba(126, 31, 46, 0.22)',

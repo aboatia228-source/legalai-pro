@@ -3,6 +3,10 @@ name: Android APK (main office device)
 on:
   workflow_dispatch:
 
+# قراءة بس: البوابة بتقرا قائمة الإصدارات من GitHub API. مفيش كتابة هنا.
+permissions:
+  contents: read
+
 jobs:
   apk:
     name: حزمة أندرويد للمكتب الرئيسي
@@ -39,6 +43,12 @@ jobs:
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "النسخة: $VERSION_NAME (vc$VERSION_CODE)"
+
+      - name: بوابة أرضية الإصدارات — ممنوع رقم نسخة أقل من المنشور
+        working-directory: office
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/verify-version-floor.mjs
 
       - name: تثبيت JDK
         uses: actions/setup-java@v6

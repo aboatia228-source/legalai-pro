@@ -384,7 +384,7 @@ export function mergeFieldsForDevice(params: {
 }
 
 
-/** سجل التغييرات على الصف: مين، من أي جهاز، وامتى، وأي نسخة. بيتقصّ على ٥٠. */
+/** سجل التغييرات على الصف: مين، من أي جهاز، وامتى، وأي نسخة. بيتقصّ على 50. */
 export function appendHistory(row: Row, entry: { at: string; uid?: string; deviceId?: string; action: 'created' | 'updated' | 'approved-incoming' | 'approved-existing'; version?: number }): Row {
   const previous = Array.isArray((row as any).history) ? (row as any).history : [];
   const next = [...previous, {
@@ -590,7 +590,7 @@ export function mergeStore(
       });
     }
   }
-  // القائمة بتكبر مع كل تعديل؛ بنسيب آخر ٢٠٠ بند محسوم وبنشيل الأقدم.
+  // القائمة بتكبر مع كل تعديل؛ بنسيب آخر 200 بند محسوم وبنشيل الأقدم.
   const decidedItems = reviews.filter((r) => r.status !== 'open');
   if (decidedItems.length > 200) {
     const drop = new Set(decidedItems.slice(0, decidedItems.length - 200));
