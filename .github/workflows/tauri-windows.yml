@@ -123,7 +123,8 @@ jobs:
       - name: نشر الإصدار على GitHub
         # النشر فعل مقصود، مش نتيجة دفع. الدفع بيكمپايل ويرفع الملف بس،
         # والإصدار بيتنشر لما حد يشغّل الوركفلو بنفسه.
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        # معطّلة لبناء الاختبار ده: artifact بس، مفيش tag ولا release.
+        if: ${{ false }}
         working-directory: office
         shell: pwsh
         env:
