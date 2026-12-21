@@ -655,28 +655,16 @@ async function startServer() {
    * للقاعدة، بيستخدمه attachActor وبوابة /api/mesh مع بعض.
    */
   function isOfficeUiRequest(req: express.Request): boolean {
-    // معرّف جهاز مربوط وفعّال = جهاز، مش المكتب. مش «أي معرّف جهاز»: واجهة
-    // المكتب نفسها بتبعت x-legalai-device-id من هويتها المخزنة، ولو رفضنا أي
-    // معرّف كنا هنشيل سلطة المكتب عن المكتب.
-    const claimedDeviceId = reqDeviceId(req);
-    if (claimedDeviceId) {
-      try {
-        const store = ensureStoreInitialized();
-        const paired = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).some(
-          (d: any) => d && String(d.deviceId || '') === String(claimedDeviceId) &&
-            d.isActive !== false && String(d.status || '') !== 'revoked'
-        );
-        if (paired) return false;
-      } catch {
-        /* المخزن لسه بيقوم */
-      }
-    }
-    const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
+    // إثبات المكتب هو السر المحلي الصحيح على اتصال محلي. معرّف الجهاز أو التوكن
+    // اللي مع الطلب ما بيلغوش إثبات المكتب (واجهة المكتب نفسها بتبعت معرّفها
+    // المخزّن)، وما بيثبتوش المكتب لوحدهم: من غير السر الصحيح الطلب بيرجع للتحقق
+    // المعتاد (جهاز/توكن/دور) زي أي طلب تاني، من غير أي تجاوز.
+    const local = isLoopbackRequest(req) || isOwnMachineAddress(req);
     if (!local) return false;
     const secret = officeUiSecret();
     // السر إلزامي: لو اتولد واتخزن، فغيابه معناه إن الطلب مش من واجهة المكتب.
     // الحالة الوحيدة اللي السر فيها مش موجود هي إن مجلد البيانات مش قابل للكتابة،
-    // وساعتها منمنحش سلطة المكتب بالشك — بنرفض، والتشغيل بيسجّل تنبيه واضح.
+    // وساعتها منمنحش سلطة المكتب بالشك — بنرفض.
     if (!secret) return false;
     if (String(req.headers['x-legalai-office-ui'] || '') === secret) return true;
     const cookie = String(req.headers.cookie || '');
