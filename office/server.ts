@@ -7501,6 +7501,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.post('/api/mesh/devices', async (req, res) => {
     try {
       const store = ensureStoreInitialized();
+      // المسار ده بيعمل جهاز جديد ويصدر اعتماد، فهو اقتران جديد بيخضع لنفس
+      // المفتاح. مسار QR (devices/:id/qr) بيدير اعتماد جهاز قائم، فمش داخل هنا.
+      if (store.meshConfig?.allowNewPairing === false) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_DISABLED',
+          message: 'إقران أجهزة جديدة متوقف من إعدادات المكتب. المسار ده بيعمل جهاز جديد فمقفول مع المفتاح.',
+        });
+      }
       const body = req.body || {};
       const lawyerName = String(body.lawyerName || body.lawyer_name || 'محامٍ معتمد').trim();
       const lawyerId = String(body.lawyerId || body.lawyer_id || `lawyer_${crypto.randomBytes(4).toString('hex')}`).trim();
