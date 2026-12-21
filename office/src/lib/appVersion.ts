@@ -12,7 +12,7 @@ declare const __APP_BUILD__: string | number | undefined;
 const FALLBACK_VERSION = '1.1.4';
 const FALLBACK_DISPLAY = 'M-1.1.4';
 
-// الرقم الرقمي (1.1.0) للفحص والمقارنة، والمعروض (M-1.1.0) للشاشات.
+// الرقم الرقمي (1.1.4) للفحص والمقارنة، والمعروض (M-1.1.4) للشاشات.
 export const APP_VERSION_NUMERIC =
   typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? String(__APP_VERSION__) : FALLBACK_VERSION;
 
