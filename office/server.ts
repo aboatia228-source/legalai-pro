@@ -6803,6 +6803,17 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * فحص التوكن مقابل سجل الجهاز: القناة لازم تكون جواه ومطابقة لدور الجهاز،
    * والدور والفرع كمان. أي اختلاف بيترفض باسمه قبل أي كتابة.
    */
+  // دور صاحب الجهاز من سجلات المكتب نفسه. مكان واحد، عشان حارس القناة وحارس
+  // الدور يقرأوا نفس الحقيقة بدل ما كل واحد يعمل بحثه.
+  function accountRoleForDevice(deviceRow: any): string {
+    try {
+      const users: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
+      const owner = users.find((u: any) => u && (String(u.uid || '') === String(deviceRow?.uid || '')
+        || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceRow?.deviceId || '')))));
+      return String(owner?.role || '');
+    } catch { return ''; }
+  }
+
   function tokenChannelRefusal(
     req: express.Request,
     deviceRow: any,
@@ -6817,23 +6828,20 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
     }
     const number = Number(claims.c || 0);
-    if (!number) {
+    const rowRole = String(deviceRow?.role || '');
+    // صف الجهاز بيتبع حساب صاحبه في سجلات المكتب: لو المكتب غيّر دور الحساب،
+    // صف الجهاز بيتظبط من سجل المكتب نفسه (مش من التوكن).
+    const accountRole = accountRoleForDevice(deviceRow);
+    // المكتب مالهوش قناة، فالتوكن بتاعه بيطلع بـ c=0 وده مش نقص في التوكن.
+    // الاستثناء ده للدور المكتبي بس، والفحوصات اللي بعده كلها بتشتغل عليه زي
+    // أي جهاز: توقيع التوكن، تطابق الجهاز، الدور المسجّل، والإلغاء.
+    const officeHasNoChannel = String(accountRole || rowRole || '').trim() === 'office';
+    if (!number && !officeHasNoChannel) {
       return {
         error: 'TOKEN_CHANNEL_MISSING',
         message: 'التوكن مش حامل رقم قناة. اربط الجهاز من جديد برمز من المكتب.',
       };
     }
-    const rowRole = String(deviceRow?.role || '');
-    // صف الجهاز بيتبع حساب صاحبه في سجلات المكتب: لو المكتب غيّر دور الحساب،
-    // صف الجهاز بيتظبط من سجل المكتب نفسه (مش من التوكن).
-    const accountRole = (() => {
-      try {
-        const users: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
-        const owner = users.find((u: any) => u && (String(u.uid || '') === String(deviceRow?.uid || '')
-          || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceRow?.deviceId || '')))));
-        return String(owner?.role || '');
-      } catch { return ''; }
-    })();
     if (accountRole && rowRole && accountRole !== rowRole) {
       try {
         (deviceRow as any).role = accountRole;
