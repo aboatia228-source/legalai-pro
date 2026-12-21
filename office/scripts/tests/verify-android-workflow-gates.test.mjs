@@ -114,6 +114,46 @@ else pass('مفيش continue-on-error في الـworkflow');
 }
 
 // ───────────────────────────────────────────────────────────────
+// ١.٥) حماية الفرع: main مستحيل يبني إصدار
+// ───────────────────────────────────────────────────────────────
+console.log('\n== ١.٥) حماية الفرع ==');
+{
+  let script = null;
+  try {
+    script = stepScript('حماية الفرع — ممنوع بناء إصدار من فرع مش معتمد');
+  } catch (err) {
+    fail('مفيش خطوة حماية فرع', String(err.message));
+  }
+  if (script) {
+    const first = wf.split('\n').findIndex((l) => l.trim() === '- name: حماية الفرع — ممنوع بناء إصدار من فرع مش معتمد');
+    const checkout = wf.split('\n').findIndex((l) => l.trim() === '- name: سحب الكود');
+    if (first >= 0 && first < checkout) pass('حماية الفرع أول خطوة قبل سحب الكود');
+    else fail('حماية الفرع مش أول خطوة');
+
+    const runRef = (ref) => spawnSync('bash', ['-c', script], {
+      env: { ...process.env, REF_NAME: ref },
+      encoding: 'utf8',
+    });
+    const cases = [
+      ['main', 1, 'main'],
+      ['android-1.1.4', 0, null],
+      ['android-1.2.60', 0, null],
+      ['feature/x', 1, 'مش فرع إصدار معتمد'],
+      ['review/signing-gates-8839000', 1, 'مش فرع إصدار معتمد'],
+    ];
+    for (const [ref, wantStatus, mustSay] of cases) {
+      const r = runRef(ref);
+      const said = `${r.stdout || ''}${r.stderr || ''}`;
+      if (r.status === wantStatus && (!mustSay || said.includes(mustSay))) {
+        pass(`فرع ${ref}: exit=${r.status}${mustSay ? ` والرسالة فيها «${mustSay}»` : ''}`);
+      } else {
+        fail(`فرع ${ref}: متوقع exit=${wantStatus} وطلع ${r.status}`, said.slice(0, 200));
+      }
+    }
+  }
+}
+
+// ───────────────────────────────────────────────────────────────
 // ٢) مصدر النسخة: مفيش تجاوز من الـdispatch
 // ───────────────────────────────────────────────────────────────
 console.log('\n== ٢) مصدر النسخة ==');
@@ -277,7 +317,7 @@ console.log('\n== ٥) حذف مفتاح التوقيع ==');
   const idx = lines.findIndex((l) => l.includes('مسح مفتاح التوقيع'));
   if (idx < 0) fail('مفيش خطوة مسح لمفتاح التوقيع');
   else {
-    const block = lines.slice(idx - 1, idx + 12).join('\n');
+    const block = lines.slice(idx - 1, idx + 30).join('\n');
     if (/if:\s*\$\{\{\s*always\(\)\s*\}\}/.test(block)) pass('خطوة المسح بـif: always()');
     else fail('خطوة المسح مش مضمونة بـalways()', block);
     if (/shred -u/.test(block)) pass('بتستخدم shred -u');

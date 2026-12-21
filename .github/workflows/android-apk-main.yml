@@ -9,6 +9,20 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
+      - name: حماية الفرع — ممنوع بناء إصدار من فرع مش معتمد
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          echo "الفرع الحالي: $REF_NAME"
+          if [ "$REF_NAME" = "main" ]; then
+            echo "بناء الإصدار من main ممنوع نهائيًا: main مش فرع إصدار."
+            exit 1
+          fi
+          case "$REF_NAME" in
+            android-*) echo "OK: فرع إصدار معتمد ($REF_NAME)";;
+            *) echo "الفرع $REF_NAME مش فرع إصدار معتمد (المسموح: android-*). البناء بيقف."; exit 1;;
+          esac
+
       - name: سحب الكود
         uses: actions/checkout@v7
 
@@ -154,6 +168,10 @@ jobs:
           retention-days: 30
 
       - name: مسح مفتاح التوقيع من القرص
+        # تحفّظ لازم يتقرا مع الخطوة دي: shred بيكتب فوق البيانات على مستوى
+        # نظام الملفات، وده مش ضمانة محو مادي على كل أنواع التخزين (خصوصًا SSD
+        # مع wear leveling، والتخزين الشبكي/المُدار). الفايدة الحقيقية هنا إن
+        # الملف ما يفضلش على القرص بعد الشغل على runner مستضاف، مش محو مضمون.
         if: ${{ always() }}
         run: |
           KS="${{ runner.temp }}/legalai-release.jks"
