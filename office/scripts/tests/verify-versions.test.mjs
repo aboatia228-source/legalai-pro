@@ -135,7 +135,30 @@ if (!fs.existsSync(distAssets)) {
     `M-1.1.4=${count('M-1.1.4')} M-1.1.0=${count('M-1.1.0')} 1.1.0=${count('1.1.0')}`);
 }
 
-for (const d of [base, literal, wrongPath, different]) {
+// ١٠–١٣) build.gradle: المصدر واحد، وأي انحراف بيتمسك برسالة الفحص نفسها.
+const gradleCase = (tag, mutate) => {
+  const dir = stage(tag);
+  edit(dir, 'office/android/app/build.gradle', mutate);
+  const r = run(dir, ARGS);
+  return { dir, code: r.code, out: r.out };
+};
+const gradleLiteral = gradleCase('gradle-literal', (src) => `def pkgVersion = "1.2.55"\n${src}`);
+check('١٠ build.gradle بقيمة احتياطية مكتوبة → FAIL بسبب القيمة',
+  gradleLiteral.code === 1 && gradleLiteral.out.includes('قيمة احتياطية pkgVersion مكتوبة'),
+  oneLine(gradleLiteral.out, 'قيمة احتياطية pkgVersion') || `exit=${gradleLiteral.code}`);
+const gradlePath = gradleCase('gradle-path', (src) => src.replace("'../../package.json'", "'../package.json'"));
+check('١١ مسار ../package.json الغلط → FAIL بسبب المسار',
+  gradlePath.code === 1 && gradlePath.out.includes('مسار غلط ../package.json'),
+  oneLine(gradlePath.out, 'مسار غلط') || `exit=${gradlePath.code}`);
+const gradleCatch = gradleCase('gradle-catch', (src) => src.replace('throw new GradleException("مش قادر أقرا ${pkgFile} كـJSON: ${err.message}")', ''));
+check('١٢ catch فاضي بيبلع الخطأ → FAIL بسبب البلع',
+  gradleCatch.code === 1 && gradleCatch.out.includes('catch فاضي بيبلع الخطأ'),
+  oneLine(gradleCatch.out, 'catch فاضي') || `exit=${gradleCatch.code}`);
+const gradleProp = gradleCase('gradle-prop', (src) => `${src}\nif (project.hasProperty('appVersionCode')) pkgVersionCode = 1\n`);
+check('١٣ قراءة من -P → FAIL لأن package.json هو المصدر',
+  gradleProp.code === 1 && gradleProp.out.includes('قراءة من -P'),
+  oneLine(gradleProp.out, 'قراءة من -P') || `exit=${gradleProp.code}`);
+for (const d of [base, literal, wrongPath, different, gradleLiteral.dir, gradlePath.dir, gradleCatch.dir, gradleProp.dir]) {
   try { fs.rmSync(d, { recursive: true, force: true }); } catch {}
 }
 console.log(`\nعدد الفحوص: ${checks} | ناجح: ${checks - failures} | فاشل: ${failures}`);

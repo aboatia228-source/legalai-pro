@@ -60,13 +60,28 @@ if (conf) {
   }
 }
 
-// 2) gradle: مفيش رقم مكتوب، وبس بيقرا package.json
+// 2) gradle: بيقرا office/package.json بس — مسار صح، مفيش بلع للأخطاء، ومفيش رقم مكتوب بإيد.
 const gradle = read('android/app/build.gradle');
-const literalCode = gradle.match(/versionCode\s+(\d+)/);
-const literalName = gradle.match(/versionName\s+"([^"]*)"/);
-if (literalCode) fail('build.gradle مافيهوش versionCode مكتوب', literalCode[1]);
-else if (literalName) fail('build.gradle مافيهوش versionName مكتوب', literalName[1]);
-else pass('build.gradle بياخد versionCode/versionName من package.json');
+const gradleMust = [
+  ['بيقرا ../../package.json من office/android/app', /file\(\s*'\.\.\/\.\.\/package\.json'\s*\)/],
+  ['البناء بيفشل بصوت عالي لو الملف غايب أو بايظ', /throw new GradleException/],
+];
+const gradleMustNot = [
+  ['مسار غلط ../package.json', /file\(\s*'\.\.\/package\.json'\s*\)/],
+  ['catch فاضي بيبلع الخطأ', /catch\s*\([^)]*\)\s*\{\s*\}/],
+  ['قيمة احتياطية pkgVersion مكتوبة', /\bpkgVersion\s*=\s*['"]/],
+  ['قيمة احتياطية pkgVersionCode مكتوبة', /\bpkgVersionCode\s*=\s*\d+/],
+  ['versionCode/versionName بأرقام مكتوبة', /\bversionCode\s+\d+|\bversionName\s+"/],
+  ['قراءة من -P (package.json هو المصدر)', /hasProperty\(\s*'appVersion(Code|Name)'\s*\)/],
+];
+for (const [name, pattern] of gradleMust) {
+  if (pattern.test(gradle)) pass(`build.gradle: ${name}`);
+  else fail(`build.gradle: ${name}`);
+}
+for (const [name, pattern] of gradleMustNot) {
+  if (pattern.test(gradle)) fail(`build.gradle مافيهوش ${name}`, name);
+  else pass(`build.gradle مافيهوش ${name}`);
+}
 
 // 3) النص الاحتياطي جوه الشاشة = نفس الرقم
 const appVersion = read('src/lib/appVersion.ts');
