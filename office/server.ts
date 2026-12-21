@@ -306,6 +306,60 @@ async function startServer() {
     return express.json({ limit: '50mb' })(req, res, next);
   });
 
+  // مسار واحد للمقارنة: resolve، وبعدين realpath لو المسار موجود، وبعدين توحيد
+  // حالة الأحرف على ويندوز (NTFS مش حساس لحالة الأحرف، فالمقارنة النصية لازم
+  // تبقى زيها).
+  function normalizeForCompare(value: string): string {
+    let out = '';
+    try { out = path.resolve(String(value || '')); } catch { return ''; }
+    try { out = fs.realpathSync(out); } catch { /* لسه مش موجود */ }
+    return process.platform === 'win32' ? out.toLowerCase() : out;
+  }
+
+  // جذور الحفظ المسموحة: بيت المكتب، مجلد البيانات، ومجلدات القضايا والموكلين
+  // المسجّلة في مخزن المكتب نفسه.
+  function documentSaveAllowedRoots(): string[] {
+    const roots = new Set<string>();
+    const push = (value: any) => {
+      const raw = String(value || '').trim();
+      if (!raw) return;
+      const normalized = normalizeForCompare(raw);
+      if (normalized) roots.add(normalized);
+    };
+    push(os.homedir());
+    push(String(process.env.LEGALAI_DATA_DIR || process.cwd()));
+    try {
+      const store = ensureStoreInitialized();
+      for (const row of (Array.isArray(store.cases) ? store.cases : [])) { push(row?.dir); push(row?.folderPath); push(row?.folder_path); }
+      for (const row of (Array.isArray(store.clients) ? store.clients : [])) { push(row?.dir); push(row?.folderPath); push(row?.folder_path); }
+    } catch { /* المخزن لسه بيقوم */ }
+    return Array.from(roots);
+  }
+
+  // أقرب مجلد موجود فعلاً على المسار، بعد realpath: ده اللي بيمنع اللينك الرمزي
+  // اللي بيشاور برّه الجذور قبل ما mkdir يتنفذ ويصنع مجلد برّه.
+  function nearestExistingRealPath(target: string): string {
+    let current = '';
+    try { current = path.resolve(String(target || '')); } catch { return ''; }
+    for (let i = 0; i < 64; i += 1) {
+      try { return fs.realpathSync(current); } catch { /* لسه مش موجود */ }
+      const parent = path.dirname(current);
+      if (!parent || parent === current) return '';
+      current = parent;
+    }
+    return '';
+  }
+
+  function isPathInsideRoots(target: string, roots: string[]): boolean {
+    const raw = String(target || '');
+    if (!raw) return false;
+    // الصعود بـ«..» مرفوض قبل أي resolve، لأن resolve بيشيله وبيخفي المحاولة.
+    if (raw.split(/[\\/]+/).includes('..')) return false;
+    const resolved = normalizeForCompare(raw);
+    if (!resolved) return false;
+    return roots.some((root) => Boolean(root) && (resolved === root || resolved.startsWith(root + path.sep)));
+  }
+
   // حفظ مستند الماسح في مجلد القضية على جهاز المكتب.
   //
   // نفس شجرة التصنيفات اللي بيستخدمها غلاف إلكترون (documents:save-file)، لكن
@@ -327,12 +381,18 @@ async function startServer() {
 
   app.post('/api/documents/save-file', async (req, res) => {
     try {
-      const saveRole = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && !isFullAccessRole(saveRole)) {
+      // الهوية أولًا: المسار ده مسجّل قبل attachActor (سطر 492)، فبنحل الهوية
+      // بنفسه بدل ما نقرا req.legalaiActor اللي لسه مش موجود.
+      const saveActor: any = await accessControl.resolveActor(req);
+      const saveIsOfficeUi = String(saveActor?.source || '') === 'office';
+      const saveIsActiveFullAccess = String(saveActor?.source || '') === 'device'
+        && isActiveProfile(saveActor?.profile)
+        && isFullAccessRole(saveActor?.profile?.role);
+      if (!saveIsOfficeUi && !saveIsActiveFullAccess) {
         return res.status(403).json({
           success: false,
           error: 'DOCUMENT_SAVE_OFFICE_ONLY',
-          message: 'حفظ المستند في مجلد القضية بيتم على جهاز المكتب أو من المدير العام.',
+          message: 'حفظ المستند في مجلد القضية بيتم من واجهة المكتب الموثقة أو من حساب كامل الصلاحية موثّق.',
         });
       }
       const body = (req.body || {}) as any;
@@ -348,7 +408,17 @@ async function startServer() {
       if (!path.isAbsolute(docsDir)) {
         return res.status(400).json({ success: false, error: 'DOCUMENT_PATH_NOT_ABSOLUTE', message: 'مسار مجلد المستند لازم يكون مسار كامل على جهاز المكتب.' });
       }
+      // تقييد المسار: ممنوع الصعود بـ«..» أو الخروج عن جذور المكتب المعروفة.
+      const saveRoots = documentSaveAllowedRoots();
+      const saveAnchor = normalizeForCompare(nearestExistingRealPath(docsDir));
+      if (!isPathInsideRoots(docsDir, saveRoots) || !saveAnchor || !saveRoots.some((root) => saveAnchor === root || saveAnchor.startsWith(root + path.sep))) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مجلد المستند لازم يكون جوّه مجلدات المكتب المعروفة.' });
+      }
       fs.mkdirSync(docsDir, { recursive: true });
+      // الفحص التاني بعد mkdir: اللينك الرمزي مابيبانش قبل ما المجلد يتعمل.
+      if (!isPathInsideRoots(docsDir, saveRoots)) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مجلد المستند بيشاور على مكان تاني برّه مجلدات المكتب.' });
+      }
       const rawName = path.basename(String(body.fileName || `doc_${Date.now()}.pdf`));
       const stableId = String(body.id || `doc_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
       const safeName = `${stableId}_${rawName.replace(/[<>:"/\\|?*]/g, '_').slice(0, 120)}`;
@@ -431,6 +501,7 @@ async function startServer() {
       return value;
     } catch {
       officeUiSecretCache = null;
+      console.warn('[office] office UI secret unavailable: the data directory is not writable, so no request can prove it is the office UI. Office authority is NOT granted to local requests without it.');
       return null;
     }
   };
@@ -460,7 +531,10 @@ async function startServer() {
     const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
     if (!local) return false;
     const secret = officeUiSecret();
-    if (!secret) return true;
+    // السر إلزامي: لو اتولد واتخزن، فغيابه معناه إن الطلب مش من واجهة المكتب.
+    // الحالة الوحيدة اللي السر فيها مش موجود هي إن مجلد البيانات مش قابل للكتابة،
+    // وساعتها منمنحش سلطة المكتب بالشك — بنرفض، والتشغيل بيسجّل تنبيه واضح.
+    if (!secret) return false;
     if (String(req.headers['x-legalai-office-ui'] || '') === secret) return true;
     const cookie = String(req.headers.cookie || '');
     const match = /(?:^|;\s*)legalai_office_ui=([a-f0-9]{48})/.exec(cookie);
@@ -616,6 +690,9 @@ async function startServer() {
 
   app.post('/api/ai', async (req, res) => {
     try {
+      if (!hubActorOf(req).profile) {
+        return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'مساعد الذكاء بيتطلب هوية موثقة: اربط الجهاز أو افتح من واجهة المكتب.' });
+      }
       const { system, prompt, messages, temperature, maxTokens, model } = req.body || {};
       const result = await generateAiText(
         { system, prompt, messages, temperature, maxTokens, model },
@@ -631,7 +708,11 @@ async function startServer() {
     }
   });
 
-  app.get('/api/ai/status', async (_req, res) => {
+  app.get('/api/ai/status', async (req, res) => {
+    // الحالة بتكشف إعدادات الذكاء وبتفتح اتصال بالمزوّد، فبتتطلب هوية موثقة.
+    if (!hubActorOf(req).profile) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'حالة الذكاء متاحة للجهاز الموثق أو واجهة المكتب.' });
+    }
     const config = currentAiConfig();
     const health = await checkAiHealth(config);
     return res.json({ success: true, config: aiConfigSummary(config), health, runtime: readAiRuntimeState() });
@@ -639,8 +720,11 @@ async function startServer() {
 
   // زرار «حاول تاني» في شريط الذكاء: بيسيب طلب في مجلد البيانات، ومحرك النسخة
   // بيشوفه ويحاول فورًا بدل ما يستنى المهلة. مفيش IPC، الملف هو القناة.
-  app.post('/api/ai/retry', async (_req, res) => {
+  app.post('/api/ai/retry', async (req, res) => {
     try {
+      if (!hubActorOf(req).profile) {
+        return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعادة تشغيل الذكاء متاحة للجهاز الموثق أو واجهة المكتب.' });
+      }
       const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
       fs.writeFileSync(path.join(dir, 'ai-retry-request'), new Date().toISOString(), 'utf-8');
       return res.json({ success: true });
@@ -650,10 +734,9 @@ async function startServer() {
   });
 
   app.post('/api/ai/config', (req, res) => {
-    const actor: any = (req as any).legalaiActor?.profile;
-    if (actor && !isFullAccessRole(actor.role)) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN' });
-    }
+    // غياب الهوية مش صلاحية كاملة: requireFullAccess بيرفض الغياب والدور الناقص.
+    const configProfile = requireFullAccess(req, res, 'إعدادات الذكاء للمدير العام أو المكتب الرئيسي فقط.');
+    if (!configProfile) return;
     const body = (req.body || {}) as any;
     const store = ensureStoreInitialized();
     const next = { ...(store.aiConfig || {}) };
@@ -1278,7 +1361,10 @@ async function startServer() {
     });
   });
 
-  app.get('/api/access/branches', (_req, res) => {
+  app.get('/api/access/branches', (req, res) => {
+    if (!hubActorOf(req).profile) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'قائمة الفروع متاحة للجهاز الموثق أو واجهة المكتب.' });
+    }
     const store = ensureStoreInitialized();
     if (!Array.isArray(store.branches)) store.branches = [{ id: 'main', name: 'الفرع الرئيسي' }];
     res.json({ success: true, branches: store.branches });
@@ -1669,7 +1755,8 @@ async function startServer() {
       // ترتيب السلطة: رموز الربط للمكتب الرئيسي أو جهاز المدير العام بس.
       // مدير الفرع والمحامي المساعد مالهمش رموز ربط خالص.
       const isPairingIssuer = Boolean(profile && isFullAccessRole(profile.role));
-      if (!isPairingIssuer && !isLoopbackRequest(req)) {
+      // الاستثناء هو هوية واجهة المكتب، مش أي اتصال محلي.
+      if (!isPairingIssuer && !isOfficeUiRequest(req)) {
         return res.status(403).json({
           success: false,
           error: 'PAIRING_REQUIRES_GENERAL_MANAGER',
@@ -1715,7 +1802,7 @@ async function startServer() {
         uid: (account && account.uid) || '',
         hubUrl,
         createdAt: new Date().toISOString(),
-        createdBy: profile.uid,
+        createdBy: String(profile?.uid || ''),
         expiresAt: new Date(Date.now() + PAIRING_TTL_MS).toISOString(),
         usedAt: null,
         deviceId: null,
@@ -1784,7 +1871,9 @@ async function startServer() {
 
   app.get('/api/access/pairing-tokens', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && isFullAccessRole(profile.role)) || isLoopbackRequest(req);
+    // أكواد الربط سلطة إصدار: واجهة المكتب الموثقة أو حساب كامل الصلاحية.
+    // اللوب-باك لوحده مبقاش دليل — أي عملية محلية كانت بتقرا الأكواد الحية.
+    const canPair = Boolean(profile && isFullAccessRole(profile.role)) || isOfficeUiRequest(req);
     if (!canPair) {
       return res.status(403).json({ success: false, error: 'PAIRING_REQUIRES_GENERAL_MANAGER', message: 'رموز الربط للمدير العام أو المكتب الرئيسي فقط.' });
     }
@@ -7213,8 +7302,23 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  app.get('/api/mesh/config', (_req, res) => {
+  app.get('/api/mesh/config', (req, res) => {
     const store = ensureStoreInitialized();
+    const { profile } = hubActorOf(req);
+    const fullView = Boolean(profile && isFullAccessRole(profile.role)) || isOfficeUiRequest(req);
+    if (!fullView) {
+      // أقل معلومات تكفي الربط: اسم المكتب وهل الربط مفتوح والمنفذ. عنوان المكتب
+      // على الشبكة وتفاصيل إعداداته مابتطلعش لطلب غير موثق.
+      return res.json({
+        success: true,
+        config: {
+          officeId: store.meshConfig?.officeId || '',
+          officeName: store.meshConfig?.officeName || '',
+          allowNewPairing: Boolean(store.meshConfig?.allowNewPairing),
+        },
+        serverStatus: { isRunning: true, port: store.meshConfig?.port || 5050 },
+      });
+    }
     return res.json({
       success: true,
       config: store.meshConfig,
