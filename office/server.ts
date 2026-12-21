@@ -1765,6 +1765,15 @@ async function startServer() {
           message: 'إصدار رموز الربط للمدير العام أو المكتب الرئيسي فقط.',
         });
       }
+      // أثناء تعطيل الربط مفيش أكواد جديدة: صدور كود بيوعد بربط مش مسموح.
+      // الأكواد اللي اتولدت قبل التعطيل ما بتتلغيش، وصلاحيتها زي ما هي.
+      if (ensureStoreInitialized().meshConfig?.allowNewPairing === false) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_DISABLED',
+          message: 'إصدار رموز ربط جديدة متوقف من إعدادات المكتب. الأكواد القديمة لسه صالحة.',
+        });
+      }
       const body = (req.body || {}) as any;
       const store = ensureStoreInitialized();
       const users = hubUsersStore();
@@ -1914,6 +1923,16 @@ async function startServer() {
       const body = (req.body || {}) as any;
       const deviceId = String(body.deviceId || reqDeviceId(req) || '').trim();
       if (!deviceId) return res.status(400).json({ success: false, error: 'DEVICE_ID_REQUIRED', message: 'معرّف الجهاز مفقود.' });
+      // مفتاح الربط بيقفل المسارين مع بعض: مفيش اقتران جديد ولو الجهاز معاه كود
+      // صالح. الفحص قبل أي استهلاك للكود وقبل إنشاء الجهاز وقبل إصدار التوكن،
+      // والأكواد الصادرة قبل التعطيل ما بتتلغيش وبتفضل بصلاحيتها.
+      if (ensureStoreInitialized().meshConfig?.allowNewPairing === false) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_DISABLED',
+          message: 'إقران أجهزة جديدة متوقف من إعدادات المكتب. الأكواد الصادرة قبل التعطيل لسه صالحة وبتشتغل لما الربط يرجع.',
+        });
+      }
       const token = String(body.token || '').trim();
       const code = String(body.code || '').trim().toUpperCase();
       if (!token && !code) {
