@@ -52,19 +52,23 @@ android {
             def missingSigning = signingEnv.findAll { key, value ->
                 value == null || value.toString().trim().isEmpty()
             }.keySet().sort()
-            // بناء الـdebug مش محتاج مفتاح الإصدار؛ أي مهمة تانية بتحتاجه.
-            def requestedTasks = gradle.startParameter.taskNames.collect { it.toLowerCase() }
-            def debugOnlyTasks = ['clean', 'tasks', 'projects', 'help', 'dependencies', 'properties', 'signingreport', 'lint']
-            def debugOnlyBuild = requestedTasks.every { task ->
-                def shortName = task.split(':').last()
-                shortName.contains('debug') || debugOnlyTasks.contains(shortName)
+            // البوابة بتتحكم من الـtask graph نفسه، مش من أسماء المهام المطلوبة:
+            // لما الـgraph يبقى جاهز بنعرف بالظبط إيه اللي هيتنفّذ. أي مهمة بتطلّع
+            // نسخة إصدار من غير مفتاح = فشل، قبل أي تنفيذ.
+            gradle.taskGraph.whenReady { graph ->
+                def wantsRelease = graph.allTasks.any { task ->
+                    def taskName = task.name.toLowerCase()
+                    taskName.contains('release') || taskName == 'bundle' || taskName == 'assemble'
+                }
+                if (wantsRelease && !missingSigning.isEmpty()) {
+                    throw new GradleException("ERROR: Signing configuration is incomplete.\n" +
+                        "إعداد التوقيع ناقص: المتغيرات دي مش موجودة أو فاضية: ${missingSigning.join(', ')}.\n" +
+                        "بناء الإصدار مش هيكمّل من غير مفتاح التوقيع، ومش هيطلّع APK غير موقّع.")
+                }
             }
-            if (!missingSigning.isEmpty() && !debugOnlyBuild) {
-                throw new GradleException("ERROR: Signing configuration is incomplete.\n" +
-                    "إعداد التوقيع ناقص: المتغيرات دي مش موجودة أو فاضية: ${missingSigning.join(', ')}.\n" +
-                    "بناء الإصدار مش هيكمّل من غير مفتاح التوقيع، ومش هيطلّع APK غير موقّع.")
-            }
-            storeFile file(signingEnv.ANDROID_KEYSTORE_PATH)
+            // null-safe: بناء الـdebug بيمشي من غير مفتاح، وProject.file(null)
+            // بترمي NPE وقت الـconfiguration فبتكسر الـdebug كله.
+            storeFile signingEnv.ANDROID_KEYSTORE_PATH ? file(signingEnv.ANDROID_KEYSTORE_PATH) : null
             storePassword signingEnv.ANDROID_KEYSTORE_PASSWORD
             keyAlias signingEnv.ANDROID_KEY_ALIAS
             keyPassword signingEnv.ANDROID_KEY_PASSWORD

@@ -16,6 +16,13 @@ for (int i = start; i < text.length(); i++) {
 def block = text.substring(start, end)
 def tasks = args[1].split(',').findAll { it }
 
+// graph مزيّف: بيقدّم المهام المطلوبة كأنها الـtask graph النهائي، وبيستدعي
+// whenReady فورًا زي ما Gradle بيعمل قبل التنفيذ.
+class MockTaskGraph {
+    def names
+    def whenReady(Closure c) { c([allTasks: names.collect { [name: it] }]) }
+}
+
 def prelude = '''
 import org.gradle.api.GradleException
 class MockSigningConfig {
@@ -25,12 +32,17 @@ class MockSigningConfig {
     def keyPassword(v) { this }
     def release(Closure c) { c.delegate = this; c.resolveStrategy = Closure.DELEGATE_FIRST; c(); this }
 }
-def file(p) { p }
+// Project.file(null) في Gradle بترمي NPE؛ الهارنس لازم يحاكي ده وإلا
+// الاختبار هيفوت عيب زي storeFile file(null).
+def file(p) { if (p == null) throw new NullPointerException('path cannot be null'); p }
 def signingConfigs(Closure c) { def m = new MockSigningConfig(); c.delegate = m; c.resolveStrategy = Closure.DELEGATE_FIRST; c(); m }
 '''
 
 try {
-    def shell = new GroovyShell(new Binding([gradle: [startParameter: [taskNames: tasks]]]))
+    def shell = new GroovyShell(new Binding([gradle: [
+        startParameter: [taskNames: tasks],
+        taskGraph: new MockTaskGraph(names: tasks),
+    ]]))
     shell.evaluate(prelude + block)
     println 'NO_THROW'
 } catch (Throwable t) {

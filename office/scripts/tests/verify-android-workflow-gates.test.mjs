@@ -231,9 +231,11 @@ for (const [label, re] of mustNot) (!re.test(gradle) ? pass(`مفيش: ${label}`
     };
     const cases = [
       ['release من غير أي متغير توقيع بيفشل', 'assembleRelease', {}, 'THROW_SIGNING'],
-      ['build من غير متغيرات توقيع بيفشل', 'build', {}, 'THROW_SIGNING'],
+      ['bundleRelease من غير متغيرات بيفشل', 'bundleRelease', {}, 'THROW_SIGNING'],
+      ['assemble (كل الأنواع) من غير متغيرات بيفشل', 'assemble', {}, 'THROW_SIGNING'],
       ['release بمتغيرات ناقصة بيفشل', 'assembleRelease', { ANDROID_KEYSTORE_PATH: '/tmp/x.jks' }, 'THROW_SIGNING'],
-      ['debug من غير متغيرات بيفشل؟ لأ، لازم يعدّي', 'assembleDebug', {}, 'NO_THROW'],
+      ['debug من غير أي متغير بيعدّي من غير file(null)', 'assembleDebug', {}, 'NO_THROW'],
+      ['clean من غير متغيرات بيعدّي', 'clean', {}, 'NO_THROW'],
       ['release بمتغيرات كاملة بيعدّي', 'assembleRelease', signingEnv, 'NO_THROW'],
     ];
     for (const [label, tasks, env, want] of cases) {
