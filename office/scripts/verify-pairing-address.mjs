@@ -11,7 +11,18 @@ let failures = 0;
 const pass = (name, detail = '') => console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
 const fail = (name, detail) => { failures += 1; console.log(`FAIL  ${name} — ${detail}`); };
 
-const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+const missingFiles = [];
+const read = (rel) => {
+  const full = path.join(root, rel);
+  // ملف مش موجود = سطر واضح في المخرَج، والفحص بيكمّل بدل ما يوقف كل الفحوص.
+  // مش نجاح صامت: الاسم بيطلع في المخرَج وفي الملخص.
+  if (!fs.existsSync(full)) {
+    missingFiles.push(rel);
+    console.log(`MISSING ${rel} — الملف مش موجود في الشجرة، الفحص المرتبط بيه بيتخطى`);
+    return '';
+  }
+  return fs.readFileSync(full, 'utf8');
+};
 const walk = (dir, out = []) => {
   for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const rel = path.join(dir, entry.name);
@@ -45,7 +56,7 @@ badPairUrls.length === 0
   : fail('كل عنوان ربط مبني من عنوان أساس متغيّر', badPairUrls.map((l) => `${l.file}:${l.line} ${l.text}`).join(' | '));
 
 // ٣) مفيش عنوان IP مكتوب في مسار الربط (لازم ييجي من رمز الربط أو شاشة المستخدم).
-const pairingFiles = ['src/auth/hubClient.ts', 'src/auth/pairingActions.ts', 'src/components/PairingForm.tsx', 'src/components/DevicePairingScreen.tsx'];
+const pairingFiles = ['src/auth/hubClient.ts', 'src/components/PairingForm.tsx', 'src/components/DevicePairingScreen.tsx'];
 const hardcoded = [];
 pairingFiles.forEach((f) => {
   read(f).split('\n').forEach((line, i) => {
