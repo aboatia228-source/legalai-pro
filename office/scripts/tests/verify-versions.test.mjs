@@ -59,9 +59,9 @@ const oneLine = (out, needle) => out.split('\n').find((l) => l.includes(needle))
 // ١) الشجرة الحالية: فحص tauri.conf بيعدّي، ومفيش ENOENT خالص (مفيش اعتماد على electron-builder.json).
 const base = stage('base');
 const baseRun = run(base, ARGS);
-check('١ الشجرة الحالية: tauri.conf.json بياخد النسخة من package.json',
-  baseRun.out.includes('PASS  tauri.conf.json بياخد النسخة من package.json: ../../office/package.json'),
-  oneLine(baseRun.out, 'tauri.conf.json'));
+check('١ الشجرة الحالية: بوابة النسخة كلها PASS (exit=0) وفيها فحص tauri.conf.json',
+  baseRun.code === 0 && baseRun.out.includes('PASS  tauri.conf.json بياخد النسخة من package.json: ../../office/package.json'),
+  `exit=${baseRun.code} | ${oneLine(baseRun.out, 'tauri.conf.json')}`);
 check('٢ مفيش ENOENT: مفيش اعتماد على electron-builder.json',
   !baseRun.out.includes('ENOENT') && !baseRun.out.includes('electron-builder.json'),
   `exit=${baseRun.code}`);
