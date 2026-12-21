@@ -35,6 +35,13 @@ const fail = (label, detail) => { failed += 1; console.log(`FAIL  ${label}${deta
 const skip = (label, why) => console.log(`SKIP  ${label} (${why})`);
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `gates-${name}-`));
 
+/** بيطبع الأمر الحقيقي اللي بيتنفّذ، عشان يتقرا ويتنفّذ بالحرف من برّه. */
+const logRun = (cmd, env = {}) => {
+  const envPart = Object.entries(env).filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(' ');
+  console.log(`RUN   ${envPart ? `${envPart} ` : ''}${cmd}`);
+};
+
 /** سكربت خطوة بالاسم، من غير إزاحة YAML. */
 const stepScript = (name) => {
   const lines = wf.split('\n');
@@ -98,6 +105,7 @@ else pass('مفيش continue-on-error في الـworkflow');
     fs.mkdirSync(bin, { recursive: true });
     // node مزيّف: بيرجع كود الفشل اللي بنحدده، وبيكتب نفس رسالة السكربت الحقيقي.
     fs.writeFileSync(path.join(bin, 'node'), `#!/bin/sh\necho "FAIL  فيه أرقام عربية-هندية: src/x.ts:1  رقم عربي-هندي في الكود"\nexit ${nodeExit}\n`, { mode: 0o755 });
+    logRun(`PATH=<node مزيّف يرجّع ${nodeExit}> bash -c <سكربت خطوة «فحص الأرقام»>`);
     return spawnSync('bash', ['-c', script], {
       cwd: dir,
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
@@ -131,10 +139,13 @@ console.log('\n== ١.٥) حماية الفرع ==');
     if (first >= 0 && first < checkout) pass('حماية الفرع أول خطوة قبل سحب الكود');
     else fail('حماية الفرع مش أول خطوة');
 
-    const runRef = (ref, refType = 'branch') => spawnSync('bash', ['-c', script], {
-      env: { ...process.env, REF_NAME: ref, REF_TYPE: refType },
-      encoding: 'utf8',
-    });
+    const runRef = (ref, refType = 'branch') => {
+      logRun(`bash -c <سكربت خطوة «حماية الفرع»>`, { REF_NAME: ref, REF_TYPE: refType });
+      return spawnSync('bash', ['-c', script], {
+        env: { ...process.env, REF_NAME: ref, REF_TYPE: refType },
+        encoding: 'utf8',
+      });
+    };
     const cases = [
       ['main', 'branch', 1, 'main'],
       ['android-1.1.4', 'branch', 0, null],
@@ -190,6 +201,7 @@ console.log('\n== ٢) مصدر النسخة ==');
     fs.writeFileSync(path.join(dir, 'office', 'package.json'), JSON.stringify({ version: pkg.version, androidVersionCode: pkg.androidVersionCode }));
     const outFile = path.join(dir, 'github_output');
     fs.writeFileSync(outFile, '');
+    logRun(`bash -c <سكربت خطوة «تحديد النسخة»>`, { ...extraEnv });
     const res = spawnSync('bash', ['-c', script], {
       cwd: dir,
       env: { ...process.env, GITHUB_OUTPUT: outFile, ...extraEnv },
@@ -263,10 +275,13 @@ for (const [label, re] of mustNot) (!re.test(gradle) ? pass(`مفيش: ${label}`
     const dir = tmp('sig');
     const harnessPath = path.join(dir, 'harness.groovy');
     fs.writeFileSync(harnessPath, harness);
-    const runHarness = (tasks, env) => spawnSync('java', ['-Dfile.encoding=UTF-8', '-cp', cp, 'groovy.ui.GroovyMain', harnessPath, GRADLE_PATH, tasks], {
-      env: { PATH: process.env.PATH, ...env },
-      encoding: 'utf8',
-    });
+    const runHarness = (tasks, env) => {
+      logRun(`java -cp <gradle lib> groovy.ui.GroovyMain signing-gate.harness.groovy <build.gradle> ${tasks}`, env);
+      return spawnSync('java', ['-Dfile.encoding=UTF-8', '-cp', cp, 'groovy.ui.GroovyMain', harnessPath, GRADLE_PATH, tasks], {
+        env: { PATH: process.env.PATH, ...env },
+        encoding: 'utf8',
+      });
+    };
     const signingEnv = {
       ANDROID_KEYSTORE_PATH: '/tmp/legalai-release.jks',
       ANDROID_KEYSTORE_PASSWORD: 'x',
@@ -370,10 +385,13 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
       fs.writeFileSync(p, JSON.stringify(value));
       return p;
     };
-    const runGate = (args) => spawnSync('node', [gate, ...args], {
-      env: { ...process.env, GITHUB_TOKEN: '' },
-      encoding: 'utf8',
-    });
+    const runGate = (args) => {
+      logRun(`node ${path.relative(REPO, gate)} ${args.map((a) => (a.startsWith('--') ? a : JSON.stringify(a))).join(' ')}`, { GITHUB_TOKEN: '' });
+      return spawnSync('node', [gate, ...args], {
+        env: { ...process.env, GITHUB_TOKEN: '' },
+        encoding: 'utf8',
+      });
+    };
 
     const okFixture = writeJson('releases-ok.json', floor.releases.map(toApi));
     const pkgOk = writeJson('pkg-ok.json', { androidVersionCode: floor.highestVersionCode + 1, version: '1.1.4' });
@@ -456,6 +474,7 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
         { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${realDigest}`, size: fs.statSync(apkFile).size, browser_download_url: 'https://example.invalid/a.apk' }] },
       ]);
       const outFloor = path.join(dir, 'floor-out.json');
+      logRun(`node ${path.relative(REPO, auditor)} --releases-json <fixture> --asset-dir ${apkDir} --out ${outFloor}`);
       const r = spawnSync('node', [auditor, '--releases-json', fixture, '--asset-dir', apkDir, '--out', outFloor], { encoding: 'utf8' });
       if (r.status === 0 && fs.existsSync(outFloor)) {
         const written = JSON.parse(fs.readFileSync(outFloor, 'utf8'));
@@ -472,6 +491,7 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
         { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${'c'.repeat(64)}`, size: 1, browser_download_url: 'https://example.invalid/a.apk' }] },
       ]);
       const outFloor3 = path.join(dir, 'floor-out3.json');
+      logRun(`node ${path.relative(REPO, auditor)} --releases-json <fixture بصمة غلط> --asset-dir ${apkDir} --out ${outFloor3}`);
       const r3 = spawnSync('node', [auditor, '--releases-json', badFixture, '--asset-dir', apkDir, '--out', outFloor3], { encoding: 'utf8' });
       if (r3.status !== 0 && !fs.existsSync(outFloor3) && /بصمة .* مش مطابقة/.test(r3.stdout + r3.stderr)) pass('بصمة معلنة غلط → المدقّق بيفشل ومبيكتبش أرضية');
       else fail('المدقّق قبل بصمة غلط', `${r3.stdout}${r3.stderr}`.slice(0, 300));
@@ -482,6 +502,7 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
           { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest, size: 1, browser_download_url: 'https://example.invalid/a.apk' }] },
         ]);
         const out = path.join(dir, `floor-${label}.json`);
+        logRun(`node ${path.relative(REPO, auditor)} --releases-json <fixture ${label}> --asset-dir ${apkDir} --out ${out}`);
         const r = spawnSync('node', [auditor, '--releases-json', f, '--asset-dir', apkDir, '--out', out], { encoding: 'utf8' });
         if (r.status !== 0 && !fs.existsSync(out) && /مالوش بصمة sha256 صالحة/.test(r.stdout + r.stderr)) pass(`${label} → المدقّق بيفشل ومبيكتبش أرضية`);
         else fail(`${label}: المدقّق قبل أرضية من غير بصمة مصدر`, `${r.stdout}${r.stderr}`.slice(0, 300));
@@ -489,6 +510,7 @@ console.log('\n== ٦) بوابة أرضية الإصدارات ==');
 
       // أصل ناقص في مجلد الأصول → لازم يفشل وميكتبش الأرضية
       const outFloor2 = path.join(dir, 'floor-out2.json');
+      logRun(`node ${path.relative(REPO, auditor)} --releases-json <fixture> --asset-dir ${path.join(dir, 'empty-assets')} --out ${outFloor2}`);
       const r2 = spawnSync('node', [auditor, '--releases-json', fixture, '--asset-dir', path.join(dir, 'empty-assets'), '--out', outFloor2], { encoding: 'utf8' });
       if (r2.status !== 0 && !fs.existsSync(outFloor2)) pass('أصل ناقص → المدقّق بيفشل ومبيكتبش أرضية');
       else fail('المدقّق كتب أرضية من غير أصل');
