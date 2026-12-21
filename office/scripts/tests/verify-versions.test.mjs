@@ -150,7 +150,7 @@ const gradlePath = gradleCase('gradle-path', (src) => src.replace("'../../packag
 check('١١ مسار ../package.json الغلط → FAIL بسبب المسار',
   gradlePath.code === 1 && gradlePath.out.includes('مسار غلط ../package.json'),
   oneLine(gradlePath.out, 'مسار غلط') || `exit=${gradlePath.code}`);
-const gradleCatch = gradleCase('gradle-catch', (src) => src.replace('throw new GradleException("مش قادر أقرا ${pkgFile} كـJSON: ${err.message}")', ''));
+const gradleCatch = gradleCase('gradle-catch', (src) => src.replace(/} catch \(Exception err\) \{\n[^\n]*\n\}/, '} catch (Exception err) {\n}'));
 check('١٢ catch فاضي بيبلع الخطأ → FAIL بسبب البلع',
   gradleCatch.code === 1 && gradleCatch.out.includes('catch فاضي بيبلع الخطأ'),
   oneLine(gradleCatch.out, 'catch فاضي') || `exit=${gradleCatch.code}`);
