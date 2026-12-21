@@ -77,7 +77,7 @@ const makeSpawn = () => {
   return { spawn, calls, children };
 };
 
-const loadModule = (file, { electronApp, spawn, http, downloadFile, sha256File, env, resourcesPath, appPath, statfs }) => {
+const loadModule = (file, { electronApp, spawn, http, downloadFile, sha256File, env, resourcesPath, appPath, statfs, timers }) => {
   const src = fs.readFileSync(file, 'utf8') + '\nmodule.exports.__t = { dataDir, runtimeRoot, modelPath, statePath, writeState, serverDir, probeHealth, waitHealth, ensureModel, spawnServer };\n';
   const fsStub = Object.assign({}, fs);
   if (statfs) fsStub.statfsSync = statfs;
@@ -104,8 +104,8 @@ const loadModule = (file, { electronApp, spawn, http, downloadFile, sha256File, 
     console: { log: () => {}, warn: () => {}, error: () => {} },
     Buffer,
     URL,
-    setTimeout,
-    clearTimeout,
+    setTimeout: (timers && timers.setTimeout) || setTimeout,
+    clearTimeout: (timers && timers.clearTimeout) || clearTimeout,
     setImmediate,
     process: {
       env: env || {},
@@ -228,15 +228,17 @@ check('٢٤ CLI ensureModel بينزّل مرة واحدة ويكتب علامة
   `downloads=${cliDownloads}`);
 
 const lowDiskEnv = path.join(TMP, 'lowdisk');
+let lowDiskDownloads = 0;
 const cli5 = loadModule(CLI_FILE, {
   env: { LEGALAI_DATA_DIR: lowDiskEnv }, http: fakeHttp(okResponse()),
-  downloadFile: async () => { throw new Error('must not download'); },
+  downloadFile: async () => { lowDiskDownloads += 1; throw new Error('must not download'); },
   sha256File: async () => MODEL.sha256,
   statfs: () => ({ bavail: 10, bsize: 4096 }),
 }).api;
 let lowDiskError = '';
 try { await cli5.ensureModel(); } catch (err) { lowDiskError = String(err && err.message); }
-check('٢٥ CLI ensureModel بيرفض لما المساحة مش كافية', eq(lowDiskError, 'NOT_ENOUGH_DISK_SPACE'), lowDiskError || '(مفيش رفض)');
+check('٢٥ CLI ensureModel بيرفض لما المساحة مش كافية', eq(lowDiskError, 'NOT_ENOUGH_DISK_SPACE') && lowDiskDownloads === 0,
+  `${lowDiskError || '(مفيش رفض)'} | downloads=${lowDiskDownloads}`);
 
 // ── ٦) الفرق بين بيئة المضيف والـCLI ────────────────────────────────────────
 const resDir = path.join(TMP, 'res', 'ai-runtime');
@@ -263,8 +265,25 @@ const cliAfterExit = JSON.parse(fs.readFileSync(path.join(cliEnv, 'ai-runtime-st
 check('٢٨ المضيف والـCLI بيكتبوا حالة error لما المحرك يقف',
   /محرك الذكاء وقف/.test(String(hostAfterExit.detail || '')) && /محرك الذكاء وقف/.test(String(cliAfterExit.detail || '')),
   `host=${hostAfterExit.detail || '-'} | cli=${cliAfterExit.detail || '-'}`);
-check('٢٩ فرق سلوك: المضيف بيجدول إعادة تشغيل والـCLI لأ (بيتسجل كفرق مقصود)',
-  true, 'المضيف: restarts<3 ثم start() بعد 20 ثانية — الـCLI بيقف عند exitCode=1');
+const hostRestartSpawn = makeSpawn();
+const hostTimers = [];
+const host7 = loadModule(HOST_FILE, {
+  electronApp: hostApp, http: fakeHttp(okResponse()), spawn: hostRestartSpawn.spawn,
+  timers: { setTimeout: (fn, ms) => { hostTimers.push(ms); return 0; } },
+}).api;
+host7.spawnServer('/x/llama-server.exe', [], '/x');
+hostRestartSpawn.children[0].emit('exit', 1);
+const cliRestartSpawn = makeSpawn();
+const cliTimers = [];
+const cliRestartBox = loadModule(CLI_FILE, {
+  env: { LEGALAI_DATA_DIR: cliEnv }, http: fakeHttp(okResponse()), spawn: cliRestartSpawn.spawn,
+  timers: { setTimeout: (fn, ms) => { cliTimers.push(ms); return 0; } },
+});
+cliRestartBox.api.spawnServer('/y/llama-server.exe', [], '/y');
+cliRestartSpawn.children[0].emit('exit', 1);
+check('٢٩ فرق سلوك: المضيف بيجدول إعادة تشغيل بعد 20 ثانية والـCLI بيقف عند exitCode=1',
+  hostTimers.length === 1 && hostTimers[0] === 20000 && cliTimers.length === 0 && cliRestartBox.sandbox.process.exitCode === 1,
+  `host timers=${JSON.stringify(hostTimers)} | cli timers=${JSON.stringify(cliTimers)} | cli exitCode=${cliRestartBox.sandbox.process.exitCode}`);
 
 // ── فروق إضافية بين المضيف والـCLI ─────────────────────────────────────────
 const hostMerge = loadModule(HOST_FILE, { electronApp: hostApp, http: fakeHttp(okResponse()), spawn: makeSpawn().spawn }).api;
@@ -294,9 +313,39 @@ check('٣١ فرق سلوك: host probeHealth مستني نهاية الجسم،
   hostHeadResult === 'TIMEOUT' && cliHeadResult === true,
   `host=${String(hostHeadResult)} | cli=${String(cliHeadResult)}`);
 
+// ── ٧) ترتيب فحص المساحة: statfsSync بيرمي لو المجلد مش موجود (زي الحقيقي) ───
+// المجلد <dataDir>/ai مش موجود على تثبيت جديد، فلو الفحص اتعمل قبل mkdir بيرجع -1
+// والشرط بيتخطى بصمت والتنزيل يمشي من غير فحص مساحة.
+const realisticEnv = path.join(TMP, 'realistic');
+const statfsCalls = [];
+let realisticDownloads = 0;
+const cli8 = loadModule(CLI_FILE, {
+  env: { LEGALAI_DATA_DIR: realisticEnv }, http: fakeHttp(okResponse()),
+  downloadFile: async (url, target) => { realisticDownloads += 1; fs.writeFileSync(target, ''); },
+  sha256File: async () => MODEL.sha256,
+  statfs: (dir) => {
+    const existed = fs.existsSync(dir);
+    statfsCalls.push({ dir, existed });
+    if (!existed) throw new Error('ENOENT: no such file or directory');
+    return { bavail: 10, bsize: 4096 };
+  },
+}).api;
+let realisticError = '';
+try { await cli8.ensureModel(); } catch (err) { realisticError = String(err && err.message); }
+check('٣٢ فحص المساحة بيحصل على مجلد موجود فعلاً (statfs بيرمي لو المجلد مش موجود)',
+  statfsCalls.length === 1 && statfsCalls[0].existed === true && eq(statfsCalls[0].dir, path.join(realisticEnv, 'ai')),
+  JSON.stringify(statfsCalls));
+check('٣٣ لما المساحة مش كافية: NOT_ENOUGH_DISK_SPACE و`download` ما بيتنداش خالص',
+  eq(realisticError, 'NOT_ENOUGH_DISK_SPACE') && realisticDownloads === 0,
+  `${realisticError || '(مفيش رفض)'} | downloads=${realisticDownloads}`);
+
 // ── النتيجة ─────────────────────────────────────────────────────────────────
-fs.writeFileSync('/tmp/aiRuntimeCore-baseline.json', JSON.stringify({ checks, failures, log }, null, 2));
+const reportPath = path.join(TMP, 'aiRuntimeCore-baseline.json');
+fs.writeFileSync(reportPath, JSON.stringify({ checks, failures, log }, null, 2));
+console.log(`\nتقرير الفحص: ${reportPath}`);
 console.log(`\nعدد الفحوص: ${checks} | ناجح: ${checks - failures} | فاشل: ${failures}`);
 console.log(failures === 0 ? 'AIRUNTIME_BASELINE_OK' : `AIRUNTIME_BASELINE_FAILED ${failures}`);
-try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
+if (process.env.AIRUNTIME_KEEP_REPORT !== '1') {
+  try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
+}
 process.exit(failures === 0 ? 0 : 1);

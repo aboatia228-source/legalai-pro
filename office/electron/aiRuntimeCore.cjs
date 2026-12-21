@@ -135,6 +135,9 @@ function createAiRuntimeCore(options) {
 
   async function ensureModel() {
     const target = modelPath();
+    // المجلد لازم يكون موجود قبل فحص المساحة: statfsSync بيرمي على مجلد مش موجود
+    // (تثبيت جديد) فبيرجع -1 والفحص يتخطى بصمت والتنزيل يمشي من غير فحص.
+    fs.mkdirSync(path.dirname(target), { recursive: true });
     const marker = `${target}.sha256`;
     let size = 0;
     try {
@@ -174,7 +177,6 @@ function createAiRuntimeCore(options) {
       }
     }
 
-    fs.mkdirSync(path.dirname(target), { recursive: true });
     writeState({ state: 'downloading', progress: 0, downloadedBytes: 0, totalBytes: MODEL.sizeBytes, detail: `تنزيل موديل ${MODEL.id}` });
     await download(target);
 
