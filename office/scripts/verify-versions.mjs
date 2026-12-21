@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * رقم الإصدار مصدره واحد: package.json (version + androidVersionCode).
- * الفحص ده بيمنع أي رقم تاني إنه يتسلل: لا في electron-builder، لا في gradle،
+ * الفحص ده بيمنع أي رقم تاني إنه يتسلل: لا في tauri.conf، لا في gradle،
  * لا في نص احتياطي جوه الشاشة، ولا بين اللي اتبعت للبناء واللي في المستودع.
  *
  * الاستخدام:
@@ -35,13 +35,30 @@ const code = Number(pkg.androidVersionCode || 0);
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail('package.json فيه رقم إصدار صحيح', version || '(فاضي)');
 else pass(`package.json هو المصدر: version=${version}, androidVersionCode=${code}`);
 
-// 1) electron-builder: مفيش رقم مكتوب، والاسم بياخده من ${version}
-const eb = JSON.parse(read('electron-builder.json'));
-if (Object.prototype.hasOwnProperty.call(eb, 'version')) fail('electron-builder.json مافيهوش رقم إصدار مكتوب', String(eb.version));
-else pass('electron-builder.json مافيهوش رقم مكتوب (بياخده من package.json)');
-const artifact = String(eb?.nsis?.artifactName || '');
-if (!artifact.includes('${version}')) fail('اسم ملف المثبّت فيه ${version}', artifact || '(فاضي)');
-else pass(`اسم المثبّت بياخد النسخة من البناء: ${artifact}`);
+// 1) tauri.conf.json: النسخة بتتقرا من package.json نفسه، مش مكتوبة ثابتة.
+const TAURI_CONF = path.join(root, '..', 'tauri', 'src-tauri', 'tauri.conf.json');
+const PACKAGE_JSON = path.join(root, 'package.json');
+let conf = null;
+try {
+  conf = JSON.parse(fs.readFileSync(TAURI_CONF, 'utf8'));
+} catch (err) {
+  fail('tauri.conf.json موجود ومقروء', String((err && err.message) || err));
+}
+if (conf) {
+  const confVersion = conf.version;
+  if (typeof confVersion !== 'string' || !confVersion.trim()) {
+    fail('tauri.conf.json بياخد النسخة من package.json', '(مفيش version)');
+  } else if (/^\d+\.\d+\.\d+$/.test(confVersion.trim())) {
+    fail('tauri.conf.json بياخد النسخة من package.json', `النسخة مكتوبة ثابتة: ${confVersion}`);
+  } else {
+    const resolved = path.resolve(path.dirname(TAURI_CONF), confVersion.trim());
+    if (resolved !== PACKAGE_JSON) {
+      fail('tauri.conf.json بياخد النسخة من package.json', `المسار بيشاور على ${resolved}`);
+    } else {
+      pass(`tauri.conf.json بياخد النسخة من package.json: ${confVersion}`);
+    }
+  }
+}
 
 // 2) gradle: مفيش رقم مكتوب، وبس بيقرا package.json
 const gradle = read('android/app/build.gradle');
