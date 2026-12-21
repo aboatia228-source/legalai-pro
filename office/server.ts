@@ -8506,6 +8506,18 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.post(['/api/p2p/pair', '/pair'], (req, res) => {
     try {
       const store = ensureStoreInitialized();
+      // الترتيب المقصود: إثبات صلاحية المُصدر أولًا، وتعطيل الربط من الإعدادات
+      // شرط إضافي بعده — مش بديل عنه. المسار ده بيصدر اعتماد جهاز، فمينفعش
+      // يبقى مفتوح لأي حد حتى لو الربط مفعّل.
+      const pairIssuerProfile = hubActorOf(req).profile;
+      const pairIsIssuer = Boolean(pairIssuerProfile && isFullAccessRole(pairIssuerProfile.role));
+      if (!pairIsIssuer && !isOfficeUiRequest(req)) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_REQUIRES_GENERAL_MANAGER',
+          message: 'إقران جهاز جديد للمكتب بيتم من جهاز المكتب أو من المدير العام.',
+        });
+      }
       if (store.meshConfig?.allowNewPairing === false) {
         return res.status(403).json({
           success: false,
