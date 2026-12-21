@@ -5,14 +5,6 @@ name: Android test APK (debug-signed)
 # والمسار الموقّع (android-apk-main.yml) لسه بيرفض يبني من غير مفتاح الإصدار.
 on:
   workflow_dispatch:
-  # الـworkflow ده جديد على الفرع، وGitHub مش بيعرف يشتغّله بالاسم قبل ما
-  # يوصل الفرع الافتراضي. التشغيل بالدفع على الملف نفسه بيتخطى القيد ده.
-  push:
-    paths:
-      - '.github/workflows/android-test-apk.yml'
-
-permissions:
-  contents: write
 
 jobs:
   apk-test:
@@ -94,22 +86,10 @@ jobs:
           echo "$BADGING" | grep -q "versionName='${{ steps.ver.outputs.version_name }}'" || { echo "versionName غلط"; exit 1; }
           echo "TEST_APK_OK"
 
-      - name: نشر نسخة الاختبار
-        working-directory: office
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VN="${{ steps.ver.outputs.version_name }}"
-          VC="${{ steps.ver.outputs.version_code }}"
-          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
-          NAME="LegalAI-Pro-Main-$VN-vc$VC-TEST-debug.apk"
-          cp "$APK" "$NAME"
-          TAG="android-$VN-test2"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "التاج $TAG موجود — مش هنكتب فوقه."
-            exit 1
-          fi
-          gh release create "$TAG" "$NAME" --prerelease \
-            --title "اختبار ٢ — Legal AI Pro للتليفون $VN (debug)" \
-            --notes "نسخة اختبار مش موقّعة بمفتاح الإصدار. لازم تفكّ النسخة القديمة من التليفون الأول، لأن أندرويد مش بينزّل نسخة بمفتاح تاني فوقها. الغرض: تجربة إصلاحات $VN على التليفون (تبويب الربط اللي كان فاضي، ومحاولة كل عناوين المكتب وقت الربط). مش نسخة إصدار."
-          echo "TEST_APK_PUBLISHED"
+      - name: رفع APK الاختبار كأرتيفاكت
+        uses: actions/upload-artifact@v7
+        with:
+          name: LegalAI-Pro-Test-Android-APK
+          path: office/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
