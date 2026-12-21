@@ -1,0 +1,1688 @@
+diff --git a/.github/workflows/android-apk-main.yml b/.github/workflows/android-apk-main.yml
+index 595e178..9f16e8b 100644
+--- a/.github/workflows/android-apk-main.yml
++++ b/.github/workflows/android-apk-main.yml
+@@ -2,43 +2,58 @@ name: Android APK (main office device)
+ 
+ on:
+   workflow_dispatch:
+-    inputs:
+-      version_code:
+-        description: 'versionCode — سيبها فاضية وهياخدها من package.json (مصدر واحد)'
+-        required: false
+-        default: ''
+-      version_name:
+-        description: 'versionName — سيبها فاضية وهياخدها من package.json'
+-        required: false
+-        default: ''
+ 
++# قراءة بس: البوابة بتقرا قائمة الإصدارات من GitHub API. مفيش كتابة هنا.
+ permissions:
+-  contents: write
++  contents: read
+ 
+ jobs:
+   apk:
+     name: حزمة أندرويد للمكتب الرئيسي
+     runs-on: ubuntu-22.04
+-    timeout-minutes: 45
++    timeout-minutes: 90
+     steps:
++      - name: حماية الفرع — ممنوع بناء إصدار من فرع مش معتمد
++        env:
++          REF_NAME: ${{ github.ref_name }}
++          REF_TYPE: ${{ github.ref_type }}
++        run: |
++          echo "المرجع الحالي: $REF_TYPE / $REF_NAME"
++          if [ "$REF_TYPE" != "branch" ]; then
++            echo "المرجع $REF_NAME من نوع «$REF_TYPE» مش فرع: ممنوع بناء إصدار من تاج أو من غيره."
++            exit 1
++          fi
++          if [ "$REF_NAME" = "main" ]; then
++            echo "بناء الإصدار من main ممنوع نهائيًا: main مش فرع إصدار."
++            exit 1
++          fi
++          case "$REF_NAME" in
++            android-*) echo "OK: فرع إصدار معتمد ($REF_NAME)";;
++            *) echo "الفرع $REF_NAME مش فرع إصدار معتمد (المسموح: android-*). البناء بيقف."; exit 1;;
++          esac
++
+       - name: سحب الكود
+         uses: actions/checkout@v7
+ 
+-      - name: تحديد النسخة (من package.json لو مش مكتوبة)
++      - name: تثبيت Node.js
++        uses: actions/setup-node@v7
++        with:
++          node-version: '22'
++
++      - name: تحديد النسخة من package.json (المصدر الوحيد)
+         id: ver
+         run: |
+-          VERSION_NAME="${{ github.event.inputs.version_name }}"
+-          VERSION_CODE="${{ github.event.inputs.version_code }}"
+-          [ -n "$VERSION_NAME" ] || VERSION_NAME=$(node -p "require('./office/package.json').version")
+-          [ -n "$VERSION_CODE" ] || VERSION_CODE=$(node -p "require('./office/package.json').androidVersionCode")
++          VERSION_NAME=$(node -p "require('./office/package.json').version")
++          VERSION_CODE=$(node -p "require('./office/package.json').androidVersionCode")
+           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+           echo "النسخة: $VERSION_NAME (vc$VERSION_CODE)"
+ 
+-      - name: تثبيت Node.js
+-        uses: actions/setup-node@v7
+-        with:
+-          node-version: '22'
++      - name: بوابة أرضية الإصدارات — ممنوع رقم نسخة أقل من المنشور
++        working-directory: office
++        env:
++          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: node scripts/verify-version-floor.mjs
+ 
+       - name: تثبيت JDK
+         uses: actions/setup-java@v6
+@@ -78,7 +93,7 @@ jobs:
+ 
+       - name: فحص الأرقام على الشاشات المرسومة
+         working-directory: office
+-        run: node scripts/verify-digits.mjs || true
++        run: node scripts/verify-digits.mjs
+ 
+       - name: اختبار بوابة النسخة — ربط المتغيرات والحزمة المبنية
+         working-directory: office
+@@ -159,28 +174,6 @@ jobs:
+           echo "APK_SIGNATURE_OK"
+           echo "APK_VERSION_OK" 
+ 
+-      - name: نشر الإصدار على GitHub
+-        # معطّلة لبناء الفرع التجريبي: artifact بس، مفيش release ولا tag.
+-        if: ${{ false }}
+-        working-directory: office
+-        shell: bash
+-        env:
+-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+-        run: |
+-          VN="${{ steps.ver.outputs.version_name }}"
+-          VC="${{ steps.ver.outputs.version_code }}"
+-          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+-          cp "$APK" "LegalAI-Pro-Main-$VN-vc$VC.apk"
+-          echo "نشر android-$VN"
+-          # التاج موجود = ممنوع الكتابة فوقه: نفس حادثة 1.2.40 ما تتكررش.
+-          if gh release view "android-$VN" >/dev/null 2>&1; then
+-            echo "التاج android-$VN موجود بالفعل — مش هنكتب فوقه. زوّد رقم النسخة."
+-            exit 1
+-          fi
+-          gh release create "android-$VN" "LegalAI-Pro-Main-$VN-vc$VC.apk" \
+-            --title "Legal AI Pro — Android $VN (vc$VC)" \
+-            --notes "نسخة أندرويد $VN (versionCode $VC) للمكتب الرئيسي." 
+-
+       - name: رفع الأرتيفاكت
+         uses: actions/upload-artifact@v7
+         with:
+@@ -188,3 +181,19 @@ jobs:
+           path: office/android/app/build/outputs/apk/release/*.apk
+           if-no-files-found: error
+           retention-days: 30
++
++      - name: مسح مفتاح التوقيع من القرص
++        # تحفّظ لازم يتقرا مع الخطوة دي: shred بيكتب فوق البيانات على مستوى
++        # نظام الملفات، وده مش ضمانة محو مادي على كل أنواع التخزين (خصوصًا SSD
++        # مع wear leveling، والتخزين الشبكي/المُدار). الفايدة الحقيقية هنا إن
++        # الملف ما يفضلش على القرص بعد الشغل على runner مستضاف، مش محو مضمون.
++        if: ${{ always() }}
++        run: |
++          KS="${{ runner.temp }}/legalai-release.jks"
++          if [ -e "$KS" ]; then
++            shred -u "$KS" 2>/dev/null || rm -f "$KS"
++            echo "keystore removed"
++          else
++            echo "keystore not present"
++          fi
++          test ! -e "$KS" || { echo "مفتاح التوقيع لسه على القرص بعد المسح"; exit 1; }
+diff --git a/.github/workflows/version-floor-audit.yml b/.github/workflows/version-floor-audit.yml
+new file mode 100644
+index 0000000..3e5f65e
+--- /dev/null
++++ b/.github/workflows/version-floor-audit.yml
+@@ -0,0 +1,62 @@
++name: تدقيق أرضية الإصدارات (versionCode)
++
++# المدقّق: بيقرا versionCode من جوه كل APK منشور، وبيسجّل هوية كل Release
++# (release id، اسم الأصل، بصمة الأصل) في office/android/version-floor.json.
++# بوابة البناء بتقارن الأرضية بالواقع، فأي إصدار جديد بيمنع البناء لحد ما
++# المدقّق يشتغل. مفيش رقم بيتكتب بإيد.
++on:
++  workflow_dispatch:
++
++permissions:
++  contents: write
++
++jobs:
++  audit:
++    name: تدقيق الأرضية من أصول الإصدارات
++    runs-on: ubuntu-22.04
++    timeout-minutes: 30
++    steps:
++      - name: حماية الفرع — ممنوع التدقيق من main
++        env:
++          REF_NAME: ${{ github.ref_name }}
++        run: |
++          echo "الفرع الحالي: $REF_NAME"
++          if [ "$REF_NAME" = "main" ]; then
++            echo "تدقيق الأرضية من main ممنوع: الفرع ده مش فرع إصدار."
++            exit 1
++          fi
++
++      - name: سحب الكود
++        uses: actions/checkout@v7
++        with:
++          fetch-depth: 0
++
++      - name: تثبيت Node.js
++        uses: actions/setup-node@v7
++        with:
++          node-version: '22'
++
++      - name: تدقيق الأرضية (تنزيل الأصول وقراءة versionCode من جواها)
++        working-directory: office
++        env:
++          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: node scripts/audit-version-floor.mjs
++
++      - name: بوابة الأرضية بعد التدقيق (لازم تطابق الواقع)
++        working-directory: office
++        env:
++          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++        run: node scripts/verify-version-floor.mjs
++
++      - name: تسجيل الأرضية في الفرع
++        run: |
++          git config user.name "LegalAI Floor Audit"
++          git config user.email "floor-audit@users.noreply.github.com"
++          if git diff --quiet -- office/android/version-floor.json; then
++            echo "الأرضية مطابقة للمسجّل: مفيش تغيير."
++            exit 0
++          fi
++          git add office/android/version-floor.json
++          git commit -m "chore(android): تحديث أرضية الإصدارات من الأصول المنشورة"
++          git push
++          echo "الأرضية اتحدّثت واتدفعت على ${{ github.ref_name }}."
+diff --git a/office/android/app/build.gradle b/office/android/app/build.gradle
+index 4a57859..4bee9b5 100644
+--- a/office/android/app/build.gradle
++++ b/office/android/app/build.gradle
+@@ -39,28 +39,48 @@ android {
+         }
+     }
+     // توقيع ثابت: نفس المفتاح في كل بناء عشان التحديث ينزل فوق النسخة القديمة
+-    // من غير إزالة. المفتاح بييجي من أسرار الـCI، ولو مش موجود نرجع للتوقيع الافتراضي.
++    // من غير إزالة. مفيش توقيع افتراضي: غياب أي متغير توقيع بيوقف أي بناء بيطلّع
++    // نسخة إصدار، بدل ما يطلّع APK غير موقّع ويبان ناجح.
+     signingConfigs {
+         release {
+-            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+-            if (ksPath) {
+-                storeFile file(ksPath)
+-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
++            def signingEnv = [
++                ANDROID_KEYSTORE_PATH    : System.getenv("ANDROID_KEYSTORE_PATH"),
++                ANDROID_KEYSTORE_PASSWORD: System.getenv("ANDROID_KEYSTORE_PASSWORD"),
++                ANDROID_KEY_ALIAS        : System.getenv("ANDROID_KEY_ALIAS"),
++                ANDROID_KEY_PASSWORD     : System.getenv("ANDROID_KEY_PASSWORD"),
++            ]
++            def missingSigning = signingEnv.findAll { key, value ->
++                value == null || value.toString().trim().isEmpty()
++            }.keySet().sort()
++            // البوابة بتتحكم من الـtask graph نفسه، مش من أسماء المهام المطلوبة:
++            // لما الـgraph يبقى جاهز بنعرف بالظبط إيه اللي هيتنفّذ. أي مهمة بتطلّع
++            // نسخة إصدار من غير مفتاح = فشل، قبل أي تنفيذ.
++            gradle.taskGraph.whenReady { graph ->
++                def wantsRelease = graph.allTasks.any { task ->
++                    def taskName = task.name.toLowerCase()
++                    taskName.contains('release') || taskName == 'bundle' || taskName == 'assemble'
++                }
++                if (wantsRelease && !missingSigning.isEmpty()) {
++                    throw new GradleException("ERROR: Signing configuration is incomplete.\n" +
++                        "إعداد التوقيع ناقص: المتغيرات دي مش موجودة أو فاضية: ${missingSigning.join(', ')}.\n" +
++                        "بناء الإصدار مش هيكمّل من غير مفتاح التوقيع، ومش هيطلّع APK غير موقّع.")
++                }
+             }
++            // null-safe: بناء الـdebug بيمشي من غير مفتاح، وProject.file(null)
++            // بترمي NPE وقت الـconfiguration فبتكسر الـdebug كله.
++            storeFile signingEnv.ANDROID_KEYSTORE_PATH ? file(signingEnv.ANDROID_KEYSTORE_PATH) : null
++            storePassword signingEnv.ANDROID_KEYSTORE_PASSWORD
++            keyAlias signingEnv.ANDROID_KEY_ALIAS
++            keyPassword signingEnv.ANDROID_KEY_PASSWORD
+         }
+     }
+     buildTypes {
+         debug {
+-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+-                signingConfig signingConfigs.release
+-            }
++            // التصحيح مستقل تمامًا: توقيع debug الافتراضي، ومش بياخد مفتاح الإصدار.
+         }
+         release {
+-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+-                signingConfig signingConfigs.release
+-            }
++            // التوقيع إجباري في الإصدار: مفيش حالة يطلع فيها release من غير مفتاح.
++            signingConfig signingConfigs.release
+             minifyEnabled false
+             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+         }
+diff --git a/office/android/version-floor.json b/office/android/version-floor.json
+new file mode 100644
+index 0000000..33afd2b
+--- /dev/null
++++ b/office/android/version-floor.json
+@@ -0,0 +1,170 @@
++{
++  "schema": 1,
++  "repo": "aboatia228-source/legalai-pro",
++  "generatedAt": "2026-12-21T20:03:27.258Z",
++  "generatedBy": "office/scripts/audit-version-floor.mjs",
++  "versionSource": "AndroidManifest.xml داخل الـAPK (AXML) — versionCode",
++  "highestVersionCode": 159,
++  "releases": [
++    {
++      "tag": "android-1.2.24",
++      "releaseId": 484953359,
++      "publishedAt": "2026-12-16T14:41:54Z",
++      "assetName": "LegalAI-Pro-Main-1.2.24-vc126.apk",
++      "assetSize": 21469093,
++      "assetDigest": "sha256:28721d22d9ebce0dfbe2a459ac6686e6fc2c735b8ea51da58c9d66fd491b00b7",
++      "versionCode": 126,
++      "versionName": "1.2.24"
++    },
++    {
++      "tag": "android-1.2.25",
++      "releaseId": 485043092,
++      "publishedAt": "2026-12-16T15:41:02Z",
++      "assetName": "LegalAI-Pro-Main-1.2.25-vc127.apk",
++      "assetSize": 22397144,
++      "assetDigest": "sha256:7356c9aa3b7da50bc0f4adbd9161e6be5cb59a3baf06f10d4263212bc0684ec0",
++      "versionCode": 127,
++      "versionName": "1.2.25"
++    },
++    {
++      "tag": "android-1.2.26",
++      "releaseId": 485147705,
++      "publishedAt": "2026-12-16T16:54:43Z",
++      "assetName": "LegalAI-Pro-Main-1.2.26-vc129.apk",
++      "assetSize": 22086055,
++      "assetDigest": "sha256:a97c1e3b984072b129420d78ec307e1bc1b896cec864cce4caa74bb00bc764d9",
++      "versionCode": 129,
++      "versionName": "1.2.26"
++    },
++    {
++      "tag": "android-1.2.32",
++      "releaseId": 485564362,
++      "publishedAt": "2026-12-16T22:47:02Z",
++      "assetName": "LegalAI-Pro-Main-1.2.32-vc135.apk",
++      "assetSize": 17523877,
++      "assetDigest": "sha256:aa91664285181edcdec161132e1fdd88c1b5c12ba657a1979cd3941571255efa",
++      "versionCode": 135,
++      "versionName": "1.2.32"
++    },
++    {
++      "tag": "android-1.2.33",
++      "releaseId": 485580349,
++      "publishedAt": "2026-12-16T23:04:44Z",
++      "assetName": "LegalAI-Pro-Main-1.2.33-vc136.apk",
++      "assetSize": 17524441,
++      "assetDigest": "sha256:8eeff83734b5ae84dc428324a675033f9c722740cf38df66f148581ad13d2c02",
++      "versionCode": 136,
++      "versionName": "1.2.33"
++    },
++    {
++      "tag": "android-1.2.35",
++      "releaseId": 485617467,
++      "publishedAt": "2026-12-16T23:47:16Z",
++      "assetName": "LegalAI-Pro-Main-1.2.35-vc138.apk",
++      "assetSize": 17525264,
++      "assetDigest": "sha256:4963849cb74ec86c1b8b28b3ff13e376c8dad0b6aeeff2369939018e76f68b87",
++      "versionCode": 138,
++      "versionName": "1.2.35"
++    },
++    {
++      "tag": "android-1.2.39",
++      "releaseId": 485898410,
++      "publishedAt": "2026-12-17T05:50:52Z",
++      "assetName": "LegalAI-Pro-Main-1.2.39-vc142.apk",
++      "assetSize": 17525830,
++      "assetDigest": "sha256:16ca5f0507f8def82835ca3a1d140e24ec17c747173eeda406395469ec2d92df",
++      "versionCode": 142,
++      "versionName": "1.2.39"
++    },
++    {
++      "tag": "android-1.2.40",
++      "releaseId": 485915496,
++      "publishedAt": "2026-12-17T06:12:09Z",
++      "assetName": "LegalAI-Pro-Main-1.2.40-vc143.apk",
++      "assetSize": 17529611,
++      "assetDigest": "sha256:5593c275d8bcb061eda164d85b9b4ef8c341cf7fd5586d4561a0f8609bda21ac",
++      "versionCode": 143,
++      "versionName": "1.2.40"
++    },
++    {
++      "tag": "android-1.2.41",
++      "releaseId": 487307968,
++      "publishedAt": "2026-12-18T02:30:09Z",
++      "assetName": "LegalAI-Pro-Main-1.2.41-vc144.apk",
++      "assetSize": 17529656,
++      "assetDigest": "sha256:3b200ba6dfdc65c1351dae5a82e71c9727f837c73cbe3d2251941d5d82813c57",
++      "versionCode": 144,
++      "versionName": "1.2.41"
++    },
++    {
++      "tag": "android-1.2.42",
++      "releaseId": 487344205,
++      "publishedAt": "2026-12-18T03:19:10Z",
++      "assetName": "LegalAI-Pro-Main-1.2.42-vc145.apk",
++      "assetSize": 17530304,
++      "assetDigest": "sha256:52ffb1a6a75bf25ff08f595c9b54c6b6b1b2121deac7118913680b803ba9ffd8",
++      "versionCode": 145,
++      "versionName": "1.2.42"
++    },
++    {
++      "tag": "android-1.2.46",
++      "releaseId": 487374825,
++      "publishedAt": "2026-12-18T04:02:24Z",
++      "assetName": "LegalAI-Pro-Main-1.2.46-vc149.apk",
++      "assetSize": 17530383,
++      "assetDigest": "sha256:42b8e330598661a5c084468d4531a238f6226507c72376a95dce82f6c3dd4dc1",
++      "versionCode": 149,
++      "versionName": "1.2.46"
++    },
++    {
++      "tag": "android-1.2.51",
++      "releaseId": 487390500,
++      "publishedAt": "2026-12-18T04:24:59Z",
++      "assetName": "LegalAI-Pro-Main-1.2.51-vc154.apk",
++      "assetSize": 17530526,
++      "assetDigest": "sha256:4f9c332328eabe1c7103a55030dde7303a80e24d1fe3cb49cde91c038d3d13a6",
++      "versionCode": 154,
++      "versionName": "1.2.51"
++    },
++    {
++      "tag": "android-1.2.52",
++      "releaseId": 487395156,
++      "publishedAt": "2026-12-18T04:32:03Z",
++      "assetName": "LegalAI-Pro-Main-1.2.52-vc155.apk",
++      "assetSize": 17530554,
++      "assetDigest": "sha256:25e2f8aa2db8ee6602266cdb557302ecb94be30a333eb46697cb2b635b297667",
++      "versionCode": 155,
++      "versionName": "1.2.52"
++    },
++    {
++      "tag": "android-1.2.54",
++      "releaseId": 487416880,
++      "publishedAt": "2026-12-18T05:03:50Z",
++      "assetName": "LegalAI-Pro-Main-1.2.54-vc157.apk",
++      "assetSize": 17530602,
++      "assetDigest": "sha256:a0a72b57aa88f63440a13d40a148939ade97c29b081fa9161e4b8a9dd363dacf",
++      "versionCode": 157,
++      "versionName": "1.2.54"
++    },
++    {
++      "tag": "android-1.2.55",
++      "releaseId": 487443891,
++      "publishedAt": "2026-12-18T05:42:15Z",
++      "assetName": "LegalAI-Pro-Main-1.2.55-vc158.apk",
++      "assetSize": 17530617,
++      "assetDigest": "sha256:d657a50d3940b762fc809ca75844492beaa759977bf19a071cd76429b35ec058",
++      "versionCode": 158,
++      "versionName": "1.2.55"
++    },
++    {
++      "tag": "android-1.1.0",
++      "releaseId": 489480340,
++      "publishedAt": "2026-12-19T21:52:11Z",
++      "assetName": "LegalAI-Pro-Main-1.1.0-vc159.apk",
++      "assetSize": 21955771,
++      "assetDigest": "sha256:bfcad405ef39c60342242cc3eec7d2715fbe4a6aaeb67069641f4a57caf617da",
++      "versionCode": 159,
++      "versionName": "1.1.0"
++    }
++  ]
++}
+diff --git a/office/electron/tauriBackup.cjs b/office/electron/tauriBackup.cjs
+index 1b25bb0..0491fa7 100644
+--- a/office/electron/tauriBackup.cjs
++++ b/office/electron/tauriBackup.cjs
+@@ -32,7 +32,7 @@ function listFiles(root, base = root, out = []) {
+ 
+ function checkPassword(password) {
+   if (typeof password !== 'string' || password.length < 12 || password.length > 512) {
+-    throw new Error('عبارة المرور لازم تكون من ١٢ حرف على الأقل، وهي اللي بتفتح النسخة على أي جهاز.');
++    throw new Error('عبارة المرور لازم تكون من 12 حرف على الأقل، وهي اللي بتفتح النسخة على أي جهاز.');
+   }
+ }
+ 
+diff --git a/office/scripts/audit-version-floor.mjs b/office/scripts/audit-version-floor.mjs
+new file mode 100644
+index 0000000..0a387b1
+--- /dev/null
++++ b/office/scripts/audit-version-floor.mjs
+@@ -0,0 +1,144 @@
++#!/usr/bin/env node
++/**
++ * مدقّق أرضية الإصدارات: بيبني ملف الأرضية من الواقع، مش من رقم مكتوب بإيد.
++ *
++ * لكل Release تاجها بيبدأ بـandroid-:
++ *   - بياخد release id واسم الأصل وبصمة الأصل (digest) من GitHub API،
++ *   - بينزّل الأصل (APK) ويحسب sha256 بنفسه، وبيقارنه بالبصمة اللي GitHub قالها،
++ *   - بيقرا versionCode/versionName من جوه الـAPK (AndroidManifest.xml، AXML).
++ * لو أي خطوة فشلت (شبكة، توكن، بصمة مش مطابقة، قراءة الـAPK) الملف **مش بيتكتب**
++ * والأمر بيرجع بكود فشل. مفيش كتابة جزئية ولا رقم مستنتج من اسم.
++ *
++ * الاستخدام:
++ *   GITHUB_TOKEN=... node scripts/audit-version-floor.mjs
++ *   node scripts/audit-version-floor.mjs --releases-json fixture.json --asset-dir /tmp/apks --out /tmp/floor.json
++ */
++import fs from 'node:fs';
++import path from 'node:path';
++import crypto from 'node:crypto';
++import { fileURLToPath } from 'node:url';
++import { listReleases, androidReleases, primaryAsset } from './lib/github-releases.mjs';
++import { readApkVersion } from './lib/apk-version.mjs';
++
++const HERE = path.dirname(fileURLToPath(import.meta.url));
++const OFFICE = path.resolve(HERE, '..');
++
++const argOf = (name, fallback = '') => {
++  const i = process.argv.indexOf(`--${name}`);
++  return i >= 0 ? String(process.argv[i + 1] || '') : fallback;
++};
++
++const repo = argOf('repo', 'aboatia228-source/legalai-pro');
++const outPath = argOf('out', path.join(OFFICE, 'android', 'version-floor.json'));
++const releasesJsonPath = argOf('releases-json');
++const assetDir = argOf('asset-dir');
++const token = process.env[argOf('token-env', 'GITHUB_TOKEN')] || '';
++
++const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
++
++const die = (message) => {
++  console.error(`FAIL  ${message}`);
++  console.error('FAIL  ملف الأرضية ما اتكتبش. البوابة هتفضل على آخر أرضية موثّقة.');
++  process.exit(1);
++};
++
++const main = async () => {
++  if (!releasesJsonPath && !token) die('التوكن مش متاح (GITHUB_TOKEN): المدقّق مش هيقرا من GitHub من غيره.');
++
++  const releasesJson = releasesJsonPath ? fs.readFileSync(releasesJsonPath, 'utf8') : null;
++  let releases;
++  try {
++    releases = await listReleases({ repo, token, releasesJson });
++  } catch (err) {
++    die(`قراءة الإصدارات من GitHub فشلت: ${err.message}`);
++  }
++
++  const android = androidReleases(releases);
++  if (android.length === 0) {
++    const floor = {
++      schema: 1,
++      repo,
++      generatedAt: new Date().toISOString(),
++      generatedBy: 'office/scripts/audit-version-floor.mjs',
++      versionSource: 'AndroidManifest.xml داخل الـAPK (AXML) — versionCode',
++      note: 'مفيش إصدارات android-* منشورة على الريبو لحد وقت التدقيق',
++      highestVersionCode: 0,
++      releases: [],
++    };
++    fs.writeFileSync(outPath, `${JSON.stringify(floor, null, 2)}\n`);
++    console.log('PASS  مفيش إصدارات android-* منشورة. اتكتبت أرضية فاضية موثّقة.');
++    return;
++  }
++
++  const records = [];
++  const queue = [...android];
++  const worker = async () => {
++  while (queue.length) {
++    const release = queue.shift();
++    const asset = primaryAsset(release);
++    if (!asset) die(`الإصدار ${release.tag_name} مالوش أصل APK.`);
++    let bytes;
++    if (assetDir) {
++      const local = path.join(assetDir, asset.name);
++      if (!fs.existsSync(local)) die(`مفيش ملف محلي للأصل ${asset.name} في ${assetDir}`);
++      bytes = fs.readFileSync(local);
++    } else {
++      try {
++        const res = await fetch(asset.browser_download_url || asset.url, {
++          headers: { Authorization: `Bearer ${token}`, Accept: 'application/octet-stream' },
++          signal: AbortSignal.timeout(120000),
++        });
++        if (!res.ok) die(`تنزيل ${asset.name} فشل: HTTP ${res.status}`);
++        bytes = Buffer.from(await res.arrayBuffer());
++      } catch (err) {
++        die(`تنزيل ${asset.name} فشل: ${err.message}`);
++      }
++    }
++    const digest = sha256(bytes);
++    const declared = String(asset.digest || '');
++    // بصمة المصدر إلزامية: لو GitHub مابلّغش عن بصمة صالحة، المدقّق بيقف.
++    // البصمة اللي بحسبها أنا لوحدي مش بديل عن بصمة المصدر.
++    if (!/^sha256:[0-9a-f]{64}$/.test(declared)) {
++      die(`الأصل ${asset.name} مالوش بصمة sha256 صالحة من GitHub (المستلم: «${declared || 'فاضي'}»). مش هكتب أرضية ببصمة محسوبة محليًا بس.`);
++    }
++    if (declared.slice(7) !== digest) {
++      die(`بصمة ${asset.name} مش مطابقة: GitHub قال ${declared.slice(7)} والمحسوب ${digest}`);
++    }
++    let version;
++    try {
++      version = readApkVersion(bytes);
++    } catch (err) {
++      die(`قراءة النسخة من ${asset.name} فشلت: ${err.message}`);
++    }
++    records.push({
++      tag: release.tag_name,
++      releaseId: release.id,
++      publishedAt: release.published_at || null,
++      assetName: asset.name,
++      assetSize: bytes.length,
++      assetDigest: `sha256:${digest}`,
++      versionCode: version.versionCode,
++      versionName: version.versionName,
++    });
++    console.log(`PASS  ${release.tag_name}: vc${version.versionCode} (${version.versionName}) — ${asset.name} — sha256 ${digest.slice(0, 12)}…`);
++  }
++  };
++  // ٤ تنزيلات متوازية: أسرع من التتابع، وأقل من إننا نضرب GitHub بـ16 طلب مرة واحدة.
++  await Promise.all([worker(), worker(), worker(), worker()]);
++
++  records.sort((a, b) => a.versionCode - b.versionCode || String(a.tag).localeCompare(String(b.tag)));
++  const floor = {
++    schema: 1,
++    repo,
++    generatedAt: new Date().toISOString(),
++    generatedBy: 'office/scripts/audit-version-floor.mjs',
++    versionSource: 'AndroidManifest.xml داخل الـAPK (AXML) — versionCode',
++    highestVersionCode: records.reduce((max, r) => Math.max(max, r.versionCode), 0),
++    releases: records,
++  };
++  fs.writeFileSync(outPath, `${JSON.stringify(floor, null, 2)}\n`);
++  console.log(`PASS  الأرضية اتكتبت: ${records.length} إصدار، أعلى versionCode = ${floor.highestVersionCode}`);
++  console.log(`PASS  الملف: ${outPath}`);
++};
++
++main().catch((err) => die(`خطأ غير متوقع: ${err && err.message}`));
+diff --git a/office/scripts/lib/apk-version.mjs b/office/scripts/lib/apk-version.mjs
+new file mode 100644
+index 0000000..096dec9
+--- /dev/null
++++ b/office/scripts/lib/apk-version.mjs
+@@ -0,0 +1,155 @@
++/**
++ * قراءة versionCode وversionName من جوه ملف APK نفسه.
++ *
++ * الطريق: فك الـzip (بدون أي مكتبة خارجية) → استخراج AndroidManifest.xml
++ * (وهو بصيغة AXML الثنائية مش نص) → قراءة الـstring pool والـresource map →
++ * أول START_TAG (وهو <manifest>) → السمة اللي resource id بتاعها 0x0101021b
++ * هي versionCode، و0x0101021c هي versionName.
++ *
++ * الغرض: القيمة بتتقرا من الأصل المنشور نفسه، مش من اسم التاج ولا اسم الأصل.
++ */
++import zlib from 'node:zlib';
++
++const AXML_MANIFEST = 'AndroidManifest.xml';
++const RES_VERSION_CODE = 0x0101021b;
++const RES_VERSION_NAME = 0x0101021c;
++
++const readU16 = (b, o) => b.readUInt16LE(o);
++const readU32 = (b, o) => b.readUInt32LE(o);
++
++/** إيجاد نهاية الدليل المركزي (EOCD) ثم قراءة مدخلات الـzip. */
++const readZipEntries = (buf) => {
++  const maxBack = Math.min(buf.length, 0xffff + 22);
++  let eocd = -1;
++  for (let i = buf.length - 22; i >= buf.length - maxBack; i -= 1) {
++    if (i < 0) break;
++    if (readU32(buf, i) === 0x06054b50) { eocd = i; break; }
++  }
++  if (eocd < 0) throw new Error('مش لاقي نهاية دليل الـzip (EOCD) في الـAPK');
++  const count = readU16(buf, eocd + 10);
++  const cdOffset = readU32(buf, eocd + 16);
++  const entries = [];
++  let p = cdOffset;
++  for (let i = 0; i < count; i += 1) {
++    if (readU32(buf, p) !== 0x02014b50) throw new Error(`دليل مركزي بايظ عند المدخل ${i}`);
++    const method = readU16(buf, p + 10);
++    const compressedSize = readU32(buf, p + 20);
++    const uncompressedSize = readU32(buf, p + 24);
++    const nameLen = readU16(buf, p + 28);
++    const extraLen = readU16(buf, p + 30);
++    const commentLen = readU16(buf, p + 32);
++    const localOffset = readU32(buf, p + 42);
++    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
++    entries.push({ name, method, compressedSize, uncompressedSize, localOffset });
++    p += 46 + nameLen + extraLen + commentLen;
++  }
++  return entries;
++};
++
++const readEntryData = (buf, entry) => {
++  const p = entry.localOffset;
++  if (readU32(buf, p) !== 0x04034b50) throw new Error(`local header بايظ لـ${entry.name}`);
++  const nameLen = readU16(buf, p + 26);
++  const extraLen = readU16(buf, p + 28);
++  const start = p + 30 + nameLen + extraLen;
++  const raw = buf.subarray(start, start + entry.compressedSize);
++  if (entry.method === 0) return Buffer.from(raw);
++  if (entry.method === 8) return zlib.inflateRawSync(raw);
++  throw new Error(`طريقة ضغط مش مدعومة (${entry.method}) في ${entry.name}`);
++};
++
++/** قراءة الـstring pool من AXML. */
++const readStringPool = (buf, offset) => {
++  const headerSize = readU16(buf, offset + 2);
++  const stringCount = readU32(buf, offset + 8);
++  const flags = readU32(buf, offset + 16);
++  const stringsStart = readU32(buf, offset + 20);
++  const isUtf8 = (flags & 0x100) !== 0;
++  const offsets = [];
++  for (let i = 0; i < stringCount; i += 1) offsets.push(readU32(buf, offset + headerSize + i * 4));
++  const base = offset + stringsStart;
++  const strings = offsets.map((rel) => {
++    let p = base + rel;
++    if (isUtf8) {
++      // طول الحروف ثم طول البايتات، كل واحد بايت أو بايتين
++      let n = buf[p];
++      p += (n & 0x80) ? 2 : 1;
++      let len = buf[p];
++      if (len & 0x80) { len = ((len & 0x7f) << 8) | buf[p + 1]; p += 2; } else p += 1;
++      return buf.toString('utf8', p, p + len);
++    }
++    let len = readU16(buf, p);
++    p += 2;
++    if (len & 0x8000) { len = ((len & 0x7fff) << 16) | readU16(buf, p); p += 2; }
++    return buf.toString('utf16le', p, p + len * 2);
++  });
++  return { strings, headerSize, end: offset + readU32(buf, offset + 4) };
++};
++
++/**
++ * قراءة versionCode/versionName من بايتات AndroidManifest.xml (AXML).
++ */
++export const parseManifestVersion = (axml) => {
++  if (readU16(axml, 0) !== 0x0003) throw new Error('الملف مش AXML (نوع الـchunk الأول مش 0x0003)');
++  const totalSize = readU32(axml, 4);
++  let p = readU16(axml, 2);
++  let strings = null;
++  let resourceMap = null;
++  let result = null;
++  while (p < totalSize && p + 8 <= axml.length) {
++    const type = readU16(axml, p);
++    const headerSize = readU16(axml, p + 2);
++    const size = readU32(axml, p + 4);
++    if (size <= 0) break;
++    if (type === 0x0001) strings = readStringPool(axml, p);
++    else if (type === 0x0180) {
++      const count = (size - headerSize) / 4;
++      resourceMap = [];
++      for (let i = 0; i < count; i += 1) resourceMap.push(readU32(axml, p + headerSize + i * 4));
++    } else if (type === 0x0102 && strings && !result) {
++      // START_TAG: أول واحد في المانيفست هو <manifest>
++      const ext = p + headerSize;
++      const nameIndex = readU32(axml, ext + 4);
++      const attrStart = readU16(axml, ext + 8);
++      const attrSize = readU16(axml, ext + 10);
++      const attrCount = readU16(axml, ext + 12);
++      const tagName = strings.strings[nameIndex] || '';
++      if (tagName === 'manifest') {
++        let versionCode = null;
++        let versionName = null;
++        for (let i = 0; i < attrCount; i += 1) {
++          const a = ext + attrStart + i * attrSize;
++          const attrNameIndex = readU32(axml, a + 4);
++          const rawValue = readU32(axml, a + 8);
++          const dataType = axml[a + 15];
++          const data = readU32(axml, a + 16);
++          const resId = resourceMap && resourceMap[attrNameIndex] !== undefined
++            ? resourceMap[attrNameIndex]
++            : null;
++          const attrName = strings.strings[attrNameIndex] || '';
++          const isVersionCode = resId === RES_VERSION_CODE || attrName === 'versionCode';
++          const isVersionName = resId === RES_VERSION_NAME || attrName === 'versionName';
++          if (isVersionCode) versionCode = data;
++          if (isVersionName) {
++            versionName = rawValue !== 0xffffffff && strings.strings[rawValue]
++              ? strings.strings[rawValue]
++              : String(data);
++          }
++          void dataType;
++        }
++        if (versionCode !== null) result = { versionCode, versionName };
++      }
++    }
++    p += size;
++  }
++  if (!result) throw new Error('مش لاقي versionCode في AndroidManifest.xml');
++  return result;
++};
++
++/** المدخل الكامل: بايتات APK → { versionCode, versionName }. */
++export const readApkVersion = (buffer) => {
++  const entries = readZipEntries(buffer);
++  const manifest = entries.find((e) => e.name === AXML_MANIFEST);
++  if (!manifest) throw new Error('الـAPK مفيهوش AndroidManifest.xml');
++  return parseManifestVersion(readEntryData(buffer, manifest));
++};
+diff --git a/office/scripts/lib/github-releases.mjs b/office/scripts/lib/github-releases.mjs
+new file mode 100644
+index 0000000..4d0588c
+--- /dev/null
++++ b/office/scripts/lib/github-releases.mjs
+@@ -0,0 +1,59 @@
++/**
++ * قراءة إصدارات الريبو من GitHub API، بشكل صارم: أي فشل شبكة أو rate limit
++ * أو استجابة ناقصة بيرمي استثناء، ومفيش أي مسار "تعدّي بصمت".
++ */
++
++const RETRIES = 3;
++const TIMEOUT_MS = 10000;
++
++export const listReleases = async ({ repo, token, apiBase = 'https://api.github.com', releasesJson = null }) => {
++  if (releasesJson) {
++    // مسار الاختبار: استجابة محفوظة بدل الشبكة.
++    const parsed = JSON.parse(releasesJson);
++    if (!Array.isArray(parsed)) throw new Error('ملف الإصدارات لازم يكون مصفوفة JSON');
++    return parsed;
++  }
++  if (!token) {
++    throw new Error('التوكن مش متاح: مش هقرا من GitHub من غير توكن (الحد من غير توكن 60/ساعة وبيفشل البناء في نص الطريق).');
++  }
++  const all = [];
++  for (let page = 1; page <= 20; page += 1) {
++    const url = `${apiBase}/repos/${repo}/releases?per_page=100&page=${page}`;
++    let lastErr = null;
++    let ok = false;
++    for (let attempt = 1; attempt <= RETRIES && !ok; attempt += 1) {
++      try {
++        const res = await fetch(url, {
++          headers: {
++            Authorization: `Bearer ${token}`,
++            Accept: 'application/vnd.github+json',
++            'X-GitHub-Api-Version': '2022-11-28',
++          },
++          signal: AbortSignal.timeout(TIMEOUT_MS),
++        });
++        if (res.status === 403 || res.status === 429) {
++          const remaining = res.headers.get('x-ratelimit-remaining');
++          throw new Error(`GitHub رفض الطلب (${res.status})${remaining ? `، المتبقي ${remaining}` : ''}`);
++        }
++        if (!res.ok) throw new Error(`GitHub رد ${res.status}`);
++        const body = await res.json();
++        if (!Array.isArray(body)) throw new Error('استجابة GitHub مش مصفوفة إصدارات');
++        all.push(...body);
++        ok = true;
++        if (body.length < 100) return all;
++      } catch (err) {
++        lastErr = err;
++        if (attempt < RETRIES) await new Promise((r) => setTimeout(r, 2000));
++      }
++    }
++    if (!ok) throw new Error(`قراءة الإصدارات فشلت بعد ${RETRIES} محاولات: ${lastErr && lastErr.message}`);
++  }
++  throw new Error('قراءة الإصدارات فشلت: أكتر من 20 صفحة، الاستجابة مش مكتملة');
++};
++
++export const androidReleases = (releases) => releases.filter((r) => String(r.tag_name || '').startsWith('android-'));
++
++export const primaryAsset = (release) => {
++  const assets = Array.isArray(release.assets) ? release.assets : [];
++  return assets.find((a) => String(a.name || '').toLowerCase().endsWith('.apk')) || null;
++};
+diff --git a/office/scripts/tests/signing-gate.harness.groovy b/office/scripts/tests/signing-gate.harness.groovy
+new file mode 100644
+index 0000000..10a58a1
+--- /dev/null
++++ b/office/scripts/tests/signing-gate.harness.groovy
+@@ -0,0 +1,52 @@
++// Harness: بينفّذ بلوك signingConfigs الحقيقي من build.gradle جوه Gradle/Groovy،
++// عشان نثبت سلوك بوابة التوقيع من غير ما نبني APK.
++// الاستخدام: java -cp <gradle lib jars> groovy.ui.GroovyMain signing-gate.harness.groovy <build.gradle> <task1,task2>
++import org.gradle.api.GradleException
++
++def text = new File(args[0]).getText('UTF-8')
++def start = text.indexOf('    signingConfigs {')
++if (start < 0) { System.err.println('NO_BLOCK'); System.exit(2) }
++def depth = 0
++def end = -1
++for (int i = start; i < text.length(); i++) {
++    def ch = text.charAt(i)
++    if (ch == '{' as char) depth++
++    else if (ch == '}' as char) { depth--; if (depth == 0) { end = i + 1; break } }
++}
++def block = text.substring(start, end)
++def tasks = args[1].split(',').findAll { it }
++
++// graph مزيّف: بيقدّم المهام المطلوبة كأنها الـtask graph النهائي، وبيستدعي
++// whenReady فورًا زي ما Gradle بيعمل قبل التنفيذ.
++class MockTaskGraph {
++    def names
++    def whenReady(Closure c) { c([allTasks: names.collect { [name: it] }]) }
++}
++
++def prelude = '''
++import org.gradle.api.GradleException
++class MockSigningConfig {
++    def storeFile(v) { this }
++    def storePassword(v) { this }
++    def keyAlias(v) { this }
++    def keyPassword(v) { this }
++    def release(Closure c) { c.delegate = this; c.resolveStrategy = Closure.DELEGATE_FIRST; c(); this }
++}
++// Project.file(null) في Gradle بترمي NPE؛ الهارنس لازم يحاكي ده وإلا
++// الاختبار هيفوت عيب زي storeFile file(null).
++def file(p) { if (p == null) throw new NullPointerException('path cannot be null'); p }
++def signingConfigs(Closure c) { def m = new MockSigningConfig(); c.delegate = m; c.resolveStrategy = Closure.DELEGATE_FIRST; c(); m }
++'''
++
++try {
++    def shell = new GroovyShell(new Binding([gradle: [
++        startParameter: [taskNames: tasks],
++        taskGraph: new MockTaskGraph(names: tasks),
++    ]]))
++    shell.evaluate(prelude + block)
++    println 'NO_THROW'
++} catch (Throwable t) {
++    // الفشل لازم يكون GradleException من بوابة التوقيع نفسها، مش خطأ تجميع.
++    def isGate = (t instanceof GradleException) && String.valueOf(t.message).startsWith('ERROR: Signing configuration is incomplete.')
++    println(isGate ? 'THROW_SIGNING' : 'THROW_OTHER: ' + t.class.name + ': ' + String.valueOf(t.message).take(160))
++}
+diff --git a/office/scripts/tests/verify-android-workflow-gates.test.mjs b/office/scripts/tests/verify-android-workflow-gates.test.mjs
+new file mode 100644
+index 0000000..79400b4
+--- /dev/null
++++ b/office/scripts/tests/verify-android-workflow-gates.test.mjs
+@@ -0,0 +1,504 @@
++#!/usr/bin/env node
++/**
++ * اختبارات بوابات مسار الـAPK الموقّع (android-apk-main.yml + build.gradle).
++ *
++ * كل اختبار هنا بيشتغل على الملف الحقيقي، ومش بيعتمد على أي مكتبة خارجية.
++ * الاختبارات السلوكية بتشغّل نفس أوامر الخطوة اللي في الـworkflow في مجلد مؤقت
++ * وبتحقن `node` مزيّف بيرجع كود فشل، عشان تثبت إن الفشل بيوصل للـworkflow.
++ *
++ * اختبار التوقيع بيحتاج Gradle/Groovy (متغير GROOVY_CP): من غيره بيتطبع SKIP
++ * صريح، لأن ادعاء إنه اشتغل وهو ما اشتغلش أسوأ من إنه ما اشتغلش.
++ *
++ * الاستخدام: node scripts/tests/verify-android-workflow-gates.test.mjs
++ */
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { spawnSync } from 'node:child_process';
++import crypto from 'node:crypto';
++import { fileURLToPath } from 'node:url';
++
++const HERE = path.dirname(fileURLToPath(import.meta.url));
++const OFFICE = path.resolve(HERE, '..', '..');
++const REPO = path.resolve(OFFICE, '..');
++const WF_PATH = path.join(REPO, '.github', 'workflows', 'android-apk-main.yml');
++const GRADLE_PATH = path.join(OFFICE, 'android', 'app', 'build.gradle');
++const CERT_PIN = '592a8a3830c30d46c4fd27fcc52d8796cff89b68c98bfc7f214710dcb6fd6c87';
++
++const wf = fs.readFileSync(WF_PATH, 'utf8');
++const gradle = fs.readFileSync(GRADLE_PATH, 'utf8');
++const pkg = JSON.parse(fs.readFileSync(path.join(OFFICE, 'package.json'), 'utf8'));
++
++let failed = 0;
++const pass = (label) => console.log(`PASS  ${label}`);
++const fail = (label, detail) => { failed += 1; console.log(`FAIL  ${label}${detail ? `\n      ${detail}` : ''}`); };
++const skip = (label, why) => console.log(`SKIP  ${label} (${why})`);
++const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `gates-${name}-`));
++
++/** سكربت خطوة بالاسم، من غير إزاحة YAML. */
++const stepScript = (name) => {
++  const lines = wf.split('\n');
++  const start = lines.findIndex((l) => l.trim() === `- name: ${name}`);
++  if (start < 0) throw new Error(`الخطوة مش موجودة: ${name}`);
++  let i = start + 1;
++  let inline = null;
++  while (i < lines.length) {
++    if (/^\s+- name:/.test(lines[i])) throw new Error(`الخطوة ${name} مالهاش run`);
++    const m = lines[i].match(/^\s+run:\s*(.*)$/);
++    if (m) { inline = m[1].trim(); break; }
++    i += 1;
++  }
++  if (i >= lines.length) throw new Error(`الخطوة ${name} مالهاش run`);
++  if (inline && inline !== '|' && inline !== '>') return inline;
++  const baseIndent = lines[i].match(/^\s*/)[0].length + 2;
++  const out = [];
++  for (let j = i + 1; j < lines.length; j += 1) {
++    const line = lines[j];
++    if (line.trim() === '') { out.push(''); continue; }
++    if (line.match(/^\s*/)[0].length < baseIndent) break;
++    out.push(line.slice(baseIndent));
++  }
++  return out.join('\n');
++};
++
++/** بلوك Groovy بالكامل من أول علامة لآخر قوس متوازن. */
++const braceBlock = (text, marker) => {
++  const start = text.indexOf(marker);
++  if (start < 0) return '';
++  let depth = 0;
++  for (let i = start; i < text.length; i += 1) {
++    if (text[i] === '{') depth += 1;
++    else if (text[i] === '}') {
++      depth -= 1;
++      if (depth === 0) return text.slice(start, i + 1);
++    }
++  }
++  return '';
++};
++
++// ───────────────────────────────────────────────────────────────
++// ١) فحص الأرقام: الفشل لازم يوقف الـworkflow
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ١) بوابة فحص الأرقام ==');
++
++if (/\|\|\s*true/.test(stepScript('فحص الأرقام على الشاشات المرسومة'))) {
++  fail('خطوة فحص الأرقام فيها || true (الفشل بيتحوّل لتحذير)');
++} else {
++  pass('خطوة فحص الأرقام مفيهاش || true');
++}
++
++if (/continue-on-error\s*:\s*true/.test(wf)) fail('الـworkflow فيه continue-on-error: true');
++else pass('مفيش continue-on-error في الـworkflow');
++
++{
++  const script = stepScript('فحص الأرقام على الشاشات المرسومة');
++  const runWith = (nodeExit) => {
++    const dir = tmp('digits');
++    const bin = path.join(dir, 'bin');
++    fs.mkdirSync(bin, { recursive: true });
++    // node مزيّف: بيرجع كود الفشل اللي بنحدده، وبيكتب نفس رسالة السكربت الحقيقي.
++    fs.writeFileSync(path.join(bin, 'node'), `#!/bin/sh\necho "FAIL  فيه أرقام عربية-هندية: src/x.ts:1  رقم عربي-هندي في الكود"\nexit ${nodeExit}\n`, { mode: 0o755 });
++    return spawnSync('bash', ['-c', script], {
++      cwd: dir,
++      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
++      encoding: 'utf8',
++    });
++  };
++
++  const bad = runWith(1);
++  if (bad.status !== 0) pass(`فحص الأرقام الفاشل بيفشّل الخطوة (exit=${bad.status})`);
++  else fail('فحص الأرقام الفاشل عدّى بنجاح', `exit=${bad.status} stdout=${JSON.stringify(bad.stdout)}`);
++
++  const good = runWith(0);
++  if (good.status === 0) pass('فحص الأرقام الناجح بيعدّي (مفيش فشل وهمي)');
++  else fail('فحص الأرقام الناجح فشل', `exit=${good.status} stderr=${JSON.stringify(good.stderr)}`);
++}
++
++// ───────────────────────────────────────────────────────────────
++// ١.٥) حماية الفرع: main مستحيل يبني إصدار
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ١.٥) حماية الفرع ==');
++{
++  let script = null;
++  try {
++    script = stepScript('حماية الفرع — ممنوع بناء إصدار من فرع مش معتمد');
++  } catch (err) {
++    fail('مفيش خطوة حماية فرع', String(err.message));
++  }
++  if (script) {
++    const first = wf.split('\n').findIndex((l) => l.trim() === '- name: حماية الفرع — ممنوع بناء إصدار من فرع مش معتمد');
++    const checkout = wf.split('\n').findIndex((l) => l.trim() === '- name: سحب الكود');
++    if (first >= 0 && first < checkout) pass('حماية الفرع أول خطوة قبل سحب الكود');
++    else fail('حماية الفرع مش أول خطوة');
++
++    const runRef = (ref, refType = 'branch') => spawnSync('bash', ['-c', script], {
++      env: { ...process.env, REF_NAME: ref, REF_TYPE: refType },
++      encoding: 'utf8',
++    });
++    const cases = [
++      ['main', 'branch', 1, 'main'],
++      ['android-1.1.4', 'branch', 0, null],
++      ['android-1.2.60', 'branch', 0, null],
++      ['feature/x', 'branch', 1, 'مش فرع إصدار معتمد'],
++      ['review/signing-gates-8839000', 'branch', 1, 'مش فرع إصدار معتمد'],
++      // تاج اسمه زي فرع الإصدار: لازم يفشل لأن المرجع مش فرع
++      ['android-1.1.4', 'tag', 1, 'مش فرع'],
++      ['v1.1.4', 'tag', 1, 'مش فرع'],
++    ];
++    for (const [ref, refType, wantStatus, mustSay] of cases) {
++      const r = runRef(ref, refType);
++      const said = `${r.stdout || ''}${r.stderr || ''}`;
++      if (r.status === wantStatus && (!mustSay || said.includes(mustSay))) {
++        pass(`${refType}/${ref}: exit=${r.status}${mustSay ? ` والرسالة فيها «${mustSay}»` : ''}`);
++      } else {
++        fail(`${refType}/${ref}: متوقع exit=${wantStatus} وطلع ${r.status}`, said.slice(0, 200));
++      }
++    }
++  }
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٢) مصدر النسخة: مفيش تجاوز من الـdispatch
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٢) مصدر النسخة ==');
++
++{
++  const onBlock = wf.slice(wf.indexOf('\non:'), wf.indexOf('\njobs:'));
++  if (/inputs\s*:/.test(onBlock)) fail('لسه فيه inputs في workflow_dispatch', onBlock);
++  else pass('workflow_dispatch مفيهوش inputs');
++
++  if (/github\.event\.inputs/.test(wf)) fail('لسه فيه قراءة من github.event.inputs');
++  else pass('مفيش أي قراءة من github.event.inputs');
++
++  if (/\bpush\s*:/.test(onBlock) || /\bschedule\s*:/.test(onBlock)) fail('فيه trigger تاني غير workflow_dispatch');
++  else pass('التشغيل بـworkflow_dispatch بس');
++}
++
++{
++  // الاختبار السلوكي: نشغّل خطوة النسخة في مجلد فيه package.json، وبنحقن
++  // مدخلات dispatch في البيئة عشان نشوف هل بتأثر على الناتج.
++  let script = null;
++  try {
++    script = stepScript('تحديد النسخة من package.json (المصدر الوحيد)');
++  } catch (err) {
++    fail('مفيش خطوة نسخة بتقرا من package.json بس', String(err.message));
++  }
++  if (script) {
++  const runVersion = (extraEnv) => {
++    const dir = tmp('ver');
++    fs.mkdirSync(path.join(dir, 'office'), { recursive: true });
++    fs.writeFileSync(path.join(dir, 'office', 'package.json'), JSON.stringify({ version: pkg.version, androidVersionCode: pkg.androidVersionCode }));
++    const outFile = path.join(dir, 'github_output');
++    fs.writeFileSync(outFile, '');
++    const res = spawnSync('bash', ['-c', script], {
++      cwd: dir,
++      env: { ...process.env, GITHUB_OUTPUT: outFile, ...extraEnv },
++      encoding: 'utf8',
++    });
++    return { res, output: fs.readFileSync(outFile, 'utf8') };
++  };
++
++  const plain = runVersion({});
++  const expected = `version_name=${pkg.version}`;
++  const expectedCode = `version_code=${pkg.androidVersionCode}`;
++  if (plain.res.status === 0 && plain.output.includes(expected) && plain.output.includes(expectedCode)) {
++    pass(`النسخة بتتقرا من package.json: ${pkg.version} / vc${pkg.androidVersionCode}`);
++  } else {
++    fail('خطوة النسخة ما طلعتش قيم package.json', `exit=${plain.res.status} out=${JSON.stringify(plain.output)} err=${JSON.stringify(plain.res.stderr)}`);
++  }
++
++  const injected = runVersion({
++    INPUT_VERSION_NAME: '9.9.9',
++    INPUT_VERSION_CODE: '999',
++    VERSION_NAME: '9.9.9',
++    VERSION_CODE: '999',
++    GITHUB_EVENT_PATH: '/dev/null',
++  });
++  if (injected.output.includes(expected) && injected.output.includes(expectedCode) && !injected.output.includes('9.9.9')) {
++    pass('حقن مدخلات نسخة في البيئة مش بيغيّر الناتج');
++  } else {
++    fail('الناتج اتغيّر بحقن مدخلات نسخة', JSON.stringify(injected.output));
++  }
++  }
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٣) التوقيع: فشل مغلق، ومفيش release غير موقّع
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٣) توقيع الإصدار ==');
++
++const must = [
++  ['build.gradle بيرمي GradleException في إعدادات التوقيع', /signingConfigs\s*\{[\s\S]*?throw new GradleException[\s\S]*?buildTypes\s*\{/],
++  ['build.gradle بيقرا الأربعة متغيرات', /ANDROID_KEYSTORE_PATH[\s\S]*ANDROID_KEYSTORE_PASSWORD[\s\S]*ANDROID_KEY_ALIAS[\s\S]*ANDROID_KEY_PASSWORD/],
++  ['release بياخد signingConfigs.release من غير شرط', /release\s*\{[\s\S]*?signingConfig signingConfigs\.release[\s\S]*?minifyEnabled/],
++];
++const mustNot = [
++  ['شرط if (ksPath) بيسمح بتوقيع ناقص', /if\s*\(\s*ksPath\s*\)/],
++  ['تعليق «نرجع للتوقيع الافتراضي»', /التوقيع الافتراضي/],
++  ['شرط حوالين signingConfig في release', /release\s*\{\s*\n\s*if\s*\(/],
++];
++for (const [label, re] of must) (re.test(gradle) ? pass(label) : fail(label));
++for (const [label, re] of mustNot) (!re.test(gradle) ? pass(`مفيش: ${label}`) : fail(`لسه موجود: ${label}`));
++
++{
++  const buildTypes = braceBlock(gradle, 'buildTypes {');
++  const debugBlock = braceBlock(buildTypes, 'debug {');
++  const releaseBlock = braceBlock(buildTypes, 'release {');
++  if (!debugBlock) fail('مفيش بلوك debug في buildTypes');
++  else if (/signingConfig/.test(debugBlock)) fail('debug لسه بيربط توقيع', debugBlock);
++  else pass('debug مستقل: مفيش أي signingConfig جواه');
++  if (!releaseBlock) fail('مفيش بلوك release في buildTypes');
++  else if (!/signingConfig signingConfigs\.release/.test(releaseBlock)) fail('release مش مربوط بالتوقيع', releaseBlock);
++  else pass('release مربوط بـsigningConfigs.release');
++}
++
++{
++  // تنفيذ حقيقي لبلوك التوقيع الموجود في الملف، عبر Gradle/Groovy لو متاح.
++  const cp = process.env.GROOVY_CP;
++  if (!cp) {
++    skip('تنفيذ بلوك التوقيع بـGroovy', 'GROOVY_CP مش متعرّف');
++  } else {
++    // الهارنس ملف مستقل بيتقرا من نفس المجلد، عشان يتقري ويتعدّل لوحده.
++    const harness = fs.readFileSync(path.join(HERE, 'signing-gate.harness.groovy'), 'utf8');
++    const dir = tmp('sig');
++    const harnessPath = path.join(dir, 'harness.groovy');
++    fs.writeFileSync(harnessPath, harness);
++    const runHarness = (tasks, env) => spawnSync('java', ['-Dfile.encoding=UTF-8', '-cp', cp, 'groovy.ui.GroovyMain', harnessPath, GRADLE_PATH, tasks], {
++      env: { PATH: process.env.PATH, ...env },
++      encoding: 'utf8',
++    });
++    const signingEnv = {
++      ANDROID_KEYSTORE_PATH: '/tmp/legalai-release.jks',
++      ANDROID_KEYSTORE_PASSWORD: 'x',
++      ANDROID_KEY_ALIAS: 'legalai',
++      ANDROID_KEY_PASSWORD: 'x',
++    };
++    const cases = [
++      ['release من غير أي متغير توقيع بيفشل', 'assembleRelease', {}, 'THROW_SIGNING'],
++      ['bundleRelease من غير متغيرات بيفشل', 'bundleRelease', {}, 'THROW_SIGNING'],
++      ['assemble (كل الأنواع) من غير متغيرات بيفشل', 'assemble', {}, 'THROW_SIGNING'],
++      ['release بمتغيرات ناقصة بيفشل', 'assembleRelease', { ANDROID_KEYSTORE_PATH: '/tmp/x.jks' }, 'THROW_SIGNING'],
++      ['debug من غير أي متغير بيعدّي من غير file(null)', 'assembleDebug', {}, 'NO_THROW'],
++      ['clean من غير متغيرات بيعدّي', 'clean', {}, 'NO_THROW'],
++      ['release بمتغيرات كاملة بيعدّي', 'assembleRelease', signingEnv, 'NO_THROW'],
++    ];
++    for (const [label, tasks, env, want] of cases) {
++      const r = runHarness(tasks, env);
++      const got = (r.stdout || '').trim().split('\n').pop();
++      if (got === want) pass(`${label} (${got})`);
++      else fail(`${label}: متوقع ${want} وطلع ${got || r.stderr}`, r.stderr);
++    }
++  }
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٤) بصمة الشهادة المعتمدة ما اتغيّرتش
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٤) بصمة الشهادة ==');
++{
++  const hits = wf.split(CERT_PIN).length - 1;
++  if (hits === 1) pass(`البصمة المعتمدة موجودة مرة واحدة بالظبط: ${CERT_PIN}`);
++  else fail(`عدد مرات ظهور البصمة ${hits} بدل 1`);
++
++  const other = [...wf.matchAll(/\b[0-9a-f]{64}\b/g)].map((m) => m[0]).filter((h) => h !== CERT_PIN);
++  if (other.length === 0) pass('مفيش بصمة شهادة تانية في الـworkflow');
++  else fail(`فيه بصمات تانية: ${other.join(', ')}`);
++
++  const step = stepScript('فحص النسخة جوه الـAPK نفسه');
++  if (/apksigner[\s\S]*--print-certs[\s\S]*SHA-256/.test(step) && new RegExp(CERT_PIN).test(step)) {
++    pass('خطوة الفحص بتقارن بصمة الشهادة جوه الـAPK');
++  } else {
++    fail('خطوة الفحص مش بتقارن بصمة الشهادة');
++  }
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٥) حذف الـkeystore مضمون حتى لو البناء فشل
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٥) حذف مفتاح التوقيع ==');
++{
++  const lines = wf.split('\n');
++  const idx = lines.findIndex((l) => l.includes('مسح مفتاح التوقيع'));
++  if (idx < 0) fail('مفيش خطوة مسح لمفتاح التوقيع');
++  else {
++    const block = lines.slice(idx - 1, idx + 30).join('\n');
++    if (/if:\s*\$\{\{\s*always\(\)\s*\}\}/.test(block)) pass('خطوة المسح بـif: always()');
++    else fail('خطوة المسح مش مضمونة بـalways()', block);
++    if (/shred -u/.test(block)) pass('بتستخدم shred -u');
++    else fail('مش بتستخدم shred -u');
++    if (/test ! -e/.test(block)) pass('بتتأكد إن الملف مش موجود بعد المسح');
++    else fail('مفيش تأكيد بعد المسح');
++    const lastStep = lines.slice(lines.lastIndexOf('      - name:')).join('\n');
++    if (lines.slice(idx).join('\n').includes('test ! -e') && !lastStep.includes('run:')) pass('خطوة المسح هي آخر خطوة في الـjob');
++  }
++  const restore = stepScript('استعادة مفتاح التوقيع');
++  if (/exit 1/.test(restore) && /ANDROID_KEYSTORE_BASE64/.test(restore)) pass('الاستعادة بتفشل لو السر غايب');
++  else fail('الاستعادة مش بتفشل لو السر غايب');
++}
++
++// ───────────────────────────────────────────────────────────────
++// ٦) بوابة أرضية الإصدارات (versionCode)
++// ───────────────────────────────────────────────────────────────
++console.log('\n== ٦) بوابة أرضية الإصدارات ==');
++{
++  const floorPath = path.join(OFFICE, 'android', 'version-floor.json');
++  const gate = path.join(OFFICE, 'scripts', 'verify-version-floor.mjs');
++  const auditor = path.join(OFFICE, 'scripts', 'audit-version-floor.mjs');
++  if (!fs.existsSync(floorPath)) {
++    fail('ملف الأرضية مش موجود');
++  } else {
++    const floor = JSON.parse(fs.readFileSync(floorPath, 'utf8'));
++    pass(`الأرضية موجودة: ${floor.releases.length} إصدار، أعلى versionCode = ${floor.highestVersionCode}`);
++
++    const fields = ['tag', 'releaseId', 'assetName', 'assetDigest', 'versionCode'];
++    const missingFields = floor.releases.filter((r) => fields.some((f) => r[f] === undefined));
++    if (missingFields.length === 0) pass('كل إصدار في الأرضية فيه tag/releaseId/assetName/assetDigest/versionCode');
++    else fail('إصدارات في الأرضية ناقصة حقول', JSON.stringify(missingFields.slice(0, 2)));
++
++    if (/^sha256:[0-9a-f]{64}$/.test(String(floor.releases[0]?.assetDigest))) pass('بصمة الأصل مسجّلة كـsha256 كامل');
++    else fail('بصمة الأصل مش بصيغة sha256:<64 hex>');
++
++    const toApi = (rec) => ({
++      tag_name: rec.tag,
++      id: rec.releaseId,
++      published_at: rec.publishedAt || null,
++      assets: [{ name: rec.assetName, digest: rec.assetDigest, size: rec.assetSize || 1, browser_download_url: 'https://example.invalid/x.apk' }],
++    });
++    const dir = tmp('floor');
++    const writeJson = (name, value) => {
++      const p = path.join(dir, name);
++      fs.writeFileSync(p, JSON.stringify(value));
++      return p;
++    };
++    const runGate = (args) => spawnSync('node', [gate, ...args], {
++      env: { ...process.env, GITHUB_TOKEN: '' },
++      encoding: 'utf8',
++    });
++
++    const okFixture = writeJson('releases-ok.json', floor.releases.map(toApi));
++    const pkgOk = writeJson('pkg-ok.json', { androidVersionCode: floor.highestVersionCode + 1, version: '1.1.4' });
++
++    const positive = runGate(['--releases-json', okFixture, '--package', pkgOk]);
++    if (positive.status === 0 && /ALL PASS/.test(positive.stdout)) pass('أرضية مطابقة + رقم أعلى → البوابة تعدّي');
++    else fail('الأرضية المطابقة فشلت', `${positive.stdout}${positive.stderr}`.slice(0, 300));
++
++    const cases = [
++      ['إصدار جديد على GitHub مش في الأرضية',
++        writeJson('r-new.json', [...floor.releases.map(toApi), toApi({ tag: 'android-9.9.9', releaseId: 1, assetName: 'x.apk', assetDigest: `sha256:${'a'.repeat(64)}`, versionCode: 999 })]),
++        pkgOk, /إصدار جديد مش في الأرضية/],
++      ['إصدار في الأرضية مش موجود على GitHub',
++        writeJson('r-less.json', floor.releases.slice(1).map(toApi)),
++        pkgOk, /مش موجود على GitHub/],
++      ['بصمة أصل متغيّرة',
++        writeJson('r-digest.json', floor.releases.map((r, i) => (i === 0 ? toApi({ ...r, assetDigest: `sha256:${'b'.repeat(64)}` }) : toApi(r)))),
++        pkgOk, /بصمة الأصل اتغيّرت/],
++      ['release id متغيّر',
++        writeJson('r-id.json', floor.releases.map((r, i) => (i === 0 ? toApi({ ...r, releaseId: 424242 }) : toApi(r)))),
++        pkgOk, /release id اتغيّر/],
++      ['رقم نسخة مساوي لأعلى منشور',
++        okFixture,
++        writeJson('pkg-eq.json', { androidVersionCode: floor.highestVersionCode }),
++        /أقل من أو يساوي أعلى رقم منشور/],
++    ];
++    for (const [label, rel, pkg, pattern] of cases) {
++      const r = runGate(['--releases-json', rel, '--package', pkg]);
++      if (r.status !== 0 && pattern.test(r.stdout)) pass(`${label} → فشل مغلق (exit=${r.status})`);
++      else fail(`${label}: متوقع فشل، طلع exit=${r.status}`, `${r.stdout}${r.stderr}`.slice(0, 300));
++    }
++
++    // أرضية متلاعب فيها: الرقم الأعلى مخفّض، أو سجلات مكررة، أو ريبو تاني
++    const tampered = [
++      ['highestVersionCode مخفّض لوحده',
++        (() => { const f = { ...floor, highestVersionCode: Math.max(0, floor.highestVersionCode - 50) }; return writeJson('floor-low.json', f); })(),
++        /مش مساوي أعلى versionCode في السجلات/],
++      ['سجل مكرر (نفس التاج)',
++        (() => { const f = { ...floor, releases: [...floor.releases, { ...floor.releases[0] }] }; return writeJson('floor-dup.json', f); })(),
++        /التاج مكرر/],
++      ['ريبو مختلف في الأرضية',
++        (() => { const f = { ...floor, repo: 'someone/else' }; return writeJson('floor-repo.json', f); })(),
++        /ريبو تاني/],
++      ['سجل ناقص الحقول',
++        (() => { const f = { ...floor, releases: [{ ...floor.releases[0], assetDigest: undefined }] }; return writeJson('floor-missing-field.json', f); })(),
++        /سجل ناقص الحقول/],
++      ['بصمة في الأرضية مش sha256 كاملة',
++        (() => { const f = { ...floor, releases: [{ ...floor.releases[0], assetDigest: 'sha256:abc' }] }; return writeJson('floor-baddigest.json', f); })(),
++        /مش sha256 كاملة/],
++    ];
++    for (const [label, path_, pattern] of tampered) {
++      const r = runGate(['--releases-json', okFixture, '--package', pkgOk, '--floor', path_]);
++      if (r.status !== 0 && pattern.test(r.stdout)) pass(`أرضية متلاعب فيها (${label}) → فشل مغلق`);
++      else fail(`أرضية متلاعب فيها (${label}) عدّت`, `${r.stdout}${r.stderr}`.slice(0, 300));
++    }
++
++    const emptyFloor = writeJson('floor-empty.json', { schema: 1, repo: floor.repo, generatedAt: 'x', generatedBy: 'x', versionSource: 'x', highestVersionCode: 0, releases: [] });
++    const empty = runGate(['--releases-json', okFixture, '--package', pkgOk, '--floor', emptyFloor]);
++    if (empty.status !== 0 && /الأرضية فاضية/.test(empty.stdout)) pass('أرضية فاضية والريبو فيه إصدارات → فشل مغلق');
++    else fail('أرضية فاضية عدّت', `${empty.stdout}`.slice(0, 200));
++
++    const noToken = runGate(['--package', pkgOk]);
++    if (noToken.status !== 0 && /التوكن مش متاح/.test(noToken.stdout)) pass('من غير توكن → فشل مغلق');
++    else fail('من غير توكن عدّت', `${noToken.stdout}`.slice(0, 200));
++
++    const badApi = writeJson('releases-bad.json', { message: 'rate limited' });
++    const bad = runGate(['--releases-json', badApi, '--package', pkgOk]);
++    if (bad.status !== 0) pass(`استجابة API ناقصة → فشل مغلق (exit=${bad.status})`);
++    else fail('استجابة API ناقصة عدّت');
++
++    // المدقّق: بيقرا النسخة من جوه APK حقيقي (يشتغل بس لو فيه ملفات أصل متاحة).
++    const apkDir = process.env.APK_FIXTURE_DIR || '';
++    if (!apkDir) {
++      skip('المدقّق على أصول APK حقيقية', 'APK_FIXTURE_DIR مش متعرّف');
++    } else {
++      // البصمة المعلنة لازم تطابق الملف فعلًا، وإلا المدقّق بيرفض (وده المطلوب).
++      const apkFile = path.join(apkDir, 'a-110.apk');
++      const realDigest = crypto.createHash('sha256').update(fs.readFileSync(apkFile)).digest('hex');
++      const fixture = writeJson('audit-releases.json', [
++        { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${realDigest}`, size: fs.statSync(apkFile).size, browser_download_url: 'https://example.invalid/a.apk' }] },
++      ]);
++      const outFloor = path.join(dir, 'floor-out.json');
++      const r = spawnSync('node', [auditor, '--releases-json', fixture, '--asset-dir', apkDir, '--out', outFloor], { encoding: 'utf8' });
++      if (r.status === 0 && fs.existsSync(outFloor)) {
++        const written = JSON.parse(fs.readFileSync(outFloor, 'utf8'));
++        const rec = written.releases[0];
++        if (rec && rec.versionCode === 159) pass(`المدقّق قرا versionCode من جوه الـAPK: ${rec.versionCode} (${rec.versionName})`);
++        else fail('المدقّق ما قراش النسخة الصح', JSON.stringify(rec));
++        if (/^sha256:[0-9a-f]{64}$/.test(String(rec?.assetDigest)) && rec.assetSize > 1000000) pass('المدقّق سجّل بصمة الأصل وحجمه من الملف نفسه');
++        else fail('بصمة/حجم الأصل مش مسجّلين صح', JSON.stringify(rec && { d: rec.assetDigest, s: rec.assetSize }));
++      } else {
++        fail('المدقّق فشل على أصل حقيقي', `${r.stdout}${r.stderr}`.slice(0, 300));
++      }
++      // بصمة معلنة غلط → المدقّق لازم يرفض ويكتبش أرضية
++      const badFixture = writeJson('audit-bad-digest.json', [
++        { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest: `sha256:${'c'.repeat(64)}`, size: 1, browser_download_url: 'https://example.invalid/a.apk' }] },
++      ]);
++      const outFloor3 = path.join(dir, 'floor-out3.json');
++      const r3 = spawnSync('node', [auditor, '--releases-json', badFixture, '--asset-dir', apkDir, '--out', outFloor3], { encoding: 'utf8' });
++      if (r3.status !== 0 && !fs.existsSync(outFloor3) && /بصمة .* مش مطابقة/.test(r3.stdout + r3.stderr)) pass('بصمة معلنة غلط → المدقّق بيفشل ومبيكتبش أرضية');
++      else fail('المدقّق قبل بصمة غلط', `${r3.stdout}${r3.stderr}`.slice(0, 300));
++
++      // بصمة المصدر غايبة أو بصيغة غير مدعومة → المدقّق لازم يقف
++      for (const [label, digest] of [['بصمة غايبة', undefined], ['بصمة بصيغة مش مدعومة', 'md5:abc123']]) {
++        const f = writeJson(`audit-digest-${label}.json`, [
++          { tag_name: 'android-1.1.0', id: 11, published_at: '2026-12-14T00:00:00Z', assets: [{ name: 'a-110.apk', digest, size: 1, browser_download_url: 'https://example.invalid/a.apk' }] },
++        ]);
++        const out = path.join(dir, `floor-${label}.json`);
++        const r = spawnSync('node', [auditor, '--releases-json', f, '--asset-dir', apkDir, '--out', out], { encoding: 'utf8' });
++        if (r.status !== 0 && !fs.existsSync(out) && /مالوش بصمة sha256 صالحة/.test(r.stdout + r.stderr)) pass(`${label} → المدقّق بيفشل ومبيكتبش أرضية`);
++        else fail(`${label}: المدقّق قبل أرضية من غير بصمة مصدر`, `${r.stdout}${r.stderr}`.slice(0, 300));
++      }
++
++      // أصل ناقص في مجلد الأصول → لازم يفشل وميكتبش الأرضية
++      const outFloor2 = path.join(dir, 'floor-out2.json');
++      const r2 = spawnSync('node', [auditor, '--releases-json', fixture, '--asset-dir', path.join(dir, 'empty-assets'), '--out', outFloor2], { encoding: 'utf8' });
++      if (r2.status !== 0 && !fs.existsSync(outFloor2)) pass('أصل ناقص → المدقّق بيفشل ومبيكتبش أرضية');
++      else fail('المدقّق كتب أرضية من غير أصل');
++    }
++  }
++}
++
++console.log('');
++if (failed) {
++  console.log(`FAILED  ${failed} اختبار`);
++  process.exit(1);
++}
++console.log('ALL PASS  بوابات مسار الـAPK الموقّع');
+diff --git a/office/scripts/verify-version-floor.mjs b/office/scripts/verify-version-floor.mjs
+new file mode 100644
+index 0000000..09f12c8
+--- /dev/null
++++ b/office/scripts/verify-version-floor.mjs
+@@ -0,0 +1,146 @@
++#!/usr/bin/env node
++/**
++ * بوابة أرضية الإصدارات — بتشتغل جوه مسار البناء قبل أي بناء.
++ *
++ * بتقارن الأرضية المسجّلة (office/android/version-floor.json) بالواقع على GitHub:
++ *   - قائمة إصدارات android-* لازم تتطابق بالظبط (مفيش جديد، مفيش مختفي)،
++ *   - ولكل إصدار: release id واسم الأصل وبصمة الأصل لازم يتطابقوا.
++ * بعدها بتتأكد إن androidVersionCode في package.json **أكبر** من أعلى رقم في الأرضية.
++ *
++ * أي فشل في القراءة (توكن، شبكة، rate limit، استجابة ناقصة) = فشل مغلق.
++ * الاستثناء الوحيد الموثّق: أرضية فاضية + مفيش إصدارات منشورة = مفيش أرضية لسه.
++ */
++import fs from 'node:fs';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { listReleases, androidReleases, primaryAsset } from './lib/github-releases.mjs';
++
++const HERE = path.dirname(fileURLToPath(import.meta.url));
++const OFFICE = path.resolve(HERE, '..');
++
++const argOf = (name, fallback = '') => {
++  const i = process.argv.indexOf(`--${name}`);
++  return i >= 0 ? String(process.argv[i + 1] || '') : fallback;
++};
++
++const repo = argOf('repo', 'aboatia228-source/legalai-pro');
++const floorPath = argOf('floor', path.join(OFFICE, 'android', 'version-floor.json'));
++const packagePath = argOf('package', path.join(OFFICE, 'package.json'));
++const releasesJsonPath = argOf('releases-json');
++const token = process.env[argOf('token-env', 'GITHUB_TOKEN')] || '';
++
++const failures = [];
++const finish = () => {
++  if (failures.length) {
++    console.log(`\nFAILED  ${failures.length} سبب. البوابة فشلت مغلق، والبناء مش هيكمّل.`);
++    process.exit(1);
++  }
++  console.log('\nALL PASS  بوابة أرضية الإصدارات');
++};
++const fail = (message) => { failures.push(message); console.log(`FAIL  ${message}`); };
++const pass = (message) => console.log(`PASS  ${message}`);
++
++const main = async () => {
++  if (!fs.existsSync(floorPath)) {
++    fail(`ملف الأرضية مش موجود: ${floorPath}. من غير أرضية مفيش بناء إصدار.`);
++    return finish();
++  }
++  const floor = JSON.parse(fs.readFileSync(floorPath, 'utf8'));
++  if (floor.schema !== 1 || !Array.isArray(floor.releases) || typeof floor.highestVersionCode !== 'number') {
++    fail('ملف الأرضية شكله غلط (schema/releases/highestVersionCode)');
++    return finish();
++  }
++  if (String(floor.repo) !== String(repo)) {
++    fail(`الأرضية مسجّلة لريبو تاني: «${floor.repo}» بدل «${repo}». مش هقارن أرقام من ريبو مختلف.`);
++    return finish();
++  }
++
++  // التحقق من السجلات نفسها: حقول كاملة، مفيش تكرار، والرقم الأعلى محسوب
++  // من السجلات مش مأخوذ من حقل مكتوب لوحده.
++  const REQUIRED = ['tag', 'releaseId', 'assetName', 'assetDigest', 'versionCode'];
++  const seenTags = new Set();
++  const seenIds = new Set();
++  for (const [index, rec] of floor.releases.entries()) {
++    const label = rec && rec.tag ? rec.tag : `سجل #${index}`;
++    const missing = REQUIRED.filter((f) => rec == null || rec[f] === undefined || rec[f] === null || rec[f] === '');
++    if (missing.length) { fail(`${label}: سجل ناقص الحقول: ${missing.join(', ')}`); continue; }
++    if (!Number.isInteger(rec.versionCode) || rec.versionCode <= 0) fail(`${label}: versionCode مش رقم صحيح موجب (${rec.versionCode})`);
++    if (seenTags.has(rec.tag)) fail(`${label}: التاج مكرر في الأرضية`);
++    if (seenIds.has(Number(rec.releaseId))) fail(`${label}: release id مكرر في الأرضية (${rec.releaseId})`);
++    seenTags.add(rec.tag);
++    seenIds.add(Number(rec.releaseId));
++    if (!/^sha256:[0-9a-f]{64}$/.test(String(rec.assetDigest))) fail(`${label}: بصمة الأصل مش sha256 كاملة`);
++  }
++  const maxFromRecords = floor.releases.reduce((max, rec) => (
++    Number.isInteger(rec?.versionCode) ? Math.max(max, rec.versionCode) : max
++  ), 0);
++  if (maxFromRecords !== floor.highestVersionCode) {
++    fail(`highestVersionCode في الأرضية (${floor.highestVersionCode}) مش مساوي أعلى versionCode في السجلات (${maxFromRecords}). الأرضية متلاعب فيها أو قديمة.`);
++  }
++  if (floor.releases.length === 0 && floor.highestVersionCode !== 0) {
++    fail(`أرضية فاضية بس highestVersionCode = ${floor.highestVersionCode} بدل 0`);
++  }
++  if (failures.length) return finish();
++  const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
++  const code = Number(pkg.androidVersionCode);
++
++  if (!releasesJsonPath && !token) {
++    fail('التوكن مش متاح (GITHUB_TOKEN): البوابة مش هتعدّي من غير قراءة الواقع.');
++    return finish();
++  }
++  let releases;
++  try {
++    releases = await listReleases({ repo, token, releasesJson: releasesJsonPath ? fs.readFileSync(releasesJsonPath, 'utf8') : null });
++  } catch (err) {
++    fail(`قراءة الإصدارات فشلت: ${err.message}`);
++    return finish();
++  }
++  const live = androidReleases(releases);
++
++  if (floor.releases.length === 0 && live.length === 0) {
++    pass('مفيش إصدارات android-* منشورة ولا في الأرضية: مفيش أرضية لسه، والحالة موثّقة.');
++  } else if (floor.releases.length === 0 && live.length > 0) {
++    fail(`الأرضية فاضية والريبو فيه ${live.length} إصدار منشور. لازم المدقّق يشتغل قبل البناء.`);
++  } else {
++    const floorByTag = new Map(floor.releases.map((r) => [r.tag, r]));
++    const liveByTag = new Map(live.map((r) => [r.tag_name, r]));
++
++    for (const tag of liveByTag.keys()) {
++      if (!floorByTag.has(tag)) fail(`إصدار جديد مش في الأرضية: ${tag}. لازم المدقّق يشتغل ويحدّث الأرضية قبل أي بناء.`);
++    }
++    for (const tag of floorByTag.keys()) {
++      if (!liveByTag.has(tag)) fail(`إصدار مسجّل في الأرضية مش موجود على GitHub: ${tag}. الأرضية مش مطابقة للواقع.`);
++    }
++    for (const [tag, recorded] of floorByTag) {
++      const rel = liveByTag.get(tag);
++      if (!rel) continue;
++      const asset = primaryAsset(rel);
++      if (!asset) { fail(`${tag}: مفيش أصل APK على GitHub`); continue; }
++      if (Number(recorded.releaseId) !== Number(rel.id)) fail(`${tag}: release id اتغيّر (${recorded.releaseId} → ${rel.id})`);
++      if (String(recorded.assetName) !== String(asset.name)) fail(`${tag}: اسم الأصل اتغيّر (${recorded.assetName} → ${asset.name})`);
++      if (String(recorded.assetDigest) !== String(asset.digest)) {
++        fail(`${tag}: بصمة الأصل اتغيّرت (${recorded.assetDigest} → ${asset.digest}). الأصل نفسه اتبدّل.`);
++      }
++      if (!Number.isInteger(recorded.versionCode)) fail(`${tag}: versionCode في الأرضية مش رقم صحيح`);
++    }
++    if (failures.length === 0) {
++      pass(`الأرضية مطابقة للواقع: ${floorByTag.size} إصدار، أعلى versionCode = ${floor.highestVersionCode}`);
++    }
++  }
++
++  if (failures.length === 0) {
++    if (!Number.isInteger(code) || code <= 0) fail(`androidVersionCode في package.json مش رقم صحيح: ${pkg.androidVersionCode}`);
++    else if (code <= floor.highestVersionCode) {
++      fail(`androidVersionCode = ${code} أقل من أو يساوي أعلى رقم منشور ${floor.highestVersionCode}. النسخة دي مش هتنزل فوق اللي على التليفون.`);
++    } else {
++      pass(`androidVersionCode = ${code} أعلى من أعلى رقم منشور ${floor.highestVersionCode}`);
++    }
++  }
++
++  finish();
++};
++
++main().catch((err) => {
++  console.log(`FAIL  خطأ غير متوقع في البوابة: ${err && err.message}`);
++  process.exit(1);
++});
+diff --git a/office/server/folderTree.ts b/office/server/folderTree.ts
+index 629d8c8..787a231 100644
+--- a/office/server/folderTree.ts
++++ b/office/server/folderTree.ts
+@@ -3,10 +3,10 @@
+  *
+  * المكتب بيخزّن القضايا كمجلدات: الموكل ← الخصم ← دعوى_<رقم> ← المستندات.
+  * الملف ده بيقرأ الشجرة دي ويرجّعها كبيانات، عشان:
+- *   ١. شاشة الشجرة تعرض اللي على القرص فعلاً مش اللي في السجلات بس،
+- *   ٢. تقرير الترحيل يورّي القضايا المكرّرة (نفس رقم القضية في أكتر من مجلد خصم)
++ *   1. شاشة الشجرة تعرض اللي على القرص فعلاً مش اللي في السجلات بس،
++ *   2. تقرير الترحيل يورّي القضايا المكرّرة (نفس رقم القضية في أكتر من مجلد خصم)
+  *      قبل ما نلمس أي حاجة،
+- *   ٣. تقرير الانحراف يورّي الفرق بين اللي على القرص واللي مسجّل في البرنامج.
++ *   3. تقرير الانحراف يورّي الفرق بين اللي على القرص واللي مسجّل في البرنامج.
+  *
+  * مفيش أي كتابة أو نقل أو حذف في الملف ده. القرارات بتتاخد في مكان تاني.
+  */
+diff --git a/office/src/config/themePalettes.ts b/office/src/config/themePalettes.ts
+index a87a89d..a730f7b 100644
+--- a/office/src/config/themePalettes.ts
++++ b/office/src/config/themePalettes.ts
+@@ -43,11 +43,11 @@ export interface PaletteCssConfig {
+ 
+ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
+   rgold: {
+-    // الذهبي اتشال بالكامل بكلام المستخدم (١٢:٠٤): بدله بني وقور هادي.
++    // الذهبي اتشال بالكامل بكلام المستخدم (12:04): بدله بني وقور هادي.
+     // المفتاح فضل rgold عشان الإعدادات المحفوظة عند الناس تفضل تشتغل.
+     label: 'البني الوقور',
+     mode: 'dark',
+-    // بني وقور فاتح كفاية إن النص الغامق عليه يبقى مقروء (٥.٣:١ مقاسة).
++    // بني وقور فاتح كفاية إن النص الغامق عليه يبقى مقروء (5.3:1 مقاسة).
+     primary: '#B98A57',
+     primaryHover: '#C09563',
+     glow: 'rgba(185, 138, 87, 0.30)',
+@@ -164,7 +164,7 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
+   rburgundy: {
+     label: 'البرجندي الملكي',
+     mode: 'light',
+-    // برجندي حريري (١٢:٤٨): أغمق وأنضف، ولمعة حرير في التدرّج.
++    // برجندي حريري (12:48): أغمق وأنضف، ولمعة حرير في التدرّج.
+     primary: '#5C1A2B',
+     primaryHover: '#75223A',
+     glow: 'rgba(126, 31, 46, 0.22)',
+diff --git a/office/src/core/authority/merge.ts b/office/src/core/authority/merge.ts
+index 42fd48c..384950e 100644
+--- a/office/src/core/authority/merge.ts
++++ b/office/src/core/authority/merge.ts
+@@ -384,7 +384,7 @@ export function mergeFieldsForDevice(params: {
+ }
+ 
+ 
+-/** سجل التغييرات على الصف: مين، من أي جهاز، وامتى، وأي نسخة. بيتقصّ على ٥٠. */
++/** سجل التغييرات على الصف: مين، من أي جهاز، وامتى، وأي نسخة. بيتقصّ على 50. */
+ export function appendHistory(row: Row, entry: { at: string; uid?: string; deviceId?: string; action: 'created' | 'updated' | 'approved-incoming' | 'approved-existing'; version?: number }): Row {
+   const previous = Array.isArray((row as any).history) ? (row as any).history : [];
+   const next = [...previous, {
+@@ -590,7 +590,7 @@ export function mergeStore(
+       });
+     }
+   }
+-  // القائمة بتكبر مع كل تعديل؛ بنسيب آخر ٢٠٠ بند محسوم وبنشيل الأقدم.
++  // القائمة بتكبر مع كل تعديل؛ بنسيب آخر 200 بند محسوم وبنشيل الأقدم.
+   const decidedItems = reviews.filter((r) => r.status !== 'open');
+   if (decidedItems.length > 200) {
+     const drop = new Set(decidedItems.slice(0, decidedItems.length - 200));
+diff --git a/office/src/hooks/useOfficeSyncEngine.ts b/office/src/hooks/useOfficeSyncEngine.ts
+index cd1e383..12e1506 100644
+--- a/office/src/hooks/useOfficeSyncEngine.ts
++++ b/office/src/hooks/useOfficeSyncEngine.ts
+@@ -1991,7 +1991,7 @@ export function useOfficeSyncEngine({
+         bootLog(`first-sync-fail ${err instanceof OfficeSyncError ? err.replyCode : 'network'} streak=${syncFailureStreakRef.current}`);
+         // الإقلاع مش زي انقطاع الشبكة: أول ثواني البرنامج بيفتح، والسيرفر ممكن يكون
+         // لسه بيقوم. الانتظار دقيقة أو دقيقتين هنا بيخلّي المكتب يبان فاضي وكأن
+-        // البيانات ضاعت. فبنعيد المحاولة بسرعة في أول ٦ محاولات، وبعدها الباك أوف
++        // البيانات ضاعت. فبنعيد المحاولة بسرعة في أول 6 محاولات، وبعدها الباك أوف
+         // الطويل بتاع الانقطاع الحقيقي.
+         const startupBackoff = [1000, 2000, 3000, 5000, 8000, 13000];
+         const streak = syncFailureStreakRef.current;
+@@ -2089,7 +2089,7 @@ export function useOfficeSyncEngine({
+ 
+   // المكتب هو مصدر الحقيقة، لكن شاشته كانت بتقرا نسخته المحلية مرة واحدة عند الفتح.
+   // فلما التليفون يرفع جلسة أو حذف، المخزن بيتغيّر والشاشة بتفضل قديمة — «التعديل
+-  // ما وصلش». هنا بنسأل الهب كل ٥ ثواني: المخزن اتغيّر؟ لو أيوه، بنقراه ونعيد عرضه.
++  // ما وصلش». هنا بنسأل الهب كل 5 ثواني: المخزن اتغيّر؟ لو أيوه، بنقراه ونعيد عرضه.
+   useEffect(() => {
+     bootLog(`office-watch-start host=${isOfficeHostEdition() ? 'yes' : 'no'}`);
+     if (!isOfficeHostEdition()) return;
+diff --git a/office/src/lib/folderUtils.ts b/office/src/lib/folderUtils.ts
+index f59247a..2ad7158 100644
+--- a/office/src/lib/folderUtils.ts
++++ b/office/src/lib/folderUtils.ts
+@@ -162,7 +162,7 @@ export function buildClientFolderPath(
+   fileNo?: number
+ ): string {
+   const safeClient = sanitizeFolderName(clientName) || 'موكل_بدون_اسم';
+-  // الرقم أول الاسم: «موكل ١٠١ — أحمد عبد الله محمود». الرقم هو الهوية على
++  // الرقم أول الاسم: «موكل 101 — أحمد عبد الله محمود». الرقم هو الهوية على
+   // القرص، فلو الاسم اتغيّر المجلد بيتغيّر معاه والرقم بيفضل.
+   const numbered = Number(fileNo) > 0 ? `موكل ${Number(fileNo)} — ${safeClient}` : safeClient;
+   return `${basePath}\\${numbered}`;
+diff --git a/office/src/renderer/core/officeCache.ts b/office/src/renderer/core/officeCache.ts
+index fdbc657..2b30ac9 100644
+--- a/office/src/renderer/core/officeCache.ts
++++ b/office/src/renderer/core/officeCache.ts
+@@ -76,7 +76,7 @@ export function removeOfficeCache(key: string): void {
+ /**
+  * تفضيلات الواجهة (لوحة الألوان، الوضع، التكبير، الصوت، المسارات، الملف الشخصي)
+  * مش سجلات. القاعدة اللي كانت بتقفل الكاش على نسخة المكتب كانت بتقفل معاها
+- * التفضيلات، فالمكتب ما كانش بياخد اللوحة اللي المستخدم اختارها (٤ لوحات من ٥
++ * التفضيلات، فالمكتب ما كانش بياخد اللوحة اللي المستخدم اختارها (4 لوحات من 5
+  * كانت بترجع للأزرق الافتراضي). التفضيل بيتقرأ ويتكتب على كل نسخة؛ اللي
+  * بيتقفل على المكتب هو كاش السجلات بس، لأن المخزن هو الحقيقة هناك.
+  */
+diff --git a/office/src/server/accessControl.ts b/office/src/server/accessControl.ts
+index ddb0049..69ffd8a 100644
+--- a/office/src/server/accessControl.ts
++++ b/office/src/server/accessControl.ts
+@@ -149,7 +149,7 @@ export function createAccessController(options: AccessControllerOptions): Access
+ 
+     // واجهة المكتب نفسها (سر محلي أو كوكي) هي المكتب — حتى لو معاها معرّف جهاز.
+     // من غير ده، تطبيق المكتب اللي عنده صف جهاز قديم بياخد نطاق الجهاز بدل المكتب،
+-    // فبيقرا صفر سجلات والمخزن فيه ١٤١ صف. السر دليل هوية الواجهة، والجهاز لأ.
++    // فبيقرا صفر سجلات والمخزن فيه 141 صف. السر دليل هوية الواجهة، والجهاز لأ.
+     if (options.isOfficeRequest && options.isOfficeRequest(req)) {
+       return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
+     }
