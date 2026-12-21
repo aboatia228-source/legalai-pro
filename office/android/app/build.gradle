@@ -1,16 +1,26 @@
 apply plugin: 'com.android.application'
 
 // رقم الإصدار مصدره واحد: office/package.json (version وandroidVersionCode).
-// مفيش رقم مكتوب هنا، وأي بناء بيتأكد إن اللي في package.json هو اللي اتحزّم.
-def pkgVersion = "1.2.55"
-def pkgVersionCode = 158
+// مفيش قيمة احتياطية ومفيش رقم مكتوب هنا: لو الملف غايب أو مش JSON أو حقل ناقص، البناء يقف.
+def pkgFile = file('../../package.json')
+if (!pkgFile.isFile()) {
+    throw new GradleException("ERROR: Cannot load version information from office/package.json.\nملف النسخة مش موجود: ${pkgFile}. رقم الإصدار مصدره office/package.json.")
+}
+def pkgJson
 try {
-    def pkgJson = new groovy.json.JsonSlurper().parseText(file('../package.json').getText('UTF-8'))
-    if (pkgJson.version) pkgVersion = pkgJson.version.toString()
-    if (pkgJson.androidVersionCode) pkgVersionCode = pkgJson.androidVersionCode.toString().toInteger()
-} catch (Exception ignored) { }
-if (project.hasProperty('appVersionName')) pkgVersion = project.property('appVersionName').toString()
-if (project.hasProperty('appVersionCode')) pkgVersionCode = project.property('appVersionCode').toString().toInteger()
+    pkgJson = new groovy.json.JsonSlurper().parseText(pkgFile.getText('UTF-8'))
+} catch (Exception err) {
+    throw new GradleException("ERROR: Cannot parse office/package.json.\nمش قادر أقرا ${pkgFile} كـJSON: ${err.message}")
+}
+def pkgVersion = pkgJson.version == null ? '' : pkgJson.version.toString().trim()
+def pkgVersionCodeText = pkgJson.androidVersionCode == null ? '' : pkgJson.androidVersionCode.toString().trim()
+if (!(pkgVersion ==~ /\d+\.\d+\.\d+/)) {
+    throw new GradleException("ERROR: Invalid version in office/package.json.\npackage.json فيه version ناقص أو مش بصيغة x.y.z: '${pkgVersion}'")
+}
+if (!(pkgVersionCodeText ==~ /\d+/)) {
+    throw new GradleException("ERROR: Invalid androidVersionCode in office/package.json.\npackage.json فيه androidVersionCode ناقص أو مش رقم: '${pkgVersionCodeText}'")
+}
+def pkgVersionCode = pkgVersionCodeText.toInteger()
 
 android {
     namespace "com.legalai.lawyerpro.main"

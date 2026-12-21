@@ -139,9 +139,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace \
-            -PappVersionCode=${{ steps.ver.outputs.version_code }} \
-            -PappVersionName=${{ steps.ver.outputs.version_name }}
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: فحص النسخة جوه الـAPK نفسه
         working-directory: office

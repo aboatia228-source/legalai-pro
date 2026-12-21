@@ -78,9 +78,7 @@ jobs:
         working-directory: office/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace \
-            -PappVersionCode=${{ steps.ver.outputs.version_code }} \
-            -PappVersionName=${{ steps.ver.outputs.version_name }}
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: فحص النسخة جوه الـAPK
         working-directory: office
